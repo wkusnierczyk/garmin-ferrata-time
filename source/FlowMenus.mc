@@ -249,8 +249,9 @@ class FlowMenus {
         return entry != null;
     }
 
-    // The toast's time runs out.
+    // Each tick, after the feed's reading: the GPS prompts, and the toast's time runs out.
     function tick(ms as Number) as Void {
+        prompt();
         if (toast == null) { return; }
         toastMs -= ms;
         if (toastMs <= 0) { closeToast(); }
@@ -476,7 +477,21 @@ class FlowMenus {
         toastMs = TOAST_MS;
     }
 
-    // ---------------------------------------------------------------- what the triggers call
+    // ---------------------------------------------------------------- the GPS prompts
+
+    // The triggers (#52, #113), from the last reading's fix: near the head on the approach, the head's
+    // offer; near a landmark on the ferrata, the pause menu with Calibrate selected. Each once a climb
+    // (headOffered, prompted); one that comes while a menu is open waits until it closes, if the fix
+    // is still near.
+    function prompt() as Void {
+        var p = phase(), t = feed.tracker;
+        if (p == Tracker.APPROACH && !headOffered) {
+            if (t.nearPoint([] as Array<Number>) >= 0) { offerHead(); }
+        } else if (p == Tracker.ASCENT) {
+            var i = t.nearPoint(prompted);
+            if (i >= 0) { nearLandmark(i); }
+        }
+    }
 
     // The approach's GPS near the head (#113): a buzz and the offer of the head, without pausing, once
     // a climb. Not while a menu is open (the trigger asks again). True when offered.

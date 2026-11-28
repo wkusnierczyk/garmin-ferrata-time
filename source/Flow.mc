@@ -77,11 +77,17 @@ module Flow {
         return nearestFirst(t.route, out, t.d);
     }
 
-    // The point Calibrate suggests, -1 for none: the nearest within the band, or one the GPS prompted
-    // (#52) within its reach of the place; never one calibrated at already in this climb.
+    // The point Calibrate suggests, -1 for none: one the GPS prompted (#52) while the fix is still
+    // within its reach, however far off the estimate is (the prompt offers it first); else the nearest
+    // within the band, or one the GPS prompted within its reach of the place; never one calibrated at
+    // already in this climb.
     function suggested(t as Tracker, prompted as Array<Number>) as Number {
         var around = Climb.stretchAround(t.d, t.band());
         var list = marks(t);
+        for (var k = 0; k < list.size(); k++) {
+            var i = list[k];
+            if (t.calibratedAt.indexOf(i) < 0 && prompted.indexOf(i) >= 0 && t.fixNear(i)) { return i; }
+        }
         for (var k = 0; k < list.size(); k++) {
             var i = list[k], at = t.route.points[i]["at"] as Number;
             if (t.calibratedAt.indexOf(i) >= 0) { continue; }

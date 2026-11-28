@@ -1,0 +1,280 @@
+import Toybox.Lang;
+import Toybox.Test;
+
+// An input whose readings the test sets, with a GPS fix: the watch's altitude, the position and the
+// time of day, in seconds.
+class FixInput extends Input {
+
+    var alt as Float? = 1000.0;
+    var lat as Float? = null;
+    var lon as Float? = null;
+    var t as Number = 30000;
+
+    function initialize() {
+        Input.initialize();
+    }
+
+    function read(now as Number) as Reading {
+        return new Reading(alt, lat, lon, t);
+    }
+
+    function peek() as Float? {
+        return alt;
+    }
+}
+
+// A feed on the sensors' path with the test's input.
+class FixFeed extends Feed {
+
+    var set as FixInput;
+
+    function initialize(r as Route) {
+        set = new FixInput();
+        Feed.initialize(r);
+    }
+
+    function wantsDemo() as Boolean { return false; }
+
+    function newInput(isDemo as Boolean) as Input { return set; }
+}
+
+// The GPS prompts (#52, #113), driven as the view drives them, a reading then the flow's tick, with
+// synthetic fixes: within 50 m of the head on the approach, its offer without pausing; within 50 m of
+// a landmark on the ferrata, the pause menu with Calibrate selected, which offers that landmark first;
+// each once a climb, never one calibrated at, none within 50 m right after a calibration (owner,
+// #51), none without a fix. On a route running due north: the car park (46.0, 7.0), 1000 m to the
+// head (46.009, 7.0) at 1100 m, then the ferrata: the Sign at 100 m along (no coordinates), the Bench
+// at 200 m (1200 m), the Bridge at 250 m (1225 m) and the top at 300 m, each as far north of the head
+// as it is along. 0.001 degrees of latitude are 111 m.
+module PromptTest {
+
+    const HEAD = 1;
+    const SIGN = 2;
+    const BENCH = 3;
+    const BRIDGE = 4;
+
+    const HEAD_LAT = 46.009;
+    const BENCH_LAT = 46.0108;
+    const BRIDGE_LAT = 46.01125;
+
+    function route() as Route {
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "p", "name" => "Prompts", "short" => "Prompts",
+            "approach" => [{"len" => 1000, "up" => 100, "grade" => 0, "min" => 20, "name" => "Path", "side" => 0.0}],
+            "sections" => [
+                {"len" => 100, "up" => 50, "grade" => 1, "min" => 10, "name" => "S0", "side" => 0.0},
+                {"len" => 100, "up" => 50, "grade" => 1, "min" => 10, "name" => "S1", "side" => 0.0},
+                {"len" => 50, "up" => 25, "grade" => 1, "min" => 5, "name" => "S2", "side" => 0.0},
+                {"len" => 50, "up" => 25, "grade" => 1, "min" => 5, "name" => "S3", "side" => 0.0}],
+            "points" => [
+                {"kind" => "approach", "at" => -1000, "alt" => 1000, "type" => "Car park", "lat" => 46.0, "lon" => 7.0, "name" => "Car park"},
+                {"kind" => "head", "at" => 0, "alt" => 1100, "lat" => HEAD_LAT, "lon" => 7.0, "name" => "Head"},
+                {"kind" => "landmark", "at" => 100, "alt" => 1150, "type" => "sign", "name" => "Sign"},
+                {"kind" => "landmark", "at" => 200, "alt" => 1200, "type" => "rest", "lat" => BENCH_LAT, "lon" => 7.0, "name" => "Bench"},
+                {"kind" => "landmark", "at" => 250, "alt" => 1225, "type" => "bridge", "lat" => BRIDGE_LAT, "lon" => 7.0, "name" => "Bridge"},
+                {"kind" => "top", "at" => 300, "alt" => 1250, "lat" => 46.0117, "lon" => 7.0, "name" => "Top"}]}) as Route;
+    }
+
+    function flow() as FlowMenus {
+        return new UnitsFlow(new FixFeed(route()), false);
+    }
+
+    function input(f as FlowMenus) as FixInput {
+        return (f.feed as FixFeed).set;
+    }
+
+    // On the approach from the car park, the watch reading true.
+    function walking() as FlowMenus {
+        var f = flow();
+        f.feed.start(:approachPoint);
+        return f;
+    }
+
+    // On the ferrata from the head, the estimate at d, the watch reading the altitude there, so a
+    // reading leaves the place where it is.
+    function climbingAt(d as Float) as FlowMenus {
+        var f = flow();
+        input(f).alt = 1100.0;
+        f.feed.start(:head);
+        placeAt(f, d);
+        return f;
+    }
+
+    function placeAt(f as FlowMenus, d as Float) as Void {
+        f.feed.tracker.d = d;
+        input(f).alt = 1100.0 + Climb.netAtDistance(d);
+    }
+
+    // A reading with this fix (lat null: none), then the flow's tick, as the view does.
+    function fixAt(f as FlowMenus, lat as Float?) as Void {
+        var i = input(f);
+        i.lat = lat;
+        i.lon = lat != null ? 7.0 : null;
+        f.feed.tick();
+        f.tick(1000);
+    }
+
+    function menuIs(f as FlowMenus, id as Symbol) as Boolean {
+        var m = f.menu;
+        return m != null && m.id == id;
+    }
+
+    // ---------------------------------------------------------------- the head
+
+    (:test)
+    function nearHeadOnceOnly(logger as Logger) as Boolean {
+        var f = walking();
+        // 100 m short of the head: nothing.
+        fixAt(f, HEAD_LAT - 0.0009);
+        Test.assertMessage(f.menu == null, "100 m off: no offer");
+        // 40 m short: the offer, the approach going on.
+        fixAt(f, HEAD_LAT - 0.00036);
+        Test.assertMessage(menuIs(f, :head), "40 m off: the head's offer");
+        Test.assertEqualMessage((f.menu as FlowMenu).sel, 0, "Continue approach selected");
+        Test.assertEqualMessage(f.phase(), Tracker.APPROACH, "not paused");
+        f.press(:back);
+        // Still near, then away and back: once a climb.
+        fixAt(f, HEAD_LAT - 0.00036);
+        fixAt(f, HEAD_LAT - 0.0009);
+        fixAt(f, HEAD_LAT - 0.0001);
+        Test.assertMessage(f.menu == null, "once");
+        Test.assertEqualMessage(f.phase(), Tracker.APPROACH, "the approach goes on");
+        return true;
+    }
+
+    // A fix past the head, off the end of the approach's track, snaps to the head (0 m along) but is
+    // 200 m from it: no offer.
+    (:test)
+    function pastTrackEndNoHeadOffer(logger as Logger) as Boolean {
+        var f = walking();
+        fixAt(f, BENCH_LAT);
+        Test.assertMessage(f.menu == null, "200 m from the head: no offer");
+        return true;
+    }
+
+    // ---------------------------------------------------------------- the landmarks
+
+    (:test)
+    function noPromptWithoutPosition(logger as Logger) as Boolean {
+        var f = walking();
+        f.feed.tracker.d = 990.0;
+        fixAt(f, null);
+        Test.assertMessage(f.menu == null, "no fix on the approach: no offer");
+        f = climbingAt(195.0);
+        fixAt(f, null);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no fix at the Bench: no prompt");
+        Test.assertEqualMessage(f.feed.tracker.nearPoint([] as Array<Number>), -1, "nothing near");
+        return true;
+    }
+
+    // At the Bench's coordinates on the approach (past the head): neither the landmark, which is the
+    // ferrata's, nor the head, 200 m away.
+    (:test)
+    function landmarkNotPromptedDuringApproach(logger as Logger) as Boolean {
+        var f = walking();
+        fixAt(f, BENCH_LAT);
+        Test.assertMessage(f.menu == null, "no menu: " + f.menu);
+        Test.assertEqualMessage(f.phase(), Tracker.APPROACH, "not paused");
+        Test.assertEqualMessage(f.feed.tracker.nearPoint([] as Array<Number>), -1, "nothing near");
+        return true;
+    }
+
+    // The estimate 80 m short of the Bench, out of the band, the fix 30 m from it: the climb pauses, the
+    // pause menu opens on Calibrate, and Calibrate offers the Bench first, the GPS being nearer the truth
+    // than the estimate.
+    (:test)
+    function landmarkPromptSelectsCalibrate(logger as Logger) as Boolean {
+        var f = climbingAt(120.0);
+        fixAt(f, BENCH_LAT - 0.00027);
+        Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "paused");
+        Test.assertMessage(menuIs(f, :paused), "the pause menu");
+        var m = f.menu as FlowMenu;
+        Test.assertEqualMessage(m.items[m.sel].id, :calibrate, "Calibrate selected");
+        f.press(:start);
+        var c = f.menu as FlowMenu;
+        Test.assertEqualMessage(c.id, :calibrate, "CALIBRATE at");
+        Test.assertEqualMessage(c.items[0].point, BENCH, "the Bench first");
+        return true;
+    }
+
+    // Continue after the prompt, still near it, then away and back: once a climb.
+    (:test)
+    function landmarkOncePerClimb(logger as Logger) as Boolean {
+        var f = climbingAt(195.0);
+        fixAt(f, BENCH_LAT);
+        Test.assertMessage(menuIs(f, :paused), "prompted");
+        FlowTest.choose(f, :continue);
+        fixAt(f, BENCH_LAT);
+        fixAt(f, BENCH_LAT - 0.001);
+        fixAt(f, BENCH_LAT);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "once");
+        return true;
+    }
+
+    // The estimate past the Bench by more than the band: a landmark behind, as one lower on the wall may
+    // be as near on the map, does not prompt.
+    (:test)
+    function landmarkBehindNotPrompted(logger as Logger) as Boolean {
+        var f = climbingAt(240.0);
+        fixAt(f, BENCH_LAT - 0.00005);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt behind");
+        return true;
+    }
+
+    // Only landmarks prompt on the ferrata: not the head, nor the top; and not one without coordinates.
+    (:test)
+    function onlyLandmarksOnFerrata(logger as Logger) as Boolean {
+        var f = climbingAt(0.0);
+        fixAt(f, HEAD_LAT);
+        Test.assertMessage(f.menu == null, "not the head");
+        f = climbingAt(290.0);
+        fixAt(f, 46.0117);
+        Test.assertMessage(f.menu == null, "not the top");
+        Test.assertMessage(f.feed.tracker.fixTo(SIGN) == null, "the Sign has no coordinates");
+        return true;
+    }
+
+    // While a menu is open, the prompt waits: when it closes, a fix still near prompts.
+    (:test)
+    function promptWaitsForMenu(logger as Logger) as Boolean {
+        var f = climbingAt(195.0);
+        f.press(:start);
+        fixAt(f, BENCH_LAT);
+        var m = f.menu as FlowMenu;
+        Test.assertEqualMessage(m.items[m.sel].id, :continue, "the pause menu as opened");
+        FlowTest.choose(f, :continue);
+        fixAt(f, BENCH_LAT);
+        m = f.menu as FlowMenu;
+        Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "prompted once the menu closed");
+        Test.assertEqualMessage(m.items[m.sel].id, :calibrate, "Calibrate selected");
+        return true;
+    }
+
+    // Calibrated at the Bench after its prompt: no prompt for the Bridge, 50 m on, right after (owner,
+    // #51), nor for the Bench again.
+    (:test)
+    function noPromptRightAfterCalibration(logger as Logger) as Boolean {
+        var f = climbingAt(195.0);
+        fixAt(f, BENCH_LAT);
+        f.press(:start);
+        FlowTest.choose(f, :calAt);
+        f.press(:start);
+        Test.assertMessage(f.calibrated != null, "CALIBRATED at");
+        f.press(:back);
+        Test.assertMessage(f.feed.tracker.calibratedAt.indexOf(BENCH) >= 0, "calibrated at the Bench");
+        fixAt(f, BRIDGE_LAT);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt at the Bridge");
+        fixAt(f, BENCH_LAT);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "nor at the Bench");
+        return true;
+    }
+
+    // A landmark calibrated at by hand, never prompted, does not prompt.
+    (:test)
+    function calibratedAtNotPrompted(logger as Logger) as Boolean {
+        var f = climbingAt(195.0);
+        f.feed.tracker.calibratedAt.add(BENCH);
+        fixAt(f, BENCH_LAT);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt");
+        return true;
+    }
+}
