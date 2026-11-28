@@ -244,28 +244,22 @@ module Numbers {
 
     // ---------------------------------------------------------------- page 20: time per grade
 
-    // Whether page 20 shows the grades still at 0:00 (its menu, FlowMenus.pageMenu; the mock's default),
-    // kept in the watch's storage across launches.
+    // Whether page 20 shows the grades still at 0:00: the showZeroRows property, a setting on the
+    // phone (resources/settings/settings.xml) and on the watch in page 20's menu
+    // (FlowMenus.openPageMenu); Show by default, as the mock.
     var showZero as Boolean = true;
-    const SHOW_ZERO = "showZero";
+    const SHOW_ZERO = "showZeroRows";
 
-    // The choice kept, read as the app starts; none kept, or one of another type, leaves Show.
+    // Read as the app starts and when the settings change; a value of another type leaves Show.
     function loadShowZero() as Void {
-        try {
-            var v = Application.Storage.getValue(SHOW_ZERO);
-            if (v instanceof Boolean) { showZero = v; }
-        } catch (e) {
-        }
+        var v = Application.Properties.getValue(SHOW_ZERO);
+        showZero = v instanceof Boolean ? v : true;
     }
 
-    // A storage that cannot take it (full) is no reason to stop the climb: the choice is then kept
-    // only until the app closes.
+    // The menu's choice, written to the property, so the phone shows it too.
     function keepShowZero(show as Boolean) as Void {
         showZero = show;
-        try {
-            Application.Storage.setValue(SHOW_ZERO, show);
-        } catch (e) {
-        }
+        Application.Properties.setValue(SHOW_ZERO, show);
     }
 
     // The rows 1.05 of the size apart (digits and capitals only, so a third of the size between them),
@@ -315,7 +309,8 @@ module Numbers {
     }
 
     // The rows shown, top to bottom: every grade of the part, or with Hide those with time (at least
-    // the half minute 0:01 rounds from) and the current one.
+    // the half minute 0:01 rounds from) and the current one; every grade when none is (on a rest before
+    // any grade has time), so the page is never blank.
     function shownGrades(st as Climb.State) as Array<Number> {
         var all = partGrades();
         if (showZero) { return all; }
@@ -323,7 +318,7 @@ module Numbers {
         for (var k = 0; k < all.size(); k++) {
             if (t[all[k]] >= 0.5 || all[k] == cur) { out.add(all[k]); }
         }
-        return out;
+        return out.size() > 0 ? out : all;
     }
 
     // The largest Bold size not above f: the grades never outgrow the times beside them (the mock's
@@ -335,9 +330,9 @@ module Numbers {
     }
 
     // The two columns' widths at size f, the grades at gf: [the left, as wide as the widest time (h:mm,
-    // or hh:mm past ten hours) and page 21's widest ascent in metres and feet (as many digits as the
-    // most the part climbs in one grade, with its unit), the right, the widest grade name]. Digits are
-    // tabular, so one string stands for every value of its length.
+    // or hh:mm past ten hours) and page 21's widest ascent in the unit the watch shows (as many digits
+    // as the most the part climbs in one grade, with its unit; the mock's, in metres), the right, the
+    // widest grade name]. Digits are tabular, so one string stands for every value of its length.
     function gradeColumns(d as Draw, f as Float, gf as Float, long as Boolean) as Array<Float> {
         var font = Fonts.semiOnce(Fonts.nearest(f, FontSizes.SEMI)), uf = d.semi(F32), gfont = d.bold(gf);
         var all = partGrades(), up = 1;
@@ -346,11 +341,9 @@ module Numbers {
             for (var i = 0; i < Climb.count(); i++) { if (Climb.GRADE[i] == all[k]) { s += Climb.gain(i); } }
             if (s > up) { up = s; }
         }
-        var lw = d.width(font, long ? "00:00" : "0:00");
-        var mW = d.width(font, zeros(up.format("%d").length())) + UNIT_GAP + d.width(uf, "m");
-        var ftW = d.width(font, zeros(int(up * FEET).length())) + UNIT_GAP + d.width(uf, "ft");
-        if (mW > lw) { lw = mW; }
-        if (ftW > lw) { lw = ftW; }
+        var lw = d.width(font, long ? "00:00" : "0:00"), ft = Widgets.feet();
+        var aw = d.width(font, zeros(int(up * (ft ? FEET : 1.0)).length())) + UNIT_GAP + d.width(uf, ft ? "ft" : "m");
+        if (aw > lw) { lw = aw; }
         var rw = 0.0;
         for (var k = 0; k < all.size(); k++) {
             var w = d.width(gfont, Widgets.BOX_NAME[all[k]]);
@@ -372,7 +365,8 @@ module Numbers {
         return false;
     }
 
-    // Page 20's layout, once per part (again only when a grade passes ten hours): [the size, the grades'
+    // Page 20's layout, once per part (again once when a grade passes ten hours, then kept for the part,
+    // so a pace that brings the time back under does not switch it back): [the size, the grades'
     // size, the "in" column's centre across, 1 past ten hours]. The size the largest from 64 down the
     // table (64, 58, 52 ... 32, the mock's STEPS) at which a row for every grade of the part keeps 6 % of
     // the width clear of the edge, each row's own box (from the widest time to the widest grade name,
@@ -381,8 +375,10 @@ module Numbers {
     // the middle by half the difference of the columns' widths. Hidden rows do not change it, so the
     // columns stay put as rows come in.
     function gradesLayout(d as Draw, st as Climb.State) as Array<Float> {
-        var long = longGrade(spent(st)), L = cache[GRADES_KEY];
-        if (L != null && (L[3] > 0.5) == long) { return L; }
+        var L = cache[GRADES_KEY];
+        if (L != null && L[3] > 0.5) { return L; }
+        var long = longGrade(spent(st));
+        if (L != null && !long) { return L; }
         var n = partGrades().size(), inW = d.width(d.semi(F32), "in"), size = F32, cx = 0.5;
         for (var i = 0; sizeBelow(F64, i) >= F32 - 0.0001; i++) {
             var f = sizeBelow(F64, i), cols = gradeColumns(d, f, boldAtMost(f), long), lw = cols[0], rw = cols[1];

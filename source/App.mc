@@ -29,6 +29,12 @@ class App extends Application.AppBase {
         if (r != null) { Climb.use(r, :ferrata); }
     }
 
+    // A setting changed on the phone: page 20's rows at 0:00 (#68), as its menu on the watch sets them.
+    function onSettingsChanged() as Void {
+        Numbers.loadShowZero();
+        WatchUi.requestUpdate();
+    }
+
     // Lets go of the GPS.
     function onStop(state as Dictionary?) as Void {
         var v = view;

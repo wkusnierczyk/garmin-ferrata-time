@@ -465,7 +465,8 @@ class FlowMenus {
         return true;
     }
 
-    // Kept across launches (Numbers); a test's flow keeps it itself.
+    // Written to the showZeroRows property, the phone's setting too (Numbers); a test's flow keeps it
+    // itself.
     function keepShowZero(show as Boolean) as Void { Numbers.keepShowZero(show); }
 
     function open(m as FlowMenu, parent as FlowMenu?) as Void {

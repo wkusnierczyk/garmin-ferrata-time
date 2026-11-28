@@ -2,4 +2,6 @@
     <!-- The two apps' names (#140): Ferrata's (manifest.xml) and Ferrata Demo's (manifest-demo.xml). -->
     <string id="AppName">Ferrata</string>
     <string id="DemoAppName">Ferrata Demo</string>
+    <!-- The phone's setting for page 20's menu (#68). -->
+    <string id="ShowZeroRowsTitle">Time per grade: show the grades still at 0:00</string>
 </resources>

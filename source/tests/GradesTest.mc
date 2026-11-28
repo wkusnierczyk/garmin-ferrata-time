@@ -1,3 +1,4 @@
+using Toybox.Application;
 using Toybox.WatchUi;
 
 import Toybox.Lang;
@@ -66,12 +67,11 @@ module GradesTest {
         return s;
     }
 
-    // Page 20 follows page 19, the cycle's last.
+    // Page 20 follows page 19.
     (:test)
     function timePageFollowsPageNineteen(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.pageAt(Pages.GRADES_PAGE), 19, "page 20 at its place");
         Test.assertEqualMessage(Pages.pageAt(Pages.GRADES_PAGE - 1), 18, "page 19 before it");
-        Test.assertEqualMessage(Pages.GRADES_PAGE, Pages.COUNT - 1, "page 20 last");
         return true;
     }
 
@@ -107,13 +107,42 @@ module GradesTest {
     // goes on, the rows centred again.
     (:test)
     function hideLeavesOutTheGradesAtZero(logger as Logger) as Boolean {
-        Climb.use(graded([[3, 10], [-1, 5], [5, 20], [3, 10]] as Array<Array<Number> >), :ferrata);
-        Numbers.showZero = false;
-        Test.assertEqualMessage(rows(at(0.0, 1.0)), "0:00 in B", "at the head: the current grade alone");
-        Test.assertEqualMessage(rows(at(150.0, 1.0)), "0:10 in B", "on the rest: none current");
-        Test.assertEqualMessage(rows(at(250.0, 1.0)), "0:10 in C, 0:10 in B", "in C");
-        Numbers.showZero = true;
-        Test.assertEqualMessage(rows(at(0.0, 1.0)), "0:00 in C, 0:00 in B", "with Show, every grade");
+        try {
+            Climb.use(graded([[3, 10], [-1, 5], [5, 20], [3, 10]] as Array<Array<Number> >), :ferrata);
+            Numbers.showZero = false;
+            Test.assertEqualMessage(rows(at(0.0, 1.0)), "0:00 in B", "at the head: the current grade alone");
+            Test.assertEqualMessage(rows(at(150.0, 1.0)), "0:10 in B", "on the rest: none current");
+            Test.assertEqualMessage(rows(at(250.0, 1.0)), "0:10 in C, 0:10 in B", "in C");
+            // On a rest before any grade has time, none would show: every row does (review of #168).
+            Climb.use(graded([[-1, 5], [3, 10], [5, 10]] as Array<Array<Number> >), :ferrata);
+            Test.assertEqualMessage(rows(at(50.0, 1.0)), "0:00 in C, 0:00 in B", "on a first rest: every row");
+            Numbers.showZero = true;
+            Test.assertEqualMessage(rows(at(50.0, 1.0)), "0:00 in C, 0:00 in B", "with Show, every grade");
+        } catch (e) {
+            Numbers.showZero = true;
+            throw e;
+        }
+        return true;
+    }
+
+    // The choice is the showZeroRows property, the phone's setting too: what the menu writes is what
+    // the app reads as it starts or the settings change.
+    (:test)
+    function theChoiceIsAProperty(logger as Logger) as Boolean {
+        try {
+            Numbers.keepShowZero(false);
+            Test.assertEqualMessage(Application.Properties.getValue(Numbers.SHOW_ZERO), false, "Hide written");
+            Numbers.showZero = true;
+            Numbers.loadShowZero();
+            Test.assertMessage(!Numbers.showZero, "Hide read back");
+            Numbers.keepShowZero(true);
+            Numbers.showZero = false;
+            Numbers.loadShowZero();
+            Test.assertMessage(Numbers.showZero, "Show read back");
+        } catch (e) {
+            Numbers.keepShowZero(true);
+            throw e;
+        }
         return true;
     }
 
@@ -129,28 +158,41 @@ module GradesTest {
         return out;
     }
 
-    // At every place of every part, the layout chosen afresh is the one chosen at the start (size, the
-    // grades' size and the "in" column), but for more than ten hours in a grade, and every row, all of
-    // them shown, keeps 6 % of the width clear of the edge. Logged: the size per part.
+    // Through the climb of every part, the layout chosen at the start holds (the size, the grades'
+    // size and the "in" column) until a grade passes ten hours; then it is chosen again for the wider
+    // time, as afresh, and kept for the rest of the part, even should the pace bring the time back
+    // under (review of #168). Every row, all of them shown, keeps 6 % of the width clear of the edge.
+    // The left column is as wide as the widest time or page 21's ascent in the unit shown: on the
+    // Daubenhorn in metres the times at 44 (0.1058), as in the mock. Logged: the size per part.
     (:test)
     function pageTwentyFitsAndHoldsStill(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
         for (var p = 0; p < ps.size(); p++) {
             Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
             var sts = states(), where = "part " + p + ": ", n = Numbers.partGrades().size();
+            sts.add(at(Climb.totalD().toFloat(), 1.0));
             Numbers.forget();
-            var first = Numbers.gradesLayout(d, sts[0]);
+            var first = Numbers.gradesLayout(d, sts[0]), long = null as Array<Float>?;
             for (var s = 0; s < sts.size(); s++) {
-                Numbers.forget();
                 var L = Numbers.gradesLayout(d, sts[s]);
-                if (L[3] < 0.5) {
-                    for (var i = 0; i < 3; i++) { Test.assertEqualMessage(L[i], first[i], where + "layout " + i + " at state " + s); }
+                if (long == null && Numbers.longGrade(Numbers.spent(sts[s]))) {
+                    Test.assertEqualMessage(L[3], 1.0, where + "chosen again past ten hours at state " + s);
+                    Numbers.forget();
+                    var fresh = Numbers.gradesLayout(d, sts[s]);
+                    for (var i = 0; i < 4; i++) { Test.assertEqualMessage(L[i], fresh[i], where + "as afresh, " + i); }
+                    long = L;
+                } else if (long != null) {
+                    for (var i = 0; i < 4; i++) { Test.assertEqualMessage(L[i], long[i], where + "kept past ten hours, " + i + " at state " + s); }
+                } else {
+                    for (var i = 0; i < 4; i++) { Test.assertEqualMessage(L[i], first[i], where + "layout " + i + " at state " + s); }
                 }
                 var boxes = rowBoxes(d, L, n);
                 for (var k = 0; k < n; k++) {
                     Test.assertMessage(NumbersTest.boxClear(d, boxes[k], Numbers.FIT_R), where + "row " + k + " at state " + s + ": " + boxes[k]);
                 }
             }
+            Test.assertMessage(long != null, where + "a grade passed ten hours");
+            if (p == 2 && !Widgets.feet()) { Test.assertEqualMessage(first[0], 0.1058, where + "the Daubenhorn at 44"); }
             logger.debug(where + n + " rows at " + first[0] + ", grades at " + first[1] + ", \"in\" at " + first[2]);
         }
         return true;
@@ -161,14 +203,19 @@ module GradesTest {
     (:test, :noreplay)
     function pageTwentyDrawsEverywhere(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
-        for (var z = 0; z < 2; z++) {
-            Numbers.showZero = z == 0;
-            DescentTest.drawsEverywhere(DescentTest.dipRoute(), 19, 19);
-            for (var p = 0; p < ps.size(); p++) {
-                Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
-                var sts = states();
-                for (var s = 0; s < sts.size(); s++) { Pages.drawPage(19, d, sts[s]); }
+        try {
+            for (var z = 0; z < 2; z++) {
+                Numbers.showZero = z == 0;
+                DescentTest.drawsEverywhere(DescentTest.dipRoute(), 19, 19);
+                for (var p = 0; p < ps.size(); p++) {
+                    Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
+                    var sts = states();
+                    for (var s = 0; s < sts.size(); s++) { Pages.drawPage(19, d, sts[s]); }
+                }
             }
+        } catch (e) {
+            Numbers.showZero = true;
+            throw e;
         }
         Numbers.showZero = true;
         return true;
@@ -179,30 +226,55 @@ module GradesTest {
     // flow has the screen.
     (:test)
     function pageMenuShowsOrHidesTheZeros(logger as Logger) as Boolean {
-        Numbers.showZero = true;
-        var f = FlowTest.flow();
-        Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE), "not before the start: the flow has the screen");
-        f.feed.start(:head);
-        Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE - 1), "not on page 19");
-        Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "on page 20");
-        var m = f.menu as FlowMenu;
-        Test.assertEqualMessage(m.id, :zeroRows, "the page's menu");
-        Test.assertMessage(FlowTest.rows(m, [:showZero, :hideZero] as Array<Symbol>), "Show, Hide");
-        Test.assertEqualMessage(m.sel, 0, "on Show, in use");
-        Test.assertMessage(!f.feed.paused(), "the climb goes on");
-        f.press(:down);
-        f.press(:start);
-        Test.assertMessage(!Numbers.showZero, "Hide");
-        Test.assertMessage(f.menu == null, "closed");
-        Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "again");
-        Test.assertEqualMessage((f.menu as FlowMenu).sel, 1, "on Hide, in use");
-        f.press(:up);
-        f.press(:back);
-        Test.assertMessage(!Numbers.showZero && f.menu == null, "Back changes nothing");
-        f.openPageMenu(Pages.GRADES_PAGE);
-        f.press(:up);
-        f.press(:start);
-        Test.assertMessage(Numbers.showZero, "Show again");
+        try {
+            Numbers.showZero = true;
+            var f = FlowTest.flow();
+            Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE), "not before the start: the flow has the screen");
+            f.feed.start(:head);
+            Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE - 1), "not on page 19");
+            Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "on page 20");
+            var m = f.menu as FlowMenu;
+            Test.assertEqualMessage(m.id, :zeroRows, "the page's menu");
+            Test.assertMessage(FlowTest.rows(m, [:showZero, :hideZero] as Array<Symbol>), "Show, Hide");
+            Test.assertEqualMessage(m.sel, 0, "on Show, in use");
+            Test.assertMessage(!f.feed.paused(), "the climb goes on");
+            f.press(:down);
+            f.press(:start);
+            Test.assertMessage(!Numbers.showZero, "Hide");
+            Test.assertMessage(f.menu == null, "closed");
+            Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "again");
+            Test.assertEqualMessage((f.menu as FlowMenu).sel, 1, "on Hide, in use");
+            f.press(:up);
+            f.press(:back);
+            Test.assertMessage(!Numbers.showZero && f.menu == null, "Back changes nothing");
+            f.openPageMenu(Pages.GRADES_PAGE);
+            f.press(:up);
+            f.press(:start);
+            Test.assertMessage(Numbers.showZero, "Show again");
+        } catch (e) {
+            Numbers.showZero = true;
+            throw e;
+        }
+        return true;
+    }
+
+    // Holding Up on page 20 (the delegate's menu behaviour, through the view) opens its menu; on
+    // another page the view opens none (Ask is the delegate's then).
+    (:test)
+    function holdingUpOnPageTwentyOpensItsMenu(logger as Logger) as Boolean {
+        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, r), del = new Delegate(v);
+        var fl = v.flow as FlowMenus;
+        fl.feed.start(:head);
+        v.page = Pages.GRADES_PAGE - 1;
+        Test.assertMessage(!v.openPageMenu(), "none on page 19");
+        v.page = Pages.GRADES_PAGE;
+        Test.assertMessage(del.onMenu(), "taken on page 20");
+        var m = fl.menu;
+        Test.assertMessage(m != null && m.id == :zeroRows, "page 20's menu");
+        Test.assertMessage(v.flowOnScreen(), "on the screen");
+        fl.press(:back);
+        Test.assertMessage(fl.menu == null, "Back closes it");
+        (v.feed as Feed).stop();
         return true;
     }
 }
