@@ -480,7 +480,7 @@ class FlowMenus {
     // ---------------------------------------------------------------- the GPS prompts
 
     // The triggers (#52, #113), from the last reading's fix: near the head on the approach, the head's
-    // offer; near a landmark on the ferrata, the pause menu with Calibrate selected. Each once a climb
+    // offer; near a landmark, an exit or the top on the ferrata, the pause menu with Calibrate selected. Each once a climb
     // (headOffered, prompted); one that comes while a menu is open waits until it closes, if the fix
     // is still near.
     function prompt() as Void {
@@ -504,8 +504,8 @@ class FlowMenus {
         return true;
     }
 
-    // The GPS near a landmark ahead (#52): a buzz, the climb paused and the pause menu with Calibrate
-    // selected, which then offers that landmark first; once a landmark. Not while a menu is open. True
+    // The GPS near a known point (#52: a landmark, an exit or the top): a buzz, the climb paused and the
+    // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open. True
     // when prompted.
     function nearLandmark(point as Number) as Boolean {
         if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0) { return false; }
@@ -520,12 +520,12 @@ class FlowMenus {
         return true;
     }
 
-    // After a calibration, the landmarks within the GPS prompt's reach of the new place have been dealt
+    // After a calibration, the points the GPS prompts within its reach of the new place have been dealt
     // with: no prompt for them right after it (owner, #51), as if they had prompted.
     function quietNear() as Void {
         var pts = feed.route.points, d = feed.tracker.d;
         for (var i = 0; i < pts.size(); i++) {
-            if (!"landmark".equals(pts[i]["kind"] as Object?) || prompted.indexOf(i) >= 0) { continue; }
+            if (!Flow.prompts(pts[i]["kind"] as Object?) || prompted.indexOf(i) >= 0) { continue; }
             if (((pts[i]["at"] as Number) - d).abs() <= Flow.GPS) { prompted.add(i); }
         }
     }

@@ -377,9 +377,10 @@ class Tracker {
     // in done (prompted already). On the approach, the head, when both the distance to it the approach
     // shows (toHead: along the track where there is one, so a switchback below the head does not count)
     // and the straight line from the fix (so a fix past the track's end, snapped to the head, does not
-    // count) are within Flow.GPS. On the ferrata, the nearest landmark within Flow.GPS of the fix that can be
-    // calibrated at (it has an altitude), not calibrated at already, and not behind the place by more
-    // than the band: a landmark passed lower on a wall may be as near on the map. Paused, none.
+    // count) are within Flow.GPS. On the ferrata, the nearest known point with coordinates (a landmark,
+    // an exit or the top, with an altitude to calibrate to; owner, PR #172) within Flow.GPS of the fix,
+    // not calibrated at already, and within the band of the place's height, above or below (owner, PR
+    // #172): a point far up or down a wall may be as near on the map. Paused, none.
     function nearPoint(done as Array<Number>) as Number {
         if (fix == null) { return -1; }
         if (phase == APPROACH) {
@@ -388,13 +389,13 @@ class Tracker {
             return toHead()[0] <= Flow.GPS && fixNear(h) ? h : -1;
         }
         if (phase != ASCENT) { return -1; }
-        var lo = Climb.stretchAround(d, band())[0];
+        var around = Climb.stretchAround(d, band());
         var best = -1, bestM = 0.0, pts = route.points;
         for (var i = 0; i < pts.size(); i++) {
             var p = pts[i];
-            if (!"landmark".equals(p["kind"] as Object?) || (p["alt"] as Object?) == null) { continue; }
+            if (!Flow.prompts(p["kind"] as Object?) || (p["alt"] as Object?) == null) { continue; }
             var at = p["at"] as Number;
-            if (at < 0 || at < lo || done.indexOf(i) >= 0 || calibratedAt.indexOf(i) >= 0) { continue; }
+            if (at < around[0] || at > around[1] || done.indexOf(i) >= 0 || calibratedAt.indexOf(i) >= 0) { continue; }
             var m = fixTo(i);
             if (m != null && m <= Flow.GPS && (best < 0 || m < bestM)) {
                 best = i;

@@ -40,22 +40,27 @@ class FixFeed extends Feed {
 
 // The GPS prompts (#52, #113), driven as the view drives them, a reading then the flow's tick, with
 // synthetic fixes: within 50 m of the head on the approach, its offer without pausing; within 50 m of
-// a landmark on the ferrata, the pause menu with Calibrate selected, which offers that landmark first;
-// each once a climb, never one calibrated at, none within 50 m right after a calibration (owner,
-// #51), none without a fix. On a route running due north: the car park (46.0, 7.0), 1000 m to the
-// head (46.009, 7.0) at 1100 m, then the ferrata: the Sign at 100 m along (no coordinates), the Bench
-// at 200 m (1200 m), the Bridge at 250 m (1225 m) and the top at 300 m, each as far north of the head
-// as it is along. 0.001 degrees of latitude are 111 m.
+// a known point on the ferrata (a landmark, an exit or the top; owner, PR #172), the pause menu with
+// Calibrate selected, which offers that point first; only while the estimate is within the band of the
+// point's height, above or below (owner, PR #172); each once a climb, never one calibrated at, none
+// within 50 m right after a calibration (owner, #51), none without a fix. On a route running due
+// north: the car park (46.0, 7.0), 1000 m to the head (46.009, 7.0) at 1100 m, then the ferrata, half
+// a metre up for each metre along: the Gully exit at 100 m along (1150 m), the Bench at 200 m (1200 m),
+// the Bridge at 250 m (1225 m) and the top at 300 m (1250 m), each as far north of the head as it is
+// along. 0.001 degrees of latitude are 111 m. The band is 10 m of height at a calibration: 20 m along.
 module PromptTest {
 
     const HEAD = 1;
-    const SIGN = 2;
+    const GULLY = 2;
     const BENCH = 3;
     const BRIDGE = 4;
+    const TOP = 5;
 
     const HEAD_LAT = 46.009;
     const BENCH_LAT = 46.0108;
     const BRIDGE_LAT = 46.01125;
+    const GULLY_LAT = 46.0099;
+    const TOP_LAT = 46.0117;
     // 11 m short of the Bench and 61 m from the Bridge: the Bench's own coordinates are 50 m from the
     // Bridge's, the prompt's very reach, where single-precision degrees may put the Bridge inside it.
     const AT_BENCH = 46.0107;
@@ -71,10 +76,10 @@ module PromptTest {
             "points" => [
                 {"kind" => "approach", "at" => -1000, "alt" => 1000, "type" => "Car park", "lat" => 46.0, "lon" => 7.0, "name" => "Car park"},
                 {"kind" => "head", "at" => 0, "alt" => 1100, "lat" => HEAD_LAT, "lon" => 7.0, "name" => "Head"},
-                {"kind" => "landmark", "at" => 100, "alt" => 1150, "type" => "sign", "name" => "Sign"},
+                {"kind" => "exit", "at" => 100, "alt" => 1150, "lat" => GULLY_LAT, "lon" => 7.0, "name" => "Gully"},
                 {"kind" => "landmark", "at" => 200, "alt" => 1200, "type" => "rest", "lat" => BENCH_LAT, "lon" => 7.0, "name" => "Bench"},
                 {"kind" => "landmark", "at" => 250, "alt" => 1225, "type" => "bridge", "lat" => BRIDGE_LAT, "lon" => 7.0, "name" => "Bridge"},
-                {"kind" => "top", "at" => 300, "alt" => 1250, "lat" => 46.0117, "lon" => 7.0, "name" => "Top"}]}) as Route;
+                {"kind" => "top", "at" => 300, "alt" => 1250, "lat" => TOP_LAT, "lon" => 7.0, "name" => "Top"}]}) as Route;
     }
 
     function flow() as FlowMenus {
@@ -181,13 +186,34 @@ module PromptTest {
         return true;
     }
 
-    // The estimate 80 m short of the Bench, out of the band, the fix 30 m from it: the climb pauses, the
-    // pause menu opens on Calibrate, and Calibrate offers the Bench first, the GPS being nearer the truth
-    // than the estimate.
+    // The estimate 15 m short of the Bench, the fix 30 m from it: the climb pauses, the pause menu
+    // opens on Calibrate, and Calibrate offers the Bench first.
     (:test)
     function landmarkPromptSelectsCalibrate(logger as Logger) as Boolean {
-        var f = climbingAt(120.0);
-        fixAt(f, BENCH_LAT - 0.00027);
+        return promptsFirst(185.0, BENCH_LAT - 0.00027, BENCH);
+    }
+
+    // The exits and the top prompt as the landmarks do (owner, PR #172).
+    (:test)
+    function exitPrompts(logger as Logger) as Boolean {
+        return promptsFirst(95.0, GULLY_LAT, GULLY);
+    }
+
+    (:test)
+    function topPrompts(logger as Logger) as Boolean {
+        return promptsFirst(290.0, TOP_LAT, TOP);
+    }
+
+    // Just inside the band below the Bench (9.5 m of height): it prompts.
+    (:test)
+    function justInsideBandPrompts(logger as Logger) as Boolean {
+        return promptsFirst(181.0, AT_BENCH, BENCH);
+    }
+
+    // The estimate at d, a fix at lat: paused, the pause menu on Calibrate, which offers point first.
+    function promptsFirst(d as Float, lat as Float, point as Number) as Boolean {
+        var f = climbingAt(d);
+        fixAt(f, lat);
         Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "paused");
         Test.assertMessage(menuIs(f, :paused), "the pause menu");
         var m = f.menu as FlowMenu;
@@ -195,7 +221,20 @@ module PromptTest {
         f.press(:start);
         var c = f.menu as FlowMenu;
         Test.assertEqualMessage(c.id, :calibrate, "CALIBRATE at");
-        Test.assertEqualMessage(c.items[0].point, BENCH, "the Bench first");
+        Test.assertEqualMessage(c.items[0].point, point, "the point first");
+        return true;
+    }
+
+    // Within 50 m on the map but out of the band of its height, above or below (15 m of height either
+    // way): silent, as a point far up or down the wall may be as near on the map (owner, PR #172).
+    (:test)
+    function outOfBandSilent(logger as Logger) as Boolean {
+        var f = climbingAt(170.0);
+        fixAt(f, AT_BENCH);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "the Bench above the band");
+        f = climbingAt(230.0);
+        fixAt(f, AT_BENCH);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "the Bench below the band");
         return true;
     }
 
@@ -213,26 +252,13 @@ module PromptTest {
         return true;
     }
 
-    // The estimate past the Bench by more than the band: a landmark behind, as one lower on the wall may
-    // be as near on the map, does not prompt.
+    // The head does not prompt on the ferrata: the ferrata starts there.
     (:test)
-    function landmarkBehindNotPrompted(logger as Logger) as Boolean {
-        var f = climbingAt(240.0);
-        fixAt(f, AT_BENCH);
-        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt behind");
-        return true;
-    }
-
-    // Only landmarks prompt on the ferrata: not the head, nor the top; and not one without coordinates.
-    (:test)
-    function onlyLandmarksOnFerrata(logger as Logger) as Boolean {
+    function headNotPromptedOnFerrata(logger as Logger) as Boolean {
         var f = climbingAt(0.0);
+        f.feed.tracker.calibratedAt = [] as Array<Number>;
         fixAt(f, HEAD_LAT);
-        Test.assertMessage(f.menu == null, "not the head");
-        f = climbingAt(290.0);
-        fixAt(f, 46.0117);
-        Test.assertMessage(f.menu == null, "not the top");
-        Test.assertMessage(f.feed.tracker.fixTo(SIGN) == null, "the Sign has no coordinates");
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "not the head");
         return true;
     }
 
