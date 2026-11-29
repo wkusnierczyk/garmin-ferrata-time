@@ -56,6 +56,9 @@ module PromptTest {
     const HEAD_LAT = 46.009;
     const BENCH_LAT = 46.0108;
     const BRIDGE_LAT = 46.01125;
+    // 11 m short of the Bench and 61 m from the Bridge: the Bench's own coordinates are 50 m from the
+    // Bridge's, the prompt's very reach, where single-precision degrees may put the Bridge inside it.
+    const AT_BENCH = 46.0107;
 
     function route() as Route {
         return Route.fromJson({"format" => 1, "units" => "m", "id" => "p", "name" => "Prompts", "short" => "Prompts",
@@ -200,12 +203,12 @@ module PromptTest {
     (:test)
     function landmarkOncePerClimb(logger as Logger) as Boolean {
         var f = climbingAt(195.0);
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         Test.assertMessage(menuIs(f, :paused), "prompted");
         FlowTest.choose(f, :continue);
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         fixAt(f, BENCH_LAT - 0.001);
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "once");
         return true;
     }
@@ -215,7 +218,7 @@ module PromptTest {
     (:test)
     function landmarkBehindNotPrompted(logger as Logger) as Boolean {
         var f = climbingAt(240.0);
-        fixAt(f, BENCH_LAT - 0.00005);
+        fixAt(f, AT_BENCH);
         Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt behind");
         return true;
     }
@@ -238,11 +241,11 @@ module PromptTest {
     function promptWaitsForMenu(logger as Logger) as Boolean {
         var f = climbingAt(195.0);
         f.press(:start);
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         var m = f.menu as FlowMenu;
         Test.assertEqualMessage(m.items[m.sel].id, :continue, "the pause menu as opened");
         FlowTest.choose(f, :continue);
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         m = f.menu as FlowMenu;
         Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "prompted once the menu closed");
         Test.assertEqualMessage(m.items[m.sel].id, :calibrate, "Calibrate selected");
@@ -254,7 +257,7 @@ module PromptTest {
     (:test)
     function noPromptRightAfterCalibration(logger as Logger) as Boolean {
         var f = climbingAt(195.0);
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         f.press(:start);
         FlowTest.choose(f, :calAt);
         f.press(:start);
@@ -263,7 +266,7 @@ module PromptTest {
         Test.assertMessage(f.feed.tracker.calibratedAt.indexOf(BENCH) >= 0, "calibrated at the Bench");
         fixAt(f, BRIDGE_LAT);
         Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt at the Bridge");
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "nor at the Bench");
         return true;
     }
@@ -273,7 +276,7 @@ module PromptTest {
     function calibratedAtNotPrompted(logger as Logger) as Boolean {
         var f = climbingAt(195.0);
         f.feed.tracker.calibratedAt.add(BENCH);
-        fixAt(f, BENCH_LAT);
+        fixAt(f, AT_BENCH);
         Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt");
         return true;
     }
