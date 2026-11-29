@@ -152,7 +152,7 @@ module GradesTest {
     // Each row's box at layout L, top to bottom, for n rows: from the widest the time can get to the
     // widest grade name, from the digits' top to the baseline.
     function rowBoxes(d as Draw, L as Array<Float>, n as Number) as Array<Array<Float> > {
-        var fs = L[0], cols = Numbers.gradeColumns(d, fs, L[1], L[3] > 0.5), inW = d.width(d.semi(Numbers.F32), "in");
+        var fs = L[0], cols = Numbers.gradeColumns(d, fs, L[1], L[3] > 0.5, L[4] > 0.5), inW = d.width(d.semi(Numbers.F32), "in");
         var pitch = d.whole(fs * Numbers.GRADES_PITCH), y0 = 0.5 - (n - 1) * pitch / 2 + Numbers.CAP * fs / 2, out = [] as Array<Array<Float> >;
         for (var k = 0; k < n; k++) {
             var y = y0 + k * pitch;
@@ -165,8 +165,9 @@ module GradesTest {
     // size and the "in" column) until a grade passes ten hours; then it is chosen again for the wider
     // time, as afresh, and kept for the rest of the part, even should the pace bring the time back
     // under (review of #168). Every row, all of them shown, keeps 6 % of the width clear of the edge.
-    // The left column is as wide as the widest time or page 21's ascent in the unit shown: on the
-    // Daubenhorn in metres the times at 44 (0.1058), as in the mock. Logged: the size per part.
+    // The left column is as wide as the widest time or page 21's ascent in the unit shown, both units
+    // checked: on the Daubenhorn in metres the times at 44 (0.1058), as in the mock (the simulator may
+    // show feet). Logged: the size per part.
     (:test)
     function pageTwentyFitsAndHoldsStill(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
@@ -182,12 +183,12 @@ module GradesTest {
                     Test.assertEqualMessage(L[3], 1.0, where + "chosen again past ten hours at state " + s);
                     Numbers.forget();
                     var fresh = Numbers.gradesLayout(d, sts[s]);
-                    for (var i = 0; i < 4; i++) { Test.assertEqualMessage(L[i], fresh[i], where + "as afresh, " + i); }
+                    for (var i = 0; i < 5; i++) { Test.assertEqualMessage(L[i], fresh[i], where + "as afresh, " + i); }
                     long = L;
                 } else if (long != null) {
-                    for (var i = 0; i < 4; i++) { Test.assertEqualMessage(L[i], long[i], where + "kept past ten hours, " + i + " at state " + s); }
+                    for (var i = 0; i < 5; i++) { Test.assertEqualMessage(L[i], long[i], where + "kept past ten hours, " + i + " at state " + s); }
                 } else {
-                    for (var i = 0; i < 4; i++) { Test.assertEqualMessage(L[i], first[i], where + "layout " + i + " at state " + s); }
+                    for (var i = 0; i < 5; i++) { Test.assertEqualMessage(L[i], first[i], where + "layout " + i + " at state " + s); }
                 }
                 var boxes = rowBoxes(d, L, n);
                 for (var k = 0; k < n; k++) {
@@ -195,8 +196,18 @@ module GradesTest {
                 }
             }
             Test.assertMessage(long != null, where + "a grade passed ten hours");
-            if (p == 2 && !Widgets.feet()) { Test.assertEqualMessage(first[0], 0.1058, where + "the Daubenhorn at 44"); }
-            logger.debug(where + n + " rows at " + first[0] + ", grades at " + first[1] + ", \"in\" at " + first[2]);
+            // In either unit, whichever the watch shows: in metres the column is the mock's.
+            Numbers.forget();
+            var m = Numbers.gradesLayoutIn(d, sts[0], false);
+            Numbers.forget();
+            var f = Numbers.gradesLayoutIn(d, sts[0], true);
+            for (var k = 0; k < n; k++) {
+                Test.assertMessage(NumbersTest.boxClear(d, rowBoxes(d, m, n)[k], Numbers.FIT_R), where + "row " + k + " in metres");
+                Test.assertMessage(NumbersTest.boxClear(d, rowBoxes(d, f, n)[k], Numbers.FIT_R), where + "row " + k + " in feet");
+            }
+            if (p == 2) { Test.assertEqualMessage(m[0], 0.1058, where + "the Daubenhorn in metres at 44"); }
+            Numbers.forget();
+            logger.debug(where + n + " rows at " + first[0] + " (" + m[0] + " in metres, " + f[0] + " in feet), grades at " + first[1] + ", \"in\" at " + first[2]);
         }
         return true;
     }

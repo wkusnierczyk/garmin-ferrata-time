@@ -330,10 +330,11 @@ module Numbers {
     }
 
     // The two columns' widths at size f, the grades at gf: [the left, as wide as the widest time (h:mm,
-    // or hh:mm past ten hours) and page 21's widest ascent in the unit the watch shows (as many digits
-    // as the most the part climbs in one grade, with its unit; the mock's, in metres), the right, the
-    // widest grade name]. Digits are tabular, so one string stands for every value of its length.
-    function gradeColumns(d as Draw, f as Float, gf as Float, long as Boolean) as Array<Float> {
+    // or hh:mm past ten hours) and page 21's widest ascent in the unit shown, feet (ft) or metres (as
+    // many digits as the most the part climbs in one grade, with its unit; the mock's, in metres), the
+    // right, the widest grade name]. Digits are tabular, so one string stands for every value of its
+    // length.
+    function gradeColumns(d as Draw, f as Float, gf as Float, long as Boolean, ft as Boolean) as Array<Float> {
         var font = Fonts.semiOnce(Fonts.nearest(f, FontSizes.SEMI)), uf = d.semi(F32), gfont = d.bold(gf);
         var all = partGrades(), up = 1;
         for (var k = 0; k < all.size(); k++) {
@@ -341,7 +342,7 @@ module Numbers {
             for (var i = 0; i < Climb.count(); i++) { if (Climb.GRADE[i] == all[k]) { s += Climb.gain(i); } }
             if (s > up) { up = s; }
         }
-        var lw = d.width(font, long ? "00:00" : "0:00"), ft = Widgets.feet();
+        var lw = d.width(font, long ? "00:00" : "0:00");
         var aw = d.width(font, zeros(int(up * (ft ? FEET : 1.0)).length())) + UNIT_GAP + d.width(uf, ft ? "ft" : "m");
         if (aw > lw) { lw = aw; }
         var rw = 0.0;
@@ -367,21 +368,27 @@ module Numbers {
 
     // Page 20's layout, once per part (again once when a grade passes ten hours, then kept for the part,
     // so a pace that brings the time back under does not switch it back): [the size, the grades'
-    // size, the "in" column's centre across, 1 past ten hours]. The size the largest from 64 down the
+    // size, the "in" column's centre across, 1 past ten hours, 1 in feet]. The size the largest from 64 down the
     // table (64, 58, 52 ... 32, the mock's STEPS) at which a row for every grade of the part keeps 6 % of
     // the width clear of the edge, each row's own box (from the widest time to the widest grade name,
     // from the digits' top to the baseline), the middle rows having more room than the top and bottom
     // ones on the round screen; 32 if none does. The rows are centred as a block, the "in" column off
     // the middle by half the difference of the columns' widths. Hidden rows do not change it, so the
-    // columns stay put as rows come in.
+    // columns stay put as rows come in. In the unit the watch shows (Widgets.feet), again should it
+    // change.
     function gradesLayout(d as Draw, st as Climb.State) as Array<Float> {
+        return gradesLayoutIn(d, st, Widgets.feet());
+    }
+
+    function gradesLayoutIn(d as Draw, st as Climb.State, ft as Boolean) as Array<Float> {
         var L = cache[GRADES_KEY];
+        if (L != null && (L[4] > 0.5) != ft) { L = null; }
         if (L != null && L[3] > 0.5) { return L; }
         var long = longGrade(spent(st));
         if (L != null && !long) { return L; }
         var n = partGrades().size(), inW = d.width(d.semi(F32), "in"), size = F32, cx = 0.5;
         for (var i = 0; sizeBelow(F64, i) >= F32 - 0.0001; i++) {
-            var f = sizeBelow(F64, i), cols = gradeColumns(d, f, boldAtMost(f), long), lw = cols[0], rw = cols[1];
+            var f = sizeBelow(F64, i), cols = gradeColumns(d, f, boldAtMost(f), long, ft), lw = cols[0], rw = cols[1];
             var x = 0.5 + (lw - rw) / 2, p = d.whole(f * GRADES_PITCH), top = 0.5 - (n - 1) * p / 2 + CAP * f / 2, ok = true;
             for (var k = 0; k < n && ok; k++) {
                 var y = top + k * p;
@@ -391,7 +398,7 @@ module Numbers {
             cx = x;
             if (ok) { break; }
         }
-        L = [size, boldAtMost(size), cx, long ? 1.0 : 0.0] as Array<Float>;
+        L = [size, boldAtMost(size), cx, long ? 1.0 : 0.0, ft ? 1.0 : 0.0] as Array<Float>;
         cache[GRADES_KEY] = L;
         return L;
     }
