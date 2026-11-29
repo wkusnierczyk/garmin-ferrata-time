@@ -91,6 +91,9 @@ class Tracker {
     // straight line between them, so the cutoff is not applied to it.
     var fileTrack as Boolean = false;
     var headAt as [Float, Float]?;
+    // The last reading's GPS fix, [lat, lon], null without one (#52): the prompts and Calibrate's
+    // suggestion measure from it. Kept through a pause, as the readings go on.
+    var fix as [Float, Float]? = null;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     const PACE_AFTER = 10;
@@ -253,6 +256,8 @@ class Tracker {
         if (phase == IDLE || phase == ENDED) { return; }
         takeTime(rd);
         alt = rd.alt;
+        var la = rd.lat, lo = rd.lon;
+        fix = la != null && lo != null ? [la, lo] as [Float, Float] : null;
         var known = pending;
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }
@@ -368,6 +373,52 @@ class Tracker {
         return [left > 0 ? left : 0.0, m * pace];
     }
 
+    // The point the GPS is near (#52, #113), an index into the route's points, -1 for none; never one
+    // in done (prompted already). On the approach, the head, when both the distance to it the approach
+    // shows (toHead: along the track where there is one, so a switchback below the head does not count)
+    // and the straight line from the fix (so a fix past the track's end, snapped to the head, does not
+    // count) are within Flow.GPS. On the ferrata, the nearest known point with coordinates (a landmark,
+    // an exit or the top, with an altitude to calibrate to; owner, PR #172) within Flow.GPS of the fix,
+    // not calibrated at already, and within the band of the place's height, above or below (owner, PR
+    // #172): a point far up or down a wall may be as near on the map. Paused, none.
+    function nearPoint(done as Array<Number>) as Number {
+        if (fix == null) { return -1; }
+        if (phase == APPROACH) {
+            var h = route.point("head");
+            if (headLeft == null || done.indexOf(h) >= 0) { return -1; }
+            return toHead()[0] <= Flow.GPS && fixNear(h) ? h : -1;
+        }
+        if (phase != ASCENT) { return -1; }
+        var around = Climb.stretchAround(d, band());
+        var best = -1, bestM = 0.0, pts = route.points;
+        for (var i = 0; i < pts.size(); i++) {
+            var p = pts[i];
+            if (!Flow.prompts(p["kind"] as Object?) || (p["alt"] as Object?) == null) { continue; }
+            var at = p["at"] as Number;
+            if (at < around[0] || at > around[1] || done.indexOf(i) >= 0 || calibratedAt.indexOf(i) >= 0) { continue; }
+            var m = fixTo(i);
+            if (m != null && m <= Flow.GPS && (best < 0 || m < bestM)) {
+                best = i;
+                bestM = m;
+            }
+        }
+        return best;
+    }
+
+    // Whether the last fix is within Flow.GPS of the point (it needs lat and lon).
+    function fixNear(point as Number) as Boolean {
+        var m = fixTo(point);
+        return m != null && m <= Flow.GPS;
+    }
+
+    // Metres from the last fix to the point, null without a fix or the point's coordinates.
+    function fixTo(point as Number) as Float? {
+        var f = fix, p = route.points[point];
+        var la = p["lat"], lo = p["lon"];
+        if (f == null || la == null || lo == null) { return null; }
+        return Geo.distance(f[0], f[1], (la as Numeric).toFloat(), (lo as Numeric).toFloat());
+    }
+
     // The pace from the place and the time taken: elapsed minutes per guidebook minute done, once
     // enough is done to trust it.
     function repace(elapsed as Float) as Void {
@@ -441,6 +492,7 @@ class Tracker {
         offTrack = false;
         beyond = 0.0;
         fixed = false;
+        fix = null;
         alt = rd.alt;
         startClock = rd.t / 60.0;
     }

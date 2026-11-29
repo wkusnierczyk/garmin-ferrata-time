@@ -17,7 +17,7 @@ module Flow {
     const DIM = 0x4a5050;
     const SYNC = 0x8ecae6;
 
-    // The GPS prompt's reach, in metres (#52): a landmark it prompted stays suggested this near.
+    // The GPS prompt's reach, in metres (#52): a point it prompted stays suggested this near.
     const GPS = 50;
     // The altitude entry's step, in metres, or in feet when the watch shows feet (owner, 2026-11-27,
     // #144).
@@ -53,6 +53,12 @@ module Flow {
         return kind instanceof String && ["head", "landmark", "exit", "top"].indexOf(kind) >= 0;
     }
 
+    // The kinds the GPS prompts on the ferrata (#52): every one a calibration may use but the head,
+    // where the ferrata starts (owner, PR #172).
+    function prompts(kind as Object?) as Boolean {
+        return kind instanceof String && ["landmark", "exit", "top"].indexOf(kind) >= 0;
+    }
+
     // The points a calibration may use, those on the ferrata with an altitude, nearest the place first:
     // Calibrate's At landmark list.
     function marks(t as Tracker) as Array<Number> {
@@ -77,11 +83,17 @@ module Flow {
         return nearestFirst(t.route, out, t.d);
     }
 
-    // The point Calibrate suggests, -1 for none: the nearest within the band, or one the GPS prompted
-    // (#52) within its reach of the place; never one calibrated at already in this climb.
+    // The point Calibrate suggests, -1 for none: one the GPS prompted (#52) while the fix is still
+    // within its reach, before any other in the band (the prompt offers it first); else the nearest
+    // within the band, or one the GPS prompted within its reach of the place; never one calibrated at
+    // already in this climb.
     function suggested(t as Tracker, prompted as Array<Number>) as Number {
         var around = Climb.stretchAround(t.d, t.band());
         var list = marks(t);
+        for (var k = 0; k < list.size(); k++) {
+            var i = list[k];
+            if (t.calibratedAt.indexOf(i) < 0 && prompted.indexOf(i) >= 0 && t.fixNear(i)) { return i; }
+        }
         for (var k = 0; k < list.size(); k++) {
             var i = list[k], at = t.route.points[i]["at"] as Number;
             if (t.calibratedAt.indexOf(i) >= 0) { continue; }
