@@ -133,6 +133,13 @@ class FlowMenus {
     // it (owner, 2026-11-26). A climb starts on it.
     var approachShown as Boolean = true;
     var prompted as Array<Number> = [] as Array<Number>;
+    // The points a calibration quieted (#51): no prompt for them, but never prompted, so Calibrate does
+    // not put them first for the fix being near (the review of PR #172).
+    var quieted as Array<Number> = [] as Array<Number>;
+    // The point whose prompt (or a pause opened near it) last paused the climb, -1 for none: Calibrate
+    // offers it first while the fix stays within its reach (Codex on PR #172). Cleared when the fix
+    // leaves it and at a calibration.
+    var pausedAt as Number = -1;
     // The ready screen's figures, worked out once (#121): the ferrata's path, its length and height
     // together as page 16 counts it, and its ascent, in metres; its guidebook time as shown.
     var path as Float = 0.0;
@@ -208,6 +215,8 @@ class FlowMenus {
         headOffered = false;
         approachShown = true;
         prompted = [] as Array<Number>;
+        quieted = [] as Array<Number>;
+        pausedAt = -1;
     }
 
     function phase() as Tracker.Phase { return feed.tracker.phase; }
@@ -250,8 +259,9 @@ class FlowMenus {
         return entry != null;
     }
 
-    // The toast's time runs out.
+    // Each tick, after the feed's reading: the GPS prompts, and the toast's time runs out.
     function tick(ms as Number) as Void {
+        prompt();
         if (toast == null) { return; }
         toastMs -= ms;
         if (toastMs <= 0) { closeToast(); }
@@ -305,8 +315,21 @@ class FlowMenus {
         }
         // Start or Back during the climb pauses it and opens the menu; paused, reopens it.
         if (key == :start || key == :back) {
+            // Paused near a point the GPS would prompt at, it counts as prompted, so Continue does not
+            // buzz and pause again (the review of PR #172); on the ferrata, Calibrate selected.
+            var near = feed.paused() || feed.demo ? -1 : feed.tracker.nearPoint(done());
             if (!feed.paused()) { feed.pause(); }
-            open(pauseMenu(), null);
+            var pm = pauseMenu();
+            open(pm, null);
+            if (near >= 0) {
+                if (p == Tracker.APPROACH) {
+                    headOffered = true;
+                } else {
+                    prompted.add(near);
+                    pausedAt = near;
+                    pm.sel = pm.indexOf(:calibrate);
+                }
+            }
             return true;
         }
         return false;
@@ -350,6 +373,8 @@ class FlowMenus {
             menu = null;
             newClimb();
             feed.start(id == :atHead ? :head : :approachPoint);
+            // Calibrated at the head: none of the points near it prompts right after (#51).
+            if (id == :atHead) { quietNear(); }
         } else if (id == :atAltitude || id == :calAltitude) {
             openEntry(m, id == :atAltitude);
         } else if (id == :continue) {
@@ -358,6 +383,7 @@ class FlowMenus {
         } else if (id == :startAscent) {
             menu = null;
             feed.startAscent();
+            quietNear();
         } else if (id == :calAt || id == :endAt) {
             // A point's details first (#121): Start there calibrates or ends.
             openDetail(it.point, id == :endAt);
@@ -400,6 +426,7 @@ class FlowMenus {
             menu = null;
             feed.calibrateAt(dt.point);
             quietNear();
+            pausedAt = -1;
             calibrated = dt.alt.toFloat();
             calibratedPoint = dt.point;
             calibratedName = null;
@@ -447,6 +474,7 @@ class FlowMenus {
             } else {
                 feed.calibrateTo(m);
                 quietNear();
+                pausedAt = -1;
                 calibrated = m;
                 calibratedPoint = -1;
             }
@@ -496,7 +524,31 @@ class FlowMenus {
         toastMs = TOAST_MS;
     }
 
-    // ---------------------------------------------------------------- what the triggers call
+    // ---------------------------------------------------------------- the GPS prompts
+
+    // The triggers (#52, #113), from the last reading's fix: near the head on the approach, the head's
+    // offer; near a landmark, an exit or the top on the ferrata, the pause menu with Calibrate selected. Each once a climb
+    // (headOffered, prompted); one that comes while a menu is open waits until it closes, if the fix
+    // is still near.
+    // Never in the demo, whatever its route (the review of PR #172).
+    function prompt() as Void {
+        if (feed.demo) { return; }
+        var p = phase(), t = feed.tracker;
+        if (pausedAt >= 0 && !t.fixNear(pausedAt)) { pausedAt = -1; }
+        if (p == Tracker.APPROACH && !headOffered) {
+            if (t.nearPoint([] as Array<Number>) >= 0) { offerHead(); }
+        } else if (p == Tracker.ASCENT) {
+            var i = t.nearPoint(done());
+            if (i >= 0) { nearLandmark(i); }
+        }
+    }
+
+    // The points that prompt no more this climb: prompted, or quieted by a calibration.
+    function done() as Array<Number> {
+        var all = prompted.slice(0, null);
+        all.addAll(quieted);
+        return all;
+    }
 
     // The approach's GPS near the head (#113): a buzz and the offer of the head, without pausing, once
     // a climb. Not while a menu is open (the trigger asks again). True when offered.
@@ -509,13 +561,14 @@ class FlowMenus {
         return true;
     }
 
-    // The GPS near a landmark ahead (#52): a buzz, the climb paused and the pause menu with Calibrate
-    // selected, which then offers that landmark first; once a landmark. Not while a menu is open. True
+    // The GPS near a known point (#52: a landmark, an exit or the top): a buzz, the climb paused and the
+    // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open. True
     // when prompted.
     function nearLandmark(point as Number) as Boolean {
-        if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0) { return false; }
+        if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0 || quieted.indexOf(point) >= 0) { return false; }
         if (isOpen()) { return false; }
         prompted.add(point);
+        pausedAt = point;
         buzz();
         calibrated = null;
         feed.pause();
@@ -525,13 +578,13 @@ class FlowMenus {
         return true;
     }
 
-    // After a calibration, the landmarks within the GPS prompt's reach of the new place have been dealt
-    // with: no prompt for them right after it (owner, #51), as if they had prompted.
+    // After a calibration, the points the GPS prompts within its reach of the new place have been dealt
+    // with: no prompt for them right after it (owner, #51); quieted, not prompted.
     function quietNear() as Void {
         var pts = feed.route.points, d = feed.tracker.d;
         for (var i = 0; i < pts.size(); i++) {
-            if (!"landmark".equals(pts[i]["kind"] as Object?) || prompted.indexOf(i) >= 0) { continue; }
-            if (((pts[i]["at"] as Number) - d).abs() <= Flow.GPS) { prompted.add(i); }
+            if (!Flow.prompts(pts[i]["kind"] as Object?) || prompted.indexOf(i) >= 0 || quieted.indexOf(i) >= 0) { continue; }
+            if (((pts[i]["at"] as Number) - d).abs() <= Flow.GPS) { quieted.add(i); }
         }
     }
 
@@ -598,10 +651,12 @@ class FlowMenus {
         return new FlowMenu(:end, rows);
     }
 
-    // The suggested point first, when there is one, then the list and the altitude entry.
+    // The suggested point first, when there is one, then the list and the altitude entry: the point
+    // that paused the climb while the fix is still near it, else Flow.suggested's.
     function calibrateMenu() as FlowMenu {
         var t = feed.tracker, rows = [] as Array<FlowItem>;
-        var near = Flow.suggested(t, prompted);
+        var c = pausedAt;
+        var near = c >= 0 && t.fixNear(c) && t.calibratedAt.indexOf(c) < 0 ? c : Flow.suggested(t, prompted);
         if (near >= 0) { rows.add(markItem(near)); }
         if (Flow.marks(t).size() > 0) { rows.add(new FlowItem(:landmarks, "Landmark", Flow.WHITE)); }
         rows.add(new FlowItem(:calAltitude, "Altitude", Flow.WHITE));
