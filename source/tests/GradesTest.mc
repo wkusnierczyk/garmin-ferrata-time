@@ -18,7 +18,7 @@ module GradesTest {
                 "name" => "S" + i, "side" => 0.0});
             len += 100;
         }
-        return Route.fromJson({"format" => 1, "id" => "g", "name" => "Graded", "short" => "Graded",
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "g", "name" => "Graded", "short" => "Graded",
             "sections" => sections, "points" => [
                 {"kind" => "head", "at" => 0, "alt" => 1000, "name" => "Head"},
                 {"kind" => "top", "at" => len, "name" => "Top"}]}) as Route;
@@ -44,7 +44,8 @@ module GradesTest {
     }
 
     // States along the part in use: every section's start, middle and end, at the guidebook's pace, and
-    // the top once more at a pace that puts more than ten hours in one grade (h:mm a digit wider).
+    // the top once more at a pace that puts more than ten hours in the grade with the most minutes
+    // (h:mm a digit wider).
     function states() as Array<Climb.State> {
         var out = [] as Array<Climb.State>;
         for (var i = 0; i < Climb.count(); i++) {
@@ -53,8 +54,10 @@ module GradesTest {
             out.add(at((b + e) / 2, 1.0));
             out.add(at(e - 0.5, 1.0));
         }
-        out.add(at(Climb.totalD().toFloat(), 1.0));
-        out.add(at(Climb.totalD().toFloat(), 40.0));
+        var top = at(Climb.totalD().toFloat(), 1.0), t = Numbers.spent(top), most = 1.0;
+        for (var g = 0; g < 13; g++) { if (t[g] > most) { most = t[g]; } }
+        out.add(top);
+        out.add(at(Climb.totalD().toFloat(), 700.0 / most));
         return out;
     }
 
