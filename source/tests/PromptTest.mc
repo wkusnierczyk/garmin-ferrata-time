@@ -1,3 +1,5 @@
+using Toybox.WatchUi;
+
 import Toybox.Lang;
 import Toybox.Test;
 
@@ -55,6 +57,8 @@ module PromptTest {
     const BENCH = 3;
     const BRIDGE = 4;
     const TOP = 5;
+    const SIGN = 6;
+    const LEDGE = 7;
 
     const HEAD_LAT = 46.009;
     const BENCH_LAT = 46.0108;
@@ -66,7 +70,12 @@ module PromptTest {
     const AT_BENCH = 46.0107;
 
     function route() as Route {
-        return Route.fromJson({"format" => 1, "units" => "m", "id" => "p", "name" => "Prompts", "short" => "Prompts",
+        return routeWith(null);
+    }
+
+    // The route, with a point added after the Sign when extra is one.
+    function routeWith(extra as Dictionary?) as Route {
+        var r = Route.fromJson({"format" => 1, "units" => "m", "id" => "p", "name" => "Prompts", "short" => "Prompts",
             "approach" => [{"len" => 1000, "up" => 100, "grade" => 0, "min" => 20, "name" => "Path", "side" => 0.0}],
             "sections" => [
                 {"len" => 100, "up" => 50, "grade" => 1, "min" => 10, "name" => "S0", "side" => 0.0},
@@ -79,7 +88,17 @@ module PromptTest {
                 {"kind" => "exit", "at" => 100, "alt" => 1150, "lat" => GULLY_LAT, "lon" => 7.0, "name" => "Gully"},
                 {"kind" => "landmark", "at" => 200, "alt" => 1200, "type" => "rest", "lat" => BENCH_LAT, "lon" => 7.0, "name" => "Bench"},
                 {"kind" => "landmark", "at" => 250, "alt" => 1225, "type" => "bridge", "lat" => BRIDGE_LAT, "lon" => 7.0, "name" => "Bridge"},
-                {"kind" => "top", "at" => 300, "alt" => 1250, "lat" => TOP_LAT, "lon" => 7.0, "name" => "Top"}]}) as Route;
+                {"kind" => "top", "at" => 300, "alt" => 1250, "lat" => TOP_LAT, "lon" => 7.0, "name" => "Top"},
+                // Known, but with no coordinates: it never prompts.
+                {"kind" => "landmark", "at" => 150, "alt" => 1175, "type" => "sign", "name" => "Sign"}]}) as Route;
+        if (extra != null) { r.points.add(extra); }
+        return r;
+    }
+
+    // The Ledge, 10 m along from the head and 5 m up, within the prompt's reach of it and the band.
+    function ledge() as Dictionary {
+        return {"kind" => "landmark", "at" => 10, "alt" => 1105, "type" => "rest", "lat" => HEAD_LAT + 0.00009,
+            "lon" => 7.0, "name" => "Ledge"};
     }
 
     function flow() as FlowMenus {
@@ -109,14 +128,18 @@ module PromptTest {
 
     function placeAt(f as FlowMenus, d as Float) as Void {
         f.feed.tracker.d = d;
-        input(f).alt = 1100.0 + Climb.netAtDistance(d);
+        input(f).alt = Climb.START_ALT + Climb.netAtDistance(d);
     }
 
     // A reading with this fix (lat null: none), then the flow's tick, as the view does.
     function fixAt(f as FlowMenus, lat as Float?) as Void {
+        fixAtLatLon(f, lat, lat != null ? 7.0 : null);
+    }
+
+    function fixAtLatLon(f as FlowMenus, lat as Float?, lon as Float?) as Void {
         var i = input(f);
         i.lat = lat;
-        i.lon = lat != null ? 7.0 : null;
+        i.lon = lon;
         f.feed.tick();
         f.tick(1000);
     }
@@ -262,9 +285,10 @@ module PromptTest {
         return true;
     }
 
-    // While a menu is open, the prompt waits: when it closes, a fix still near prompts.
+    // While the climb is paused (the pause menu opened before the fix came near), the prompt waits: when
+    // Continue resumes it, a fix still near prompts.
     (:test)
-    function promptWaitsForMenu(logger as Logger) as Boolean {
+    function promptWaitsForPauseToEnd(logger as Logger) as Boolean {
         var f = climbingAt(195.0);
         f.press(:start);
         fixAt(f, AT_BENCH);
@@ -304,6 +328,139 @@ module PromptTest {
         f.feed.tracker.calibratedAt.add(BENCH);
         fixAt(f, AT_BENCH);
         Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no prompt");
+        return true;
+    }
+
+    // ---------------------------------------------------------------- the review of PR #172
+
+    // The Sulzfluh: Deichmann-Steg (475 m along, 2706 m) and the Bridge (515 m, 2764 m) are 23 m apart
+    // on the map, 58 m apart in height. At Deichmann-Steg only it prompts; the Bridge waits for the
+    // estimate to come within the band of its height, then prompts at its own place.
+    (:test)
+    function sulzfluhStackedPoints(logger as Logger) as Boolean {
+        var f = sulzfluhAt(475.0);
+        fixAtLatLon(f, 47.01192, 9.84085);
+        Test.assertMessage(menuIs(f, :paused), "Deichmann-Steg prompts");
+        f.press(:start);
+        Test.assertEqualMessage((f.menu as FlowMenu).items[0].point, DEICHMANN, "Deichmann-Steg first");
+        f.press(:back);
+        FlowTest.choose(f, :continue);
+        fixAtLatLon(f, 47.01211, 9.84072);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "not the Bridge, 58 m higher");
+        placeAt(f, 515.0);
+        fixAtLatLon(f, 47.01211, 9.84072);
+        Test.assertMessage(menuIs(f, :paused), "the Bridge at its own height");
+        return true;
+    }
+
+    // A point quieted by a calibration (#51) never prompted: Calibrate does not put it first because
+    // the fix is near it (the review's finding 2). Calibrated at Deichmann-Steg, the Bridge, 40 m along,
+    // is quieted; at its coordinates, 58 m higher than the place, it is not suggested.
+    (:test)
+    function quietedNotSuggested(logger as Logger) as Boolean {
+        var f = sulzfluhAt(475.0);
+        fixAtLatLon(f, 47.01192, 9.84085);
+        f.press(:start);
+        FlowTest.choose(f, :calAt);
+        f.press(:start);
+        f.press(:back);
+        Test.assertMessage(f.feed.tracker.calibratedAt.indexOf(DEICHMANN) >= 0, "calibrated at Deichmann-Steg");
+        fixAtLatLon(f, 47.01211, 9.84072);
+        Test.assertMessage(f.menu == null, "the Bridge quieted");
+        f.press(:start);
+        FlowTest.choose(f, :calibrate);
+        var c = f.menu as FlowMenu;
+        Test.assertMessage(c.items[0].id != :calAt || c.items[0].point != SULZ_BRIDGE, "the Bridge not first: " + FlowTest.ids(c));
+        return true;
+    }
+
+    const DEICHMANN = 4;
+    const SULZ_BRIDGE = 6;
+
+    // On the Sulzfluh's ferrata from its head, the estimate at d.
+    function sulzfluhAt(d as Float) as FlowMenus {
+        var r = Route.fromJson(WatchUi.loadResource(Rez.JsonData.sulzfluh) as Dictionary) as Route;
+        var f = new UnitsFlow(new FixFeed(r), false);
+        input(f).alt = 2366.0;
+        f.feed.start(:head);
+        placeAt(f, d);
+        return f;
+    }
+
+    // Starting at the head, and Start from head, calibrate at the head: no prompt within 50 m of it
+    // right after (owner, #51; the review's finding 3).
+    (:test)
+    function noPromptRightAfterHeadStart(logger as Logger) as Boolean {
+        var f = new UnitsFlow(new FixFeed(routeWith(ledge())), false);
+        input(f).alt = 1100.0;
+        f.press(:start);
+        FlowTest.choose(f, :atHead);
+        fixAt(f, HEAD_LAT + 0.00009);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "started at the head: no prompt");
+        f = new UnitsFlow(new FixFeed(routeWith(ledge())), false);
+        f.feed.start(:approachPoint);
+        f.press(:start);
+        FlowTest.choose(f, :startAscent);
+        // The watch read 1000 m at the car park, calibrated to the head's 1100 m: 1005 m is the Ledge's.
+        input(f).alt = 1005.0;
+        f.feed.tracker.d = 10.0;
+        fixAt(f, HEAD_LAT + 0.00009);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "Start from head: no prompt");
+        Test.assertEqualMessage(f.feed.tracker.nearPoint([] as Array<Number>), LEDGE, "the Ledge is near");
+        return true;
+    }
+
+    // A file track switching back below the head (the review's finding 4): a fix on the bend 30 m
+    // straight below the head but 250 m from it along the path (324 m on the map, the track's 1295 m
+    // stretched to the approach's 1000 m) is no offer; at the head it is.
+    (:test)
+    function switchbackBelowHeadNoOffer(logger as Logger) as Boolean {
+        var r = route();
+        r.track = [[46.0, 7.0], [46.00873, 7.0], [46.00873, 7.0019], [HEAD_LAT, 7.0019], [HEAD_LAT, 7.0]];
+        var f = new UnitsFlow(new FixFeed(r), false);
+        f.feed.start(:approachPoint);
+        fixAt(f, 46.00873);
+        Test.assertMessage(f.feed.tracker.toHead()[0] > 200, "along the path: " + f.feed.tracker.toHead()[0]);
+        Test.assertMessage(f.menu == null, "30 m straight, 250 m along: no offer");
+        fixAt(f, HEAD_LAT);
+        Test.assertMessage(menuIs(f, :head), "at the head: the offer");
+        return true;
+    }
+
+    // The climber pausing near a point on their own: it counts as prompted, Calibrate selected, so
+    // Continue does not buzz and pause again a second later (the review's finding 6).
+    (:test)
+    function ownPauseNearPointCounts(logger as Logger) as Boolean {
+        var f = climbingAt(195.0);
+        input(f).lat = AT_BENCH;
+        input(f).lon = 7.0;
+        f.feed.tick();
+        f.press(:start);
+        var m = f.menu as FlowMenu;
+        Test.assertEqualMessage(m.items[m.sel].id, :calibrate, "Calibrate selected");
+        FlowTest.choose(f, :continue);
+        fixAt(f, AT_BENCH);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "no second pause");
+        return true;
+    }
+
+    // The demo never prompts, whatever its route (the review's finding 7).
+    (:test)
+    function demoNeverPrompts(logger as Logger) as Boolean {
+        var f = climbingAt(195.0);
+        f.feed.demo = true;
+        fixAt(f, AT_BENCH);
+        Test.assertMessage(f.menu == null, "no prompt in the demo");
+        return true;
+    }
+
+    // A known point without coordinates never prompts (the review's finding 9).
+    (:test)
+    function pointWithoutCoordinatesSilent(logger as Logger) as Boolean {
+        var f = climbingAt(150.0);
+        fixAt(f, 46.01035);
+        Test.assertMessage(f.menu == null && f.phase() == Tracker.ASCENT, "the Sign has no coordinates");
+        Test.assertMessage(f.feed.tracker.fixTo(SIGN) == null, "no distance to it");
         return true;
     }
 }

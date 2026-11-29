@@ -132,6 +132,9 @@ class FlowMenus {
     // it (owner, 2026-11-26). A climb starts on it.
     var approachShown as Boolean = true;
     var prompted as Array<Number> = [] as Array<Number>;
+    // The points a calibration quieted (#51): no prompt for them, but never prompted, so Calibrate does
+    // not put them first for the fix being near (the review of PR #172).
+    var quieted as Array<Number> = [] as Array<Number>;
     // The ready screen's figures, worked out once (#121): the ferrata's path, its length and height
     // together as page 16 counts it, and its ascent, in metres; its guidebook time as shown.
     var path as Float = 0.0;
@@ -207,6 +210,7 @@ class FlowMenus {
         headOffered = false;
         approachShown = true;
         prompted = [] as Array<Number>;
+        quieted = [] as Array<Number>;
     }
 
     function phase() as Tracker.Phase { return feed.tracker.phase; }
@@ -305,8 +309,20 @@ class FlowMenus {
         }
         // Start or Back during the climb pauses it and opens the menu; paused, reopens it.
         if (key == :start || key == :back) {
+            // Paused near a point the GPS would prompt at, it counts as prompted, so Continue does not
+            // buzz and pause again (the review of PR #172); on the ferrata, Calibrate selected.
+            var near = feed.paused() || feed.demo ? -1 : feed.tracker.nearPoint(done());
             if (!feed.paused()) { feed.pause(); }
-            open(pauseMenu(), null);
+            var pm = pauseMenu();
+            open(pm, null);
+            if (near >= 0) {
+                if (p == Tracker.APPROACH) {
+                    headOffered = true;
+                } else {
+                    prompted.add(near);
+                    pm.sel = pm.indexOf(:calibrate);
+                }
+            }
             return true;
         }
         return false;
@@ -350,6 +366,8 @@ class FlowMenus {
             menu = null;
             newClimb();
             feed.start(id == :atHead ? :head : :approachPoint);
+            // Calibrated at the head: none of the points near it prompts right after (#51).
+            if (id == :atHead) { quietNear(); }
         } else if (id == :atAltitude || id == :calAltitude) {
             openEntry(m, id == :atAltitude);
         } else if (id == :continue) {
@@ -358,6 +376,7 @@ class FlowMenus {
         } else if (id == :startAscent) {
             menu = null;
             feed.startAscent();
+            quietNear();
         } else if (id == :calAt || id == :endAt) {
             // A point's details first (#121): Start there calibrates or ends.
             openDetail(it.point, id == :endAt);
@@ -483,14 +502,23 @@ class FlowMenus {
     // offer; near a landmark, an exit or the top on the ferrata, the pause menu with Calibrate selected. Each once a climb
     // (headOffered, prompted); one that comes while a menu is open waits until it closes, if the fix
     // is still near.
+    // Never in the demo, whatever its route (the review of PR #172).
     function prompt() as Void {
+        if (feed.demo) { return; }
         var p = phase(), t = feed.tracker;
         if (p == Tracker.APPROACH && !headOffered) {
             if (t.nearPoint([] as Array<Number>) >= 0) { offerHead(); }
         } else if (p == Tracker.ASCENT) {
-            var i = t.nearPoint(prompted);
+            var i = t.nearPoint(done());
             if (i >= 0) { nearLandmark(i); }
         }
+    }
+
+    // The points that prompt no more this climb: prompted, or quieted by a calibration.
+    function done() as Array<Number> {
+        var all = prompted.slice(0, null);
+        all.addAll(quieted);
+        return all;
     }
 
     // The approach's GPS near the head (#113): a buzz and the offer of the head, without pausing, once
@@ -508,7 +536,7 @@ class FlowMenus {
     // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open. True
     // when prompted.
     function nearLandmark(point as Number) as Boolean {
-        if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0) { return false; }
+        if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0 || quieted.indexOf(point) >= 0) { return false; }
         if (isOpen()) { return false; }
         prompted.add(point);
         buzz();
@@ -521,12 +549,12 @@ class FlowMenus {
     }
 
     // After a calibration, the points the GPS prompts within its reach of the new place have been dealt
-    // with: no prompt for them right after it (owner, #51), as if they had prompted.
+    // with: no prompt for them right after it (owner, #51); quieted, not prompted.
     function quietNear() as Void {
         var pts = feed.route.points, d = feed.tracker.d;
         for (var i = 0; i < pts.size(); i++) {
-            if (!Flow.prompts(pts[i]["kind"] as Object?) || prompted.indexOf(i) >= 0) { continue; }
-            if (((pts[i]["at"] as Number) - d).abs() <= Flow.GPS) { prompted.add(i); }
+            if (!Flow.prompts(pts[i]["kind"] as Object?) || prompted.indexOf(i) >= 0 || quieted.indexOf(i) >= 0) { continue; }
+            if (((pts[i]["at"] as Number) - d).abs() <= Flow.GPS) { quieted.add(i); }
         }
     }
 
