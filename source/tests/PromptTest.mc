@@ -463,4 +463,25 @@ module PromptTest {
         Test.assertMessage(f.feed.tracker.fixTo(SIGN) == null, "no distance to it");
         return true;
     }
+
+    // Two points in the fix's reach (Codex on PR #172): the Bench prompts, Continue; the Peg, 22 m on
+    // and 5 m along from it, prompts next, and Calibrate offers the Peg, the point that paused the climb,
+    // not the Bench, which the estimate puts nearer.
+    (:test)
+    function latestPromptFirst(logger as Logger) as Boolean {
+        var f = new UnitsFlow(new FixFeed(routeWith({"kind" => "landmark", "at" => 205, "alt" => 1202,
+            "type" => "rest", "lat" => BENCH_LAT + 0.0002, "lon" => 7.0, "name" => "Peg"})), false);
+        input(f).alt = 1100.0;
+        f.feed.start(:head);
+        placeAt(f, 200.0);
+        fixAt(f, BENCH_LAT);
+        Test.assertMessage(menuIs(f, :paused), "the Bench prompts");
+        FlowTest.choose(f, :continue);
+        fixAt(f, BENCH_LAT + 0.0002);
+        Test.assertMessage(menuIs(f, :paused), "the Peg prompts");
+        f.press(:start);
+        var c = f.menu as FlowMenu;
+        Test.assertEqualMessage(c.items[0].point, LEDGE, "the Peg first: " + FlowTest.ids(c));
+        return true;
+    }
 }

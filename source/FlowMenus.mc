@@ -135,6 +135,10 @@ class FlowMenus {
     // The points a calibration quieted (#51): no prompt for them, but never prompted, so Calibrate does
     // not put them first for the fix being near (the review of PR #172).
     var quieted as Array<Number> = [] as Array<Number>;
+    // The point whose prompt (or a pause opened near it) last paused the climb, -1 for none: Calibrate
+    // offers it first while the fix stays within its reach (Codex on PR #172). Cleared when the fix
+    // leaves it and at a calibration.
+    var pausedAt as Number = -1;
     // The ready screen's figures, worked out once (#121): the ferrata's path, its length and height
     // together as page 16 counts it, and its ascent, in metres; its guidebook time as shown.
     var path as Float = 0.0;
@@ -211,6 +215,7 @@ class FlowMenus {
         approachShown = true;
         prompted = [] as Array<Number>;
         quieted = [] as Array<Number>;
+        pausedAt = -1;
     }
 
     function phase() as Tracker.Phase { return feed.tracker.phase; }
@@ -320,6 +325,7 @@ class FlowMenus {
                     headOffered = true;
                 } else {
                     prompted.add(near);
+                    pausedAt = near;
                     pm.sel = pm.indexOf(:calibrate);
                 }
             }
@@ -416,6 +422,7 @@ class FlowMenus {
             menu = null;
             feed.calibrateAt(dt.point);
             quietNear();
+            pausedAt = -1;
             calibrated = dt.alt.toFloat();
             calibratedPoint = dt.point;
             calibratedName = null;
@@ -463,6 +470,7 @@ class FlowMenus {
             } else {
                 feed.calibrateTo(m);
                 quietNear();
+                pausedAt = -1;
                 calibrated = m;
                 calibratedPoint = -1;
             }
@@ -506,6 +514,7 @@ class FlowMenus {
     function prompt() as Void {
         if (feed.demo) { return; }
         var p = phase(), t = feed.tracker;
+        if (pausedAt >= 0 && !t.fixNear(pausedAt)) { pausedAt = -1; }
         if (p == Tracker.APPROACH && !headOffered) {
             if (t.nearPoint([] as Array<Number>) >= 0) { offerHead(); }
         } else if (p == Tracker.ASCENT) {
@@ -539,6 +548,7 @@ class FlowMenus {
         if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0 || quieted.indexOf(point) >= 0) { return false; }
         if (isOpen()) { return false; }
         prompted.add(point);
+        pausedAt = point;
         buzz();
         calibrated = null;
         feed.pause();
@@ -621,10 +631,12 @@ class FlowMenus {
         return new FlowMenu(:end, rows);
     }
 
-    // The suggested point first, when there is one, then the list and the altitude entry.
+    // The suggested point first, when there is one, then the list and the altitude entry: the point
+    // that paused the climb while the fix is still near it, else Flow.suggested's.
     function calibrateMenu() as FlowMenu {
         var t = feed.tracker, rows = [] as Array<FlowItem>;
-        var near = Flow.suggested(t, prompted);
+        var c = pausedAt;
+        var near = c >= 0 && t.fixNear(c) && t.calibratedAt.indexOf(c) < 0 ? c : Flow.suggested(t, prompted);
         if (near >= 0) { rows.add(markItem(near)); }
         if (Flow.marks(t).size() > 0) { rows.add(new FlowItem(:landmarks, "Landmark", Flow.WHITE)); }
         rows.add(new FlowItem(:calAltitude, "Altitude", Flow.WHITE));
