@@ -149,8 +149,9 @@ class NullRecorder {
 //   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
 //
 // For the resume after a crash (#54), what is kept and restored (toDict, restore): atLandmark,
-// atAltitude, pauseMenus, otherMenus, prompts, taken, promptedAt, screenMs, calT, part and lapDrift0.
-// Not lapHeld or lapDue (a lap waiting is released at any pause, and a restored climb is paused). Not
+// atAltitude, pauseMenus, otherMenus, prompts, taken, promptedAt, screenMs, calT, part, lapDrift0 and
+// lapDue, restored as a silent lap (restore: a crash before the head's calibration settled). Not
+// lapHeld (onPhase turns it into lapDue at once). Not
 // running (a restored climb is paused, its timer stopped), not session or fields (live objects: a
 // restored climb makes a new session), and not the last* caches (a new session's fields are empty: a
 // kept cache would hold back their first setData). After a restore, F_CALS is set again to atLandmark
@@ -469,7 +470,7 @@ class Recorder extends NullRecorder {
         return {
             "land" => atLandmark, "alt" => atAltitude, "pause" => pauseMenus, "other" => otherMenus,
             "prompts" => prompts, "taken" => taken, "promptedAt" => promptedAt, "screen" => screenMs,
-            "calT" => calT, "part" => part as Number, "lap0" => lapDrift0
+            "calT" => calT, "part" => part as Number, "lap0" => lapDrift0, "due" => lapDue
         } as Dictionary<String, Object>;
     }
 
@@ -487,10 +488,17 @@ class Recorder extends NullRecorder {
         calT = k.num("calT");
         var p = k.num("part");
         lapDrift0 = k.float("lap0");
+        // A lap due (Start from head whose calibration still waits for an altitude) is restored as a
+        // silent one: when the calibration settles, the ferrata's lap restarts its drift after the
+        // head's correction, with no lap added (the approach's is in the first activity; Codex on
+        // #185). Missing in a climb kept before it was kept: none due.
+        var due = k.d.hasKey("due") ? k.bool("due") : false;
         if (!k.ok || ms.size() != SLOTS || (p != Tracker.APPROACH && p != Tracker.ASCENT)) { return false; }
         if (atLandmark < 0 || atAltitude < 0 || pauseMenus < 0 || otherMenus < 0 || taken < 0 || prompts < taken) { return false; }
         screenMs = ms;
         part = p as Tracker.Phase;
+        lapDue = due;
+        lapSilent = due;
         set(F_CALS, clamp(atLandmark + atAltitude, 254));
         return true;
     }

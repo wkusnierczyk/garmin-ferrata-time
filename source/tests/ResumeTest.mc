@@ -340,6 +340,29 @@ module ResumeTest {
         Test.assertMessage(is(s.laps[0][1], 0.0), when + ": lap drift " + s.laps[0][1]);
     }
 
+    // A crash after Start from head while the head's calibration still waits for an altitude: restored,
+    // the calibration settles and the ferrata's lap restarts its drift after the head's correction,
+    // with no lap added (Codex on #185).
+    (:test)
+    function pendingHeadLapAfterRestore(logger as Logger) as Boolean {
+        var f = walked();
+        input(f).alt = null;
+        startFromHead(f);
+        Test.assertMessage(f.feed.tracker.pending != null && f.feed.recorder.lapWaiting(), "the head's lap waits");
+        var g = resumed(f);
+        var s = feedOf(g).session as FakeSession;
+        Test.assertMessage(g.feed.recorder.lapWaiting(), "still waiting after the restore");
+        input(g).alt = 1000.0;
+        g.feed.tick();
+        Test.assertMessage(!g.feed.recorder.lapWaiting(), "settled");
+        g.press(:start);
+        g.press(:start);
+        Test.assertEqualMessage(g.phase(), Tracker.ASCENT, "on the ferrata");
+        ferrataLapAfterHead(g, s, "restored pending");
+        Test.assertMessage(s.log.indexOf("lap") < 0, "no lap added: " + s.log);
+        return true;
+    }
+
     // Start from head on a restored approach: straight from the restore, the new activity starts on
     // the ferrata's lap, no empty lap before it (review of #185); after Continue, a lap at the head,
     // as the lap's part is restored.
