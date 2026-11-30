@@ -156,9 +156,10 @@ class View extends WatchUi.View {
     function stepSection(dir as Number) as Void {
         var f = feed;
         if (f == null) { return; }
-        var i = (sel >= 0 ? sel : f.tracker.state().cur) + dir;
+        // On the approach the ferrata's sections, from its first (#90).
+        var i = (sel >= 0 ? sel : Pages.climberSection(f.tracker.state())) + dir;
         // Nothing that way: leave the selection as it is (still following the climber if it was).
-        if (i < 0 || i > Climb.count() - 1) { return; }
+        if (i < 0 || i > Pages.sectionCount() - 1) { return; }
         sel = i;
         WatchUi.requestUpdate();
     }

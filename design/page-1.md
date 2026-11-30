@@ -24,6 +24,15 @@ The app's first page: the profile alone, with the numbers moved into widgets aro
 - The route is cut just right of the ascent widget and 0.0337 of the screen past the rectangle elsewhere. A rest is drawn as walking ground (its stretch is too long to leave out), its ring kept.
 - Everything else as on page 1.
 
+## On the approach (#90)
+
+As every page on the approach (`design/real-functionality.md`, *On the approach*): the ferrata reads not started: the pages draw the ferrata, not the approach, at its head (0 climbed, the whole route ahead, its own heights), with no climber outline (the climber is not on it yet; drawing the approach is #111); the current grade is the approach's walking, W; the head is the next point, with its distance (metres to 10 m under 995 m, then kilometres to one place; in feet, feet to 10 ft under 995 ft, then miles) and the time to it at the climber's pace, both from GPS where it can (as the approach's own screen).
+
+- The profile drawn whole and undimmed, no outline; the ascent's ring at its foot, 0 below it and the whole ascent above.
+- The altitude (a height figure) gives way to the head: `HEAD` (Bold 0.0385, letter-spaced, green) over the distance and the time (SemiBold 0.0769, the unit grey at 0.7 of it, 0.0072 after the number, the time 0.4 of the size after the unit), in the altitude group's place. The number is right-aligned in a box as wide as the widest it can show (990, or the approach's length past a kilometre, at least 9.9 km), the time after the wider unit, so nothing moves as they change.
+- The difficulty boxes: W in the middle, the ferrata's first section on the right, next at the head; nothing behind, no point of interest.
+- Page 2: the same, zoomed on the ferrata's first 100 m from the head; the head mark on the half-transparent box, as wide as the mark at its widest.
+
 ## Removed from page A
 
 - The clock, the altitude line, the climbed and time-to-top figures, and the distance along.

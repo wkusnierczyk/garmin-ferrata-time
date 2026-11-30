@@ -62,8 +62,19 @@ module Pages {
         drawPage(pageAt(place), d, st);
     }
 
-    // Draws a page by its number less 1, the parked ones too (the tests draw every page).
+    // Draws a page by its number less 1, the parked ones too (the tests draw every page). On the
+    // approach pages 1 to 15 draw the ferrata not started (approachState).
     function drawPage(page as Number, d as Draw, st as Climb.State) as Void {
+        if (page <= 14 && onApproach()) {
+            var h = Numbers.approachLeft(st), mine = ferrataIn();
+            drawOn(page, d, approachState(st, h));
+            ferrataOut(mine);
+            return;
+        }
+        drawOn(page, d, st);
+    }
+
+    function drawOn(page as Number, d as Draw, st as Climb.State) as Void {
         d.clear();
         switch (page) {
             // Pages 1 and 2: the profile, and zoomed.
@@ -110,6 +121,106 @@ module Pages {
         }
     }
 
+    // ---------------------------------------------------------------- on the approach (#90)
+
+    // On the approach (design/real-functionality.md, "On the approach"; the pages mock's approach state)
+    // pages 1 to 7 and 12 to 15 show the ferrata not started: 0 climbed, the whole route ahead, the
+    // ferrata's own heights; the current grade W and the ferrata's first section next; no climber
+    // outline; the head as the next point, its distance and the time to it at the climber's pace. The
+    // ferrata's route variables, Climb's and what the widgets work out from them, are put in use for the
+    // drawing (ferrataIn) and the approach's put back after (ferrataOut): a few references a frame, the
+    // ferrata's worked out once per approach and kept here, with what the widgets measured on them.
+    var ferrataPart as Part? = null;
+
+    // Whether the pages draw on the approach: its part in use, the route it is from known.
+    function onApproach() as Boolean { return !Climb.FERRATA && Climb.route != null; }
+
+    // The state the pages draw on the approach: the ferrata's at its head, its clock at the climber's
+    // arrival there, with the rest of the approach h ([metres, minutes at the pace], Numbers.approachLeft).
+    function approachState(st as Climb.State, h as [Float, Float]) as Climb.State {
+        var at = Climb.State.placed(0.0, 0.0, 0.0, st.pace, st.clock() + h[1], st.band);
+        at.toHead = h;
+        return at;
+    }
+
+    // Puts the ferrata's part in use, worked out the first time on this approach (Climb.use, which also
+    // forgets what the widgets measured), and returns the approach's, to put back with ferrataOut.
+    function ferrataIn() as Part {
+        var mine = new Part(), f = ferrataPart;
+        if (f == null) {
+            Climb.use(Climb.route as Route, :ferrata);
+            f = new Part();
+        }
+        f.load();
+        return mine;
+    }
+
+    // Keeps the ferrata's part with what the drawing measured on it, and puts the approach's back.
+    function ferrataOut(mine as Part) as Void {
+        ferrataPart = new Part();
+        mine.load();
+    }
+
+    // Page 15's sections: on the approach the ferrata's, the preview opening on its first (the
+    // climber's section, View.stepSection).
+    function sectionCount() as Number {
+        if (!onApproach()) { return Climb.count(); }
+        var mine = ferrataIn(), n = Climb.count();
+        ferrataOut(mine);
+        return n;
+    }
+
+    function climberSection(st as Climb.State) as Number { return onApproach() ? 0 : st.cur; }
+
+    // One part's route variables: Climb's, and the widgets' measures and layouts worked out from them
+    // (those Widgets.forgetRoute drops).
+    class Part {
+        var len as Array<Number>, up as Array<Number>, grade as Array<Number>, min as Array<Number>;
+        var name as Array<String>, half as Array<Number>, exitAt as Array<Number>, exitName as Array<String>;
+        var side as Array<Float>, dangerAt as Array<Number>, ferrata as Boolean, startAlt as Number;
+        var cumD as Array<Number>?, cumU as Array<Number>?, cumM as Array<Number>?, cumN as Array<Number>?;
+        var netRange as [Number, Number]?, cumW as Array<Float>?;
+        var zoomKey as Float, zoomArgs as Array<Float>, zoomFit as Array<Float>?, zoomBox as Array<Float>;
+        var ascentWidest as Float?, ascentWidestFeet as Boolean, ascentInsetFor as Array<Float>?;
+        var widest as Array<Float?>, widestFeet as Array<Boolean>, relativeWidest as Float?, relativeFeet as Boolean;
+        var columnFits as Array<Array<Float>?>, columnFitFeet as Array<Boolean>, stackSideWidest as Float?;
+        var gaugeStarts as Array<Array<Float>?>, front as Array<Array<Float>>?, frontScreen as Array<Array<Float>>?;
+        var frontZoomed as Array<Array<Float>>?, pathCum as Array<Float>?, groupPlaced as Array<Float>?;
+        var groupFeet as Boolean, groupAt as Array<Float>;
+
+        function initialize() {
+            len = Climb.LEN; up = Climb.UP; grade = Climb.GRADE; min = Climb.MIN; name = Climb.NAME;
+            half = Climb.HALF; exitAt = Climb.EXIT_AT; exitName = Climb.EXIT_NAME; side = Climb.SIDE;
+            dangerAt = Climb.DANGER_AT; ferrata = Climb.FERRATA; startAlt = Climb.START_ALT;
+            cumD = Climb.cumD; cumU = Climb.cumU; cumM = Climb.cumM; cumN = Climb.cumN;
+            netRange = Climb.netRange; cumW = Climb.cumW;
+            zoomKey = Widgets.zoomKey; zoomArgs = Widgets.zoomArgs; zoomFit = Widgets.zoomFit; zoomBox = Widgets.zoomBox;
+            ascentWidest = Widgets.ascentWidest; ascentWidestFeet = Widgets.ascentWidestFeet;
+            ascentInsetFor = Widgets.ascentInsetFor; widest = Widgets.widest; widestFeet = Widgets.widestFeet;
+            relativeWidest = Widgets.relativeWidest; relativeFeet = Widgets.relativeFeet;
+            columnFits = Widgets.columnFits; columnFitFeet = Widgets.columnFitFeet;
+            stackSideWidest = Widgets.stackSideWidest; gaugeStarts = Widgets.gaugeStarts; front = Widgets.front;
+            frontScreen = Widgets.frontScreen; frontZoomed = Widgets.frontZoomed; pathCum = Widgets.pathCum;
+            groupPlaced = Widgets.groupPlaced; groupFeet = Widgets.groupFeet; groupAt = Widgets.groupAt;
+        }
+
+        function load() as Void {
+            Climb.LEN = len; Climb.UP = up; Climb.GRADE = grade; Climb.MIN = min; Climb.NAME = name;
+            Climb.HALF = half; Climb.EXIT_AT = exitAt; Climb.EXIT_NAME = exitName; Climb.SIDE = side;
+            Climb.DANGER_AT = dangerAt; Climb.FERRATA = ferrata; Climb.START_ALT = startAlt;
+            Climb.cumD = cumD; Climb.cumU = cumU; Climb.cumM = cumM; Climb.cumN = cumN;
+            Climb.netRange = netRange; Climb.cumW = cumW;
+            Widgets.zoomKey = zoomKey; Widgets.zoomArgs = zoomArgs; Widgets.zoomFit = zoomFit; Widgets.zoomBox = zoomBox;
+            Widgets.ascentWidest = ascentWidest; Widgets.ascentWidestFeet = ascentWidestFeet;
+            Widgets.ascentInsetFor = ascentInsetFor; Widgets.widest = widest; Widgets.widestFeet = widestFeet;
+            Widgets.relativeWidest = relativeWidest; Widgets.relativeFeet = relativeFeet;
+            Widgets.columnFits = columnFits; Widgets.columnFitFeet = columnFitFeet;
+            Widgets.stackSideWidest = stackSideWidest; Widgets.gaugeStarts = gaugeStarts; Widgets.front = front;
+            Widgets.frontScreen = frontScreen; Widgets.frontZoomed = frontZoomed; Widgets.pathCum = pathCum;
+            Widgets.groupPlaced = groupPlaced; Widgets.groupFeet = groupFeet; Widgets.groupAt = groupAt;
+        }
+    }
+
     // ---------------------------------------------------------------- pages 1 and 2: the profile
 
     // design/page-1.md: profile and ascent share the start and span a rectangle; the altitude group in
@@ -141,7 +252,10 @@ module Pages {
         if (!(Graphics has :createBufferedBitmap)) { return; }
         var w = System.getDeviceSettings().screenWidth;
         var bitmap = Graphics.createBufferedBitmap({:width => w, :height => 1}).get() as Graphics.BufferedBitmap;
+        // On the approach page 1 draws the ferrata (#90): its left is the ferrata's.
+        var mine = onApproach() ? ferrataIn() : null;
         profileLeft(new Draw(bitmap.getDc()));
+        if (mine != null) { ferrataOut(mine); }
     }
 
     function profilePage(d as Draw, st as Climb.State, zoom as Boolean) as Void {
@@ -155,6 +269,13 @@ module Pages {
         }
         Widgets.ascent(d, st, x0, y0, h, true);
         Widgets.difficulty(d, st, 0.5, boxTop, false, BOXES_BIG);
+        // On the approach (#90) the head, its distance and time, in the altitude group's place: an
+        // altitude is a height figure.
+        if (st.toHead != null) {
+            if (zoom) { Widgets.headMarkGround(d, ax, altTop); }
+            Widgets.headMark(d, st, ax, altTop);
+            return;
+        }
         if (zoom) { Widgets.altitudeGround(d, st, ax, altTop); }
         Widgets.altitudeGroup(d, st, ax, altTop);
     }
@@ -164,13 +285,18 @@ module Pages {
     // design/page-5.md: the difficulty column group, centred, with an altitude at the column's top edge
     // too; page 6 (relative) the altitudes relative to the current section's bottom. On the ferrata as
     // large as fits, 4 % of the width and a pixel from the bezel (Widgets.columnFilled, #160); on the
-    // approach at page 7's size, as the HEAD line needs the room.
+    // approach (#90) at page 7's size, as the HEAD line needs the room: the column W in the current slot
+    // and the ferrata's first sections above it, nothing below, and in the empty slot below, one line,
+    // "HEAD in {distance} {time}" (Widgets.headRow; owner, 2026-11-25), its capitals' top a gap and 2 px
+    // at 416 below the W box.
     function columnPage(d as Draw, st as Climb.State, relative as Boolean) as Void {
-        if (Climb.FERRATA) {
+        if (st.toHead == null) {
             Widgets.columnFilled(d, st, relative);
-        } else {
-            Widgets.columnGroup(d, st, 0.5, true, relative);
+            return;
         }
+        Widgets.columnGroup(d, st, 0.5, true, relative);
+        var below = Widgets.columnCurrentY(0.5, 1.0) + Widgets.COL_H * Widgets.COL_BIG / 2 + Widgets.COL_GAP + 0.004808;
+        Widgets.headRow(d, st, below + 0.71 * Widgets.HEAD_ROW[0]);
     }
 
     // ---------------------------------------------------------------- page 7: side by side
@@ -190,8 +316,14 @@ module Pages {
         Widgets.ascent(d, st, lx, cy + reach, 2 * reach, true);
         Widgets.columnGroupAt(d, st, lx + Widgets.RING_OUTER + gap, cy, true, false);
         var ft = Widgets.feet(), font = d.semi(Widgets.ALT_SIZE), nowW = d.width(font, "NOW"), nowGap = 0.028846;
+        var yt = 0.096154;
+        // On the approach (#90) the HEAD line in place of NOW and the altitude, on their baseline.
+        if (st.toHead != null) {
+            Widgets.headRow(d, st, yt + d.capHeight(font));
+            return;
+        }
         var lineW = nowW + nowGap + Widgets.altitudeBox(d, ft) + 0.009615 + d.width(d.semi(Widgets.ALT_UNIT), ft ? "ft" : "m");
-        var x = 0.5 - d.half(lineW), yt = 0.096154, g = Climb.GRADE[st.cur];
+        var x = 0.5 - d.half(lineW), g = Climb.GRADE[st.cur];
         d.textCapTop(x, yt, font, "NOW", g < 0 ? Widgets.REST : d.grade(g, false), Graphics.TEXT_JUSTIFY_LEFT);
         Widgets.altitude(d, st, x + nowW + nowGap, yt);
     }
@@ -221,6 +353,19 @@ module Pages {
     function gaugePage(d as Draw, st as Climb.State, byUp as Boolean) as Void {
         var bw = SECTION_BW, bh = SECTION_BH, by = 0.5;
         Widgets.gauge(d, st, byUp);
+        var h = st.toHead;
+        if (h != null) {
+            // On the approach (#90): the box walking (W); the time to the head in the altitude's place;
+            // the ferrata's first grade and the distance to the head (along the path on page 13 too: by
+            // ascent it would be a height of the approach) on the next line; HEAD in the poi word's.
+            Widgets.bigDifficultyOf(d, 0, 0.5, by, bw, bh, 0.1683, false);
+            var at = Widgets.groupLines(by, bh, 0.0962, 0.0865, false);
+            d.textBase(0.5, at[0], d.semi(0.0962), Numbers.hmm(h[1]), Widgets.WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+            Widgets.headNext(d, st, 0.5, at[1], 0.0865);
+            Widgets.headWord(d, 0.5, at[2]);
+            Widgets.ascentGap(d, st);
+            return;
+        }
         Widgets.bigDifficultyOf(d, Widgets.section(st.cur, false), 0.5, by, bw, bh, 0.1683, Climb.descends(st.cur));
         // The altitude SemiBold 40 px at 416, what comes next Bold 36, GROUP_GAP from the box (owner, 2026-11-23).
         var lines = Widgets.groupLines(by, bh, 0.0962, 0.0865, Widgets.nextAbove(st));
@@ -249,7 +394,7 @@ module Pages {
     const FRONT_GROUP = 1.5;
 
     function frontPage(d as Draw, st as Climb.State, zoom as Boolean) as Void {
-        var place = Widgets.groupPlace(d, 0.5, FRONT_GROUP);
+        var place = Widgets.groupPlace(d, 0.5, FRONT_GROUP, st.toHead != null);
         if (zoom) {
             Widgets.frontZoom(d, st, 0.442308, 0.884615, 0.153846, 0.846154, place[1] + Widgets.GROUP_MARGIN);
         } else {
@@ -290,9 +435,13 @@ module Pages {
         Widgets.chevron(d, 0.5 - bw / 2 - 0.096154, by, -1, i > 0);
         Widgets.chevron(d, 0.5 + bw / 2 + 0.096154, by, 1, i < n - 1);
         var alts = sectionLines(i, Widgets.feet());
-        var footBase = by + bh / 2 + Widgets.GROUP_GAP + 0.7 * 0.0962;
-        altitudeLine(d, by - bh / 2 - Widgets.GROUP_GAP, alts[0]);
-        altitudeLine(d, footBase, alts[1]);
+        var footBase = by + bh / 2 + Widgets.GROUP_GAP + 0.7 * 0.0962, topBase = by - bh / 2 - Widgets.GROUP_GAP;
+        // On the approach (#90) the first section's foot is the head: in its altitude's place the
+        // distance to the head and the time to it (below the box, or above it on a descent, whose foot
+        // is its upper line); its top's altitude, a figure of the ferrata ahead, stays.
+        var head = st.toHead != null && i == 0, down = Climb.descends(i);
+        if (head && down) { Widgets.headFigures(d, st, 0.5, topBase, 0.0962); } else { altitudeLine(d, topBase, alts[0]); }
+        if (head && !down) { Widgets.headFigures(d, st, 0.5, footBase, 0.0962); } else { altitudeLine(d, footBase, alts[1]); }
         // The points, Bold 28 px at 416, letter-spaced, each in its colour, centred as one line.
         var kinds = Widgets.sectionPoints(i);
         if (kinds.size() > 0) {

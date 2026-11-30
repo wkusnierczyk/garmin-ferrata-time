@@ -219,9 +219,9 @@ module PagesTest {
     (:test)
     function groupPlaceFollowsItsSize(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
-        var d = draw(), big = Widgets.groupPlace(d, 0.5, 1.5)[1], small = Widgets.groupPlace(d, 0.5, 1.0)[1];
+        var d = draw(), big = Widgets.groupPlace(d, 0.5, 1.5, false)[1], small = Widgets.groupPlace(d, 0.5, 1.0, false)[1];
         Test.assertMessage(small != big, "a smaller group is placed anew: " + small + " against " + big);
-        Test.assertEqualMessage(Widgets.groupPlace(d, 0.5, 1.5)[1], big, "the same again");
+        Test.assertEqualMessage(Widgets.groupPlace(d, 0.5, 1.5, false)[1], big, "the same again");
         return true;
     }
 
