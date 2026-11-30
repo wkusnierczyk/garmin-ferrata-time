@@ -6,8 +6,8 @@
 
 A 64-colour MIP screen draws each channel in one of four levels and blends no alpha, so the app draws
 there with its own palette, resources-mip/palette, which overrides resources/palette's (source/Draw.mc,
-Palette). Which products those are is in each one's device definition: pixelFormat ARGB2222, or
-alphaBlendingSupport false. This writes one resourcePath line per such product in manifest.xml into
+Palette). Which products those are is in each one's device definition: pixelFormat ARGB2222 (or, with
+no pixelFormat, 8 bits a pixel and no alpha blending). This writes one resourcePath line per such product in manifest.xml into
 monkey.jungle, between the markers below, as the launcher icon mapping is written (and after it), so
 the choice is made at build time and a product added to the manifest is caught here, not on the
 watch. Ferrata Demo's manifest lists the same products (make check-manifests), and demo.jungle layers
@@ -31,8 +31,13 @@ FOLDER = 'resources-mip'
 
 
 def is_mip(definition):
-    """Whether a device definition (its compiler.json) is a 64-colour screen without alpha blending."""
-    return definition.get('pixelFormat') == 'ARGB2222' or definition.get('alphaBlendingSupport') is False
+    """Whether a device definition (its compiler.json) is a 64-colour screen: pixelFormat ARGB2222, or
+    with none named, 8 bits a pixel and no alpha blending. Not every screen without alpha blending: the
+    1-bit Instincts, the 4-bit Forerunners and a 16-bit LCD have none either, and the 64-colour palette
+    is not theirs (a product of those would need its own resource path, for the solid box alone)."""
+    if 'pixelFormat' in definition:
+        return definition['pixelFormat'] == 'ARGB2222'
+    return definition.get('bitsPerPixel') == 8 and definition.get('alphaBlendingSupport') is False
 
 
 def mip_products(root, ids):
@@ -46,7 +51,7 @@ def mip_products(root, ids):
 def block(products):
     """The mapping, markers included, as lines."""
     lines = [BEGIN,
-             '# The products whose device definition draws in ARGB2222 or has no alpha blending (64 colours).',
+             '# The products whose device definition draws in ARGB2222 (64 colours).',
              '# Regenerate with: make mip']
     lines += [f'{p}.resourcePath = $({p}.resourcePath);{FOLDER}' for p in products]
     return lines + [END]

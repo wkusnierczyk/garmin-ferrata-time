@@ -1,5 +1,5 @@
-<!-- The MIP palette (#39): for the products whose device definition draws in ARGB2222 or has no alpha
-     blending (64 colours, each channel 00, 55, AA or FF), mapped to this folder by monkey.jungle's
+<!-- The MIP palette (#39): for the products whose device definition draws in ARGB2222 (64 colours,
+     each channel 00, 55, AA or FF, and no alpha blending), mapped to this folder by monkey.jungle's
      generated MIP mapping (make mip, tools/mip-jungle.py). It overrides resources/palette's, which
      remaps nothing. The owner's picks of 2026-11-29 on #39 (palette A, the faithful ladder; mock
      .dev/mocks/mip-palette in the workspace):

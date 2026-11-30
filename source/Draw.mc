@@ -59,7 +59,7 @@ module Fonts {
 // A 64-colour MIP screen (#39) draws each channel in one of four levels, 00, 55, AA and FF, and the
 // heat scale lands on too few of them: neighbouring grades blur, and the greys shift hue. Those
 // products build with resources-mip/palette (monkey.jungle's generated MIP mapping, from each
-// device definition's pixelFormat ARGB2222 or alphaBlendingSupport false), which gives the grades
+// device definition's pixelFormat ARGB2222), which gives the grades
 // and every other colour the code names their MIP colour; on every other screen the palette
 // resource is empty and nothing changes. Draw.ink draws through it, Draw.darken dims a level down.
 module Palette {

@@ -95,10 +95,10 @@ venu445mm.resourcePath = $(venu445mm.resourcePath);resources-icon-65
 # The MIP palette (#39): the 64-colour MIP screens draw with resources-mip/palette, the grades and
 # every colour in the four levels a channel those screens have (source/Draw.mc, Palette), and page 2's
 # box solid. A build-time choice, one resource path per product whose device definition draws in
-# ARGB2222 or has no alpha blending; written by make mip (tools/mip-jungle.py), checked by make
+# ARGB2222 (64 colours); written by make mip (tools/mip-jungle.py), checked by make
 # check-mip and in CI.
 # BEGIN generated MIP palette mapping -- tools/mip-jungle.py
-# The products whose device definition draws in ARGB2222 or has no alpha blending (64 colours).
+# The products whose device definition draws in ARGB2222 (64 colours).
 # Regenerate with: make mip
 enduro3.resourcePath = $(enduro3.resourcePath);resources-mip
 enduro4.resourcePath = $(enduro4.resourcePath);resources-mip

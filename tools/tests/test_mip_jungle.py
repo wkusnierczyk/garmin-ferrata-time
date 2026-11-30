@@ -23,13 +23,21 @@ MIP = {"pixelFormat": "ARGB2222", "alphaBlendingSupport": False, "displayType": 
 AMOLED = {"alphaBlendingSupport": True, "displayType": "amoled"}
 
 
-def test_mip_is_argb2222_or_no_alpha_blending():
+def test_mip_is_64_colours():
     assert mj.is_mip(MIP)
     assert mj.is_mip({"pixelFormat": "ARGB2222"})
-    assert mj.is_mip({"alphaBlendingSupport": False})
+    assert mj.is_mip({"bitsPerPixel": 8, "alphaBlendingSupport": False})
     assert not mj.is_mip(AMOLED)
     # No pixelFormat and no word on alpha: an AMOLED definition of today's shape, not MIP.
     assert not mj.is_mip({})
+
+
+def test_other_screens_without_alpha_blending_are_not_64_colours():
+    # The 1-bit Instincts, the 4-bit Forerunners, a 16-bit LCD (the review of #176).
+    assert not mj.is_mip({"alphaBlendingSupport": False, "bitsPerPixel": 1})
+    assert not mj.is_mip({"alphaBlendingSupport": False, "bitsPerPixel": 4})
+    assert not mj.is_mip({"alphaBlendingSupport": False, "bitsPerPixel": 16})
+    assert not mj.is_mip({"pixelFormat": "ARGB8888", "alphaBlendingSupport": False, "bitsPerPixel": 8})
 
 
 def test_the_mip_products_sorted(tmp_path):
