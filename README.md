@@ -101,10 +101,13 @@ The activity carries custom fields (`FitContributor`; `resources-ferrata/fit/fit
 | 7 | `drift` | session | summary | the total drift, metres (with the end's check) |
 | 8 | `cal_at_landmark` | session | summary | calibrations at a point, Start from head included |
 | 9 | `cal_at_altitude` | session | summary | calibrations to an altitude entered |
-| 10 | `menus_opened` | session | summary | menus the climber opened: the pause menu (each time), page 20's, Ask |
+| 10 | `pause_menus` | session | summary | times the climber opened the pause menu (Start or Back during the climb, each time, reopening it while paused too) |
 | 11 | `prompts_taken` | session | summary | GPS prompts (#52) the climber followed: a calibration at the prompted point (at the head, Start from head), or an end there (End at the top or an exit), before the next prompt, calibration or end |
 | 12 | `prompts_ignored` | session | summary | the other GPS prompts: the climber went on without calibrating or ending at the point |
 | 13 | `screen_time` | session | FIT only | seconds on each screen while the climb is started and no menu covers it, an array of 38: slot 0 the approach's screen, slot n page n |
+| 14 | `other_menus` | session | summary | times the climber opened another menu: page 20's, Ask |
+| 15 | `lap_offset` | lap | laps | the altitude offset at the lap's end, metres |
+| 16 | `lap_drift` | lap | laps | the drift during the lap, metres: the approach's at the head (Start from head), the ferrata's at its calibrations and the end's check |
 
 Records take no strings and an app has at most 256 bytes a message, so the per-calibration error is not a list: it rides on the records, and the record where `calibrations` steps gives each calibration's time and position. The time per page is one array indexed by page number, not a field a page, so it reads the same whatever the page cycle.
 

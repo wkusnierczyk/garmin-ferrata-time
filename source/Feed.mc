@@ -191,6 +191,8 @@ class Feed {
         var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
         tracker.startAscent(rd);
         calibrated(true, route.point("head"), at, o, rd);
+        // The approach's lap ends with the head's calibration in its offset and drift (onPhase).
+        recorder.sample(tracker);
         follow(from);
         recorder.sample(tracker);
         Pages.prepare();

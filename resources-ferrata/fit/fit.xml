@@ -2,8 +2,8 @@
      only (ferrata.jungle adds this folder; Ferrata Demo records nothing): how
      Garmin Connect shows them. The record fields chart the section and the place; the calibrations'
      count and error are in every record but not charted (a calibration is where the count steps).
-     The summary shows the session's numbers; the time on each screen, an array, is in the FIT file
-     only. Ids are never renumbered, so older activities read the same. -->
+     The laps show each lap's offset and drift; the summary shows the session's numbers; the time on
+     each screen, an array, is in the FIT file only. Ids are never renumbered, so older activities read the same. -->
 <resources>
     <fitContributions>
         <fitField id="0" displayInChart="true" sortOrder="0" precision="0" chartTitle="@Strings.FitSection" dataLabel="@Strings.FitSection" fillColor="#8ECAE6" unitLabel="@Strings.FitNumber"/>
@@ -16,9 +16,12 @@
         <fitField id="7" displayInActivitySummary="true" sortOrder="7" precision="1" dataLabel="@Strings.FitDrift" unitLabel="@Strings.FitMetres"/>
         <fitField id="8" displayInActivitySummary="true" sortOrder="8" precision="0" dataLabel="@Strings.FitAtLandmark" unitLabel="@Strings.FitTimes"/>
         <fitField id="9" displayInActivitySummary="true" sortOrder="9" precision="0" dataLabel="@Strings.FitAtAltitude" unitLabel="@Strings.FitTimes"/>
-        <fitField id="10" displayInActivitySummary="true" sortOrder="10" precision="0" dataLabel="@Strings.FitMenus" unitLabel="@Strings.FitTimes"/>
+        <fitField id="10" displayInActivitySummary="true" sortOrder="10" precision="0" dataLabel="@Strings.FitPauseMenus" unitLabel="@Strings.FitTimes"/>
         <fitField id="11" displayInActivitySummary="true" sortOrder="11" precision="0" dataLabel="@Strings.FitPromptsTaken" unitLabel="@Strings.FitTimes"/>
         <fitField id="12" displayInActivitySummary="true" sortOrder="12" precision="0" dataLabel="@Strings.FitPromptsIgnored" unitLabel="@Strings.FitTimes"/>
         <fitField id="13" displayInActivitySummary="false" sortOrder="13" precision="0" dataLabel="@Strings.FitScreenTime" unitLabel="@Strings.FitSeconds"/>
+        <fitField id="14" displayInActivitySummary="true" sortOrder="14" precision="0" dataLabel="@Strings.FitOtherMenus" unitLabel="@Strings.FitTimes"/>
+        <fitField id="15" displayInActivityLaps="true" sortOrder="15" precision="1" dataLabel="@Strings.FitLapOffset" unitLabel="@Strings.FitMetres"/>
+        <fitField id="16" displayInActivityLaps="true" sortOrder="16" precision="1" dataLabel="@Strings.FitLapDrift" unitLabel="@Strings.FitMetres"/>
     </fitContributions>
 </resources>

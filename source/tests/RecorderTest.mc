@@ -309,8 +309,9 @@ module RecorderTest {
         r.prompted(TOP);
         f.pause();
         f.resume();
-        r.menuOpened();
-        r.menuOpened();
+        r.menuOpened(true);
+        r.menuOpened(true);
+        r.menuOpened(false);
         r.onScreen(1, 61000);
         r.onScreen(1, 1000);
         r.onScreen(Recorder.SLOT_APPROACH, 5000);
@@ -319,7 +320,8 @@ module RecorderTest {
         f.save();
         Test.assertEqualMessage(num(f, Recorder.F_PROMPTS_TAKEN), 1, "taken");
         Test.assertEqualMessage(num(f, Recorder.F_PROMPTS_IGNORED), 1, "ignored");
-        Test.assertEqualMessage(num(f, Recorder.F_MENUS), 2, "menus");
+        Test.assertEqualMessage(num(f, Recorder.F_PAUSE_MENUS), 2, "pause menus");
+        Test.assertEqualMessage(num(f, Recorder.F_OTHER_MENUS), 1, "other menus");
         var secs = value(f, Recorder.F_SCREEN_TIME) as Array<Number>;
         Test.assertEqualMessage(secs.size(), Recorder.SLOTS, "a slot a screen");
         Test.assertEqualMessage(secs[1], 62, "page 1");
@@ -344,7 +346,8 @@ module RecorderTest {
         fl.press(:back);
         Test.assertMessage(fl.nearLandmark(BENCH), "the Bench prompts");
         var r = f.recorder as Recorder;
-        Test.assertEqualMessage(r.menus, 3, "the pause menu, again, and page 20's");
+        Test.assertEqualMessage(r.pauseMenus, 2, "the pause menu, and again");
+        Test.assertEqualMessage(r.otherMenus, 1, "page 20's");
         Test.assertEqualMessage(r.prompts, 1, "one prompt");
         Test.assertEqualMessage(r.promptedAt, BENCH, "at the Bench");
         return true;
@@ -431,7 +434,8 @@ module RecorderTest {
         v.page = 0;
         Test.assertMessage(del.onMenu(), "Ask");
         Test.assertEqualMessage(del.shown, 1, "Ask shown");
-        Test.assertEqualMessage(r.menus, 1, "a menu opened");
+        Test.assertEqualMessage(r.otherMenus, 1, "another menu opened");
+        Test.assertEqualMessage(r.pauseMenus, 0, "no pause menu");
         f.discard();
         f.stop();
         return true;
@@ -492,6 +496,33 @@ module RecorderTest {
         FlowTest.text(fl.toast, "SAVED", "saved the second time");
         Test.assertEqualMessage(f.tracker.phase, Tracker.IDLE, "the ready screen");
         Test.assertEqualMessage(s.log.toString(), ["start", "stop", "save", "save"].toString(), "the session");
+        return true;
+    }
+
+    // Each lap has its offset and its own drift (owner, on PR #177): the approach's with the head's
+    // calibration in it, the ferrata's from 0, with the end's check.
+    (:test)
+    function eachLapHasItsOffsetAndDrift(logger as Logger) as Boolean {
+        var f = feed();
+        f.start(:approachPoint);
+        records(f);
+        // Calibrated at the car park (1270 m) with the watch at 1290 m: offset -20.
+        Test.assertMessage(near(value(f, Recorder.F_LAP_OFFSET) as Float, -20.0, 0.01), "approach offset " + value(f, Recorder.F_LAP_OFFSET));
+        var lap = f.session as FakeSession;
+        // The head at 1290 m with the watch at 1280 m: offset +10, a drift of +30 on the approach.
+        f.set.alt = 1280.0;
+        f.startAscent();
+        Test.assertEqualMessage(lap.log.toString(), ["start", "lap"].toString(), "a lap at the head");
+        Test.assertMessage(near(value(f, Recorder.F_LAP_DRIFT) as Float, 0.0, 0.01), "the ferrata's lap starts with no drift");
+        Test.assertMessage(near(value(f, Recorder.F_LAP_OFFSET) as Float, 10.0, 0.01), "ferrata offset " + value(f, Recorder.F_LAP_OFFSET));
+        Test.assertMessage(near((f.recorder as Recorder).lapDrift0, 30.0, 0.01), "the approach's drift " + (f.recorder as Recorder).lapDrift0);
+        // The Bench (1310 m) with the watch at 1305 m: offset +5, a drift of -5 on the ferrata.
+        f.set.alt = 1305.0;
+        f.pause();
+        f.calibrateAt(BENCH);
+        f.tick();
+        Test.assertMessage(near(value(f, Recorder.F_LAP_DRIFT) as Float, -5.0, 0.01), "ferrata drift " + value(f, Recorder.F_LAP_DRIFT));
+        Test.assertMessage(near(value(f, Recorder.F_DRIFT) as Float, 25.0, 0.01), "the session's drift " + value(f, Recorder.F_DRIFT));
         return true;
     }
 }

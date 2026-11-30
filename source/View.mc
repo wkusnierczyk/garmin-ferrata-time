@@ -103,7 +103,7 @@ class View extends WatchUi.View {
     // The climber opened a menu (the Ask list), for the activity (#53).
     function menuOpened() as Void {
         var f = feed;
-        if (f != null) { f.recorder.menuOpened(); }
+        if (f != null) { f.recorder.menuOpened(false); }
     }
 
     // After Back on the route list, or on the ready screen with one route (#121, #141), the app leaves.

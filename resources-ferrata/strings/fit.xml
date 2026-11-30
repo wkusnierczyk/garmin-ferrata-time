@@ -11,7 +11,10 @@
     <string id="FitDrift">Altitude drift</string>
     <string id="FitAtLandmark">Calibrated at a landmark</string>
     <string id="FitAtAltitude">Calibrated to an altitude</string>
-    <string id="FitMenus">Menus opened</string>
+    <string id="FitPauseMenus">Pause menu opened</string>
+    <string id="FitOtherMenus">Other menus opened</string>
+    <string id="FitLapOffset">Altitude offset</string>
+    <string id="FitLapDrift">Altitude drift</string>
     <string id="FitPromptsTaken">GPS prompts taken</string>
     <string id="FitPromptsIgnored">GPS prompts ignored</string>
     <string id="FitScreenTime">Time on each screen</string>
