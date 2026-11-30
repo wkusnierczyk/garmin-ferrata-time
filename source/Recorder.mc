@@ -230,6 +230,9 @@ class Recorder extends NullRecorder {
     // Whether the next lap waits (lapHeld), and whether one is waiting (lapDue): see holdLap.
     var lapHeld as Boolean = false;
     var lapDue as Boolean = false;
+    // Whether the lap due only restarts its drift, no lap added: Start from head as a restored
+    // session's first part (#54, review of #185).
+    var lapSilent as Boolean = false;
 
     function initialize(s as FitSession) {
         NullRecorder.initialize();
@@ -295,9 +298,15 @@ class Recorder extends NullRecorder {
                 started = true;
             }
             if (fresh && part != to) {
-                lapHeld = false;
-                var dr = lastDrift;
-                lapDrift0 = dr != null ? dr : 0.0;
+                // Its lap counts drift from after the head's calibration, which belongs to the
+                // approach, in the first activity: from now, or once a waiting one settles (holdLap).
+                if (lapHeld) {
+                    lapHeld = false;
+                    lapDue = true;
+                    lapSilent = true;
+                } else {
+                    restartLap();
+                }
             } else if (part != Tracker.IDLE && part != to) {
                 if (lapHeld) {
                     lapHeld = false;
@@ -317,6 +326,11 @@ class Recorder extends NullRecorder {
     // offset as it is and no drift.
     function newLap() as Void {
         session.addLap();
+        restartLap();
+    }
+
+    // The current lap counts from here: its offset as it is, its drift from the total now.
+    function restartLap() as Void {
         var dr = lastDrift;
         lapDrift0 = dr != null ? dr : 0.0;
         var o = lastOffset;
@@ -340,7 +354,12 @@ class Recorder extends NullRecorder {
         lapHeld = false;
         if (lapDue) {
             lapDue = false;
-            newLap();
+            if (lapSilent) {
+                lapSilent = false;
+                restartLap();
+            } else {
+                newLap();
+            }
         }
     }
 

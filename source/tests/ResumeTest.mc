@@ -330,6 +330,16 @@ module ResumeTest {
         g.press(:start);
     }
 
+    // Ended and saved: one lap, written with the head's offset and no drift.
+    function ferrataLapAfterHead(g as FlowMenus, s as FakeSession, when as String) as Void {
+        Test.assertMessage(is(g.feed.tracker.drift(), 100.0), when + ": the head's correction " + g.feed.tracker.drift());
+        g.feed.end(-1);
+        g.feed.save();
+        Test.assertEqualMessage(s.laps.size(), 1, when + ": one lap " + s.laps);
+        Test.assertMessage(is(s.laps[0][0], 100.0), when + ": lap offset " + s.laps[0][0]);
+        Test.assertMessage(is(s.laps[0][1], 0.0), when + ": lap drift " + s.laps[0][1]);
+    }
+
     // Start from head on a restored approach: straight from the restore, the new activity starts on
     // the ferrata's lap, no empty lap before it (review of #185); after Continue, a lap at the head,
     // as the lap's part is restored.
@@ -340,6 +350,19 @@ module ResumeTest {
         startFromHead(g);
         Test.assertEqualMessage(g.phase(), Tracker.ASCENT, "on the ferrata");
         Test.assertEqualMessage(s.log.toString(), ["start"].toString(), "no empty lap");
+        // Its one lap, the ferrata's, has the head's offset and no drift: the head's correction (100 m,
+        // the approach synced at 1000 m and the watch reading 1000 m at the head, 1100 m) is the
+        // approach's, in the first activity (review of #185).
+        ferrataLapAfterHead(g, s, "at once");
+        // So too when the head's calibration waits for an altitude and settles later.
+        g = resumed(walked());
+        s = feedOf(g).session as FakeSession;
+        input(g).alt = null;
+        startFromHead(g);
+        Test.assertMessage(g.feed.tracker.pending != null, "the head's calibration waits");
+        input(g).alt = 1000.0;
+        g.feed.tick();
+        ferrataLapAfterHead(g, s, "settled");
         g = resumed(walked());
         s = feedOf(g).session as FakeSession;
         g.press(:start);
