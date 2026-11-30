@@ -1,4 +1,6 @@
+using Toybox.Graphics;
 using Toybox.Math;
+using Toybox.System;
 
 import Toybox.Lang;
 import Toybox.Test;
@@ -124,60 +126,112 @@ module NextTest {
         return true;
     }
 
-    // The boxes pages 28 to 31 draw for page kind at state st, in feet (ft) or metres, from the
-    // positions nextPoint draws at (nextGeometry) and the widths of the strings it draws: the box row's,
-    // then each row's [x0, y0, x1, y1], from its column's left (as wide as the widest value) to the
-    // symbol's right, from the digits' or the symbol's top to the baseline or the symbol's bottom. On
-    // the way: every number within its column, every unit clear of the symbols.
-    function drawn(d as Draw, st as Climb.State, kind as Number, ft as Boolean, where as String) as Array<Array<Float> > {
-        var v = Numbers.nextIn(st, kind, ft), L = Numbers.nextLayout(st, ft), G = Numbers.nextGeometry(d, L, Numbers.nextHoursShown(L, st));
-        var fs = G[0], p = G[6], sym = G[5], font = d.semi(fs), uf = d.semi(G[1]), bf = d.bold(Numbers.BOX_FONT), eps = 0.5 / d.w;
-        var words = Numbers.nextWords(kind, v[0] > 0.5), total = Numbers.BOX_GAP * (words.size() - 1);
-        for (var j = 0; j < words.size(); j++) { total += d.width(bf, words[j]) + 2 * Numbers.BOX_PAD; }
-        var bx = 0.5 - d.half(total), t = Numbers.nextText(v), uw = d.width(uf, ft ? "ft" : "m");
-        var out = [[bx, G[7], bx + total, G[7] + Numbers.BOX_H] as Array<Float>] as Array<Array<Float> >;
-        for (var k = 0; k < 3; k++) {
-            var y = 0.5 + (k - 0.5) * p + Numbers.NEXT_MID * fs, mid = y - Numbers.NEXT_MID * fs;
-            var x = G[3] - d.width(font, t[k]);
-            Test.assertMessage(x >= G[2] - eps, where + ", row " + k + ": " + t[k] + " left of its column");
-            Test.assertMessage(G[3] + Numbers.NEXT_UNIT_GAP + uw <= G[4] - sym / 2 + eps, where + ", row " + k + ": the unit into the symbol");
-            var top = y - Numbers.CAP * fs, bottom = mid + sym / 2;
-            if (mid - sym / 2 < top) { top = mid - sym / 2; }
-            out.add([G[2], top, G[4] + sym / 2, bottom > y ? bottom : y] as Array<Float>);
+    // What nextPoint draws for page kind at state st, in feet (ft) or metres, recorded as it draws it
+    // (RecDraw): [the boxes' row, then each row's [x0, y0, x1, y1]: the number, its unit and its symbol
+    // together], and, for holding still, the positions [the number's right edge, the unit's left edge,
+    // the symbol's left and right edges, the baseline] of each row in turn. On the way: every box word
+    // inside its box, every number within the layout's column, its unit after it and the symbol after
+    // the unit.
+    function drawn(d as RecDraw, st as Climb.State, kind as Number, ft as Boolean, where as String) as Array<Array<Float> > {
+        d.reset();
+        Numbers.nextPointIn(d, st, kind, ft);
+        var G = Numbers.nextGeometry(d, Numbers.cache[Numbers.NEXT_KEY] as Array<Float>), eps = 0.5 / d.w;
+        var n = d.boxes.size(), row = d.boxes[0];
+        Test.assertMessage(n == 1 || n == 2, where + ": " + n + " boxes");
+        for (var j = 0; j < n; j++) {
+            var b = d.boxes[j], t = d.texts[j];
+            Test.assertMessage(t[0] >= b[0] - eps && t[2] <= b[2] + eps && t[1] >= b[1] - eps && t[3] <= b[3] + eps, where + ": the word " + d.strs[j] + " inside its box");
+            row = union(row, b);
         }
+        var out = [row] as Array<Array<Float> >, pos = [] as Array<Float>;
+        var nums = [] as Array<Array<Float> >, units = [] as Array<Array<Float> >;
+        for (var j = n; j < d.texts.size(); j++) {
+            if (d.justs[j] == Graphics.TEXT_JUSTIFY_RIGHT) { nums.add(d.texts[j]); } else { units.add(d.texts[j]); }
+        }
+        Test.assertEqualMessage(nums.size(), 3, where + ": three numbers");
+        Test.assertEqualMessage(units.size(), 2, where + ": two units");
+        for (var k = 0; k < 3; k++) {
+            var t = nums[k], box = t, sym = [2.0, 2.0, -1.0, -1.0] as Array<Float>, found = false;
+            Test.assertMessage(t[0] >= G[2] - eps, where + ", row " + k + ": a number left of its column");
+            for (var i = 0; i < d.shapes.size(); i++) {
+                var sh = d.shapes[i];
+                if (nearestRow(nums, (sh[1] + sh[3]) / 2) == k) { sym = union(sym, sh); found = true; }
+            }
+            Test.assertMessage(found, where + ", row " + k + ": a symbol");
+            var ux = sym[0];
+            if (k < 2) {
+                var u = units[k];
+                Test.assertMessage(u[0] >= t[2], where + ", row " + k + ": the unit after the number");
+                Test.assertMessage(u[2] <= sym[0] + eps, where + ", row " + k + ": the unit into the symbol");
+                box = union(box, u);
+                ux = u[0];
+            }
+            Test.assertMessage(t[2] <= sym[0] + eps, where + ", row " + k + ": the number into the symbol");
+            out.add(union(box, sym));
+            pos.addAll([t[2], ux, sym[0], sym[2], t[3]] as Array<Float>);
+        }
+        out.add(pos);
         return out;
     }
 
+    // The row (0 to 2) whose number's middle, of the numbers drawn, is nearest y.
+    function nearestRow(nums as Array<Array<Float> >, y as Float) as Number {
+        var best = 0, off = 2.0;
+        for (var k = 0; k < nums.size(); k++) {
+            var e = ((nums[k][1] + nums[k][3]) / 2 - y).abs();
+            if (e < off) { best = k; off = e; }
+        }
+        return best;
+    }
+
+    function union(a as Array<Float>, b as Array<Float>) as Array<Float> {
+        return [a[0] < b[0] ? a[0] : b[0], a[1] < b[1] ? a[1] : b[1], a[2] > b[2] ? a[2] : b[2], a[3] > b[3] ? a[3] : b[3]] as Array<Float>;
+    }
+
+    // Whether the boxes' row and every row drawn (drawn's first four) keep 6 % of the width clear of the
+    // edge, to half a pixel.
     function allClear(d as Draw, boxes as Array<Array<Float> >, where as String) as Void {
-        for (var b = 0; b < boxes.size(); b++) {
+        for (var b = 0; b < 4; b++) {
             Test.assertMessage(NumbersTest.boxClear(d, boxes[b], Numbers.FIT_R), where + (b == 0 ? ": the boxes " : ": row " + (b - 1) + " ") + boxes[b]);
         }
     }
 
+    function recorder() as RecDraw {
+        var w = System.getDeviceSettings().screenWidth;
+        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
+        return new RecDraw(bitmap.getDc());
+    }
+
     // Through the climb of every part (the demo's, the Daubenhorn's and the Sulzfluh's ferratas and
-    // approaches) and on the route that dips, in metres and in feet, on all four pages: the layout holds
-    // still, the same for the four pages, every number within its column, and the boxes and the rows
-    // 6 % of the width clear of the edge (at the size the tests run at, 416 in CI).
+    // approaches) and on the route that dips, in metres and in feet, on all four pages: what is drawn
+    // holds still, the same on the four pages (every number's right edge, every unit, every symbol and
+    // every baseline where they were), every number within its column, and the boxes and the rows 6 %
+    // of the width clear of the edge (at the size the tests run at, 416 in CI). Only a value outgrowing
+    // its column (the states' last, a pace that puts the time past 100 hours on the demo's approach)
+    // moves them, once, and the columns then stay wide: the layout's digits never fall.
     (:test)
     function pagesFitAndHoldStill(logger as Logger) as Boolean {
         Numbers.toHead = null;
-        var d = PagesTest.draw(), ps = GradesTest.parts();
+        var d = recorder(), ps = GradesTest.parts();
         ps.add([DescentTest.dipRoute(), :ferrata]);
         for (var p = 0; p < ps.size(); p++) {
             for (var u = 0; u < 2; u++) {
-                var ft = u == 1, where = "part " + p + (ft ? ", feet" : ", metres"), first = null as Array<Float>?;
+                var ft = u == 1, where = "part " + p + (ft ? ", feet" : ", metres"), first = null as Array<Float>?, was = [0.0, 0.0] as Array<Float>;
                 Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
                 var sts = GradesTest.states();
                 for (var s = 0; s < sts.size(); s++) {
                     for (var kind = 0; kind < 4; kind++) {
-                        var msg = where + " at state " + s + " on page " + (28 + kind);
-                        allClear(d, drawn(d, sts[s], kind, ft, msg), msg);
+                        var msg = where + " at state " + s + " on page " + (28 + kind), b = drawn(d, sts[s], kind, ft, msg);
+                        allClear(d, b, msg);
                         var L = Numbers.cache[Numbers.NEXT_KEY] as Array<Float>;
-                        if (first == null) { first = L; }
-                        for (var i = 0; i < 4; i++) { Test.assertEqualMessage(L[i], first[i], msg + ": layout " + i); }
+                        Test.assertMessage(L[1] >= was[0] && L[2] >= was[1], msg + ": the columns never narrow");
+                        if (L[1] != was[0] || L[2] != was[1]) { first = null; was = [L[1], L[2]] as Array<Float>; }
+                        if (first == null) { first = b[4]; }
+                        for (var i = 0; i < first.size(); i++) {
+                            Test.assertMessage((b[4][i] - first[i]).abs() < 0.0001, msg + ": position " + i + " moved, " + b[4][i] + " from " + first[i]);
+                        }
                     }
                 }
-                if (first != null) { logger.debug(where + " at " + first[0] + ", " + first[1] + " digits"); }
             }
         }
         return true;
@@ -235,7 +289,7 @@ module NextTest {
     (:test)
     function aWideDistanceStepsDown(logger as Logger) as Boolean {
         Numbers.toHead = null;
-        var d = PagesTest.draw();
+        var d = recorder();
         Climb.use(longApproach(1000000), :approach);
         var st = at(0.0, 1.0);
         var L = Numbers.nextLayout(st, false);
@@ -248,24 +302,80 @@ module NextTest {
         return true;
     }
 
-    // A pace that later adds a digit to the hours widens the time's column by it, the size kept, and
-    // the layout too; the size never drops within the part.
+    // A pace that later adds a digit to the hours widens the time's column by it for the rest of the
+    // part, the size kept: as the pace comes back it stays wide, so the table does not jump back and
+    // forth about ten hours.
     (:test)
     function aLongPauseWidensTheTime(logger as Logger) as Boolean {
         Numbers.toHead = null;
-        var d = PagesTest.draw();
+        var d = recorder();
         Climb.use(GradesTest.daubenhorn(), :ferrata);
-        var st = at(0.0, 1.0), L = Numbers.nextLayout(st, false);
+        var st = at(0.0, 1.0), narrow = drawn(d, st, 3, false, "the head"), L = Numbers.cache[Numbers.NEXT_KEY] as Array<Float>;
         Test.assertEqualMessage(L[2].toNumber(), 1, "h:mm at the head");
-        var narrow = Numbers.nextGeometry(d, L, 1);
-        var spike = at(Climb.totalD() / 4.0, 4.0);
-        Test.assertEqualMessage(Numbers.nextHoursShown(L, spike), 2, "past ten hours at 4");
-        allClear(d, drawn(d, spike, 3, false, "the spike"), "the spike");
-        var wide = Numbers.nextGeometry(d, L, 2);
+        var spike = drawn(d, at(Climb.totalD() / 4.0, 4.0), 3, false, "the spike");
+        allClear(d, spike, "the spike");
         Test.assertMessage(Numbers.cache[Numbers.NEXT_KEY] == L, "the layout kept");
-        Test.assertEqualMessage(wide[0], narrow[0], "the size kept");
-        Test.assertMessage(wide[8] > narrow[8], "the time's column a digit wider");
-        Test.assertEqualMessage(Numbers.nextHoursShown(L, at(Climb.totalD() / 4.0, 1.0)), 1, "h:mm again as the pace comes back");
+        Test.assertEqualMessage(L[0], Numbers.F52, "the size kept");
+        Test.assertEqualMessage(L[2].toNumber(), 2, "hh:mm past ten hours at 4");
+        Test.assertMessage(spike[4][0] != narrow[4][0], "the table moved once for the wider column");
+        var back = drawn(d, at(Climb.totalD() / 4.0, 1.0), 3, false, "the pace back");
+        Test.assertEqualMessage(L[2].toNumber(), 2, "hh:mm kept as the pace comes back");
+        for (var i = 0; i < back[4].size(); i++) { Test.assertEqualMessage(back[4][i], spike[4][i], "position " + i + " kept"); }
+        return true;
+    }
+
+    // On the approach, a GPS distance to the head longer than the approach (the climber starts before
+    // it) widens the distance's column for the rest of the part, the size kept, and it fits.
+    (:test)
+    function aLongerWayWidensTheDistance(logger as Logger) as Boolean {
+        var d = recorder();
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :approach);
+        var st = at(0.0, 1.0), L = Numbers.nextLayout(st, false);
+        Test.assertEqualMessage(L[1].toNumber(), 4, "four digits on the demo's approach");
+        Numbers.toHead = [20000.0, 30.0];
+        allClear(d, drawn(d, st, 3, false, "20 km away"), "20 km away");
+        Test.assertEqualMessage(L[1].toNumber(), 5, "five digits");
+        Numbers.toHead = null;
+        drawn(d, st, 3, false, "back on the approach");
+        Test.assertEqualMessage(L[1].toNumber(), 5, "and kept");
+        Test.assertEqualMessage(L[0], Numbers.F52, "the size kept");
+        return true;
+    }
+
+    // A route with an exit and a danger on its approach, 1000 m in two 500 m walks of 300 minutes each:
+    // the exit at the second walk's start, the danger 300 m before the head; on the ferrata a wall and
+    // a rest.
+    function approachPoints() as Route {
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "ap", "name" => "Ap", "short" => "Ap",
+            "approach" => [{"len" => 500, "up" => 0, "grade" => 0, "min" => 300, "name" => "Walk 1", "side" => 0.0},
+                {"len" => 500, "up" => 0, "grade" => 0, "min" => 300, "name" => "Walk 2", "side" => 0.0}],
+            "sections" => [{"len" => 100, "up" => 100, "grade" => 5, "min" => 30, "name" => "Wall", "side" => 0.0},
+                {"len" => 100, "up" => 0, "grade" => -1, "min" => 10, "name" => "Rest", "side" => 0.0}],
+            "points" => [{"kind" => "exit", "at" => -500, "name" => "Road"},
+                {"kind" => "danger", "at" => -300, "name" => "Rockfall"},
+                {"kind" => "head", "at" => 0, "alt" => 1000, "name" => "Head"},
+                {"kind" => "top", "at" => 200, "name" => "Top"}]}) as Route;
+    }
+
+    // On the approach the next point is the next on the way, on the approach itself if one is ahead
+    // there: its distance and time the rest of the approach less the point's to the head, no height;
+    // once passed, the ferrata's next.
+    (:test)
+    function theApproachsOwnPointsComeFirst(logger as Logger) as Boolean {
+        Numbers.toHead = null;
+        Climb.use(approachPoints(), :approach);
+        var st = at(0.0, 1.0);
+        Test.assertEqualMessage(text(st, 0, false), "NEXT EXIT: 500 m, 0 m, 5:00", "the approach's exit");
+        Test.assertEqualMessage(text(st, 2, false), "NEXT DANGER: 700 m, 0 m, 7:00", "the approach's danger");
+        Test.assertEqualMessage(text(st, 1, false), "NEXT REST: 1141 m, 100 m, 10:30", "the ferrata's rest");
+        st = at(800.0, 1.0);
+        Test.assertMessage(text(st, 0, false).find("EXIT + TOP") == 0, "past the exit, none on the ferrata");
+        Test.assertMessage(text(st, 2, false).find("DANGER + TOP") == 0, "past the danger, none on the ferrata");
+        // With the tracker's distance to the head: that, less the danger's 300 m to the head.
+        Numbers.toHead = [400.0, 100.0];
+        Test.assertEqualMessage(text(at(600.0, 1.0), 2, false), "NEXT DANGER: 100 m, 0 m, 0:00", "by the tracker's distance");
+        Numbers.toHead = null;
         return true;
     }
 
@@ -298,5 +408,64 @@ module NextTest {
             }
         }
         return true;
+    }
+
+    // A Draw that records what it draws, in shares of the width: each text's [left, its capitals' top,
+    // right, baseline] with its string and justification, the boxes (rounded rectangles as high as pages
+    // 28 to 31's boxes) and every other shape's extent, [x0, y0, x1, y1] (the symbols').
+    class RecDraw extends Draw {
+        var texts as Array<Array<Float> > = [] as Array<Array<Float> >;
+        var strs as Array<String> = [] as Array<String>;
+        var justs as Array<Number> = [] as Array<Number>;
+        var boxes as Array<Array<Float> > = [] as Array<Array<Float> >;
+        var shapes as Array<Array<Float> > = [] as Array<Array<Float> >;
+
+        function initialize(target as Graphics.Dc) { Draw.initialize(target); }
+
+        function reset() as Void {
+            texts = [] as Array<Array<Float> >;
+            strs = [] as Array<String>;
+            justs = [] as Array<Number>;
+            boxes = [] as Array<Array<Float> >;
+            shapes = [] as Array<Array<Float> >;
+        }
+
+        function textTop(x as Numeric, y as Numeric, font as Graphics.FontType, str as String, c as Number, justify as Number) as Void {
+            var wd = width(font, str), a = ascent(font), xf = x.toFloat(), yf = y.toFloat();
+            var x0 = justify == Graphics.TEXT_JUSTIFY_LEFT ? xf : (justify == Graphics.TEXT_JUSTIFY_RIGHT ? xf - wd : xf - wd / 2);
+            texts.add([x0, yf + a * (1 - CAP), x0 + wd, yf + a] as Array<Float>);
+            strs.add(str);
+            justs.add(justify);
+            Draw.textTop(x, y, font, str, c, justify);
+        }
+
+        function poly(pts as Array<Array<Float>>, c as Number) as Void {
+            var b = [pts[0][0], pts[0][1], pts[0][0], pts[0][1]] as Array<Float>;
+            for (var i = 1; i < pts.size(); i++) { b = NextTest.union(b, [pts[i][0], pts[i][1], pts[i][0], pts[i][1]] as Array<Float>); }
+            shapes.add(b);
+            Draw.poly(pts, c);
+        }
+
+        function dot(x as Numeric, y as Numeric, r as Numeric, c as Number) as Void {
+            shapes.add([(x - r).toFloat(), (y - r).toFloat(), (x + r).toFloat(), (y + r).toFloat()] as Array<Float>);
+            Draw.dot(x, y, r, c);
+        }
+
+        function ring(x as Numeric, y as Numeric, r as Numeric, c as Number, pen as Numeric) as Void {
+            var o = (r + pen / 2).toFloat(), xf = x.toFloat(), yf = y.toFloat();
+            shapes.add([xf - o, yf - o, xf + o, yf + o] as Array<Float>);
+            Draw.ring(x, y, r, c, pen);
+        }
+
+        function rect(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, c as Number) as Void {
+            shapes.add([x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>);
+            Draw.rect(x, y, wd, h, c);
+        }
+
+        function roundRect(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, c as Number) as Void {
+            var b = [x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>;
+            if ((h - Numbers.BOX_H).abs() < 0.0001) { boxes.add(b); } else { shapes.add(b); }
+            Draw.roundRect(x, y, wd, h, r, c);
+        }
     }
 }

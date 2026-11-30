@@ -48,7 +48,7 @@ module Numbers {
         grades = null;
         hard = null;
         aheadDrawn = [null, null] as Array<Array<Float>?>;
-        nextDrawn = {} as Dictionary<Number, Array<Float> >;
+        nextDrawn = null;
     }
 
     // Whether the box [x0, y0, x1, y1] keeps clear of the edge: every corner within r of the centre.
@@ -502,7 +502,7 @@ module Numbers {
     // ahead, the kind's word in a dim box beside a red TOP (owner, 2026-11-22).
     const NEXT_WORD = ["NEXT EXIT", "NEXT REST", "NEXT DANGER", "TOP"] as Array<String>;
     const NONE_WORD = ["EXIT", "REST", "DANGER"] as Array<String>;
-    const NEXT_FILL = [0x3fd77f, 0x3a86ff, 0xffd60a, 0xff4b4b] as Array<Number>;
+    const NEXT_FILL = [Widgets.GREEN, Widgets.REST, Widgets.WARNING, Widgets.RED] as Array<Number>;
     // The boxes' words Bold 36 px at 416 on all four pages in every state (owner), the boxes 49 px
     // high, the words 0.41 of their size from the box's sides, two boxes 0.3 of it apart, the corners
     // rounded 10/34 of it (the mock's).
@@ -545,27 +545,37 @@ module Numbers {
         return h != null ? h : [Climb.totalD() - st.d, st.left()];
     }
 
-    // The table drawn, by the digits of its times' hours (nextGeometry), worked out once per part.
-    var nextDrawn as Dictionary<Number, Array<Float> > = {} as Dictionary<Number, Array<Float> >;
+    // The table drawn (nextGeometry), worked out once per part and again when its columns widen.
+    var nextDrawn as Array<Float>? = null;
 
     // What is left to the next point of a kind (0 exit, 1 rest, 2 danger) or to the top (NEXT_TOP), in
     // feet (ft) or metres: [1 if one of the kind is ahead (the top always), else 0, when the rows count
-    // down to the top instead; the distance along the path; the height to gain; the minutes at the
-    // climber's pace]. On the ferrata the next is the first beyond the place, the distance the path
-    // from the place to it, the height the profile's to it less what the climber has climbed (st.u, as
-    // page 16 counts it), the time the guidebook's minutes from the place at the pace. On the approach
-    // (#90) the whole ferrata is ahead: the distance and the time are the rest of the approach
-    // (approachLeft) and the ferrata's from the head; the height the ferrata's only, from the head
-    // (the approach's own, up or down, never counts). Never below 0.
+    // down to the top instead; the distance; the height to gain; the minutes at the climber's pace].
+    // On the ferrata the next is the first beyond the place, the distance the path from the place to it
+    // (each section's length and height combined), the height the profile's to it less what the
+    // climber has climbed (st.u, as page 16 counts it), the time the guidebook's minutes from the place
+    // at the pace. On the approach (#90) the next is the first on the way: one on the approach itself
+    // ahead of the place (approachNext), else the ferrata's first. The distance and the time are the
+    // rest of the approach (approachLeft) and, for a point on the ferrata, the ferrata's from the head;
+    // the height the ferrata's only, from the head (the approach's own, up or down, never counts: 0 to
+    // a point on the approach). The approach's share of the distance is the approach screen's, along
+    // the ground or by GPS, not a path with the height combined. Never below 0.
     function nextIn(st as Climb.State, kind as Number, ft as Boolean) as Array<Float> {
         var pts = Climb.FERRATA_POINTS, p = pts[NEXT_TOP][0], some = kind == NEXT_TOP ? 1.0 : 0.0;
+        var dist = 0.0, up = 0.0, min = 0.0, k = ft ? FEET : 1.0;
+        var on = Climb.FERRATA || kind == NEXT_TOP ? -1.0 : approachNext(st, kind);
+        if (on >= 0) {
+            var h = approachLeft(st);
+            dist = h[0] - (Climb.totalD() - on);
+            min = h[1] - (Climb.totalM() - Climb.minuteAtDistance(on)) * st.pace;
+            return [1.0, (dist > 0 ? dist : 0.0) * k, 0.0, min > 0 ? min : 0.0] as Array<Float>;
+        }
         if (kind != NEXT_TOP) {
             var a = pts[kind];
             for (var j = 0; j < a.size(); j++) {
                 if (!Climb.FERRATA || a[j][0] > st.d + 0.01) { p = a[j]; some = 1.0; break; }
             }
         }
-        var dist = 0.0, up = 0.0, min = 0.0, k = ft ? FEET : 1.0;
         if (Climb.FERRATA) {
             dist = p[1] - Widgets.pathAtDistance(st.d);
             up = p[2] - st.u;
@@ -577,6 +587,28 @@ module Numbers {
             min = h[1] + p[3] * st.pace;
         }
         return [some, (dist > 0 ? dist : 0.0) * k, (up > 0 ? up : 0.0) * k, min > 0 ? min : 0.0] as Array<Float>;
+    }
+
+    // On the approach, the next point of a kind on the approach itself beyond the place, in metres
+    // along it (Climb.EXIT_AT, the start of a stretch of rest sections, Climb.DANGER_AT), or -1 when
+    // none is.
+    function approachNext(st as Climb.State, kind as Number) as Float {
+        var from = st.d + 0.01;
+        if (kind == 0) {
+            for (var j = 0; j < Climb.EXIT_AT.size(); j++) {
+                var e = Climb.dAt(Climb.EXIT_AT[j]);
+                if (e > from) { return e.toFloat(); }
+            }
+        } else if (kind == 1) {
+            for (var i = 0; i < Climb.count(); i++) {
+                if (Climb.GRADE[i] < 0 && (i == 0 || Climb.GRADE[i - 1] >= 0) && Climb.dAt(i) > from) { return Climb.dAt(i).toFloat(); }
+            }
+        } else {
+            for (var j = 0; j < Climb.DANGER_AT.size(); j++) {
+                if (Climb.DANGER_AT[j] > from) { return Climb.DANGER_AT[j].toFloat(); }
+            }
+        }
+        return -1.0;
     }
 
     // The rows' text: [the distance, the height, the time], to the metre or foot and as h:mm.
@@ -650,12 +682,14 @@ module Numbers {
 
     // Pages 28 to 31's layout, one for all four, chosen once per part (from its first frame) and kept,
     // in the unit the watch shows (Widgets.feet), again should it change: [the size, the distances'
-    // digits, the digits of the hours in the time to the top then, 1 in feet]. The times only fall
-    // through a part at a steady pace, so the first frame's are the widest. The size the mock's, 52,
-    // or, where the table would come nearer the edge than 6 % of the width (a distance of many digits),
-    // the largest below it that keeps it clear (page 16's step-down), in the 416 widths; the smallest
-    // if none does. A pace that later adds a digit to the hours (a long pause) widens the time's column
-    // by it (nextGeometry), the size kept: the size never drops within a part.
+    // digits, the digits of the hours in the times, 1 in feet]. The columns from the widest the part
+    // can show: the distance to the top from the part's start, the time to the top at its first frame
+    // (the times only fall through a part at a steady pace). The size the mock's, 52, or, where the
+    // table would come nearer the edge than 6 % of the width (a distance of many digits), the largest
+    // below it that keeps it clear (page 16's step-down), in the 416 widths; the smallest if none
+    // does. Should a value later outgrow its column (a long pause adds a digit to the hours, or on the
+    // approach a GPS distance to the head longer than the approach), nextWiden widens it for the rest
+    // of the part, the size kept: the columns never narrow and the size never drops within a part.
     function nextLayout(st as Climb.State, ft as Boolean) as Array<Float> {
         var L = cache[NEXT_KEY];
         if (L != null && (L[3] > 0.5) == ft) { return L; }
@@ -663,32 +697,34 @@ module Numbers {
         while (i < NEXT_SIZES.size() - 1 && !nextRefFits(i, nd, hd, ft)) { i++; }
         L = [NEXT_SIZES[i], nd.toFloat(), hd.toFloat(), ft ? 1.0 : 0.0] as Array<Float>;
         cache[NEXT_KEY] = L;
-        nextDrawn = {} as Dictionary<Number, Array<Float> >;
+        nextDrawn = null;
         return L;
     }
 
-    // The digits of the hours the time's column is laid out for at state st: the layout's, or more
-    // should the time to the top have more now.
-    function nextHoursShown(L as Array<Float>, st as Climb.State) as Number {
-        var hd = nextHours(st), l = L[2].toNumber();
-        return hd > l ? hd : l;
+    // Widens layout L's columns, kept for the part, to what the four pages show at state st, should it
+    // be wider: the distance and the time to the top, the widest of them (on the approach, a point on
+    // the approach is nearer).
+    function nextWiden(L as Array<Float>, st as Climb.State) as Void {
+        var v = nextIn(st, NEXT_TOP, L[3] > 0.5), nd = int(v[1]).length(), hd = nextHours(st);
+        if (nd > L[1]) { L[1] = nd.toFloat(); nextDrawn = null; }
+        if (hd > L[2]) { L[2] = hd.toFloat(); nextDrawn = null; }
     }
 
-    // The table as drawn at layout L, its times' hours hd digits, in the screen's fonts, its column from
-    // the widest values: [the size, the unit's size, the left edge, the numbers' right edge, the
-    // symbols' centre across, the symbols' size, the pitch, the box row's top, the width]. Worked out
-    // once per part and digits of the hours.
-    function nextGeometry(d as Draw, L as Array<Float>, hd as Number) as Array<Float> {
-        var G = nextDrawn[hd];
+    // The table as drawn at layout L, in the screen's fonts, its column from the widest values: [the
+    // size, the unit's size, the left edge, the numbers' right edge, the symbols' centre across, the
+    // symbols' size, the pitch, the box row's top, the width]. Worked out once per part and again when
+    // the columns widen.
+    function nextGeometry(d as Draw, L as Array<Float>) as Array<Float> {
+        var G = nextDrawn;
         if (G != null) { return G; }
         var fs = L[0], us = unitSize(fs), font = d.semi(fs), ft = L[3] > 0.5;
-        var col = d.width(font, zeros(L[1].toNumber())), c2 = d.width(font, zeros(hd) + ":00");
+        var col = d.width(font, zeros(L[1].toNumber())), c2 = d.width(font, zeros(L[2].toNumber()) + ":00");
         if (c2 > col) { col = c2; }
         var uw = NEXT_UNIT_GAP + d.width(d.semi(us), ft ? "ft" : "m"), sym = d.whole(fs * NEXT_SYM), p = d.whole(fs * NEXT_PITCH);
         var w = col + uw + NEXT_SYM_GAP * fs + sym, x0 = 0.5 - d.half(w);
         var by = 0.5 - 1.5 * p - BOX_H / 2;
         G = [fs, us, x0, x0 + col, x0 + w - sym / 2, sym, p, by, w] as Array<Float>;
-        nextDrawn[hd] = G;
+        nextDrawn = G;
         return G;
     }
 
@@ -703,8 +739,14 @@ module Numbers {
     // and the time left (nextIn): the numbers white, right-aligned at one edge, "m" (or "ft") grey after
     // the first two, then page 16's symbols (path, stairs, stopwatch). The four pages share one layout.
     function nextPoint(d as Draw, st as Climb.State, kind as Number) as Void {
-        var ft = Widgets.feet(), v = nextIn(st, kind, ft), L = nextLayout(st, ft);
-        var G = nextGeometry(d, L, nextHoursShown(L, st)), fs = G[0], p = G[6];
+        nextPointIn(d, st, kind, Widgets.feet());
+    }
+
+    // nextPoint in feet (ft) or metres.
+    function nextPointIn(d as Draw, st as Climb.State, kind as Number, ft as Boolean) as Void {
+        var v = nextIn(st, kind, ft), L = nextLayout(st, ft);
+        nextWiden(L, st);
+        var G = nextGeometry(d, L), fs = G[0], p = G[6];
         var bf = d.bold(BOX_FONT), words = nextWords(kind, v[0] > 0.5), n = words.size();
         var ws = new Array<Float>[n], total = BOX_GAP * (n - 1);
         for (var j = 0; j < n; j++) {
