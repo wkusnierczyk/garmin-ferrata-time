@@ -36,11 +36,11 @@ module AheadTest {
         return s;
     }
 
-    // Page 37 follows page 21, the cycle's last until pages 22 to 36 come.
+    // Page 37 follows page 31 (pages 28 to 31, #73), the cycle's last.
     (:test)
-    function aheadPageFollowsPageTwentyOne(logger as Logger) as Boolean {
+    function aheadPageFollowsPageThirtyOne(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.pageAt(Pages.AHEAD_PAGE), 36, "page 37 at its place");
-        Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.ASCENT_GRADES_PAGE + 1, "after page 21");
+        Test.assertEqualMessage(Pages.pageAt(Pages.AHEAD_PAGE - 1), 30, "after page 31");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.COUNT - 1, "the cycle's last");
         return true;
     }
