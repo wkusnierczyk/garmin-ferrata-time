@@ -123,6 +123,14 @@ jobs:
         with:
           lfs: true
 
+      # The MIP palette mapping (#39): monkey.jungle's resource path per product whose device
+      # definition is a 64-colour screen without alpha blending, against the image's definitions, the
+      # only ones CI has. HOME as below.
+      - name: Check the MIP palette mapping
+        env:
+          HOME: /root
+        run: make check-mip
+
       - name: Generate a throwaway signing key
         run: |
           openssl genrsa -out /tmp/ci_key.pem 4096

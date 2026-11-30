@@ -396,10 +396,11 @@ module PagesTest {
     }
 
     // The half steps' colours: a full grade its colour of the map (A to E; F and F/G as E), a half step
-    // the rounded mean of its neighbours, channel by channel.
+    // the rounded mean of its neighbours, channel by channel. A MIP build has its own (PaletteTest).
     (:test)
     function halfStepColours(logger as Logger) as Boolean {
         var t = Palette.halfSteps(), c = Palette.HEAT_AMBER;
+        if (Palette.mip) { return true; }
         Test.assertEqualMessage(t.size(), 13, "walking and twelve half steps");
         Test.assertEqualMessage(t[0], c[0], "walking");
         for (var k = 1; k <= 5; k++) { Test.assertEqualMessage(t[2 * k - 1], c[k], "full grade " + k); }

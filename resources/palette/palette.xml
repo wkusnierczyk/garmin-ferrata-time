@@ -1,0 +1,6 @@
+<!-- The app's colours as drawn (#39, source/Draw.mc, Palette). Here, for every screen that blends
+     colours (AMOLED): the colours the code names, so nothing is remapped. The 64-colour MIP screens
+     take resources-mip/palette instead, by monkey.jungle's generated MIP mapping. -->
+<resources>
+    <jsonData id="palette" filename="palette.json"/>
+</resources>
