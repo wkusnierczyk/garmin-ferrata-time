@@ -196,12 +196,13 @@ jobs:
   # The unit tests (#46), as Matrix Time runs them: a job of its own, so a red here is not read as a
   # compile failure. monkeydo pushes the test build into a running simulator, a GUI application;
   # the image carries the simulator and xvfb, and xvfb-run gives it a display. timeout-minutes,
-  # because a hung monkeydo is this job's characteristic failure.
+  # because a hung monkeydo is this job's characteristic failure. The limits leave room over the
+  # step's 6 to 10 minutes on a slow runner, which grows as pages are added (#192).
   test:
     name: unit tests
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    timeout-minutes: 15
+    timeout-minutes: 25
     container:
       # The build job's digest, for its reasons; bump both together.
       image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:43c0f915cf5dbb721c87dabf36bcb0109ce33d42414e05c9472b53bc0b14914e  # 9.3.0-2026-11-16
@@ -236,7 +237,7 @@ jobs:
       # app's build (#140), whose tests hold that it plays the demo. All under one xvfb-run, so the later
       # runs reuse the simulator the first started on the same display.
       - name: Run the unit tests, and again in the replay build and the demo app's
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           HOME: /root
         run: |
