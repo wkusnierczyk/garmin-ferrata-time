@@ -49,10 +49,13 @@ module Widgets {
     function profile(d as Draw, st as Climb.State, x0 as Float, w as Float, y0 as Float, h as Float) as Void {
         var td = Climb.totalD().toFloat();
         // The climber: an orange outline around the stretch they could be on, a wide orange line
-        // with a narrower black one inside it, under the sections.
-        var around = st.stretch(), lo = around[0], hi = around[1];
-        stretch(d, lo, hi, x0, w, y0, h, CLIMBER, 0.033654);
-        stretch(d, lo, hi, x0, w, y0, h, BLACK, 0.026442);
+        // with a narrower black one inside it, under the sections. None on the approach (#90): the
+        // climber is not on the ferrata yet.
+        if (st.toHead == null) {
+            var around = st.stretch(), lo = around[0], hi = around[1];
+            stretch(d, lo, hi, x0, w, y0, h, CLIMBER, 0.033654);
+            stretch(d, lo, hi, x0, w, y0, h, BLACK, 0.026442);
+        }
         // The sections, round-ended, climbed parts dimmed; rests are left as gaps for their rings.
         var cx = x0 + st.d / td * w, cy = profileY(st.d, y0, h);
         for (var i = 0; i < Climb.count(); i++) {
@@ -185,9 +188,14 @@ module Widgets {
     // The profile through a placement, as the profile widget draws it, the sections whose ends lie
     // left of xl or right of xr left out.
     function profileAt(d as Draw, st as Climb.State, f as Array<Float>, xl as Float, xr as Float) as Void {
-        var ox = f[0], oy = f[1], k = f[2], d0 = f[3], n0 = f[4];
         // The climber's outline, every 4 m along the stretch, as far as it can be on the screen (between
-        // xl and xr): a long flat stretch reaches far past the zoomed box.
+        // xl and xr): a long flat stretch reaches far past the zoomed box. None on the approach (#90).
+        if (st.toHead == null) { profileOutline(d, st, f, xl, xr); }
+        profileSections(d, st, f, xl, xr);
+    }
+
+    function profileOutline(d as Draw, st as Climb.State, f as Array<Float>, xl as Float, xr as Float) as Void {
+        var ox = f[0], oy = f[1], k = f[2], d0 = f[3], n0 = f[4];
         var around = st.stretch(), lo = around[0], hi = around[1];
         var dl = d0 + (xl - ox) / k - 4, dr = d0 + (xr - ox) / k + 4;
         if (lo < dl) { lo = dl; }
@@ -203,6 +211,11 @@ module Widgets {
                 px = nx; py = ny;
             }
         }
+    }
+
+    // The sections and points through the placement, as profileAt draws them.
+    function profileSections(d as Draw, st as Climb.State, f as Array<Float>, xl as Float, xr as Float) as Void {
+        var ox = f[0], oy = f[1], k = f[2], d0 = f[3], n0 = f[4];
         var cx = ox + (st.d - d0) * k, cy = oy - (st.net() - n0) * k;
         for (var i = 0; i < Climb.count(); i++) {
             var ax = ox + (Climb.dAt(i) - d0) * k, bx = ox + (Climb.dAt(i + 1) - d0) * k;
@@ -313,6 +326,9 @@ module Widgets {
         ascentWidest = null;
         ascentInsetFor = null;
         widest = [null, null];
+        // New arrays, not cleared ones: on the approach the ferrata's part keeps its own (Pages.Part).
+        widestFeet = [false, false];
+        columnFitFeet = [false, false];
         gaugeStarts = [null, null];
         front = null;
         frontScreen = null;
@@ -324,6 +340,8 @@ module Widgets {
         groupPlaced = null;
         relativeWidest = null;
         columnFits = [null, null];
+        headRowAt = null;
+        headRule = null;
         Numbers.forget();
     }
 
@@ -573,6 +591,15 @@ module Widgets {
     // top yt (owner, 2026-11-23: they shared the bottom; under the profile the round screen narrows
     // below them). Without points, only sections count, and a rest shows as walking ground (W).
     function difficulty(d as Draw, st as Climb.State, x as Float, yt as Float, points as Boolean, k as Float) as Void {
+        if (st.toHead != null) {
+            // On the approach (#90): walking in the middle, the ferrata's first section beside it, next
+            // at the head; nothing behind.
+            var first = section(0, points), ks = SATELLITE * k;
+            badge(d, x, yt + d.whole(BOX_H * k), k, 0, false);
+            badge(d, x + boxWidth(0, k) / 2 + BOX_GAP + boxWidth(first, ks) / 2, yt + d.whole(BOX_H * ks), ks, first,
+                Climb.descends(0));
+            return;
+        }
         var around = st.stretch(), lo = around[0], hi = around[1];
         var cur = st.cur;
         var left = NONE, right = NONE, leftDist = 1.0e9, rightDist = 1.0e9;
@@ -624,7 +651,12 @@ module Widgets {
     var widest as Array<Float?> = [null, null];
     var widestFeet as Array<Boolean> = [false, false];
 
+    // The tests set the unit here (null: the watch's).
+    var feetSet as Boolean? = null;
+
     function feet() as Boolean {
+        var f = feetSet;
+        if (f != null) { return f; }
         return System.getDeviceSettings().elevationUnits == System.UNIT_STATUTE;
     }
 
@@ -761,10 +793,14 @@ module Widgets {
         return cy + columnReach() * sc - COL_BELOW * (COL_GAP + COL_H) * sc - COL_H * COL_BIG / 2 * sc;
     }
 
-    // Whether section i has a box in the column around section cur.
+    // Whether section i has a box in the column around section cur; on the approach (#90) cur is -1,
+    // the approach's own box, walking, with nothing below it (columnCur).
     function inColumn(i as Number, cur as Number) as Boolean {
-        return i >= 0 && i < Climb.count() && i - cur >= -COL_BELOW && i - cur <= COL_ABOVE;
+        return i >= (cur < 0 ? cur : 0) && i < Climb.count() && i - cur >= -COL_BELOW && i - cur <= COL_ABOVE;
     }
+
+    // The column's current section: the climber's, or on the approach -1, the approach (#90).
+    function columnCur(st as Climb.State) as Number { return st.toHead != null ? -1 : st.cur; }
 
     // The sections around the climber's as a column of boxes, the current one centred on (cx, cc): it
     // filled and larger, the one before below (dimmed) and three after above, outlined. Empty slots near
@@ -772,17 +808,18 @@ module Widgets {
     // outlined, as a trapezium. Drawn sc times its size: boxes, gaps, corners, outlines and letters (at
     // the nearest Bold).
     function column(d as Draw, st as Climb.State, cx as Float, cc as Float, sc as Float) as Void {
+        var cur = columnCur(st);
         for (var k = -COL_BELOW; k <= COL_ABOVE; k++) {
-            var i = st.cur + k;
-            if (!inColumn(i, st.cur)) { continue; }
-            var g = section(i, false);
+            var i = cur + k;
+            if (!inColumn(i, cur)) { continue; }
+            var g = i < 0 ? 0 : section(i, false);
             var big = k == 0, f = big ? COL_BIG : 1.0;
             var w = d.whole(COL_W * f * sc), h = d.whole(COL_H * f * sc);
             var y = slotY(k, cc, sc), top = d.whole(y - h / 2);
             // At sc 1 as ever (page 7); larger, a whole-pixel pen, so opposite outlines match.
             var colour = d.grade(g, false), pen = sc == 1.0 ? OUTLINE : d.whole(OUTLINE * sc);
             if (k < 0) { colour = d.darken(colour, COL_DIM); }
-            if (Climb.descends(i)) {
+            if (i >= 0 && Climb.descends(i)) {
                 trapeziumPen(d, cx, top, w, h, 0.019231 * f * sc, colour, big, pen);
             } else {
                 d.roundRect(cx - w / 2, top, w, h, 0.019231 * f * sc, colour);
@@ -798,9 +835,10 @@ module Widgets {
     }
 
     // Page 6: border b's height above the bottom of section cur, signed ("+137", "0", "-20"): the
-    // route's own heights, not the climber's estimate, so to the metre, or to 5 ft.
+    // route's own heights, not the climber's estimate, so to the metre, or to 5 ft. On the approach
+    // (cur -1, #90) above the head: the ferrata's heights, not started.
     function relativeValue(b as Number, cur as Number, ft as Boolean) as Number {
-        var du = (Climb.netAt(b) - Climb.netAt(cur)).toFloat();
+        var du = (Climb.netAt(b) - Climb.netAt(cur < 0 ? 0 : cur)).toFloat();
         return (ft ? Math.round(du * 3.28084 / 5) * 5 : Math.round(du)).toNumber();
     }
 
@@ -885,12 +923,15 @@ module Widgets {
         var cx = left + bw / 2, cc = columnCurrentY(cy, sc);
         var ax = columnAltitudeRight(left, sc, altW);
         column(d, st, cx, cc, sc);
-        // Border b lies between sections b - 1 and b, at its real altitude.
-        for (var b = st.cur; b <= st.cur + COL_ABOVE + 1; b++) {
-            var above = inColumn(b, st.cur), below = inColumn(b - 1, st.cur);
-            if (b != st.cur && !(above && below) && !(outer && (above || below))) { continue; }
-            var y = columnBorderY(b - st.cur, above, cc, sc);
-            var text = relative ? relativeText(relativeValue(b, st.cur, ft)) : borderAltitude(b, ft).format("%d");
+        // Border b lies between sections b - 1 and b, at its real altitude. On the approach the
+        // approach's start has none (a height of the approach), the head the first (#90).
+        var cur = columnCur(st);
+        for (var b = cur; b <= cur + COL_ABOVE + 1; b++) {
+            if (b < 0) { continue; }
+            var above = inColumn(b, cur), below = inColumn(b - 1, cur);
+            if (b != cur && !(above && below) && !(outer && (above || below))) { continue; }
+            var y = columnBorderY(b - cur, above, cc, sc);
+            var text = relative ? relativeText(relativeValue(b, cur, ft)) : borderAltitude(b, ft).format("%d");
             d.textCapMiddle(ax, y, font, text, WHITE, Graphics.TEXT_JUSTIFY_RIGHT);
             // The unit on the number's baseline.
             var baseline = y + d.capHeight(font) / 2;
@@ -1380,11 +1421,13 @@ module Widgets {
         var hiA = G_FROM - G_CAP, loA = G_FROM - G_SPAN + G_CAP;
         a0 = a0 > hiA ? hiA : (a0 < loA ? loA : a0);
         a1 = a1 > hiA ? hiA : (a1 < loA ? loA : a1);
-        // The climber: an orange line inside the gauge, with round ends.
-        var p0 = d.onCircle(G_INNER_R, a0), p1 = d.onCircle(G_INNER_R, a1);
-        d.arc(G_INNER_R, a0, a1, CLIMBER, G_INNER);
-        d.dot(p0[0], p0[1], G_INNER / 2, CLIMBER);
-        d.dot(p1[0], p1[1], G_INNER / 2, CLIMBER);
+        // The climber: an orange line inside the gauge, with round ends. None on the approach (#90).
+        if (st.toHead == null) {
+            var p0 = d.onCircle(G_INNER_R, a0), p1 = d.onCircle(G_INNER_R, a1);
+            d.arc(G_INNER_R, a0, a1, CLIMBER, G_INNER);
+            d.dot(p0[0], p0[1], G_INNER / 2, CLIMBER);
+            d.dot(p1[0], p1[1], G_INNER / 2, CLIMBER);
+        }
         // The sections, a hair apart.
         var ac = Math.round(gaugeAngle(st.d, byUp)).toNumber();
         for (var i = 0; i < Climb.count(); i++) {
@@ -1736,10 +1779,13 @@ module Widgets {
     // The front view through the screen points pts, between the distances from and to along the route
     // (page 4 draws only the part around its window).
     function frontDraw(d as Draw, st as Climb.State, pts as Array<Array<Float>>, from as Float, to as Float) as Void {
-        var around = st.stretch(), lo = around[0] > from ? around[0] : from, hi = around[1] < to ? around[1] : to;
         // The outline with a round brush: thick lines end square on the watch. It is short, so cheap.
-        frontBrush(d, pts, lo, hi, 0.026442, CLIMBER);
-        frontBrush(d, pts, lo, hi, 0.019231, BLACK);
+        // None on the approach (#90).
+        if (st.toHead == null) {
+            var around = st.stretch(), lo = around[0] > from ? around[0] : from, hi = around[1] < to ? around[1] : to;
+            frontBrush(d, pts, lo, hi, 0.026442, CLIMBER);
+            frontBrush(d, pts, lo, hi, 0.019231, BLACK);
+        }
         for (var i = 0; i < Climb.count(); i++) {
             var g = section(i, false), a = Climb.dAt(i).toFloat(), b = Climb.dAt(i + 1).toFloat();
             if (a < from) { a = from; }
@@ -1945,8 +1991,10 @@ module Widgets {
 
     // Whether pages 12 to 14 put what comes next above the box and the altitude below it (#157; owner,
     // 2026-11-28): on the ferrata, but not on a section that descends, where what comes next is below;
-    // on the approach the pages stay as they were.
-    function nextAbove(st as Climb.State) as Boolean { return Climb.FERRATA && !Climb.descends(st.cur); }
+    // on the approach the pages stay as they were: the time to the head above, next below (#90).
+    function nextAbove(st as Climb.State) as Boolean {
+        return st.toHead == null && Climb.FERRATA && !Climb.descends(st.cur);
+    }
 
     // The baselines of the lines around a difficulty box centred at height by, bh high: [the altitude,
     // the next line, the poi word]. The upper line's baseline GROUP_GAP above the box, the lower line's
@@ -1975,6 +2023,10 @@ module Widgets {
     function group(d as Draw, st as Climb.State, cx as Float, by as Float, k as Float, points as Boolean,
             flips as Boolean) as Void {
         var bw = 0.211538 * k, bh = 0.149038 * k;
+        if (st.toHead != null) {
+            approachGroup(d, st, cx, by, k, points);
+            return;
+        }
         bigDifficultyOf(d, section(st.cur, false), cx, by, bw, bh, 0.1106 * k, Climb.descends(st.cur));
         // The altitude's size as drawn: 26 px at 416 times k on page 14, 40 whatever k on pages 3 and 4.
         var altSize = points ? 0.0625 * k : 0.0962;
@@ -1991,6 +2043,192 @@ module Widgets {
                 d.spaced(cx, lines[2], d.bold(0.0673), POI_WORD[kind], POI_COLOUR[kind], Graphics.TEXT_JUSTIFY_CENTER);
             }
         }
+    }
+
+    // The group on the approach (#90): the box walking (W); in the altitude's place, on pages 3 and 4
+    // HEAD (Bold 24 px at 416, green, letter-spaced) and 8 px after it the time to the head (SemiBold
+    // 40), on page 14 (points) the time alone at the altitude's size; below the box the ferrata's first
+    // grade and the distance to the head (headNext); on page 14 HEAD in the poi word's place. Never
+    // flipped: the time to the head reads first.
+    function approachGroup(d as Draw, st as Climb.State, cx as Float, by as Float, k as Float, points as Boolean) as Void {
+        var bw = 0.211538 * k, bh = 0.149038 * k, h = st.toHead as [Float, Float];
+        bigDifficultyOf(d, 0, cx, by, bw, bh, 0.1106 * k, false);
+        var altSize = points ? 0.0625 * k : 0.0962;
+        var lines = groupLines(by, bh, altSize, 0.0577 * k, false), time = Numbers.hmm(h[1]);
+        if (points) {
+            d.textBase(cx, lines[0], d.semi(altSize), time, WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        } else {
+            var word = d.bold(HEAD_LABEL), font = d.semi(altSize), ww = d.spacedWidth(word, "HEAD");
+            var left = cx - d.half(ww + HEAD_GAP + d.width(font, time));
+            d.spaced(left, lines[0], word, "HEAD", GREEN, Graphics.TEXT_JUSTIFY_LEFT);
+            d.textBase(left + ww + HEAD_GAP, lines[0], font, time, WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        }
+        headNext(d, st, cx, lines[1], 0.0577 * k);
+        if (points) { headWord(d, cx, lines[2]); }
+    }
+
+    // ---------------------------------------------------------------- the head, on the approach (#90)
+
+    // On the approach the head is the next point: the word HEAD in the start dot's green, the distance
+    // to it and the time to it at the climber's pace (Climb.State.toHead), as the pages mock draws them.
+    // The word's size on pages 3 and 4 (Bold 24 px at 416) and the gap after it (8 px).
+    const HEAD_LABEL = 0.0577;
+    const HEAD_GAP = 0.019231;
+
+    // The widest the head's figures can be on this route by rule, the numbers at size num and the unit
+    // at size unit, both Bold or both SemiBold: [the distance's number, its unit, the time]. The
+    // distance under a kilometre or mile at 990, or past it at the larger of the approach's length and
+    // 9.9 km; the time the approach's guidebook minutes at half the pace, at least 8:59. The digits
+    // are tabular, so these stand for every value of as many digits. Measured once per route, unit and
+    // sizes (headRule: Widgets.forgetRoute drops it, the ferrata's part keeps it, Pages.Part).
+    var headRule as Dictionary<String, Array<Float> >? = null;
+
+    function headWidest(d as Draw, num as Float, unit as Float, bold as Boolean, ft as Boolean) as Array<Float> {
+        var c = headRule;
+        if (c == null) { c = {} as Dictionary<String, Array<Float> >; headRule = c; }
+        var key = num.format("%.4f") + "/" + unit.format("%.4f") + (bold ? "b" : "s") + (ft ? "f" : "m");
+        var w = c[key];
+        if (w != null) { return w; }
+        var r = Climb.route, len = 0.0, min = 0.0;
+        if (r != null) {
+            len = Route.lengthOf(r.approach).toFloat();
+            for (var i = 0; i < r.approach.size(); i++) { min += Route.minutes(r.approach[i]); }
+        }
+        var font = bold ? d.bold(num) : d.semi(num), small = bold ? d.bold(unit) : d.semi(unit);
+        var near = Flow.toHead(ft ? 990 / 3.28084 : 990.0, ft), far = Flow.toHead(len > 9900 ? len : 9900.0, ft);
+        var a = d.width(font, near[0]), b = d.width(font, far[0]), ua = d.width(small, near[1]), ub = d.width(small, far[1]);
+        w = [a > b ? a : b, ua > ub ? ua : ub, d.width(font, Numbers.hmm(min * 2 > 539 ? min * 2 : 539.0))] as Array<Float>;
+        c[key] = w;
+        return w;
+    }
+
+    // The figures' widths as laid out: the wider of the rule's (headWidest) and the figures shown now,
+    // h ([metres, minutes]), so the line holds still while they are within the rule, and a start far
+    // from the head (GPS gives the straight line to it, unbounded, Tracker.toHead) lays it out wider
+    // rather than running into its neighbours. [the number, the unit, the time, and a key that changes
+    // when the figures' lengths do, for the layouts kept (headRowAt, groupPlaced)].
+    function headFit(d as Draw, num as Float, unit as Float, bold as Boolean, ft as Boolean, h as [Float, Float]) as Array<Float> {
+        var rule = headWidest(d, num, unit, bold, ft), dist = Flow.toHead(h[0], ft), time = Numbers.hmm(h[1]);
+        var font = bold ? d.bold(num) : d.semi(num), small = bold ? d.bold(unit) : d.semi(unit);
+        var w = [d.width(font, dist[0]), d.width(small, dist[1]), d.width(font, time)] as Array<Float>;
+        for (var i = 0; i < 3; i++) { if (rule[i] > w[i]) { w[i] = rule[i]; } }
+        w.add(headKey(h, ft));
+        return w;
+    }
+
+    // A key that changes when the head figures' lengths do (the digits are tabular), not measured.
+    function headKey(h as [Float, Float], ft as Boolean) as Float {
+        var dist = Flow.toHead(h[0], ft);
+        return (dist[0].length() * 100 + dist[1].length() * 10 + Numbers.hmm(h[1]).length()).toFloat();
+    }
+
+    // Pages 1 and 2 (the altitude group's place): HEAD over the distance and the time, two lines of
+    // equal weight (owner, 2026-11-30, Q26 b): HEAD Bold at the numbers' size (the table's nearest,
+    // Bold 34 px at 416 for 32), letter-spaced, green; the figures SemiBold 32, the unit grey at 0.7 of
+    // it, 3 px after the number, the time 0.4 of the size after the unit, 8 px between the lines; from
+    // x, the word's capitals' top at yt; the number right-aligned in a box as wide as the widest
+    // (headFit), the time after the widest unit, so nothing moves.
+    const HEAD_MARK = 0.0769;
+    const HEAD_MARK_WORD = HEAD_MARK;
+
+    // The mark's lines: [the word's baseline, the figures' baseline].
+    function headMarkLines(yt as Float) as [Float, Float] {
+        var y1 = yt + 0.7 * HEAD_MARK_WORD;
+        return [y1, y1 + 0.019231 + 0.7 * HEAD_MARK];
+    }
+
+    function headMark(d as Draw, st as Climb.State, x as Float, yt as Float) as Void {
+        var h = st.toHead as [Float, Float], ft = feet(), lines = headMarkLines(yt);
+        var font = d.semi(HEAD_MARK), small = d.semi(0.7 * HEAD_MARK), wd = headFit(d, HEAD_MARK, 0.7 * HEAD_MARK, false, ft, h);
+        var dist = Flow.toHead(h[0], ft);
+        d.spaced(x, lines[0], d.bold(HEAD_MARK_WORD), POI_WORD[POI_HEAD], GREEN, Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(x + wd[0], lines[1], font, dist[0], WHITE, Graphics.TEXT_JUSTIFY_RIGHT);
+        d.textBase(x + wd[0] + 0.007212, lines[1], small, dist[1], d.MUTED, Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(x + wd[0] + 0.007212 + wd[1] + 0.4 * HEAD_MARK, lines[1], font, Numbers.hmm(h[1]), WHITE,
+            Graphics.TEXT_JUSTIFY_LEFT);
+    }
+
+    // Page 2: the half-transparent box under the mark, as under the altitude group (altitudeGround),
+    // as wide as the mark is laid out.
+    function headMarkGround(d as Draw, st as Climb.State, x as Float, yt as Float) as Void {
+        var wd = headFit(d, HEAD_MARK, 0.7 * HEAD_MARK, false, feet(), st.toHead as [Float, Float]);
+        var w = wd[0] + 0.007212 + wd[1] + 0.4 * HEAD_MARK + wd[2], word = d.spacedWidth(d.bold(HEAD_MARK_WORD), "HEAD") + 0.014423;
+        if (word > w) { w = word; }
+        d.shade(x - ALT_PAD, yt - ALT_PAD, w + 2 * ALT_PAD, headMarkLines(yt)[1] - yt + 2 * ALT_PAD, ALT_PAD, 0x80);
+    }
+
+    // Pages 5 to 7: one line, "HEAD in {distance} {time}" (owner, 2026-11-25), its baseline at base,
+    // centred on the screen as wide as it is laid out (headFit): HEAD Bold in green, "in" and the unit
+    // SemiBold grey at 0.7 of the size, the numbers SemiBold white, 0.3 of the size between the words
+    // and 3 px between the number and its unit; the number right-aligned in a box as wide as the
+    // widest, so the line holds still. At the largest of SemiBold 40, 36 and 32 px at 416 at which the
+    // line keeps 6 % of the width clear of the edge, or at 32 if none does (the mock's: page 7 on the
+    // Daubenhorn's approach, high on the screen, comes nearer the edge); chosen once per route, unit,
+    // place and the figures' lengths.
+    const HEAD_ROW = [0.0962, 0.0865, 0.0769] as Array<Float>;
+    var headRowAt as Array<Float>? = null;
+
+    function headRow(d as Draw, st as Climb.State, base as Float) as Void {
+        var h = st.toHead as [Float, Float], ft = feet(), fs = headRowSize(d, base, ft, h);
+        var font = d.semi(fs), small = d.semi(0.7 * fs), gap = 0.3 * fs, wd = headFit(d, fs, 0.7 * fs, false, ft, h);
+        var dist = Flow.toHead(h[0], ft), x = 0.5 - d.half(headRowWidth(d, fs, wd));
+        var word = d.bold(fs), x1 = x + d.width(word, "HEAD") + gap;
+        d.textBase(x, base, word, "HEAD", GREEN, Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(x1, base, small, "in", d.MUTED, Graphics.TEXT_JUSTIFY_LEFT);
+        var x2 = x1 + d.width(small, "in") + gap + wd[0];
+        d.textBase(x2, base, font, dist[0], WHITE, Graphics.TEXT_JUSTIFY_RIGHT);
+        d.textBase(x2 + 0.007212, base, small, dist[1], d.MUTED, Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(x2 + 0.007212 + wd[1] + gap, base, font, Numbers.hmm(h[1]), WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+    }
+
+    // The line's width at size fs, its figures as laid out, wd (headFit).
+    function headRowWidth(d as Draw, fs as Float, wd as Array<Float>) as Float {
+        return d.width(d.bold(fs), "HEAD") + 0.3 * fs + d.width(d.semi(0.7 * fs), "in") + 0.3 * fs + wd[0] + 0.007212
+            + wd[1] + 0.3 * fs + wd[2];
+    }
+
+    function headRowSize(d as Draw, base as Float, ft as Boolean, h as [Float, Float]) as Float {
+        var c = headRowAt, f = ft ? 1.0 : 0.0, key = headKey(h, ft);
+        if (c != null && c[0] == f && c[1] == base && c[2] == key) { return c[3]; }
+        var fs = HEAD_ROW[HEAD_ROW.size() - 1];
+        for (var i = 0; i < HEAD_ROW.size(); i++) {
+            var s = HEAD_ROW[i], half = headRowWidth(d, s, headFit(d, s, 0.7 * s, false, ft, h)) / 2;
+            var dy = base - 0.71 * s - 0.5, dy2 = base - 0.5;
+            if (dy2 * dy2 > dy * dy) { dy = dy2; }
+            if (half * half + dy * dy <= 0.44 * 0.44) { fs = s; break; }
+        }
+        headRowAt = [f, base, key, fs] as Array<Float>;
+        return fs;
+    }
+
+    // Pages 3, 4 and 12 to 14: the next line on the approach, the ferrata's first grade in its colour
+    // and the distance to the head after it ("C 2.4 km"), Bold at size, centred on x, its baseline at
+    // base.
+    function headNext(d as Draw, st as Climb.State, x as Float, base as Float, size as Float) as Void {
+        var g = section(0, false), what = BOX_NAME[g], dist = Flow.toHead((st.toHead as [Float, Float])[0], feet());
+        var font = d.bold(size), rest = " " + dist[0] + " " + dist[1];
+        var w1 = d.width(font, what), w = w1 + d.width(font, rest);
+        d.textBase(x - d.half(w), base, font, what, d.grade(g, false), Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(x - d.half(w) + w1, base, font, rest, WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+    }
+
+    // Pages 12 to 14: HEAD in the poi word's place and style (Bold 28 px at 416, letter-spaced, green),
+    // centred on x, its baseline at base.
+    function headWord(d as Draw, x as Float, base as Float) as Void {
+        d.spaced(x, base, d.bold(0.0673), POI_WORD[POI_HEAD], POI_COLOUR[POI_HEAD], Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // Page 15, the first section's foot: the distance to the head (SemiBold fs, its unit 24 px at 416
+    // grey 3 px after it) and the time (fs, 0.3 of it after the unit), centred on x, on the baseline
+    // base, as the altitude it stands for.
+    function headFigures(d as Draw, st as Climb.State, x as Float, base as Float, fs as Float) as Void {
+        var h = st.toHead as [Float, Float], dist = Flow.toHead(h[0], feet()), time = Numbers.hmm(h[1]);
+        var font = d.semi(fs), small = d.semi(0.0577);
+        var wn = d.width(font, dist[0]), wu = d.width(small, dist[1]), gap = 0.3 * fs;
+        var left = x - d.half(wn + 0.007212 + wu + gap + d.width(font, time));
+        d.textBase(left, base, font, dist[0], WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(left + wn + 0.007212, base, small, dist[1], d.MUTED, Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(left + wn + 0.007212 + wu + gap, base, font, time, WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // An altitude v and its unit (grey, gap after the number) centred on x together, on the baseline base.
@@ -2014,17 +2252,29 @@ module Widgets {
     const GROUP_MARGIN = 0.019231;
     var groupPlaced as Array<Float>? = null;
     var groupFeet as Boolean = false;
-    var groupAt as Array<Float> = [0.0, 0.0] as Array<Float>;
+    var groupAt as Array<Float> = [0.0, 0.0, 0.0] as Array<Float>;
 
-    function groupPlace(d as Draw, by as Float, k as Float) as Array<Float> {
-        var ft = feet(), placed = groupPlaced;
-        if (placed != null && groupFeet == ft && groupAt[0] == by && groupAt[1] == k) { return placed; }
+    function groupPlace(d as Draw, by as Float, k as Float, head as [Float, Float]?) as Array<Float> {
+        var ft = feet(), placed = groupPlaced, ap = -1.0, nextFont = d.bold(0.0577 * k);
+        // On the approach, a key that changes with the head figures' lengths (headFit): a start far
+        // from the head places the group again, for its wider lines.
+        if (head != null) { ap = headKey(head, ft); }
+        if (placed != null && groupFeet == ft && groupAt[0] == by && groupAt[1] == k && groupAt[2] == ap) { return placed; }
         var bw = 0.211538 * k, bh = 0.149038 * k, rx = 0.024038 * k, r = 0.5 - GROUP_MARGIN;
-        // The altitude: the top of its digits, and half its width at the route's widest end.
+        // The altitude: the top of its digits, and half its width at the route's widest end; on the
+        // approach (#90) the HEAD line in its place, at its widest.
         var aTop = by - bh / 2 - GROUP_GAP - 0.7 * 0.0962, altHalf = groupAltitudeHalf(d, ft);
-        // The next line: its baseline, and half its longest width.
+        // The next line: its baseline, and half its longest width; on the approach the first grade and
+        // the distance to the head at its widest (headWidest).
         var nextBase = by + bh / 2 + GROUP_GAP + 0.7 * 0.0577 * k;
-        var nextHalf = longestNext(d, d.bold(0.0577 * k), ft) / 2;
+        var nextHalf = longestNext(d, nextFont, ft) / 2;
+        if (head != null) {
+            var wd = headFit(d, 0.0577 * k, 0.0577 * k, true, ft, head);
+            nextHalf = (d.width(nextFont, BOX_NAME[section(0, false)] + " ") + wd[0] + d.width(nextFont, " ") + wd[1]) / 2;
+            altHalf = (d.spacedWidth(d.bold(HEAD_LABEL), "HEAD") + HEAD_GAP + headFit(d, 0.0962, 0.0962, false, ft, head)[2]) / 2;
+            var a = groupAltitudeHalf(d, ft);
+            if (a > altHalf) { altHalf = a; }
+        }
         // The box: its corners' rounding within r - rx of the centre.
         var cy = by - bh / 2 + rx - 0.5, inner = (r - rx) * (r - rx) - cy * cy;
         var box = 0.5 - Math.sqrt(inner > 0 ? inner : 0) - rx + bw / 2;
@@ -2037,7 +2287,7 @@ module Widgets {
         placed = [cx.toFloat(), (cx + half).toFloat()] as Array<Float>;
         groupPlaced = placed;
         groupFeet = ft;
-        groupAt = [by, k] as Array<Float>;
+        groupAt = [by, k, ap] as Array<Float>;
         return placed;
     }
 

@@ -80,7 +80,9 @@ module ColumnTest {
         Climb.use(RouteTest.demo(), :approach);
         Pages.drawPage(4, d, PagesTest.at(10.0));
         Pages.drawPage(5, d, PagesTest.at(10.0));
-        Test.assertMessage(Widgets.columnFits[0] == null && Widgets.columnFits[1] == null, "none on the approach");
+        // Drawn on the ferrata's part (Pages.ferrataIn): its fits are the ones to look at.
+        var f = Pages.ferrataPart as Pages.Part;
+        Test.assertMessage(f.columnFits[0] == null && f.columnFits[1] == null, "none on the approach");
         Climb.use(RouteTest.demo(), :ferrata);
         var total = Climb.totalD().toFloat(), first = null as Array<Float>?;
         for (var p = 0; p <= 4; p++) {

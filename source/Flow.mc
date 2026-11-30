@@ -163,6 +163,15 @@ module Flow {
         return [(m / (ft ? MILE : 1000)).format("%.1f"), ft ? "mi" : "km"];
     }
 
+    // The distance to the head, as the approach's screen (F4) and the pages on the approach show it (the
+    // pages mock's; owner, 2026-11-30, Q25): metres to 10 m under 995 m, else kilometres to one place;
+    // in feet, feet to 10 ft under 995 ft, else miles to one place (far).
+    function toHead(m as Float, ft as Boolean) as [String, String] {
+        var v = m > 0 ? m : 0.0, n = ft ? v * 3.28084 : v;
+        if (n < 995) { return [(Math.round(n / 10) * 10).toNumber().format("%d"), unit(ft)]; }
+        return far(v, ft);
+    }
+
     // The summary's figures and their units (#144): the height climbed, the activity's time (seconds,
     // shown as h:mm) and the drift, signed; heights in the unit shown.
     function summary(climbed as Number, activeS as Number, drift as Float, ft as Boolean) as Array<Array<String> > {

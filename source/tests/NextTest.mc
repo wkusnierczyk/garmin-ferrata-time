@@ -419,6 +419,10 @@ module NextTest {
         var justs as Array<Number> = [] as Array<Number>;
         var boxes as Array<Array<Float> > = [] as Array<Array<Float> >;
         var shapes as Array<Array<Float> > = [] as Array<Array<Float> >;
+        // The strokes (brush, seg, arc) and dots drawn in the climber's orange: the outline on the
+        // route (#90: none on the approach); and the half-transparent boxes (shade), [x0, y0, x1, y1].
+        var climber as Number = 0;
+        var shades as Array<Array<Float> > = [] as Array<Array<Float> >;
 
         function initialize(target as Graphics.Dc) { Draw.initialize(target); }
 
@@ -428,6 +432,28 @@ module NextTest {
             justs = [] as Array<Number>;
             boxes = [] as Array<Array<Float> >;
             shapes = [] as Array<Array<Float> >;
+            climber = 0;
+            shades = [] as Array<Array<Float> >;
+        }
+
+        function brush(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric, r as Numeric, c as Number) as Void {
+            if (c == Widgets.CLIMBER) { climber++; }
+            Draw.brush(x1, y1, x2, y2, r, c);
+        }
+
+        function seg(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric, pen as Numeric, c as Number, round as Boolean) as Void {
+            if (c == Widgets.CLIMBER) { climber++; }
+            Draw.seg(x1, y1, x2, y2, pen, c, round);
+        }
+
+        function arc(r as Numeric, a0 as Numeric, a1 as Numeric, c as Number, pen as Numeric) as Void {
+            if (c == Widgets.CLIMBER) { climber++; }
+            Draw.arc(r, a0, a1, c, pen);
+        }
+
+        function shade(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, a as Number) as Void {
+            shades.add([x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>);
+            Draw.shade(x, y, wd, h, r, a);
         }
 
         function textTop(x as Numeric, y as Numeric, font as Graphics.FontType, str as String, c as Number, justify as Number) as Void {
@@ -447,6 +473,7 @@ module NextTest {
         }
 
         function dot(x as Numeric, y as Numeric, r as Numeric, c as Number) as Void {
+            if (c == Widgets.CLIMBER) { climber++; }
             shapes.add([(x - r).toFloat(), (y - r).toFloat(), (x + r).toFloat(), (y + r).toFloat()] as Array<Float>);
             Draw.dot(x, y, r, c);
         }
