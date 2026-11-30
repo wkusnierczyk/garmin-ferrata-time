@@ -38,8 +38,10 @@ class Tracker {
     // The place, metres along the part, and the synced altitude less the part's start altitude (net).
     var d as Float = 0.0;
     var u as Float = 0.0;
-    // Own pace against the guidebook: minutes taken per guidebook minute, counted from the guidebook
-    // minute the part started at (m0: 0 from its start, more after an At altitude start partway).
+    // Own pace against the guidebook: active minutes taken (pauses left out, as the stopwatch; owner,
+    // #195) per guidebook minute, counted from the guidebook minute the part started at (m0: 0 from
+    // its start, more after an At altitude start partway). The forecasts project it from the clock, so
+    // a rest already taken counts once, never again for every minute ahead.
     var pace as Float = 1.0;
     var m0 as Float = 0.0;
     // The pace assumed until enough is done to trust the climber's own: 1, or the demo's (#50), so the
@@ -67,6 +69,8 @@ class Tracker {
     var calibratedAt as Array<Number> = [] as Array<Number>;
     // The activity's time, in seconds: the approach and the ferrata while not paused, as Garmin's timer.
     var activeS as Number = 0;
+    // activeS when the part started: the pace counts the part's active time only (#195).
+    var partActiveS as Number = 0;
     // As the climb was before the end, for Resume on the summary to undo it: the phase, the place, the
     // height and how many drifts there were.
     var endedFrom as Phase? = null;
@@ -251,7 +255,7 @@ class Tracker {
     // the place within it at the climber's pace, and the place never goes back. Time moves it on from
     // where it is by the active time since the last reading, so a pause or a landmark sync is never
     // undone. Unsynced, time alone moves it; with no altitude, it holds (the time waits for the next
-    // reading with one). Paused, only the pace follows the time, which counts pauses.
+    // reading with one). Paused, nothing moves, the pace included: it counts active time only.
     function update(rd as Reading) as Void {
         if (phase == IDLE || phase == ENDED) { return; }
         takeTime(rd);
@@ -262,8 +266,7 @@ class Tracker {
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }
         }
-        var elapsed = elapsedAt(rd.t);
-        if (approachByGps(rd, elapsed)) { return; }
+        if (approachByGps(rd)) { return; }
         if (phase == APPROACH && rd.alt != null) { walkBeyond(rd); }
         // While metres beyond the approach's start are carried, the place holds at the start: neither
         // time nor height moves it (Codex on #139).
@@ -284,7 +287,7 @@ class Tracker {
         }
         // A reading without altitude moves nothing, so it leaves the pace as it was: the time it
         // skipped is caught up at the next reading at that pace (Codex on #89).
-        if (phase == PAUSED || rd.alt != null) { repace(elapsed); }
+        if (rd.alt != null) { repace(); }
     }
 
     // On the approach, a reading with a position (the input gives one only for a fix at most 30 s old,
@@ -298,7 +301,7 @@ class Tracker {
     // longer than the whole approach is the place its start, with the rest carried (beyond). True
     // when GPS set the place; else time and height move it, as on the ferrata, from where it is. A
     // paused reading leaves the distance as it was.
-    function approachByGps(rd as Reading, elapsed as Float) as Boolean {
+    function approachByGps(rd as Reading) as Boolean {
         if (phase != APPROACH) { return false; }
         headLeft = null;
         offTrack = false;
@@ -339,7 +342,7 @@ class Tracker {
         moveT = rd.t;
         var s = synced(rd);
         if (s != null) { u = s; }
-        repace(elapsed);
+        repace();
         return true;
     }
 
@@ -419,11 +422,11 @@ class Tracker {
         return Geo.distance(f[0], f[1], (la as Numeric).toFloat(), (lo as Numeric).toFloat());
     }
 
-    // The pace from the place and the time taken: elapsed minutes per guidebook minute done, once
-    // enough is done to trust it.
-    function repace(elapsed as Float) as Void {
-        var m = Climb.minuteAtDistance(d) - m0;
-        pace = m >= PACE_AFTER && elapsed > 0 ? elapsed / m : basePace;
+    // The pace from the place and the time taken: the part's active minutes (pauses left out, #195)
+    // per guidebook minute done, once enough is done to trust it.
+    function repace() as Void {
+        var m = Climb.minuteAtDistance(d) - m0, active = (activeS - partActiveS) / 60.0;
+        pace = m >= PACE_AFTER && active > 0 ? active / m : basePace;
     }
 
     // What the pages draw: the place, the height gained there, the time and the band.
@@ -460,7 +463,7 @@ class Tracker {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
             "base" => basePace, "partT" => partT, "syncT" => syncT, "lastT" => lastT, "moveT" => moveT,
             "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
-            "active" => activeS, "beyond" => beyond, "fixed" => fixed
+            "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
@@ -494,10 +497,12 @@ class Tracker {
         t.fromKnown = k.bool("known");
         t.calibratedAt = k.nums("cal", r.points.size());
         t.activeS = k.num("active");
+        t.partActiveS = k.num("active0");
         t.beyond = k.float("beyond");
         t.fixed = k.bool("fixed");
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
-        if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.activeS < 0 || t.lastT >= DAY) { return null; }
+        if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
+                || t.lastT >= DAY) { return null; }
         return t;
     }
 
@@ -528,7 +533,7 @@ class Tracker {
         d = at;
         moveT = rd.t;
         syncT = rd.t;
-        repace(elapsedAt(rd.t));
+        repace();
     }
 
     // A new part from rd: the approach or the ferrata, at its start, the clocks restarted.
@@ -540,6 +545,7 @@ class Tracker {
         m0 = 0.0;
         pace = basePace;
         partT = rd.t;
+        partActiveS = activeS;
         syncT = rd.t;
         lastT = rd.t;
         moveT = rd.t;
