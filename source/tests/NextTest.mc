@@ -24,10 +24,10 @@ module NextTest {
         return s + ": " + t[0] + unit + ", " + t[1] + unit + ", " + t[2];
     }
 
-    // Pages 28 to 31 follow page 21, page 37 after them, the cycle's last.
+    // Pages 28 to 31 follow page 23 (pages 22 and 23, #70), page 37 after them, the cycle's last.
     (:test)
-    function pagesFollowPageTwentyOne(logger as Logger) as Boolean {
-        Test.assertEqualMessage(Pages.NEXT_PAGE, Pages.ASCENT_GRADES_PAGE + 1, "page 28 after page 21");
+    function pagesFollowPageTwentyThree(logger as Logger) as Boolean {
+        Test.assertEqualMessage(Pages.NEXT_PAGE, Pages.MARGIN_PAGE + 2, "page 28 after page 23");
         for (var k = 0; k < 4; k++) {
             Test.assertEqualMessage(Pages.pageAt(Pages.NEXT_PAGE + k), 27 + k, "page " + (28 + k) + " at its place");
         }
@@ -411,12 +411,15 @@ module NextTest {
     }
 
     // A Draw that records what it draws, in shares of the width: each text's [left, its capitals' top,
-    // right, baseline] with its string and justification, the boxes (rounded rectangles as high as pages
-    // 28 to 31's boxes) and every other shape's extent, [x0, y0, x1, y1] (the symbols').
+    // right, baseline] with its string, justification and colour, the boxes (rounded rectangles as high
+    // as pages 28 to 31's boxes) and every other shape's extent, [x0, y0, x1, y1] (the symbols'), with
+    // its colour (pages 22 and 23, MarginTest).
     class RecDraw extends Draw {
         var texts as Array<Array<Float> > = [] as Array<Array<Float> >;
         var strs as Array<String> = [] as Array<String>;
         var justs as Array<Number> = [] as Array<Number>;
+        var cols as Array<Number> = [] as Array<Number>;
+        var shapeCols as Array<Number> = [] as Array<Number>;
         var boxes as Array<Array<Float> > = [] as Array<Array<Float> >;
         var shapes as Array<Array<Float> > = [] as Array<Array<Float> >;
         // The strokes (brush, seg, arc) and dots drawn in the climber's orange: the outline on the
@@ -430,6 +433,8 @@ module NextTest {
             texts = [] as Array<Array<Float> >;
             strs = [] as Array<String>;
             justs = [] as Array<Number>;
+            cols = [] as Array<Number>;
+            shapeCols = [] as Array<Number>;
             boxes = [] as Array<Array<Float> >;
             shapes = [] as Array<Array<Float> >;
             climber = 0;
@@ -462,6 +467,7 @@ module NextTest {
             texts.add([x0, yf + a * (1 - CAP), x0 + wd, yf + a] as Array<Float>);
             strs.add(str);
             justs.add(justify);
+            cols.add(c);
             Draw.textTop(x, y, font, str, c, justify);
         }
 
@@ -469,29 +475,33 @@ module NextTest {
             var b = [pts[0][0], pts[0][1], pts[0][0], pts[0][1]] as Array<Float>;
             for (var i = 1; i < pts.size(); i++) { b = NextTest.union(b, [pts[i][0], pts[i][1], pts[i][0], pts[i][1]] as Array<Float>); }
             shapes.add(b);
+            shapeCols.add(c);
             Draw.poly(pts, c);
         }
 
         function dot(x as Numeric, y as Numeric, r as Numeric, c as Number) as Void {
             if (c == Widgets.CLIMBER) { climber++; }
             shapes.add([(x - r).toFloat(), (y - r).toFloat(), (x + r).toFloat(), (y + r).toFloat()] as Array<Float>);
+            shapeCols.add(c);
             Draw.dot(x, y, r, c);
         }
 
         function ring(x as Numeric, y as Numeric, r as Numeric, c as Number, pen as Numeric) as Void {
             var o = (r + pen / 2).toFloat(), xf = x.toFloat(), yf = y.toFloat();
             shapes.add([xf - o, yf - o, xf + o, yf + o] as Array<Float>);
+            shapeCols.add(c);
             Draw.ring(x, y, r, c, pen);
         }
 
         function rect(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, c as Number) as Void {
             shapes.add([x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>);
+            shapeCols.add(c);
             Draw.rect(x, y, wd, h, c);
         }
 
         function roundRect(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, c as Number) as Void {
             var b = [x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>;
-            if ((h - Numbers.BOX_H).abs() < 0.0001) { boxes.add(b); } else { shapes.add(b); }
+            if ((h - Numbers.BOX_H).abs() < 0.0001) { boxes.add(b); } else { shapes.add(b); shapeCols.add(c); }
             Draw.roundRect(x, y, wd, h, r, c);
         }
     }

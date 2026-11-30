@@ -27,6 +27,7 @@ OWNERS_COLOURS = {
     "ff4b4b": "FF0000",                                                          # top red
     "ffd60a": "FFFF00",                                                          # warning
     "8ecae6": "AAFFFF",                                                          # sync = grade A
+    "ff8c1a": "FFAA00",                                                          # call sign (pages 22, 23)
 }
 
 

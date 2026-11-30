@@ -5,9 +5,10 @@ import Toybox.Lang;
 
 // The climb flow's symbols as the flow mock draws them (#121), with Dc primitives in proportion: the
 // rows' symbols (page 16's path, ascent and stopwatch, the peak and the drift's arrow), the pause
-// symbol, and the marks beside the buttons on the right (play, check, cross) on their half-transparent
-// squares. A row symbol is drawn in a unit box of size k centred on (cx, cy), its strokes 0.1 of k
-// wide with round ends and joints. The curves' points are worked out once.
+// symbol, pages 22 to 27's signs (sign), and the marks beside the buttons on the right (play, check,
+// cross) on their half-transparent squares. A row symbol is drawn in a unit box of size k centred on
+// (cx, cy), its strokes 0.1 of k wide with round ends and joints. The curves' points are worked out
+// once.
 module Symbols {
 
     const PATH = 0x3a86ff;
@@ -103,6 +104,124 @@ module Symbols {
             stroke(d, cx, cy, k, [0.5, 0.14, 0.5, 0.24] as Array<Float>, STROKE, c);
             stroke(d, cx, cy, k, [0.79, 0.27, 0.86, 0.2] as Array<Float>, STROKE, c);
             fill(d, cx, cy, k, watchPie as Array<Float>, c);
+        }
+    }
+
+    // ---------------------------------------------------------------- the times' signs
+
+    // Pages 22 to 27's signs (the pages mock's symbol22, as the demo port drew them on the watch), in a
+    // unit box of size k centred on (cx, cy), in the colour c: :clock (a clock face, its hands at three
+    // o'clock: a point in time; the stopwatch, row's :watch, is a duration), :summit (a peak with a
+    // flag), :car (a cable car on its cable), :bus (a bus from the front), :phone (a handset in a filled
+    // disc), :walker and :runner (after Garmin's activity figures, filled, the limbs tapering). The
+    // figures are drawn PACE_K times the box, as a thin figure reads smaller than the clock or the cable
+    // car beside it, and centred on their own extent, not their box: the runner leans (owner,
+    // 2026-11-23).
+    const PACE_K = 1.4;
+    // The walker and the runner in a 100-unit box: the head [x, y, r], then the limbs, each circles
+    // [x, y, r ...] joined by their outer tangents.
+    const WALKER = [[55, 11, 9.5], [53, 26, 9, 49, 51, 8], [54, 29, 5, 59, 43, 3.6, 61, 56, 2.6],
+        [49, 29, 5, 43, 42, 3.6, 38, 53, 2.6], [51, 54, 6.6, 57, 72, 4.6, 61, 91, 2.8],
+        [47, 54, 6.6, 41, 71, 4.6, 30, 88, 2.8]] as Array<Array<Numeric> >;
+    const RUNNER = [[65, 11, 9.5], [59, 26, 9, 49, 49, 8], [60, 29, 5, 72, 37, 3.6, 80, 27, 2.6],
+        [55, 29, 5, 42, 33, 3.6, 33, 43, 2.6], [52, 53, 6.6, 67, 60, 4.6, 62, 80, 2.8],
+        [47, 53, 6.6, 34, 66, 4.6, 12, 67, 2.8]] as Array<Array<Numeric> >;
+
+    // The cable car's cabin and the two figures in the unit box, worked out once.
+    var cabin as Array<Float>? = null;
+    var figures as Array<Array<Array<Float> > >? = null;
+
+    function signShapes() as Void {
+        if (cabin != null) { return; }
+        // A box with a half-ellipse bottom, radii 0.28 across and 0.26 down round (0.5, 0.7).
+        var c = [0.22, 0.36, 0.78, 0.36] as Array<Float>;
+        for (var i = 0; i <= 10; i++) {
+            var a = Math.PI * i / 10;
+            c.add((0.5 + 0.28 * Math.cos(a)).toFloat());
+            c.add((0.7 + 0.26 * Math.sin(a)).toFloat());
+        }
+        cabin = c;
+        figures = [figure(WALKER), figure(RUNNER)] as Array<Array<Array<Float> > >;
+    }
+
+    // A figure in the unit box, PACE_K of it, centred on its own extent: [its circles x, y, r ...], then
+    // the polygon joining each pair of circles along a limb, [x0, y0 ... x3, y3].
+    function figure(f as Array<Array<Numeric> >) as Array<Array<Float> > {
+        var lo = [999.0, 999.0] as Array<Float>, hi = [-999.0, -999.0] as Array<Float>;
+        for (var i = 0; i < f.size(); i++) {
+            for (var j = 0; j + 2 < f[i].size(); j += 3) {
+                for (var a = 0; a < 2; a++) {
+                    var v = f[i][j + a].toFloat(), r = f[i][j + 2].toFloat();
+                    if (v - r < lo[a]) { lo[a] = v - r; }
+                    if (v + r > hi[a]) { hi[a] = v + r; }
+                }
+            }
+        }
+        var mx = (lo[0] + hi[0]) / 2, my = (lo[1] + hi[1]) / 2, k = PACE_K / 100;
+        var circles = [] as Array<Float>, out = [circles] as Array<Array<Float> >;
+        for (var i = 0; i < f.size(); i++) {
+            var l = f[i];
+            for (var j = 0; j + 2 < l.size(); j += 3) {
+                circles.addAll([0.5 + (l[j] - mx) * k, 0.5 + (l[j + 1] - my) * k, l[j + 2] * k] as Array<Float>);
+                if (j == 0) { continue; }
+                var x1 = 0.5 + (l[j - 3] - mx) * k, y1 = 0.5 + (l[j - 2] - my) * k, r1 = l[j - 1] * k;
+                var x2 = 0.5 + (l[j] - mx) * k, y2 = 0.5 + (l[j + 1] - my) * k, r2 = l[j + 2] * k;
+                var dx = x2 - x1, dy = y2 - y1, dd = Math.sqrt(dx * dx + dy * dy);
+                if (dd <= (r1 - r2).abs()) { continue; }
+                var t = Math.atan2(dy, dx), g = Math.acos((r1 - r2) / dd);
+                out.add([(x1 + r1 * Math.cos(t + g)).toFloat(), (y1 + r1 * Math.sin(t + g)).toFloat(),
+                    (x2 + r2 * Math.cos(t + g)).toFloat(), (y2 + r2 * Math.sin(t + g)).toFloat(),
+                    (x2 + r2 * Math.cos(t - g)).toFloat(), (y2 + r2 * Math.sin(t - g)).toFloat(),
+                    (x1 + r1 * Math.cos(t - g)).toFloat(), (y1 + r1 * Math.sin(t - g)).toFloat()] as Array<Float>);
+            }
+        }
+        return out;
+    }
+
+    // A rectangle in the unit box, its corners rounded r (a share of k) only where that makes a pixel,
+    // as the stopwatch's crown.
+    function unitRect(d as Draw, cx as Float, cy as Float, k as Float, x as Float, y as Float, w as Float, h as Float,
+            r as Float, c as Number) as Void {
+        if (r * k * d.w >= 1) {
+            d.roundRect(u(cx, k, x), u(cy, k, y), w * k, h * k, r * k, c);
+        } else {
+            d.rect(u(cx, k, x), u(cy, k, y), w * k, h * k, c);
+        }
+    }
+
+    function sign(d as Draw, kind as Symbol, cx as Float, cy as Float, k as Float, c as Number) as Void {
+        signShapes();
+        var black = Graphics.COLOR_BLACK;
+        if (kind == :clock) {
+            d.ring(cx, cy, 0.44 * k, c, STROKE * k);
+            stroke(d, cx, cy, k, [0.5, 0.22, 0.5, 0.52, 0.74, 0.52] as Array<Float>, STROKE, c);
+        } else if (kind == :walker || kind == :runner) {
+            var f = (figures as Array<Array<Array<Float> > >)[kind == :walker ? 0 : 1], circles = f[0];
+            for (var i = 0; i + 2 < circles.size(); i += 3) { d.dot(u(cx, k, circles[i]), u(cy, k, circles[i + 1]), circles[i + 2] * k, c); }
+            for (var i = 1; i < f.size(); i++) { fill(d, cx, cy, k, f[i], c); }
+        } else if (kind == :car) {
+            stroke(d, cx, cy, k, [0.04, 0.2, 0.96, 0.06] as Array<Float>, STROKE, c);
+            stroke(d, cx, cy, k, [0.5, 0.13, 0.5, 0.32] as Array<Float>, STROKE, c);
+            stroke(d, cx, cy, k, [0.38, 0.18, 0.62, 0.18] as Array<Float>, STROKE, c);
+            fill(d, cx, cy, k, cabin as Array<Float>, c);
+            unitRect(d, cx, cy, k, 0.27, 0.44, 0.46, 0.18, 0.0, black);
+            unitRect(d, cx, cy, k, 0.395, 0.44, 0.05, 0.18, 0.0, c);
+            unitRect(d, cx, cy, k, 0.555, 0.44, 0.05, 0.18, 0.0, c);
+        } else if (kind == :phone) {
+            d.dot(cx, cy, 0.5 * k, c);
+            stroke(d, cx, cy, k, [0.34, 0.26, 0.28, 0.38, 0.36, 0.56, 0.5, 0.69, 0.66, 0.75, 0.74, 0.69] as Array<Float>, 0.13, black);
+        } else if (kind == :summit) {
+            fill(d, cx, cy, k, [0.04, 0.92, 0.42, 0.34, 0.56, 0.54, 0.68, 0.42, 0.96, 0.92] as Array<Float>, c);
+            stroke(d, cx, cy, k, [0.42, 0.36, 0.42, 0.04] as Array<Float>, STROKE, c);
+            fill(d, cx, cy, k, [0.42, 0.04, 0.66, 0.12, 0.42, 0.2] as Array<Float>, c);
+        } else {
+            // :bus, the body, the windscreen cut out, the lights and the wheels.
+            unitRect(d, cx, cy, k, 0.12, 0.06, 0.76, 0.74, 0.12, c);
+            unitRect(d, cx, cy, k, 0.22, 0.18, 0.56, 0.3, 0.04, black);
+            d.dot(u(cx, k, 0.3), u(cy, k, 0.64), 0.06 * k, black);
+            d.dot(u(cx, k, 0.7), u(cy, k, 0.64), 0.06 * k, black);
+            unitRect(d, cx, cy, k, 0.18, 0.8, 0.16, 0.14, 0.04, c);
+            unitRect(d, cx, cy, k, 0.66, 0.8, 0.16, 0.14, 0.04, c);
         }
     }
 
