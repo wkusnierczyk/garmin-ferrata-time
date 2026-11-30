@@ -2075,14 +2075,6 @@ module Widgets {
     const HEAD_LABEL = 0.0577;
     const HEAD_GAP = 0.019231;
 
-    // The distance to the head as the pages write it (the mock's): metres to 10 m under 995 m, else
-    // kilometres to one place; in feet, feet to 10 ft under 995 ft, else miles to one place (Flow.far).
-    function headDistance(m as Float, ft as Boolean) as [String, String] {
-        var v = m > 0 ? m : 0.0, n = ft ? v * 3.28084 : v;
-        if (n < 995) { return [(Math.round(n / 10) * 10).toNumber().format("%d"), ft ? "ft" : "m"]; }
-        return Flow.far(v, ft);
-    }
-
     // The widest the head's figures can be on this route by rule, the numbers at size num and the unit
     // at size unit, both Bold or both SemiBold: [the distance's number, its unit, the time]. The
     // distance under a kilometre or mile at 990, or past it at the larger of the approach's length and
@@ -2103,7 +2095,7 @@ module Widgets {
             for (var i = 0; i < r.approach.size(); i++) { min += Route.minutes(r.approach[i]); }
         }
         var font = bold ? d.bold(num) : d.semi(num), small = bold ? d.bold(unit) : d.semi(unit);
-        var near = headDistance(ft ? 990 / 3.28084 : 990.0, ft), far = headDistance(len > 9900 ? len : 9900.0, ft);
+        var near = Flow.toHead(ft ? 990 / 3.28084 : 990.0, ft), far = Flow.toHead(len > 9900 ? len : 9900.0, ft);
         var a = d.width(font, near[0]), b = d.width(font, far[0]), ua = d.width(small, near[1]), ub = d.width(small, far[1]);
         w = [a > b ? a : b, ua > ub ? ua : ub, d.width(font, Numbers.hmm(min * 2 > 539 ? min * 2 : 539.0))] as Array<Float>;
         c[key] = w;
@@ -2116,7 +2108,7 @@ module Widgets {
     // rather than running into its neighbours. [the number, the unit, the time, and a key that changes
     // when the figures' lengths do, for the layouts kept (headRowAt, groupPlaced)].
     function headFit(d as Draw, num as Float, unit as Float, bold as Boolean, ft as Boolean, h as [Float, Float]) as Array<Float> {
-        var rule = headWidest(d, num, unit, bold, ft), dist = headDistance(h[0], ft), time = Numbers.hmm(h[1]);
+        var rule = headWidest(d, num, unit, bold, ft), dist = Flow.toHead(h[0], ft), time = Numbers.hmm(h[1]);
         var font = bold ? d.bold(num) : d.semi(num), small = bold ? d.bold(unit) : d.semi(unit);
         var w = [d.width(font, dist[0]), d.width(small, dist[1]), d.width(font, time)] as Array<Float>;
         for (var i = 0; i < 3; i++) { if (rule[i] > w[i]) { w[i] = rule[i]; } }
@@ -2126,16 +2118,18 @@ module Widgets {
 
     // A key that changes when the head figures' lengths do (the digits are tabular), not measured.
     function headKey(h as [Float, Float], ft as Boolean) as Float {
-        var dist = headDistance(h[0], ft);
+        var dist = Flow.toHead(h[0], ft);
         return (dist[0].length() * 100 + dist[1].length() * 10 + Numbers.hmm(h[1]).length()).toFloat();
     }
 
-    // Pages 1 and 2 (the altitude group's place): HEAD (Bold 16 px at 416, letter-spaced) over the
-    // distance and the time (SemiBold 32, the unit grey at 0.7 of it, 3 px after the number, the time
-    // 0.4 of the size after the unit), from x, the word's capitals' top at yt; the number right-aligned
-    // in a box as wide as the widest (headFit), the time after the widest unit, so nothing moves.
+    // Pages 1 and 2 (the altitude group's place): HEAD over the distance and the time, two lines of
+    // equal weight (owner, 2026-11-30, Q26 b): HEAD Bold at the numbers' size (the table's nearest,
+    // Bold 34 px at 416 for 32), letter-spaced, green; the figures SemiBold 32, the unit grey at 0.7 of
+    // it, 3 px after the number, the time 0.4 of the size after the unit, 8 px between the lines; from
+    // x, the word's capitals' top at yt; the number right-aligned in a box as wide as the widest
+    // (headFit), the time after the widest unit, so nothing moves.
     const HEAD_MARK = 0.0769;
-    const HEAD_MARK_WORD = 0.0385;
+    const HEAD_MARK_WORD = HEAD_MARK;
 
     // The mark's lines: [the word's baseline, the figures' baseline].
     function headMarkLines(yt as Float) as [Float, Float] {
@@ -2146,7 +2140,7 @@ module Widgets {
     function headMark(d as Draw, st as Climb.State, x as Float, yt as Float) as Void {
         var h = st.toHead as [Float, Float], ft = feet(), lines = headMarkLines(yt);
         var font = d.semi(HEAD_MARK), small = d.semi(0.7 * HEAD_MARK), wd = headFit(d, HEAD_MARK, 0.7 * HEAD_MARK, false, ft, h);
-        var dist = headDistance(h[0], ft);
+        var dist = Flow.toHead(h[0], ft);
         d.spaced(x, lines[0], d.bold(HEAD_MARK_WORD), POI_WORD[POI_HEAD], GREEN, Graphics.TEXT_JUSTIFY_LEFT);
         d.textBase(x + wd[0], lines[1], font, dist[0], WHITE, Graphics.TEXT_JUSTIFY_RIGHT);
         d.textBase(x + wd[0] + 0.007212, lines[1], small, dist[1], d.MUTED, Graphics.TEXT_JUSTIFY_LEFT);
@@ -2177,7 +2171,7 @@ module Widgets {
     function headRow(d as Draw, st as Climb.State, base as Float) as Void {
         var h = st.toHead as [Float, Float], ft = feet(), fs = headRowSize(d, base, ft, h);
         var font = d.semi(fs), small = d.semi(0.7 * fs), gap = 0.3 * fs, wd = headFit(d, fs, 0.7 * fs, false, ft, h);
-        var dist = headDistance(h[0], ft), x = 0.5 - d.half(headRowWidth(d, fs, wd));
+        var dist = Flow.toHead(h[0], ft), x = 0.5 - d.half(headRowWidth(d, fs, wd));
         var word = d.bold(fs), x1 = x + d.width(word, "HEAD") + gap;
         d.textBase(x, base, word, "HEAD", GREEN, Graphics.TEXT_JUSTIFY_LEFT);
         d.textBase(x1, base, small, "in", d.MUTED, Graphics.TEXT_JUSTIFY_LEFT);
@@ -2211,7 +2205,7 @@ module Widgets {
     // and the distance to the head after it ("C 2.4 km"), Bold at size, centred on x, its baseline at
     // base.
     function headNext(d as Draw, st as Climb.State, x as Float, base as Float, size as Float) as Void {
-        var g = section(0, false), what = BOX_NAME[g], dist = headDistance((st.toHead as [Float, Float])[0], feet());
+        var g = section(0, false), what = BOX_NAME[g], dist = Flow.toHead((st.toHead as [Float, Float])[0], feet());
         var font = d.bold(size), rest = " " + dist[0] + " " + dist[1];
         var w1 = d.width(font, what), w = w1 + d.width(font, rest);
         d.textBase(x - d.half(w), base, font, what, d.grade(g, false), Graphics.TEXT_JUSTIFY_LEFT);
@@ -2228,7 +2222,7 @@ module Widgets {
     // grey 3 px after it) and the time (fs, 0.3 of it after the unit), centred on x, on the baseline
     // base, as the altitude it stands for.
     function headFigures(d as Draw, st as Climb.State, x as Float, base as Float, fs as Float) as Void {
-        var h = st.toHead as [Float, Float], dist = headDistance(h[0], feet()), time = Numbers.hmm(h[1]);
+        var h = st.toHead as [Float, Float], dist = Flow.toHead(h[0], feet()), time = Numbers.hmm(h[1]);
         var font = d.semi(fs), small = d.semi(0.0577);
         var wn = d.width(font, dist[0]), wu = d.width(small, dist[1]), gap = 0.3 * fs;
         var left = x - d.half(wn + 0.007212 + wu + gap + d.width(font, time));

@@ -127,11 +127,16 @@ module FlowFeetTest {
         Test.assertMessage("0.2".equals(a[0]) && "mi ahead".equals(a[1]), "305 m, 1001 ft: " + a);
         a = Flow.ahead(1660.0, 400.0, true);
         Test.assertMessage("0.8".equals(a[0]) && "mi ahead".equals(a[1]), "1260 m ahead: " + a);
-        // The approach's distance to the head.
-        a = Flow.far(1500.0, true);
+        // The approach's distance to the head, on its screen (F4) as on the pages (Q25): feet to 10 ft
+        // under 995 ft, then miles; metres to 10 m under 995 m, then kilometres.
+        a = Flow.toHead(1500.0, true);
         Test.assertMessage("0.9".equals(a[0]) && "mi".equals(a[1]), "1.5 km: " + a);
-        a = Flow.far(1500.0, false);
+        a = Flow.toHead(100.0, true);
+        Test.assertMessage("330".equals(a[0]) && "ft".equals(a[1]), "100 m: " + a);
+        a = Flow.toHead(1500.0, false);
         Test.assertMessage("1.5".equals(a[0]) && "km".equals(a[1]), "in kilometres: " + a);
+        a = Flow.toHead(84.0, false);
+        Test.assertMessage("80".equals(a[0]) && "m".equals(a[1]), "under a kilometre, to 10 m: " + a);
         return true;
     }
 

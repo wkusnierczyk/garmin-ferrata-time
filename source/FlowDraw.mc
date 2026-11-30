@@ -103,7 +103,7 @@ module FlowDraw {
         to.bold = true;
         to.word = "to";
         to.share = 0.065 * GROW;
-        var ft = f.feet(), far = Flow.far(left > 0 ? left : 0.0, ft), other = Flow.far(left > 0 ? left : 0.0, !ft);
+        var ft = f.feet(), far = Flow.toHead(left, ft), other = Flow.toHead(left, !ft);
         symbolRows(d, [new SymRow(:path, far[0], far[1]).inOther(other[0], other[1]),
             new SymRow(:watch, Flow.hours(Math.round(minutes > 0 ? minutes : 0).toNumber()), ""), to] as Array<SymRow>, 0.44);
     }

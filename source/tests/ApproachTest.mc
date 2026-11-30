@@ -151,7 +151,7 @@ module ApproachTest {
             [2400.0, false, "2.4", "km"], [-5.0, false, "0", "m"], [100.0, true, "330", "ft"],
             [400.0, true, "0.2", "mi"]] as Array<Array>;
         for (var i = 0; i < cases.size(); i++) {
-            var c = cases[i], got = Widgets.headDistance(c[0] as Float, c[1] as Boolean);
+            var c = cases[i], got = Flow.toHead(c[0] as Float, c[1] as Boolean);
             Test.assertEqualMessage(got[0], c[2] as String, "case " + i);
             Test.assertEqualMessage(got[1], c[3] as String, "case " + i);
         }
@@ -167,7 +167,7 @@ module ApproachTest {
         Numbers.toHead = [2400.0, 36.0];
         Pages.drawPage(4, d, PagesTest.at(10.0));
         Numbers.toHead = null;
-        var dist = Widgets.headDistance(2400.0, Widgets.feet());
+        var dist = Flow.toHead(2400.0, Widgets.feet());
         Test.assertMessage(d.strs.indexOf(dist[0]) >= 0 && d.strs.indexOf(dist[1]) >= 0 && d.strs.indexOf("0:36") >= 0,
             dist[0] + " " + dist[1] + " 0:36 in " + d.strs);
         Climb.use(RouteTest.demo(), :ferrata);
@@ -200,7 +200,7 @@ module ApproachTest {
         for (var u = 0; u < 2; u++) {
             var ft = u == 1;
             Widgets.feetSet = ft;
-            var dist = Widgets.headDistance(15000.0, ft), pages = [0, 2, 4, 6] as Array<Number>;
+            var dist = Flow.toHead(15000.0, ft), pages = [0, 2, 4, 6] as Array<Number>;
             for (var p = 0; p < pages.size(); p++) {
                 var page = pages[p], where = (ft ? "feet" : "metres") + ", page " + (page + 1);
                 d.reset();
@@ -346,6 +346,36 @@ module ApproachTest {
             "points" => [{"kind" => "approach", "at" => -200, "type" => "Car park", "name" => "Car park"},
                 {"kind" => "head", "at" => 0, "alt" => 1500, "name" => "Head"},
                 {"kind" => "top", "at" => 210, "name" => "Top"}]}) as Route;
+    }
+
+
+    // Pages 1 and 2: the head's mark, HEAD at the figures' size over them (owner, 2026-11-30), stays
+    // right of the ascent's ring and on the screen, at the rule's widest and for a start 15 km out, in
+    // either unit.
+    (:test, :noreplay)
+    function headMarkClearOfTheAscent(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), px = 1.0 / d.w;
+        Climb.use(RouteTest.demo(), :approach);
+        var heads = [null, [15000.0, 30.0]] as Array<[Float, Float]?>;
+        for (var c = 0; c < 4; c++) {
+            Widgets.feetSet = c % 2 == 1;
+            Numbers.toHead = heads[c / 2];
+            for (var page = 0; page <= 1; page++) {
+                d.reset();
+                Pages.drawPage(page, d, PagesTest.at(10.0));
+                var line = Pages.profileLeft(d) + Widgets.RING_OUTER, h = d.strs.indexOf("H"), where = "case " + c + ", page " + (page + 1);
+                Test.assertMessage(h >= 0, where + ": the mark");
+                for (var t = h; t < d.texts.size(); t++) {
+                    var b = d.texts[t];
+                    Test.assertMessage(b[0] >= line - px, where + ": " + d.strs[t] + " right of the ascent at " + b);
+                    Test.assertMessage(NumbersTest.boxClear(d, b, 0.5 + px), where + ": " + d.strs[t] + " on the screen at " + b);
+                }
+            }
+        }
+        Widgets.feetSet = null;
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
     }
 
 }
