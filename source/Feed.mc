@@ -20,9 +20,20 @@ class Feed {
     var demo as Boolean = true;
     var input as Input;
     var tracker as Tracker;
+    // The climb's activity (#53): a Recorder from the start to Save or Discard when the climb may be
+    // recorded (records()), else one that records nothing.
+    var recorder as NullRecorder = new NullRecorder();
+    // The offset before the last calibration, while it waits for a reading with an altitude (the
+    // tracker's pending): its change goes to the recorder when it settles.
+    var settleFrom as Float? = null;
     // The demo's clock, in milliseconds: it runs only while the climb is not paused, so a pause stops
     // the demo, as in 0.1.0.
     var demoMs as Number = 0;
+
+    // A feed on r, none without a route: a test's view's (the app's is an AppFeed).
+    static function on(r as Route?) as Feed? {
+        return r != null ? new Feed(r) : null;
+    }
 
     function initialize(r as Route) {
         route = r;
@@ -64,6 +75,16 @@ class Feed {
 
     (:replay)
     function records() as Boolean { return false; }
+
+    // The climb's recorder, made at its start: a Recorder only when records() says so.
+    function newRecorder() as NullRecorder {
+        return records() ? new Recorder(newSession(route.short)) as NullRecorder : new NullRecorder();
+    }
+
+    // The activity a Recorder writes. This one records nothing, so a test's feed, or a test's view's,
+    // never starts one in the simulator; the app's (AppFeed, which only App.getInitialView makes) is
+    // the watch's.
+    function newSession(name as String) as FitSession { return new FitSession(); }
 
     function tickMs() as Number { return demo ? DEMO_TICK_MS : SENSOR_TICK_MS; }
 
@@ -120,7 +141,11 @@ class Feed {
     // from its first entry when the climb starts.
     function tick() as Void {
         if (demo && running()) { demoMs += DEMO_TICK_MS; }
-        if (climbing()) { tracker.update(reading()); }
+        if (climbing()) {
+            tracker.update(reading());
+            settle();
+            recorder.sample(tracker);
+        }
     }
 
     function reading() as Reading { return input.read(now()); }
@@ -131,57 +156,157 @@ class Feed {
 
     // ---------------------------------------------------------------- the climb flow (#51)
 
-    // Start at the head or at the approach's start (:head, :approachPoint), calibrated to it.
+    // Start at the head or at the approach's start (:head, :approachPoint), calibrated to it. Each start
+    // begins the climb's activity (#53).
     function start(where as Symbol) as Void {
         if (demo) { demoPart(where == :head); }
-        tracker.start(where, reading());
-        Pages.prepare();
+        var rd = reading();
+        tracker.start(where, rd);
+        begun(rd, where == :head || where == :approachPoint);
     }
 
     // Start at an altitude the climber entered.
     function startAt(known as Float) as Void {
         if (demo) { demoPart(!route.hasApproach()); }
-        tracker.startAt(known, reading());
+        var rd = reading();
+        tracker.startAt(known, rd);
+        begun(rd, false);
+    }
+
+    // The first record of a part, and the one after a calibration, carry the section and the place
+    // already, not the last tick's (review of #177).
+    function begun(rd as Reading, atPoint as Boolean) as Void {
+        settleFrom = null;
+        recorder = newRecorder();
+        recorder.began(rd.t, atPoint);
+        recorder.onPhase(Tracker.IDLE, tracker.phase);
+        recorder.sample(tracker);
         Pages.prepare();
     }
 
-    // From the approach onto the ferrata, calibrated at the head.
+    // From the approach onto the ferrata, calibrated at the head: a calibration at a landmark, its error
+    // the approach's metres the estimate had left (a new lap, #53).
     function startAscent() as Void {
         if (demo) { demoPart(true); }
-        tracker.startAscent(reading());
+        var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
+        tracker.startAscent(rd);
+        calibrated(true, route.point("head"), at, o, rd);
+        // The approach's lap ends with the head's calibration in its offset and drift (onPhase); one
+        // that waits for an altitude holds the lap until it settles (settle).
+        recorder.sample(tracker);
+        if (tracker.pending != null) { recorder.holdLap(); }
+        follow(from);
+        recorder.sample(tracker);
         Pages.prepare();
     }
 
     // A pause's readings are taken first; a resume's while still paused, as the tracker's resume wants.
-    function pause() as Void { tracker.pause(reading()); }
+    function pause() as Void {
+        var from = tracker.phase;
+        tracker.pause(reading());
+        settle();
+        closeLap();
+        follow(from);
+    }
 
-    function resume() as Void { tracker.resume(reading()); }
+    function resume() as Void {
+        var from = tracker.phase;
+        tracker.resume(reading());
+        follow(from);
+    }
 
     // A calibration, at a point or to an altitude entered; the climb goes on from it.
     function calibrateAt(point as Number) as Void {
-        var rd = reading();
+        var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
         tracker.syncAt(point, rd);
+        calibrated(true, point, at, o, rd);
         tracker.resume(rd);
+        follow(from);
+        recorder.sample(tracker);
     }
 
     function calibrateTo(known as Float) as Void {
-        var rd = reading();
+        var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
         tracker.calibrateTo(known, rd);
+        calibrated(false, -1, at, o, rd);
         tracker.resume(rd);
+        follow(from);
+        recorder.sample(tracker);
+    }
+
+    // The place, metres from the head (negative on the approach), as the activity records it.
+    function place() as Float { return tracker.d - tracker.shift(); }
+
+    // A calibration's error for the activity (#53): how far it moved the place from the estimate (at,
+    // before it) and the offset from o (before it; none, none moved).
+    // Without an altitude in the reading, the offset waits (the tracker's pending): 0 for now, and the
+    // change when it settles (settle).
+    function calibrated(landmark as Boolean, point as Number, at as Float, o as Float?, rd as Reading) as Void {
+        var now = tracker.offset;
+        var change = o != null && now != null && tracker.pending == null ? now - o : 0.0;
+        settleFrom = tracker.pending != null ? o : null;
+        recorder.calibrated(landmark, point, place() - at, change, rd.t);
+    }
+
+    // A waiting calibration's offset, settled by a reading with an altitude: its change to the recorder.
+    // A lap held for the head's calibration (Recorder.holdLap) closes then, with it.
+    function settle() as Void {
+        if (tracker.pending != null) { return; }
+        var o = settleFrom, now = tracker.offset;
+        if (o != null) {
+            settleFrom = null;
+            if (now != null) { recorder.offsetSettled(now - o); }
+        }
+        closeLap();
+    }
+
+    // A lap held (Recorder.holdLap) closes, with the lap fields as they are now: at the settle, or at a
+    // pause or an end that comes first, while the timer still runs.
+    function closeLap() as Void {
+        if (!recorder.lapWaiting()) { return; }
+        recorder.sample(tracker);
+        recorder.releaseLap();
+    }
+
+    // The activity follows the tracker's phase (#53).
+    function follow(from as Tracker.Phase) as Void {
+        if (tracker.phase != from) { recorder.onPhase(from, tracker.phase); }
     }
 
     // End at a point, or here (-1); Resume on the summary undoes it.
-    function end(point as Number) as Void { tracker.end(point, reading()); }
+    function end(point as Number) as Void {
+        var from = tracker.phase;
+        closeLap();
+        tracker.end(point, reading());
+        recorder.ended(point);
+        follow(from);
+    }
 
-    function unend() as Void { tracker.unend(); }
+    function unend() as Void {
+        var from = tracker.phase;
+        tracker.unend();
+        follow(from);
+    }
 
     // Save or discard the climb, then the ready screen, a replay rewound to its start. Save follows an
-    // end; Discard may also drop a paused climb that never ended (the pause menu's Discard, #158), so
-    // the Recorder (#53), which saves or discards the activity here, must handle a session not ended.
-    // Until then nothing is recorded.
-    function save() as Void { input.rewind(); ready(); }
+    // end; Discard may also drop a paused climb that never ended (the pause menu's Discard, #158): the
+    // recorder stops the activity's timer if it runs, then saves or discards the activity (#53). A save
+    // that fails leaves the climb as it was, ended, for the climber to save again or discard; false
+    // then.
+    function save() as Boolean {
+        if (!recorder.save(tracker)) { return false; }
+        recorder = new NullRecorder();
+        input.rewind();
+        ready();
+        return true;
+    }
 
-    function discard() as Void { input.rewind(); ready(); }
+    function discard() as Void {
+        recorder.discard();
+        recorder = new NullRecorder();
+        input.rewind();
+        ready();
+    }
 
     // The demo plays one part from its start: the ferrata from the head, or the approach from its
     // start, its clock from 0 and its time of day going on from where it was.
@@ -190,4 +315,17 @@ class Feed {
         demoMs = 0;
         if (input instanceof DemoInput) { (input as DemoInput).restart(); }
     }
+}
+
+// The app's feed, made only by App.getInitialView for the app's view: its Recorder writes the watch's own activity
+// (#53). Ferrata Demo has none (it never records, and asks for no Fit permission), so there this is
+// the feed as it is.
+class AppFeed extends Feed {
+
+    function initialize(r as Route) {
+        Feed.initialize(r);
+    }
+
+    (:nodemo)
+    function newSession(name as String) as FitSession { return new GarminSession(name); }
 }

@@ -319,6 +319,7 @@ class FlowMenus {
             // buzz and pause again (the review of PR #172); on the ferrata, Calibrate selected.
             var near = feed.paused() || feed.demo ? -1 : feed.tracker.nearPoint(done());
             if (!feed.paused()) { feed.pause(); }
+            feed.recorder.menuOpened(true);
             var pm = pauseMenu();
             open(pm, null);
             if (near >= 0) {
@@ -390,8 +391,13 @@ class FlowMenus {
         } else if (id == :endHere) {
             endAt(-1);
         } else if (id == :save) {
+            // A save that fails keeps the summary under NOT SAVED, to try again or discard (review of
+            // #177).
+            if (!feed.save()) {
+                showToast("NOT SAVED", Widgets.RED);
+                return;
+            }
             menu = null;
-            feed.save();
             newClimb();
             showToast("SAVED", Widgets.GREEN);
         } else if (id == :resume) {
@@ -490,6 +496,7 @@ class FlowMenus {
             new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
         m.sel = Numbers.showZero ? 0 : 1;
         open(m, null);
+        feed.recorder.menuOpened(false);
         return true;
     }
 
@@ -556,6 +563,7 @@ class FlowMenus {
         if (phase() != Tracker.APPROACH || headOffered) { return false; }
         if (isOpen()) { return false; }
         headOffered = true;
+        feed.recorder.prompted(feed.route.point("head"));
         buzz();
         open(headMenu(), null);
         return true;
@@ -569,6 +577,7 @@ class FlowMenus {
         if (isOpen()) { return false; }
         prompted.add(point);
         pausedAt = point;
+        feed.recorder.prompted(point);
         buzz();
         calibrated = null;
         feed.pause();

@@ -5,8 +5,9 @@ The two apps build from one source and share monkey.jungle, whose launcher icon 
 manifest.xml's products, so manifest-demo.xml must list the same products and carry the same
 version, type, entry, icon, API level, languages and barrels. The application id and name tell them
 apart, and those must differ. So do the permissions, in one known way: the demo reads no sensors
-(SensorInput is (:nodemo)), so it asks for the app's permissions less SENSORS_ONLY; every other
-permission the app asks for, the demo's code needs too. Checked rather than generated, as Matrix Time's edition manifests are: the duplicate is
+(SensorInput is (:nodemo)) and records nothing (GarminSession is (:nodemo), #53), so it asks for
+the app's permissions less APP_ONLY; every other permission the app asks for, the demo's code needs
+too. Checked rather than generated, as Matrix Time's edition manifests are: the duplicate is
 small, and a check in CI cannot be forgotten. Pure Python, no SDK.
 
     python3 tools/check-manifests.py [APP_MANIFEST DEMO_MANIFEST]   (both, or neither)
@@ -21,8 +22,8 @@ REPO = Path(__file__).resolve().parent.parent
 NS = {"iq": "http://www.garmin.com/xml/connectiq"}
 # The attributes that tell the two apps apart; every other one must match.
 OWN = ("id", "name")
-# The permissions only the sensors' code needs, which the demo leaves out.
-SENSORS_ONLY = {"Positioning", "Sensor"}
+# The permissions only the sensors' and the recording's code needs, which the demo leaves out.
+APP_ONLY = {"Fit", "FitContributor", "Positioning", "Sensor"}
 
 
 def read(path):
@@ -56,9 +57,9 @@ def differences(app_path, demo_path):
             found.append(f"products only in the app: {only_a}; only in the demo: {only_d}")
         else:
             found.append("the products are the same but in another order")
-    want = sorted(set(a["permissions"]) - SENSORS_ONLY)
+    want = sorted(set(a["permissions"]) - APP_ONLY)
     if d["permissions"] != want:
-        found.append(f"permissions: {d['permissions']} in the demo, {want} wanted (the app's, less {sorted(SENSORS_ONLY)})")
+        found.append(f"permissions: {d['permissions']} in the demo, {want} wanted (the app's, less {sorted(APP_ONLY)})")
     for key in ("languages", "barrels"):
         if a[key] != d[key]:
             found.append(f"{key}: {a[key]} in the app, {d[key]} in the demo")
@@ -75,7 +76,7 @@ def main(argv):
         print(f"{Path(demo_path).name}: {f}", file=sys.stderr)
     if found:
         return 1
-    print(f"{Path(demo_path).name} is {Path(app_path).name} but for the app id, name and the sensors' permissions.")
+    print(f"{Path(demo_path).name} is {Path(app_path).name} but for the app id, name and the sensors' and the recording's permissions.")
     return 0
 
 

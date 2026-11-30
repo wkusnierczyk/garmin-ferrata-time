@@ -9,3 +9,8 @@ project.manifest = manifest.xml
 # APPEND, never replace: replay.jungle replaces the list, which is why this file comes after it.
 # (:demo) is the demo app's side of Feed's choice of input (source/Feed.mc); the app keeps (:nodemo).
 base.excludeAnnotations = $(base.excludeAnnotations);demo
+
+# Ferrata's own resources (#53): the custom FIT fields its recording writes, and their labels.
+# Ferrata Demo records nothing, so its build and its store package carry none. Appended to the base
+# path, the default resources or replay.jungle's list, which the device-qualified folders follow.
+base.resourcePath = $(base.resourcePath);resources-ferrata

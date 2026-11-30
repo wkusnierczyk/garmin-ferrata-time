@@ -1,0 +1,428 @@
+using Toybox.Math;
+
+import Toybox.Lang;
+
+// One custom FIT field (FitContributor, #53): the value last set, which the tests read; the watch's
+// own field (GarminField) writes it into the activity too.
+class FitField {
+
+    var value as Object? = null;
+
+    function initialize() {
+    }
+
+    function set(v as Object) as Void {
+        value = v;
+    }
+}
+
+// The activity a climb is saved as (ActivityRecording.Session): start and stop its timer, a lap, save
+// or discard it, and its custom fields. This one records nothing: the tests' sessions and the watch's
+// own (GarminSession, in Ferrata only) extend it. type and mesg are FitContributor's DATA_TYPE_* and
+// MESG_TYPE_* numbers (Recorder's own constants), so nothing outside GarminSession needs the Fit
+// permissions Ferrata Demo does not ask for.
+class FitSession {
+
+    function initialize() {
+    }
+
+    function start() as Void {
+    }
+
+    function stop() as Void {
+    }
+
+    function addLap() as Void {
+    }
+
+    // True when the activity was saved (ActivityRecording's save may fail, e.g. with the storage full).
+    function save() as Boolean {
+        return true;
+    }
+
+    function discard() as Void {
+    }
+
+    function field(name as String, id as Number, type as Number, mesg as Number, count as Number, units as String) as FitField {
+        return new FitField();
+    }
+}
+
+// What a climb leaves in Garmin Connect when nothing is recorded: the demo, a replay build and the
+// ready screen (Feed.records(), #57). Every call does nothing; Recorder, which records, has the same.
+class NullRecorder {
+
+    function initialize() {
+    }
+
+    // The climb started at reading time t (seconds), calibrated there.
+    // atPoint: calibrated at the point it started at (the head, the approach's start).
+    function began(t as Number, atPoint as Boolean) as Void {
+    }
+
+    // The tracker's phase changed.
+    function onPhase(from as Tracker.Phase, to as Tracker.Phase) as Void {
+    }
+
+    // Each tick of a started climb, after its reading.
+    function sample(t as Tracker) as Void {
+    }
+
+    // The next lap waits (holdLap) until releaseLap: see Recorder.
+    function holdLap() as Void {
+    }
+
+    function releaseLap() as Void {
+    }
+
+    // Whether a lap waits to be released.
+    function lapWaiting() as Boolean {
+        return false;
+    }
+
+    // A calibration (see Recorder).
+    function calibrated(landmark as Boolean, point as Number, jump as Float, change as Float, t as Number) as Void {
+    }
+
+    // The last calibration's offset change, known only now: its reading had no altitude.
+    function offsetSettled(change as Float) as Void {
+    }
+
+    // A GPS prompt at a point (#52): the head's offer, or a known point's pause.
+    function prompted(point as Number) as Void {
+    }
+
+    // The climb ended at a point (-1: here).
+    function ended(point as Number) as Void {
+    }
+
+    // The climber opened a menu: the pause menu (pause), or another (page 20's, Ask).
+    function menuOpened(pause as Boolean) as Void {
+    }
+
+    // ms more on a screen: its slot (Recorder.SLOT_APPROACH, or a page's number).
+    function onScreen(slot as Number, ms as Number) as Void {
+    }
+
+    // True when saved, as nothing is to save here.
+    function save(t as Tracker) as Boolean {
+        return true;
+    }
+
+    function discard() as Void {
+    }
+}
+
+// The climb recorded as a Garmin activity (design/real-functionality.md, section 8; #53): a
+// Mountaineering session named after the route's short name, its timer following the climb (stopped
+// while paused), a lap for the approach and one for the ferrata, and custom fields for what the
+// app knows and Garmin does not. Fields take numbers only in records, and an app has 256 bytes a
+// message, so the layout is compact (the README's Recording, and the PR for #53):
+//
+// - per record (each second; charted in Garmin Connect): the section (the ferrata's from 1; 0 on the
+//   approach) and the place, metres from the head (negative on the approach, as a route's at);
+//   hidden from the charts, the calibrations so far and the last one's error: how far it moved the
+//   place, how much it changed the offset, and the seconds since the calibration before it (or the
+//   start). A calibration is where the count steps, so each one is timed and placed by the record.
+// - per lap (the approach, the ferrata; Garmin Connect's laps): the offset at the lap's end and the
+//   drift during it: the approach's at the head, the ferrata's at the top or exit.
+// - per session (the activity's summary): the last offset and the total drift; the calibrations at a
+//   landmark (the start at a known point and the head's included) and to an altitude; the pause menus opened and the other menus
+//   (page 20's, Ask); the GPS prompts taken and
+//   ignored; and, hidden, the seconds on each screen, an array: the approach's screen in slot 0, page
+//   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
+//
+// For the resume after a crash (#54), what to save and restore: atLandmark, atAltitude, pauseMenus,
+// otherMenus, prompts, taken, promptedAt, screenMs, calT, part and lapDrift0. Not lapHeld or lapDue (a lap waiting is released at any pause, and a
+// restored climb is paused). Not running (a
+// restored climb is paused, its timer stopped), not session or fields (live objects: a restored
+// climb makes a new session), and not the last* caches (a new session's fields are empty: a kept
+// cache would hold back their first setData). After a restore, F_CALS is set again to atLandmark +
+// atAltitude and the error fields to 0, and the restored climb enters by neither began nor
+// onPhase(IDLE, ...): its timer starts at Continue, and part restored lets Start from head add the
+// ferrata's lap.
+class Recorder extends NullRecorder {
+
+    // FitContributor's numbers (DATA_TYPE_*, MESG_TYPE_*), not its constants: see FitSession.
+    static const UINT8 = 2;
+    static const SINT16 = 3;
+    static const UINT16 = 4;
+    static const SINT32 = 5;
+    static const UINT32 = 6;
+    static const FLOAT = 8;
+    static const SESSION = 18;
+    static const LAP = 19;
+    static const RECORD = 20;
+
+    // The fields' ids, as resources-ferrata/fit/fit.xml names them; never renumbered, so old activities read
+    // the same.
+    static const F_SECTION = 0;
+    static const F_PLACE = 1;
+    static const F_CALS = 2;
+    static const F_CAL_JUMP = 3;
+    static const F_CAL_CHANGE = 4;
+    static const F_CAL_SINCE = 5;
+    static const F_OFFSET = 6;
+    static const F_DRIFT = 7;
+    static const F_AT_LANDMARK = 8;
+    static const F_AT_ALTITUDE = 9;
+    static const F_PAUSE_MENUS = 10;
+    static const F_PROMPTS_TAKEN = 11;
+    static const F_PROMPTS_IGNORED = 12;
+    static const F_SCREEN_TIME = 13;
+    static const F_OTHER_MENUS = 14;
+    static const F_LAP_OFFSET = 15;
+    static const F_LAP_DRIFT = 16;
+
+    // The screens' slots: the approach's own screen (F4), then the pages by number.
+    static const SLOT_APPROACH = 0;
+    static const SLOTS = 38;
+    // The most a UINT16 holds, less FIT's invalid value.
+    static const MAX16 = 65534;
+
+    var session as FitSession;
+    var fields as Dictionary<Number, FitField> = {} as Dictionary<Number, FitField>;
+
+    // Whether the timer runs, and the part the current lap is (APPROACH or ASCENT; IDLE before the
+    // first).
+    var running as Boolean = false;
+    var part as Tracker.Phase = Tracker.IDLE;
+    // The usage (#53): calibrations at a landmark and to an altitude, the menus opened (the pause menu, the others), the GPS prompts
+    // and how many were taken (a calibration or an end at the prompted point before the next prompt,
+    // calibration or end); the point last prompted, -1 for none; the milliseconds on each screen.
+    var atLandmark as Number = 0;
+    var atAltitude as Number = 0;
+    var pauseMenus as Number = 0;
+    var otherMenus as Number = 0;
+    var prompts as Number = 0;
+    var taken as Number = 0;
+    var promptedAt as Number = -1;
+    var screenMs as Array<Number>;
+    // The reading time (seconds) of the last calibration, the start's at first. The tracker's clock
+    // (Reading.t: monotonic within a run, past midnight too), not one of its own, so cal_since is
+    // measured as the tracker measures its parts; across a relaunch (#54) it is comparable only as the
+    // tracker's own times are, so the resume restores both the same way. Time.now() would survive a
+    // relaunch but jumps when the watch's clock is set, and the tests drive the readings' time.
+    var calT as Number = 0;
+    // The record values last set, so a field is set only when it changes (Smart Recording).
+    var lastSection as Number = -1;
+    var lastPlace as Number? = null;
+    var lastOffset as Float? = null;
+    var lastDrift as Float? = null;
+    // The total drift when the current lap started: the lap's drift is what came since.
+    var lapDrift0 as Float = 0.0;
+    // Whether the next lap waits (lapHeld), and whether one is waiting (lapDue): see holdLap.
+    var lapHeld as Boolean = false;
+    var lapDue as Boolean = false;
+
+    function initialize(s as FitSession) {
+        NullRecorder.initialize();
+        session = s;
+        screenMs = new Array<Number>[SLOTS];
+        for (var i = 0; i < SLOTS; i++) { screenMs[i] = 0; }
+        add(F_SECTION, "section", UINT8, RECORD, 1, "");
+        add(F_PLACE, "place", SINT32, RECORD, 1, "m");
+        add(F_CALS, "calibrations", UINT8, RECORD, 1, "");
+        add(F_CAL_JUMP, "cal_place_jump", SINT16, RECORD, 1, "m");
+        add(F_CAL_CHANGE, "cal_offset_change", FLOAT, RECORD, 1, "m");
+        add(F_CAL_SINCE, "cal_since", UINT32, RECORD, 1, "s");
+        add(F_OFFSET, "offset", FLOAT, SESSION, 1, "m");
+        add(F_DRIFT, "drift", FLOAT, SESSION, 1, "m");
+        add(F_AT_LANDMARK, "cal_at_landmark", UINT8, SESSION, 1, "");
+        add(F_AT_ALTITUDE, "cal_at_altitude", UINT8, SESSION, 1, "");
+        add(F_PAUSE_MENUS, "pause_menus", UINT16, SESSION, 1, "");
+        add(F_OTHER_MENUS, "other_menus", UINT16, SESSION, 1, "");
+        add(F_PROMPTS_TAKEN, "prompts_taken", UINT8, SESSION, 1, "");
+        add(F_PROMPTS_IGNORED, "prompts_ignored", UINT8, SESSION, 1, "");
+        add(F_SCREEN_TIME, "screen_time", UINT16, SESSION, SLOTS, "s");
+        add(F_LAP_OFFSET, "lap_offset", FLOAT, LAP, 1, "m");
+        add(F_LAP_DRIFT, "lap_drift", FLOAT, LAP, 1, "m");
+        // No calibration yet: the error fields read 0 until the first.
+        set(F_CALS, 0);
+        set(F_CAL_JUMP, 0);
+        set(F_CAL_CHANGE, 0.0);
+        set(F_CAL_SINCE, 0);
+    }
+
+    function add(id as Number, name as String, type as Number, mesg as Number, count as Number, units as String) as Void {
+        fields[id] = session.field(name, id, type, mesg, count, units);
+    }
+
+    function set(id as Number, v as Object) as Void {
+        var f = fields[id];
+        if (f != null) { f.set(v); }
+    }
+
+    // A start at the head or the approach's start sets the offset from a known point: a calibration at
+    // a landmark, as every later one is (owner, on PR #177), with no error (nothing came before it). A
+    // start at an altitude entered is not counted.
+    function began(t as Number, atPoint as Boolean) as Void {
+        calT = t;
+        if (atPoint) {
+            atLandmark++;
+            set(F_CALS, clamp(atLandmark + atAltitude, 254));
+        }
+    }
+
+    // The timer runs on the approach and the ferrata, and stops while paused and at the end. Onto the
+    // ferrata from the approach, going or paused, a new lap: the approach's ends at the head, with its
+    // offset and drift as the last sample set them (the feed samples just before, the head's
+    // calibration in them); the ferrata's starts with the offset as it is and no drift.
+    function onPhase(from as Tracker.Phase, to as Tracker.Phase) as Void {
+        if (to == Tracker.APPROACH || to == Tracker.ASCENT) {
+            if (!running) {
+                session.start();
+                running = true;
+            }
+            if (part != Tracker.IDLE && part != to) {
+                if (lapHeld) {
+                    lapHeld = false;
+                    lapDue = true;
+                } else {
+                    newLap();
+                }
+            }
+            part = to;
+        } else if (running) {
+            session.stop();
+            running = false;
+        }
+    }
+
+    // The lap ends: written with the lap fields as the last sample set them; the next starts with the
+    // offset as it is and no drift.
+    function newLap() as Void {
+        session.addLap();
+        var dr = lastDrift;
+        lapDrift0 = dr != null ? dr : 0.0;
+        var o = lastOffset;
+        if (o != null) { set(F_LAP_OFFSET, o); }
+        set(F_LAP_DRIFT, 0.0);
+    }
+
+    // Start from head whose calibration waits for an altitude (the tracker's pending): the approach's
+    // lap stays open until it settles, so it closes with the head's offset and drift, not the
+    // ferrata's (review of #177). The feed releases it once the calibration settles, or at a pause or
+    // an end before that, while the timer still runs.
+    function holdLap() as Void {
+        lapHeld = true;
+    }
+
+    function lapWaiting() as Boolean {
+        return lapDue;
+    }
+
+    function releaseLap() as Void {
+        lapHeld = false;
+        if (lapDue) {
+            lapDue = false;
+            newLap();
+        }
+    }
+
+    function sample(t as Tracker) as Void {
+        var section = Climb.FERRATA ? t.state().cur + 1 : 0;
+        if (section != lastSection) {
+            set(F_SECTION, section);
+            lastSection = section;
+        }
+        var place = Math.round(t.d - t.shift()).toNumber();
+        if (place != lastPlace) {
+            set(F_PLACE, place);
+            lastPlace = place;
+        }
+        summary(t);
+    }
+
+    // The session's offset and drift, as they are now, and the lap's: the same offset, and the drift
+    // since the lap started.
+    function summary(t as Tracker) as Void {
+        var o = t.offset, dr = t.drift();
+        if (o != null && o != lastOffset) {
+            set(F_OFFSET, o);
+            set(F_LAP_OFFSET, o);
+            lastOffset = o;
+        }
+        if (dr != lastDrift) {
+            set(F_DRIFT, dr);
+            set(F_LAP_DRIFT, dr - lapDrift0);
+            lastDrift = dr;
+        }
+    }
+
+    // A calibration the climber made: at a landmark (a point, the head's at Start from head included)
+    // or to an altitude entered; jump, metres the place moved (the point's at less the estimate, at a
+    // point); change, metres the offset moved; t, the reading's time. A calibration at the point last
+    // prompted takes the prompt.
+    function calibrated(landmark as Boolean, point as Number, jump as Float, change as Float, t as Number) as Void {
+        if (landmark) { atLandmark++; } else { atAltitude++; }
+        if (landmark && point >= 0 && point == promptedAt) { taken++; }
+        promptedAt = -1;
+        set(F_CALS, clamp(atLandmark + atAltitude, 254));
+        var j = Math.round(jump).toNumber();
+        set(F_CAL_JUMP, j > 32766 ? 32766 : (j < -32767 ? -32767 : j));
+        set(F_CAL_CHANGE, change);
+        set(F_CAL_SINCE, t > calT ? t - calT : 0);
+        calT = t;
+    }
+
+    // A calibration whose reading had no altitude waits for the first that has one (Tracker.sync):
+    // its offset change is set then, not left at 0 (review of #177).
+    function offsetSettled(change as Float) as Void {
+        set(F_CAL_CHANGE, change);
+    }
+
+    function prompted(point as Number) as Void {
+        prompts++;
+        promptedAt = point;
+    }
+
+    // An end at the point last prompted (the top, an exit) takes the prompt: the climber did what it
+    // offered (review of #177).
+    function ended(point as Number) as Void {
+        if (point >= 0 && point == promptedAt) { taken++; }
+        promptedAt = -1;
+    }
+
+    function menuOpened(pause as Boolean) as Void {
+        if (pause) { pauseMenus++; } else { otherMenus++; }
+    }
+
+    function onScreen(slot as Number, ms as Number) as Void {
+        if (slot >= 0 && slot < SLOTS) { screenMs[slot] += ms; }
+    }
+
+    // The summary's fields, then the activity saved; the timer stopped first if it runs (an end stops
+    // it already). False when the save failed: the session is kept, to try again or discard.
+    function save(t as Tracker) as Boolean {
+        summary(t);
+        set(F_AT_LANDMARK, clamp(atLandmark, 254));
+        set(F_AT_ALTITUDE, clamp(atAltitude, 254));
+        set(F_PAUSE_MENUS, clamp(pauseMenus, MAX16));
+        set(F_OTHER_MENUS, clamp(otherMenus, MAX16));
+        set(F_PROMPTS_TAKEN, clamp(taken, 254));
+        set(F_PROMPTS_IGNORED, clamp(prompts - taken, 254));
+        var secs = new Array<Number>[SLOTS];
+        for (var i = 0; i < SLOTS; i++) { secs[i] = clamp(screenMs[i] / 1000, MAX16); }
+        set(F_SCREEN_TIME, secs);
+        stopTimer();
+        return session.save();
+    }
+
+    // Nothing kept: also for a paused climb that never ended (the pause menu's Discard, #158).
+    function discard() as Void {
+        stopTimer();
+        session.discard();
+    }
+
+    function stopTimer() as Void {
+        if (running) {
+            session.stop();
+            running = false;
+        }
+    }
+
+    function clamp(v as Number, max as Number) as Number {
+        return v > max ? max : (v < 0 ? 0 : v);
+    }
+}

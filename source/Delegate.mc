@@ -94,13 +94,19 @@ class Delegate extends WatchUi.BehaviorDelegate {
     // Holding Up: on page 20 its menu (#68), elsewhere Ask.
     function onMenu() as Boolean {
         if (view.openPageMenu()) { return true; }
+        view.menuOpened();
         var menu = new WatchUi.Menu2({:title => "Ask"});
         menu.addItem(new WatchUi.MenuItem("Next", "what comes", :next, null));
         menu.addItem(new WatchUi.MenuItem("So far", "summary", :soFar, null));
         menu.addItem(new WatchUi.MenuItem("Pace", "vs guidebook", :pace, null));
         menu.addItem(new WatchUi.MenuItem("Exits", "ways off", :exits, null));
-        WatchUi.pushView(menu, new AskDelegate(), WatchUi.SLIDE_UP);
+        showAsk(menu);
         return true;
+    }
+
+    // The Ask list on the screen; a test's delegate keeps it instead.
+    function showAsk(menu as WatchUi.Menu2) as Void {
+        WatchUi.pushView(menu, new AskDelegate(), WatchUi.SLIDE_UP);
     }
 }
 
