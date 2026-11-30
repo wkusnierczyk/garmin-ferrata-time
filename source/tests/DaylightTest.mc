@@ -148,8 +148,8 @@ module DaylightTest {
     // time's column and in its row's colour; the row signs left of the times in their colour (or black,
     // their cut-outs), the daylight signs right of them, centred on their column and within their box
     // (the rays' round ends a hair beyond), in their colour.
-    // Returns what should hold still, by row: the time's right edge and baseline, the row sign's centre
-    // across and the daylight sign's.
+    // Returns what should hold still, by row: the time's right edge and baseline and the row sign's
+    // centre across (the daylight sign's changes with its kind; its column is held by the check above).
     function drawn(d as NextTest.RecDraw, st as Climb.State, intervals as Boolean, where as String) as Array<Float> {
         var t = Numbers.times(st), day = Sun.baseDay(t[Numbers.T_NOW] as Float), off = Sun.offset();
         var want = Numbers.daylightCells(d, t, Numbers.daylightPhases(t, Numbers.sunPlace(st, day, off), day, off), intervals);
@@ -189,8 +189,12 @@ module DaylightTest {
             Test.assertMessage(s != null && v != null && y != null, where + ", row " + r + ": a sign, a time and a daylight sign");
             if (s == null || v == null || y == null) { continue; }
             Test.assertMessage(s[2] <= v[0] + eps, where + ", row " + r + ": the sign before its time");
-            Test.assertMessage(((y[0] + y[2]) / 2 - G[5]).abs() <= 2 * eps, where + ", row " + r + ": the daylight sign centred");
-            pos.addAll([v[2], v[3], (s[0] + s[2]) / 2, (y[0] + y[2]) / 2] as Array<Float>);
+            // The suns centred on their column; the crescent, which stands right of its box's centre, within
+            // its box (checked above).
+            if (want[r][4] != :moon) {
+                Test.assertMessage(((y[0] + y[2]) / 2 - G[5]).abs() <= 2 * eps, where + ", row " + r + ": the daylight sign centred");
+            }
+            pos.addAll([v[2], v[3], (s[0] + s[2]) / 2] as Array<Float>);
         }
         return pos;
     }
