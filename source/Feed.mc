@@ -23,6 +23,9 @@ class Feed {
     // The climb's activity (#53): a Recorder from the start to Save or Discard when the climb may be
     // recorded (records()), else one that records nothing.
     var recorder as NullRecorder = new NullRecorder();
+    // The offset before the last calibration, while it waits for a reading with an altitude (the
+    // tracker's pending): its change goes to the recorder when it settles.
+    var settleFrom as Float? = null;
     // The demo's clock, in milliseconds: it runs only while the climb is not paused, so a pause stops
     // the demo, as in 0.1.0.
     var demoMs as Number = 0;
@@ -134,6 +137,7 @@ class Feed {
         if (demo && running()) { demoMs += DEMO_TICK_MS; }
         if (climbing()) {
             tracker.update(reading());
+            settle();
             recorder.sample(tracker);
         }
     }
@@ -164,6 +168,7 @@ class Feed {
     }
 
     function begun(rd as Reading) as Void {
+        settleFrom = null;
         recorder = newRecorder();
         recorder.began(rd.t);
         recorder.onPhase(Tracker.IDLE, tracker.phase);
@@ -216,10 +221,21 @@ class Feed {
 
     // A calibration's error for the activity (#53): how far it moved the place from the estimate (at,
     // before it) and the offset from o (before it; none, none moved).
+    // Without an altitude in the reading, the offset waits (the tracker's pending): 0 for now, and the
+    // change when it settles (settle).
     function calibrated(landmark as Boolean, point as Number, at as Float, o as Float?, rd as Reading) as Void {
         var now = tracker.offset;
-        var change = o != null && now != null ? now - o : 0.0;
+        var change = o != null && now != null && tracker.pending == null ? now - o : 0.0;
+        settleFrom = tracker.pending != null ? o : null;
         recorder.calibrated(landmark, point, place() - at, change, rd.t);
+    }
+
+    // A waiting calibration's offset, settled by a reading with an altitude: its change to the recorder.
+    function settle() as Void {
+        var o = settleFrom, now = tracker.offset;
+        if (o == null || tracker.pending != null) { return; }
+        settleFrom = null;
+        if (now != null) { recorder.offsetSettled(now - o); }
     }
 
     // The activity follows the tracker's phase (#53).

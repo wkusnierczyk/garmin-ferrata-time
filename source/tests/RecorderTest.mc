@@ -434,4 +434,22 @@ module RecorderTest {
         f.stop();
         return true;
     }
+
+    // A calibration while the watch has no altitude: its offset change is set when the first reading
+    // with one settles it, not left at 0 (review of #177).
+    (:test)
+    function offsetChangeSettlesWithTheAltitude(logger as Logger) as Boolean {
+        var f = feed();
+        f.start(:head);
+        records(f);
+        f.set.alt = null;
+        f.pause();
+        f.calibrateAt(BENCH);
+        Test.assertMessage(near(value(f, Recorder.F_CAL_CHANGE) as Float, 0.0, 0.01), "not known yet");
+        f.set.alt = 1300.0;
+        f.set.t += 1;
+        f.tick();
+        Test.assertMessage(near(value(f, Recorder.F_CAL_CHANGE) as Float, 10.0, 0.01), "settled: " + value(f, Recorder.F_CAL_CHANGE));
+        return true;
+    }
 }

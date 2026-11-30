@@ -69,6 +69,10 @@ class NullRecorder {
     function calibrated(landmark as Boolean, point as Number, jump as Float, change as Float, t as Number) as Void {
     }
 
+    // The last calibration's offset change, known only now: its reading had no altitude.
+    function offsetSettled(change as Float) as Void {
+    }
+
     // A GPS prompt at a point (#52): the head's offer, or a known point's pause.
     function prompted(point as Number) as Void {
     }
@@ -265,6 +269,12 @@ class Recorder extends NullRecorder {
         set(F_CAL_CHANGE, change);
         set(F_CAL_SINCE, t > calT ? t - calT : 0);
         calT = t;
+    }
+
+    // A calibration whose reading had no altitude waits for the first that has one (Tracker.sync):
+    // its offset change is set then, not left at 0 (review of #177).
+    function offsetSettled(change as Float) as Void {
+        set(F_CAL_CHANGE, change);
     }
 
     function prompted(point as Number) as Void {
