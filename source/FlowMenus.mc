@@ -579,9 +579,12 @@ class FlowMenus {
         if (!feed.records() || resumable != null) { return; }
         keptMs += ms;
         if (!feed.changed && !(feed.running() && keptMs >= KEEP_MS)) { return; }
+        var why = feed.changed ? "change" : "tick";
         feed.changed = false;
         keptMs = 0;
-        feed.store(feed.climbing() ? kept() : null);
+        var d = feed.climbing() ? kept() : null;
+        Log.say("res", (d != null ? "write " : "remove ") + why + " phase " + phase());
+        feed.store(d);
     }
 
     // The app stops (App.onStop) with a climb not saved (owner, #54): one going or paused is kept, to
@@ -592,8 +595,12 @@ class FlowMenus {
         if (!feed.records()) { return; }
         var p = phase();
         if (p == Tracker.IDLE) { return; }
-        if (feed.climbing()) { feed.store(kept()); }
-        feed.recorder.close(feed.tracker);
+        if (feed.climbing()) {
+            Log.say("res", "write close phase " + p);
+            feed.store(kept());
+        }
+        var saved = feed.recorder.close(feed.tracker);
+        Log.say("res", "close save " + (saved == null ? "none" : saved.toString()));
     }
 
     // At launch, a climb kept and not stale (Resume.check): RESUME CLIMB? when it is on this route,
@@ -603,11 +610,14 @@ class FlowMenus {
     function offerResume(d as Dictionary) as Void {
         if (!feed.records()) { return; }
         var k = new Kept(d);
-        if (k.num("v") != Resume.VERSION || !feed.route.id.equals(k.str("route"))
-            || restored(k) == null) {
+        var why = k.num("v") != Resume.VERSION ? "format" : (!feed.route.id.equals(k.str("route")) ? "route"
+            : (restored(k) == null ? "corrupt" : null));
+        if (why != null) {
+            Log.say("res", "dropped " + why);
             feed.store(null);
             return;
         }
+        Log.say("res", "offered");
         resumable = d;
         open(resumeMenu(), null);
     }
@@ -634,9 +644,11 @@ class FlowMenus {
         var d = resumable;
         if (d == null) { return; }
         if (Resume.check(d, now(), today()) == null) {
+            Log.say("res", "answer resume: stale");
             dropClimb();
             return;
         }
+        Log.say("res", "answer resume");
         resumable = null;
         menu = null;
         var k = new Kept(d);
@@ -661,6 +673,7 @@ class FlowMenus {
     // Discard: the climb kept is dropped, and the app goes on as it opens: the route list, or with one
     // route the ready screen.
     function dropClimb() as Void {
+        if (resumable != null) { Log.say("res", "answer discard"); }
         resumable = null;
         menu = null;
         feed.store(null);

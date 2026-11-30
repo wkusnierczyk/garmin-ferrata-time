@@ -112,8 +112,10 @@ class NullRecorder {
     function discard() as Void {
     }
 
-    // The app stops with the climb not saved (#54): its activity so far saved, as it stands.
-    function close(t as Tracker) as Void {
+    // The app stops with the climb not saved (#54): its activity so far saved, as it stands; the
+    // save's result, null when there was nothing to save.
+    function close(t as Tracker) as Boolean? {
+        return null;
     }
 
     // What a resume keeps of the activity (#54): none here.
@@ -459,8 +461,8 @@ class Recorder extends NullRecorder {
     }
 
     // A session whose timer never ran (a restored climb not yet continued) has nothing to save.
-    function close(t as Tracker) as Void {
-        if (started) { save(t); }
+    function close(t as Tracker) as Boolean? {
+        return started ? save(t) : null;
     }
 
     function toDict() as Dictionary<String, Object>? {

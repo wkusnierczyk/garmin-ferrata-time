@@ -23,6 +23,7 @@ class App extends Application.AppBase {
     // The pages count from the ferrata head: the approach is a part of its own, shown only while on it
     // (its screen first, then the pages, #121).
     function onStart(state as Dictionary?) as Void {
+        Log.say("app", "start");
         Numbers.loadShowZero();
         routes = Routes.load();
         last = Routes.last(routes);
@@ -37,12 +38,17 @@ class App extends Application.AppBase {
     (:noreplay, :nodemo)
     function keptClimb() as Void {
         var x = Resume.read();
-        if (x == null) { return; }
+        if (x == null) {
+            Log.say("res", "none kept");
+            return;
+        }
         var i = Resume.offered(x, routes, Resume.now(), Resume.today());
         if (i < 0) {
+            Log.say("res", "dropped " + (Resume.check(x, Resume.now(), Resume.today()) == null ? "stale or format" : "route gone"));
             Resume.write(null);
             return;
         }
+        Log.say("res", "kept, route " + i);
         last = i;
         kept = x as Dictionary;
     }
@@ -66,7 +72,16 @@ class App extends Application.AppBase {
     // A climb not saved is kept and its activity saved (#54); the GPS let go.
     function onStop(state as Dictionary?) as Void {
         var v = view;
-        if (v != null) { v.stop(); }
+        if (v != null) {
+            var f = v.feed;
+            if (f != null) {
+                var r = f.recorder;
+                Log.say("app", "stop phase " + f.tracker.phase + " running " + (r instanceof Recorder ? r.running : false));
+            }
+            v.stop();
+        } else {
+            Log.say("app", "stop");
+        }
     }
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
