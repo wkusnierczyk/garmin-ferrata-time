@@ -1,4 +1,5 @@
-<!-- The climb's custom FIT fields (#53, source/Recorder.mc, which creates them with these ids): how
+<!-- The climb's custom FIT fields (#53, source/Recorder.mc, which creates them with these ids), in Ferrata
+     only (ferrata.jungle adds this folder; Ferrata Demo records nothing): how
      Garmin Connect shows them. The record fields chart the section and the place; the calibrations'
      count and error are in every record but not charted (a calibration is where the count steps).
      The summary shows the session's numbers; the time on each screen, an array, is in the FIT file

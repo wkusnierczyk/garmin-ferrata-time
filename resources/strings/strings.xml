@@ -4,23 +4,4 @@
     <string id="DemoAppName">Ferrata Demo</string>
     <!-- The phone's setting for page 20's menu (#68). -->
     <string id="ShowZeroRowsTitle">Time per grade: show the grades still at 0:00</string>
-    <!-- The climb's custom FIT fields, as Garmin Connect labels them (#53, resources/fit/fit.xml). -->
-    <string id="FitSection">Section</string>
-    <string id="FitPlace">Place from the head</string>
-    <string id="FitCals">Calibrations</string>
-    <string id="FitCalJump">Calibration: place moved</string>
-    <string id="FitCalChange">Calibration: offset change</string>
-    <string id="FitCalSince">Time since last calibration</string>
-    <string id="FitOffset">Altitude offset</string>
-    <string id="FitDrift">Altitude drift</string>
-    <string id="FitAtLandmark">Calibrated at a landmark</string>
-    <string id="FitAtAltitude">Calibrated to an altitude</string>
-    <string id="FitMenus">Menus opened</string>
-    <string id="FitPromptsTaken">GPS prompts taken</string>
-    <string id="FitPromptsIgnored">GPS prompts ignored</string>
-    <string id="FitScreenTime">Time on each screen</string>
-    <string id="FitNumber">#</string>
-    <string id="FitTimes">times</string>
-    <string id="FitMetres">m</string>
-    <string id="FitSeconds">s</string>
 </resources>

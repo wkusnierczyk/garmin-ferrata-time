@@ -87,7 +87,7 @@ A store beta is an app of its own, with its own id: `BETA_ID` in the `Makefile`,
 
 Ferrata saves each climb as a Garmin activity (#53; `design/real-functionality.md`, section 8), which the phone uploads to Garmin Connect like any other: Mountaineering, named after the route's short name (`short`, "Daubenhorn"). The activity starts with the climb, its timer stops while paused and at the end, and Continue or Resume starts it again; the approach and the ferrata are a lap each, the ferrata's from Start from head. Save on the summary saves it; Discard, on the summary or in the pause menu, discards it. A save that fails (the watch's storage full, say) shows NOT SAVED in red over the summary, which stays, with the climb as it was, to Save again or Discard. Ferrata Demo never records, and neither does a replay build (`Feed.records`): its input is not the watch's. The `Recorder` (`source/Recorder.mc`) follows the tracker's phases through the feed; the watch's own session, `GarminSession`, is Ferrata's alone, so Ferrata Demo asks for no `Fit` permissions and the unit tests drive the `Recorder` with a fake session.
 
-The activity carries custom fields (`FitContributor`; `resources/fit/fit.xml`), numbers only. Each field has a fixed id, never renumbered:
+The activity carries custom fields (`FitContributor`; `resources-ferrata/fit/fit.xml`, labelled in `resources-ferrata/strings/fit.xml`: a resource folder only `ferrata.jungle` adds, so Ferrata Demo's build and store package carry none), numbers only. Each field has a fixed id, never renumbered:
 
 | Id | Field | Per | Garmin Connect | Value |
 |:-|:-|:-|:-|:-|
