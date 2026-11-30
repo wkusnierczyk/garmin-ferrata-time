@@ -19,13 +19,26 @@ class FakeSession extends FitSession {
 
     function stop() as Void { log.add("stop"); }
 
-    function addLap() as Void { log.add("lap"); }
+    // The lap fields (offset, drift) each lap was written with: at each addLap, and the last at save.
+    var laps as Array<Array<Float> > = [] as Array<Array<Float> >;
+
+    function addLap() as Void {
+        log.add("lap");
+        laps.add(lapFields());
+    }
+
+    function lapFields() as Array<Float> {
+        var o = made[Recorder.F_LAP_OFFSET], dr = made[Recorder.F_LAP_DRIFT];
+        var ov = o != null ? o.value : null, dv = dr != null ? dr.value : null;
+        return [ov instanceof Float ? ov : -9999.0, dv instanceof Float ? dv : -9999.0] as Array<Float>;
+    }
 
     // Whether a save succeeds.
     var saves as Boolean = true;
 
     function save() as Boolean {
         log.add("save");
+        laps.add(lapFields());
         return saves;
     }
 
@@ -523,6 +536,49 @@ module RecorderTest {
         f.tick();
         Test.assertMessage(near(value(f, Recorder.F_LAP_DRIFT) as Float, -5.0, 0.01), "ferrata drift " + value(f, Recorder.F_LAP_DRIFT));
         Test.assertMessage(near(value(f, Recorder.F_DRIFT) as Float, 25.0, 0.01), "the session's drift " + value(f, Recorder.F_DRIFT));
+        // The approach's lap was written with the head's offset and the approach's drift.
+        var laps = (f.session as FakeSession).laps;
+        Test.assertMessage(sameLap(laps[0], 10.0, 30.0), "the approach's lap " + laps[0]);
+        // The end at the top (1580 m) with the watch at 1570 m: a check of +5 against the offset, +5, so
+        // the ferrata's drift is -5 + 5 = 0; the end leaves the offset as it is.
+        f.set.alt = 1570.0;
+        f.pause();
+        f.end(TOP);
+        f.save();
+        Test.assertEqualMessage(laps.size(), 2, "two laps written");
+        Test.assertMessage(sameLap(laps[1], 5.0, 0.0), "the ferrata's lap, with the end's check " + laps[1]);
+        return true;
+    }
+
+    // A lap's offset and drift are these.
+    function sameLap(lap as Array<Float>, offset as Float, drift as Float) as Boolean {
+        return near(lap[0], offset, 0.01) && near(lap[1], drift, 0.01);
+    }
+
+    // Start from head while the watch has no altitude: the approach's lap waits for the head's
+    // calibration, and closes with its offset and drift when the altitude comes (review of #177).
+    (:test)
+    function aHeadCalibrationWaitingForTheAltitudeClosesTheApproachLap(logger as Logger) as Boolean {
+        var f = feed();
+        f.start(:approachPoint);
+        records(f);
+        var s = f.session as FakeSession;
+        f.set.alt = null;
+        f.startAscent();
+        Test.assertEqualMessage(s.log.toString(), ["start"].toString(), "no lap yet");
+        f.set.alt = 1280.0;
+        f.set.t += 1;
+        f.tick();
+        Test.assertEqualMessage(s.log.toString(), ["start", "lap"].toString(), "the lap when it settles");
+        Test.assertMessage(sameLap(s.laps[0], 10.0, 30.0), "the approach's lap " + s.laps[0]);
+        Test.assertMessage(near(value(f, Recorder.F_LAP_DRIFT) as Float, 0.0, 0.01), "the ferrata's lap from 0");
+        // Never settled, a pause closes it as it is.
+        var g = feed();
+        g.start(:approachPoint);
+        g.set.alt = null;
+        g.startAscent();
+        g.pause();
+        Test.assertEqualMessage((g.session as FakeSession).log.toString(), ["start", "lap", "stop"].toString(), "closed at the pause");
         return true;
     }
 }

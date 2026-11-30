@@ -191,8 +191,10 @@ class Feed {
         var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
         tracker.startAscent(rd);
         calibrated(true, route.point("head"), at, o, rd);
-        // The approach's lap ends with the head's calibration in its offset and drift (onPhase).
+        // The approach's lap ends with the head's calibration in its offset and drift (onPhase); one
+        // that waits for an altitude holds the lap until it settles (settle).
         recorder.sample(tracker);
+        if (tracker.pending != null) { recorder.holdLap(); }
         follow(from);
         recorder.sample(tracker);
         Pages.prepare();
@@ -202,6 +204,8 @@ class Feed {
     function pause() as Void {
         var from = tracker.phase;
         tracker.pause(reading());
+        settle();
+        closeLap();
         follow(from);
     }
 
@@ -245,11 +249,23 @@ class Feed {
     }
 
     // A waiting calibration's offset, settled by a reading with an altitude: its change to the recorder.
+    // A lap held for the head's calibration (Recorder.holdLap) closes then, with it.
     function settle() as Void {
+        if (tracker.pending != null) { return; }
         var o = settleFrom, now = tracker.offset;
-        if (o == null || tracker.pending != null) { return; }
-        settleFrom = null;
-        if (now != null) { recorder.offsetSettled(now - o); }
+        if (o != null) {
+            settleFrom = null;
+            if (now != null) { recorder.offsetSettled(now - o); }
+        }
+        closeLap();
+    }
+
+    // A lap held (Recorder.holdLap) closes, with the lap fields as they are now: at the settle, or at a
+    // pause or an end that comes first, while the timer still runs.
+    function closeLap() as Void {
+        if (!recorder.lapWaiting()) { return; }
+        recorder.sample(tracker);
+        recorder.releaseLap();
     }
 
     // The activity follows the tracker's phase (#53).
@@ -260,6 +276,7 @@ class Feed {
     // End at a point, or here (-1); Resume on the summary undoes it.
     function end(point as Number) as Void {
         var from = tracker.phase;
+        closeLap();
         tracker.end(point, reading());
         recorder.ended(point);
         follow(from);

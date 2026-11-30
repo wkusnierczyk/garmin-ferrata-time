@@ -67,6 +67,18 @@ class NullRecorder {
     function sample(t as Tracker) as Void {
     }
 
+    // The next lap waits (holdLap) until releaseLap: see Recorder.
+    function holdLap() as Void {
+    }
+
+    function releaseLap() as Void {
+    }
+
+    // Whether a lap waits to be released.
+    function lapWaiting() as Boolean {
+        return false;
+    }
+
     // A calibration (see Recorder).
     function calibrated(landmark as Boolean, point as Number, jump as Float, change as Float, t as Number) as Void {
     }
@@ -120,7 +132,8 @@ class NullRecorder {
 //   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
 //
 // For the resume after a crash (#54), what to save and restore: atLandmark, atAltitude, pauseMenus,
-// otherMenus, prompts, taken, promptedAt, screenMs, calT, part and lapDrift0. Not running (a
+// otherMenus, prompts, taken, promptedAt, screenMs, calT, part and lapDrift0. Not lapHeld or lapDue (a lap waiting is released at any pause, and a
+// restored climb is paused). Not running (a
 // restored climb is paused, its timer stopped), not session or fields (live objects: a restored
 // climb makes a new session), and not the last* caches (a new session's fields are empty: a kept
 // cache would hold back their first setData). After a restore, F_CALS is set again to atLandmark +
@@ -197,6 +210,9 @@ class Recorder extends NullRecorder {
     var lastDrift as Float? = null;
     // The total drift when the current lap started: the lap's drift is what came since.
     var lapDrift0 as Float = 0.0;
+    // Whether the next lap waits (lapHeld), and whether one is waiting (lapDue): see holdLap.
+    var lapHeld as Boolean = false;
+    var lapDue as Boolean = false;
 
     function initialize(s as FitSession) {
         NullRecorder.initialize();
@@ -251,17 +267,48 @@ class Recorder extends NullRecorder {
                 running = true;
             }
             if (part != Tracker.IDLE && part != to) {
-                session.addLap();
-                var dr = lastDrift;
-                lapDrift0 = dr != null ? dr : 0.0;
-                var o = lastOffset;
-                if (o != null) { set(F_LAP_OFFSET, o); }
-                set(F_LAP_DRIFT, 0.0);
+                if (lapHeld) {
+                    lapHeld = false;
+                    lapDue = true;
+                } else {
+                    newLap();
+                }
             }
             part = to;
         } else if (running) {
             session.stop();
             running = false;
+        }
+    }
+
+    // The lap ends: written with the lap fields as the last sample set them; the next starts with the
+    // offset as it is and no drift.
+    function newLap() as Void {
+        session.addLap();
+        var dr = lastDrift;
+        lapDrift0 = dr != null ? dr : 0.0;
+        var o = lastOffset;
+        if (o != null) { set(F_LAP_OFFSET, o); }
+        set(F_LAP_DRIFT, 0.0);
+    }
+
+    // Start from head whose calibration waits for an altitude (the tracker's pending): the approach's
+    // lap stays open until it settles, so it closes with the head's offset and drift, not the
+    // ferrata's (review of #177). The feed releases it once the calibration settles, or at a pause or
+    // an end before that, while the timer still runs.
+    function holdLap() as Void {
+        lapHeld = true;
+    }
+
+    function lapWaiting() as Boolean {
+        return lapDue;
+    }
+
+    function releaseLap() as Void {
+        lapHeld = false;
+        if (lapDue) {
+            lapDue = false;
+            newLap();
         }
     }
 
