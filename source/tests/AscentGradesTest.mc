@@ -39,12 +39,11 @@ module AscentGradesTest {
         return s;
     }
 
-    // Page 21 follows page 20, the cycle's last.
+    // Page 21 follows page 20; page 37 follows it (AheadTest).
     (:test)
     function ascentPageFollowsPageTwenty(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.pageAt(Pages.ASCENT_GRADES_PAGE), 20, "page 21 at its place");
         Test.assertEqualMessage(Pages.ASCENT_GRADES_PAGE, Pages.GRADES_PAGE + 1, "after page 20");
-        Test.assertEqualMessage(Pages.ASCENT_GRADES_PAGE, Pages.COUNT - 1, "the cycle's last");
         return true;
     }
 

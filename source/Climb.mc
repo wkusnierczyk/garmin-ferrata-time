@@ -35,6 +35,13 @@ module Climb {
     // at the route's top.
     var FERRATA as Boolean = true;
 
+    // The ferrata's height gained and guidebook minutes in each grade (0 the walk to 12 F/G), and
+    // whether it has the grade, whichever part is in use: page 37 shows the hard climbing still ahead,
+    // and on the approach that is the whole ferrata (#76). A rest counts in none.
+    var FERRATA_UP as Array<Number> = [] as Array<Number>;
+    var FERRATA_MIN as Array<Number> = [] as Array<Number>;
+    var FERRATA_HAS as Array<Boolean> = [] as Array<Boolean>;
+
     // Altitude at the start of the part.
     var START_ALT as Number = 0;
     // Own pace against the guidebook: 8 percent slower.
@@ -80,6 +87,7 @@ module Climb {
             SIDE[i] = (s["side"] as Numeric).toFloat();
         }
         cumD = null; cumU = null; cumM = null; cumN = null; cumW = null; netRange = null;
+        ferrataSums(r.sections);
         Widgets.forgetRoute();
 
         // Points: at is metres from the head, so the approach's are shifted by its length.
@@ -109,6 +117,21 @@ module Climb {
         if (!ferrata) {
             var a = r.point("approach");
             START_ALT = a >= 0 && r.points[a]["alt"] != null ? r.points[a]["alt"] as Number : head - Route.net(r.approach);
+        }
+    }
+
+    // FERRATA_UP, FERRATA_MIN and FERRATA_HAS from the ferrata's sections.
+    function ferrataSums(list as Array<Dictionary>) as Void {
+        FERRATA_UP = new Array<Number>[13];
+        FERRATA_MIN = new Array<Number>[13];
+        FERRATA_HAS = new Array<Boolean>[13];
+        for (var g = 0; g < 13; g++) { FERRATA_UP[g] = 0; FERRATA_MIN[g] = 0; FERRATA_HAS[g] = false; }
+        for (var i = 0; i < list.size(); i++) {
+            var s = list[i], g = s["grade"] as Number, up = s["up"] as Number;
+            if (g < 0 || g > 12) { continue; }
+            FERRATA_UP[g] += up > 0 ? up : 0;
+            FERRATA_MIN[g] += Route.minutes(s);
+            FERRATA_HAS[g] = true;
         }
     }
 
