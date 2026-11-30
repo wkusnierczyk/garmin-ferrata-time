@@ -96,7 +96,7 @@ class NullRecorder {
     function ended(point as Number) as Void {
     }
 
-    // The climber opened a menu: the pause menu (pause), or another (page 20's, Ask).
+    // The climber opened a menu: the pause menu (pause), or another (pages 20 and 21's, Ask).
     function menuOpened(pause as Boolean) as Void {
     }
 
@@ -128,7 +128,7 @@ class NullRecorder {
 //   drift during it: the approach's at the head, the ferrata's at the top or exit.
 // - per session (the activity's summary): the last offset and the total drift; the calibrations at a
 //   landmark (the start at a known point and the head's included) and to an altitude; the pause menus opened and the other menus
-//   (page 20's, Ask); the GPS prompts taken and
+//   (pages 20 and 21's, Ask); the GPS prompts taken and
 //   ignored; and, hidden, the seconds on each screen, an array: the approach's screen in slot 0, page
 //   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
 //
