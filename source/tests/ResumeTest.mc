@@ -133,6 +133,8 @@ module ResumeTest {
         var t = f.feed.tracker, r = f.feed.recorder as Recorder;
         t.drifts = [1.5, -0.25] as Array<Float>;
         t.pending = 1050.0;
+        // A part begun after some active time (as the ferrata after the approach), not the default 0.
+        t.partActiveS = 137;
         t.pendingGuess = true;
         t.calibratedAt = [GULLY] as Array<Number>;
         f.feed.settleFrom = 3.0;
@@ -288,6 +290,9 @@ module ResumeTest {
         d = f.kept() as Dictionary;
         part(d, "t")["active0"] = (part(d, "t")["active"] as Number) + 1;
         Test.assertMessage(dropped(d), "the part started after the activity's time");
+        d = f.kept() as Dictionary;
+        part(d, "t")["active0"] = -1;
+        Test.assertMessage(dropped(d), "the part started before the activity");
         d = f.kept() as Dictionary;
         part(d, "t")["drifts"] = [1.0, "x"];
         Test.assertMessage(dropped(d), "a string among the drifts");
