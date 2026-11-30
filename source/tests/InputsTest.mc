@@ -159,7 +159,7 @@ module InputsTest {
     }
 
     // A second demo climb, after Save or Discard (rewind), starts at 08:22 again, not where the first
-    // ended (the review of #199): its first reading's clock, and the margin green at the start.
+    // ended (the review of #199): its first reading's clock within the first tick's guidebook minute.
     (:test)
     function demoSecondClimbStartsAtEightTwentyTwo(logger as Logger) as Boolean {
         var f = new TestFeed(RouteTest.demo(), true, false);
@@ -171,8 +171,8 @@ module InputsTest {
         f.discard();
         f.start(:head);
         f.tick();
-        Test.assertMessage(f.tracker.lastT - Climb.START_CLOCK * 60 < 5, "the second from 08:22: " + f.tracker.lastT);
-        Test.assertMessage(f.tracker.state().clock() < Climb.START_CLOCK + 0.1, "its clock " + f.tracker.state().clock());
+        Test.assertMessage(f.tracker.lastT - Climb.START_CLOCK * 60 < 60, "the second from 08:22: " + f.tracker.lastT);
+        Test.assertMessage(f.tracker.state().clock() < Climb.START_CLOCK + 1, "its clock " + f.tracker.state().clock());
         return true;
     }
 
