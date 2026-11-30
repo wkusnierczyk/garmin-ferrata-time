@@ -93,14 +93,14 @@ The activity carries custom fields (`FitContributor`; `resources-ferrata/fit/fit
 |:-|:-|:-|:-|:-|
 | 0 | `section` | record | chart | the section the place is in, the ferrata's from 1; 0 on the approach |
 | 1 | `place` | record | chart | metres from the head, negative on the approach (as a route's `at`) |
-| 2 | `calibrations` | record | FIT only | calibrations so far; a calibration is where it steps |
+| 2 | `calibrations` | record | FIT only | calibrations so far, `cal_at_landmark` and `cal_at_altitude` together (1 from a start at a known point); a calibration is where it steps |
 | 3 | `cal_place_jump` | record | FIT only | the last calibration's move of the place, metres: a landmark's `at` less the estimate; at the head, the approach the estimate had left |
 | 4 | `cal_offset_change` | record | FIT only | the last calibration's change of the altitude offset, metres |
 | 5 | `cal_since` | record | FIT only | seconds from the calibration before it (or the start) to the last, pauses included |
 | 6 | `offset` | session | summary | the last altitude offset, metres |
 | 7 | `drift` | session | summary | the total drift, metres (with the end's check) |
-| 8 | `cal_at_landmark` | session | summary | calibrations at a point, Start from head included |
-| 9 | `cal_at_altitude` | session | summary | calibrations to an altitude entered |
+| 8 | `cal_at_landmark` | session | summary | calibrations at a known point: the start at the head or at the approach's start, Start from head, and Calibrate at a landmark; each setting of the offset from a known point counts once |
+| 9 | `cal_at_altitude` | session | summary | calibrations to an altitude entered with Calibrate (a start at an altitude is not counted) |
 | 10 | `pause_menus` | session | summary | times the climber opened the pause menu (Start or Back during the climb, each time, reopening it while paused too) |
 | 11 | `prompts_taken` | session | summary | GPS prompts (#52) the climber followed: a calibration at the prompted point (at the head, Start from head), or an end there (End at the top or an exit), before the next prompt, calibration or end |
 | 12 | `prompts_ignored` | session | summary | the other GPS prompts: the climber went on without calibrating or ending at the point |

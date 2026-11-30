@@ -162,7 +162,7 @@ class Feed {
         if (demo) { demoPart(where == :head); }
         var rd = reading();
         tracker.start(where, rd);
-        begun(rd);
+        begun(rd, where == :head || where == :approachPoint);
     }
 
     // Start at an altitude the climber entered.
@@ -170,15 +170,15 @@ class Feed {
         if (demo) { demoPart(!route.hasApproach()); }
         var rd = reading();
         tracker.startAt(known, rd);
-        begun(rd);
+        begun(rd, false);
     }
 
     // The first record of a part, and the one after a calibration, carry the section and the place
     // already, not the last tick's (review of #177).
-    function begun(rd as Reading) as Void {
+    function begun(rd as Reading, atPoint as Boolean) as Void {
         settleFrom = null;
         recorder = newRecorder();
-        recorder.began(rd.t);
+        recorder.began(rd.t, atPoint);
         recorder.onPhase(Tracker.IDLE, tracker.phase);
         recorder.sample(tracker);
         Pages.prepare();

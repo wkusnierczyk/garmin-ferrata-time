@@ -56,7 +56,8 @@ class NullRecorder {
     }
 
     // The climb started at reading time t (seconds), calibrated there.
-    function began(t as Number) as Void {
+    // atPoint: calibrated at the point it started at (the head, the approach's start).
+    function began(t as Number, atPoint as Boolean) as Void {
     }
 
     // The tracker's phase changed.
@@ -126,7 +127,7 @@ class NullRecorder {
 // - per lap (the approach, the ferrata; Garmin Connect's laps): the offset at the lap's end and the
 //   drift during it: the approach's at the head, the ferrata's at the top or exit.
 // - per session (the activity's summary): the last offset and the total drift; the calibrations at a
-//   landmark (the head's included) and to an altitude; the pause menus opened and the other menus
+//   landmark (the start at a known point and the head's included) and to an altitude; the pause menus opened and the other menus
 //   (page 20's, Ask); the GPS prompts taken and
 //   ignored; and, hidden, the seconds on each screen, an array: the approach's screen in slot 0, page
 //   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
@@ -252,8 +253,15 @@ class Recorder extends NullRecorder {
         if (f != null) { f.set(v); }
     }
 
-    function began(t as Number) as Void {
+    // A start at the head or the approach's start sets the offset from a known point: a calibration at
+    // a landmark, as every later one is (owner, on PR #177), with no error (nothing came before it). A
+    // start at an altitude entered is not counted.
+    function began(t as Number, atPoint as Boolean) as Void {
         calT = t;
+        if (atPoint) {
+            atLandmark++;
+            set(F_CALS, clamp(atLandmark + atAltitude, 254));
+        }
     }
 
     // The timer runs on the approach and the ferrata, and stops while paused and at the end. Onto the

@@ -276,7 +276,7 @@ module RecorderTest {
         f.pause();
         f.tracker.d = 350.0;
         f.calibrateAt(BENCH);
-        Test.assertEqualMessage(num(f, Recorder.F_CALS), 1, "one calibration");
+        Test.assertEqualMessage(num(f, Recorder.F_CALS), 2, "the head's at the start, then the Bench");
         Test.assertEqualMessage(num(f, Recorder.F_CAL_JUMP), 40, "the place moved 40 m on");
         Test.assertMessage(near(value(f, Recorder.F_CAL_CHANGE) as Float, 10.0, 0.01), "offset change " + value(f, Recorder.F_CAL_CHANGE));
         Test.assertEqualMessage(num(f, Recorder.F_CAL_SINCE), 600, "10 minutes since the start");
@@ -298,12 +298,12 @@ module RecorderTest {
         f.set.t += 120;
         f.pause();
         f.calibrateTo(1310.0);
-        Test.assertEqualMessage(num(f, Recorder.F_CALS), 2, "two calibrations");
+        Test.assertEqualMessage(num(f, Recorder.F_CALS), 3, "the approach's start, the head, the altitude");
         Test.assertMessage(near(value(f, Recorder.F_CAL_CHANGE) as Float, 20.0, 0.01), "offset change " + value(f, Recorder.F_CAL_CHANGE));
         Test.assertEqualMessage(num(f, Recorder.F_CAL_SINCE), 120, "2 minutes since the head");
         f.end(-1);
         f.save();
-        Test.assertEqualMessage(num(f, Recorder.F_AT_LANDMARK), 1, "at a landmark: the head");
+        Test.assertEqualMessage(num(f, Recorder.F_AT_LANDMARK), 2, "at a landmark: the approach's start and the head");
         Test.assertEqualMessage(num(f, Recorder.F_AT_ALTITUDE), 1, "to an altitude");
         return true;
     }
@@ -579,6 +579,49 @@ module RecorderTest {
         g.startAscent();
         g.pause();
         Test.assertEqualMessage((g.session as FakeSession).log.toString(), ["start", "lap", "stop"].toString(), "closed at the pause");
+        return true;
+    }
+
+    // The start at the head calibrates there: a calibration at a landmark (owner, on PR #177), no drift.
+    (:test)
+    function aStartAtTheHeadCountsAsALandmark(logger as Logger) as Boolean {
+        var f = feed();
+        f.start(:head);
+        records(f);
+        f.end(-1);
+        f.save();
+        Test.assertEqualMessage(num(f, Recorder.F_AT_LANDMARK), 1, "the head");
+        Test.assertEqualMessage(num(f, Recorder.F_AT_ALTITUDE), 0, "no altitude");
+        Test.assertMessage(near(value(f, Recorder.F_DRIFT) as Float, 0.0, 0.01), "no drift");
+        Test.assertEqualMessage((f.session as FakeSession).laps.size(), 1, "one lap");
+        return true;
+    }
+
+    // The approach's start, then Start from head: two calibrations at a landmark; laps as before.
+    (:test)
+    function aStartAtTheApproachThenTheHeadCountsTwo(logger as Logger) as Boolean {
+        var f = feed();
+        f.start(:approachPoint);
+        records(f);
+        Test.assertEqualMessage(num(f, Recorder.F_CALS), 1, "the approach's start");
+        f.startAscent();
+        f.end(-1);
+        f.save();
+        Test.assertEqualMessage(num(f, Recorder.F_AT_LANDMARK), 2, "the approach's start and the head");
+        Test.assertEqualMessage((f.session as FakeSession).laps.size(), 2, "two laps");
+        return true;
+    }
+
+    // A start at an altitude entered is no landmark, and no calibration counted.
+    (:test)
+    function aStartAtAnAltitudeIsNotCounted(logger as Logger) as Boolean {
+        var f = feed();
+        f.startAt(1300.0);
+        records(f);
+        f.end(-1);
+        f.save();
+        Test.assertEqualMessage(num(f, Recorder.F_AT_LANDMARK), 0, "no landmark");
+        Test.assertEqualMessage(num(f, Recorder.F_AT_ALTITUDE), 0, "no altitude counted");
         return true;
     }
 }
