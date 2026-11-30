@@ -507,6 +507,27 @@ module Numbers {
     var ride as Symbol = :car;
     var sos as String? = null;
 
+    // Ferrata Demo's example destination (owner, 2026-11-30, Q42: the demo shows what a destination
+    // adds; the app ships without one until #83): [the destination, the ride, the emergency number], or
+    // null in the app. The mock's demo data: a cable car 20 minutes' walk from the top, 112. Its last
+    // departure, 12:15, gives a yellow margin with a walker: the demo's clock starts at 8:22 and runs at
+    // a steady pace (Climb.PACE), so the arrival, at 11:41 by the approach or 11:28 from the head, never
+    // moves and the margin keeps one colour (34 or 47 minutes) through the demo.
+    (:demo)
+    function demoDestination() as Array? { return [[20.0, 735.0] as [Float, Float], :car, "112"] as Array; }
+
+    (:nodemo)
+    function demoDestination() as Array? { return null; }
+
+    // As the app starts: Ferrata Demo's example destination; nothing in the app.
+    function useDemoDestination() as Void {
+        var x = demoDestination();
+        if (x == null) { return; }
+        destination = x[0] as [Float, Float];
+        ride = x[1] as Symbol;
+        sos = x[2] as String;
+    }
+
     // The times ahead, by index: now (T_NOW), the top (T_TOP), the destination (T_DEST, null without
     // one), and the rest of the approach (T_REST). The first three are minutes from midnight of the day
     // the part started (the tracker's startClock and its time since, Climb.State.clock), never wrapped:

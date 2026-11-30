@@ -1,4 +1,5 @@
 using Toybox.Graphics;
+using Toybox.WatchUi;
 
 import Toybox.Lang;
 import Toybox.Test;
@@ -367,6 +368,51 @@ module MarginTest {
         drawn(d, at(q, 1.0), true, "the pace back");
         Test.assertMessage(Numbers.cache[Numbers.MARGIN_KEY + 1] == L, "the layout kept");
         none();
+        return true;
+    }
+
+    // Ferrata Demo carries the mock's example destination (owner, 2026-11-30, Q42), and puts it in use
+    // as it starts; the demo's pages then show the arrival, the last departure and the margin.
+    (:test, :demo)
+    function theDemoHasADestination(logger as Logger) as Boolean {
+        none();
+        var x = Numbers.demoDestination();
+        Test.assertMessage(x != null, "the demo's destination");
+        Numbers.useDemoDestination();
+        var dst = Numbers.destination;
+        Test.assertMessage(dst != null && dst[0] == 20.0 && dst[1] == 735.0, "20 minutes' walk, the last car at 12:15");
+        Test.assertMessage(Numbers.sos != null && (Numbers.sos as String).equals("112"), "its emergency number");
+        Climb.use(RouteTest.demo(), :ferrata);
+        var st = Climb.State.placed(0.0, 0.0, 0.0, Climb.PACE, Climb.START_CLOCK.toFloat(), 25);
+        Test.assertEqualMessage(cells(st, false), "clock 8:22, car 11:28, summit 11:08, car 12:15, -, walker 0:47", "the demo from the head");
+        none();
+        return true;
+    }
+
+    // Ferrata ships with no destination (#83): pages 22 and 23's destination cells dim.
+    (:test, :nodemo)
+    function theAppHasNoDestination(logger as Logger) as Boolean {
+        none();
+        Test.assertMessage(Numbers.demoDestination() == null, "none in the app");
+        Numbers.useDemoDestination();
+        Test.assertMessage(Numbers.destination == null && Numbers.sos == null, "still none");
+        return true;
+    }
+
+    // The call sign's orange (owner, 2026-11-30, Q40): exactly #ff8c1a off MIP, where no palette maps
+    // it; FFAA00 on MIP.
+    (:test)
+    function theCallSignsOrange(logger as Logger) as Boolean {
+        Palette.use(PaletteTest.mip());
+        var mip = Palette.mapped(Numbers.SOS);
+        Palette.use(WatchUi.loadResource(Rez.JsonData.palette) as Dictionary);
+        var own = Palette.mapped(Numbers.SOS);
+        Palette.use({} as Dictionary);
+        var off = Palette.mapped(Numbers.SOS);
+        PaletteTest.restore();
+        Test.assertEqualMessage(mip, 0xffaa00, "FFAA00 on MIP");
+        Test.assertEqualMessage(off, 0xff8c1a, "ff8c1a off MIP");
+        if (!Palette.mip) { Test.assertEqualMessage(own, 0xff8c1a, "ff8c1a on this screen"); }
         return true;
     }
 
