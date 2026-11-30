@@ -317,7 +317,7 @@ module NumbersTest {
         Climb.use(PagesTest.daubenhorn(false), :ferrata);
         var d = PagesTest.draw(), total = Climb.totalD().toFloat(), peak = 0;
         var sts = [at(0.0, 0.0, 1.0), at(total / 2, 60.0, 1.0), at(total, 140.0, 1.0)] as Array<Climb.State>;
-        for (var page = 0; page <= 19; page++) {
+        for (var page = 0; page <= 20; page++) {
             for (var s = 0; s < sts.size(); s++) { Pages.drawPage(page, d, shown(sts[s])); }
             var used = System.getSystemStats().usedMemory;
             if (used > peak) { peak = used; }

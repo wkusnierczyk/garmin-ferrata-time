@@ -197,7 +197,7 @@ class View extends WatchUi.View {
         return fl != null && fl.onScreen();
     }
 
-    // Holding Up: the page's menu where the page has one (page 20, #68); false where none opens.
+    // Holding Up: the page's menu where the page has one (pages 20 and 21, #68, #69); false where none opens.
     function openPageMenu() as Boolean {
         var fl = flow;
         if (fl == null || !fl.openPageMenu(page)) { return false; }
