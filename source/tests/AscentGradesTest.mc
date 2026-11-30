@@ -31,7 +31,7 @@ module AscentGradesTest {
 
     // The rows as text: "{m} {unit} in {grade}" each, top to bottom, in feet (ft) or metres.
     function rows(st as Climb.State, ft as Boolean) as String {
-        var t = Numbers.gained(st, ft), shown = Numbers.shownGrades(st, t), s = "";
+        var t = Numbers.gained(st, ft), shown = Numbers.shownGrades(st), s = "";
         for (var k = 0; k < shown.size(); k++) {
             var r = Numbers.gradeText(t[shown[k]], true, ft);
             s += (k > 0 ? ", " : "") + r[0] + (r[1].length() > 0 ? " " + r[1] : "") + " in " + Widgets.BOX_NAME[shown[k]];
@@ -68,8 +68,9 @@ module AscentGradesTest {
         return true;
     }
 
-    // With the menu's Hide (page 20's choice too), only the grades with height and the current one; a
-    // grade that only goes down stays hidden but while current.
+    // With the menu's Hide (page 20's choice too), the grades reached, as on page 20, so paging between
+    // the two moves no row: those with time or height and the current one. A grade with time and no
+    // height (one that only goes down, a flat walk) shows at 0 m, dimmed as a zero.
     (:test)
     function hideLeavesOutTheGradesAtZero(logger as Logger) as Boolean {
         try {
@@ -80,9 +81,15 @@ module AscentGradesTest {
             Test.assertEqualMessage(rows(at(250.0), false), "20 m in C, 50 m in B", "in C");
             Climb.use(climbing([[3, 50], [5, -20], [3, 10]] as Array<Array<Number> >), :ferrata);
             Test.assertEqualMessage(rows(at(150.0), false), "0 m in C, 50 m in B", "on C's descent, current");
-            Test.assertEqualMessage(rows(at(250.0), false), "55 m in B", "past it: C gained nothing");
+            Test.assertEqualMessage(rows(at(250.0), false), "0 m in C, 55 m in B", "past it: C reached, 0 m");
+            Climb.use(climbing([[0, 0], [3, 50], [5, 40]] as Array<Array<Number> >), :ferrata);
+            var st = at(150.0), h = Numbers.gained(st, false);
+            Test.assertEqualMessage(rows(st, false), "25 m in B, 0 m in W", "a flat walk with time: 0 m in W");
+            Test.assertEqualMessage(GradesTest.rows(st), "0:05 in B, 0:10 in W", "page 20's rows, the same grades");
+            Test.assertEqualMessage(Numbers.gradeTone(false, Numbers.toneValues(st, true, h)[0]), 2, "W dimmed as a zero");
+            Test.assertEqualMessage(Numbers.gradeTone(false, Numbers.toneValues(st, false, Numbers.spent(st))[0]), 1, "on page 20 a grade done");
             Numbers.showZero = true;
-            Test.assertEqualMessage(rows(at(250.0), false), "0 m in C, 55 m in B", "with Show, every grade");
+            Test.assertEqualMessage(rows(st, false), "0 m in C, 25 m in B, 0 m in W", "with Show, every grade");
         } catch (e) {
             Numbers.showZero = true;
             throw e;
@@ -91,7 +98,8 @@ module AscentGradesTest {
     }
 
     // On the approach the pages show no height figures (#90): page 21 keeps the approach's rows (a walk,
-    // W, as page 20) with a dash in place of the height, in either unit. Page 20's times are unchanged.
+    // W, as page 20) with a dash in place of the height, in either unit, dimmed and kept with Hide by
+    // page 20's times, not by the height it hides. Page 20's times are unchanged.
     (:test)
     function aDashOnTheApproach(logger as Logger) as Boolean {
         Numbers.showZero = true;
@@ -99,6 +107,16 @@ module AscentGradesTest {
         var mid = at(Climb.totalD() / 2.0);
         Test.assertEqualMessage(rows(mid, false), "– in W", "in metres");
         Test.assertEqualMessage(rows(mid, true), "– in W", "in feet");
+        var tv = Numbers.toneValues(mid, true, Numbers.gained(mid, false));
+        Test.assertEqualMessage(tv[0], Numbers.spent(mid)[0], "the dash row's tone from page 20's time");
+        try {
+            Numbers.showZero = false;
+            Test.assertEqualMessage(rows(mid, false), "– in W", "kept with Hide");
+        } catch (e) {
+            Numbers.showZero = true;
+            throw e;
+        }
+        Numbers.showZero = true;
         Test.assertEqualMessage(Numbers.gradeText(75.0, false, false)[0], "1:15", "page 20's time");
         Climb.use(GradesTest.daubenhorn(), :ferrata);
         Test.assertEqualMessage(Numbers.gradeText(20.4, true, false).toString(), ["20", "m"].toString(), "on the ferrata");
@@ -111,7 +129,7 @@ module AscentGradesTest {
     function drawnBoxes(d as Draw, st as Climb.State, L as Array<Float>, ft as Boolean) as Array<Array<Float> > {
         var fs = L[0], font = d.semi(fs), inF = d.semi(Numbers.F32), inW = d.width(inF, "in");
         var cols = Numbers.gradeColumns(d, fs, L[1], L[3] > 0.5, ft), t = Numbers.gained(st, ft);
-        var shown = Numbers.shownGrades(st, t), n = shown.size(), pitch = d.whole(fs * Numbers.GRADES_PITCH);
+        var shown = Numbers.shownGrades(st), n = shown.size(), pitch = d.whole(fs * Numbers.GRADES_PITCH);
         var y0 = 0.5 - (n - 1) * pitch / 2 + Numbers.CAP * fs / 2, xr = L[2] - inW / 2 - Numbers.IN_GAP;
         var out = [] as Array<Array<Float> >;
         for (var k = 0; k < n; k++) {
@@ -161,16 +179,20 @@ module AscentGradesTest {
             throw e;
         }
         Numbers.showZero = true;
-        // One layout for both pages: drawing page 21 first lays out what page 20 then uses.
+        // One layout for both pages: drawing page 21 first lays out what page 20 then draws with,
+        // unchanged (the same array, not laid out again), and it is the layout page 20 lays out afresh.
         Climb.use(GradesTest.daubenhorn(), :ferrata);
         var st = at(1000.0);
         Numbers.forget();
         Pages.drawPage(20, d, st);
-        var a = Numbers.gradesLayout(d, st);
+        var a = Numbers.cache[Numbers.GRADES_KEY] as Array<Float>;
+        Pages.drawPage(19, d, st);
+        var b = Numbers.cache[Numbers.GRADES_KEY] as Array<Float>;
+        Test.assertMessage(a == b, "page 20 draws with page 21's layout, not one of its own");
         Numbers.forget();
         Pages.drawPage(19, d, st);
-        var b = Numbers.gradesLayout(d, st);
-        for (var i = 0; i < 5; i++) { Test.assertEqualMessage(a[i], b[i], "the layout either page lays out, " + i); }
+        var fresh = Numbers.cache[Numbers.GRADES_KEY] as Array<Float>;
+        for (var i = 0; i < 5; i++) { Test.assertEqualMessage(a[i], fresh[i], "page 21's layout is page 20's, " + i); }
         Numbers.forget();
         return true;
     }
