@@ -17,7 +17,7 @@ Shared colours:
 | Exit, start | green `#3fd77f` |
 | Danger | yellow `#ffd60a`, a warning, on every page: rings, boxes, symbols and words (owner, 2026-11-23); red is the route's top only |
 | Top | red `#ff4b4b` |
-| Passed or climbed | the colour at a third of its brightness |
+| Passed or climbed | the colour at a third of its brightness; on MIP one level down a channel, never to black (#39), except page 1's climbed parts, pages 12 and 13's passed arcs and page 15's unselected sections, one grey `555555` whatever their grade (#181) |
 
 Difficulty colours: heat with amber, no purple, for walking and A to E (grey, light blue, yellow, amber, orange, red), F taking E's. The route's grades are half steps (1 A, 2 A/B ... 12 F/G), and the pages draw them as such (#95): each half step its letters (`C/D`) and its own colour, the rounded mean of its two neighbours' channel by channel, as the mocks' `halfSteps`. The K scale is a setting to come (#58).
 
@@ -26,7 +26,7 @@ Difficulty colours: heat with amber, no purple, for walking and A to E (grey, li
 The route seen from the side, from its start at the left to its end at the right.
 
 - The route's real height, down as well as up (#56): a section that loses height goes down. The drawing spans the route's lowest point to its highest; without descents those are the start and the top.
-- The sections in their difficulty colours, drawn as thick lines with round ends. Climbed parts are dimmed.
+- The sections in their difficulty colours, drawn as thick lines with round ends. Climbed parts are dimmed; on MIP one grey, `555555`, whatever their grade (#181).
 - No inclination degrees, no text, no exit lines, no marks beneath the route.
 - Points on the route as hollow rings, black inside so the route breaks there, dimmed once the climber has passed them:
   - rests: blue, at the middle of the rest stretch;
@@ -134,7 +134,7 @@ Options: the end dots on or off.
 The route around the screen's edge, from its start at the lower left, over the top, to its top at the lower right (284°), leaving the bottom free.
 
 - Each section gets at least 3° of the 284°, the others sharing the rest in proportion, so no section is too short to draw or see (by ascent, rests and short climbs would be under a degree; the watch draws arcs in whole degrees, and one under a degree came out as a full circle, #28). Within a section, positions follow the distance along it.
-- Sections a hair apart, none after the last, so the gauge ends where the gap ascent's top dot is; climbed parts dimmed.
+- Sections a hair apart, none after the last, so the gauge ends where the gap ascent's top dot is; climbed parts dimmed (on MIP one grey, `555555`, whatever their grade, #181).
 - Rests, exits and dangers as hollow rings on it, dimmed once passed.
 - The climber as a thicker orange line (0.0288 of the screen wide, the sections' width, round ends; twice the first 0.0144, #156; its ends at least 2° inside the gauge's, so the caps stay clear of the ascent numbers) on the gauge's inner side, 0.0072 clear of the sections, over the stretch they could be on. (The first version's orange outline around that stretch covered the sections.)
 - By length (page 12) or by ascent (page 13): each section's arc its length along the route, or the metres it climbs, at least 3°; sections one degree apart. By ascent a section that loses height climbs none, and takes 3° as a flat one does (#56).
@@ -198,7 +198,7 @@ Options: the altitudes at the outer edges; metres or feet; the unit after every 
 
 ## selection gauge (page 15)
 
-Page 13's gauge by ascent showing a selected section, not the climber: the selected section at full colour, all others dimmed, no climber line. The points as filled disks just inside the gauge (0.0433 of the screen across), 0.0096 clear of the sections and of each other, a point moving one lane further in where it would touch one already placed (dangers first, then exits, then rests); a disk is lit where the selected section shows the point (*section points*), dimmed elsewhere.
+Page 13's gauge by ascent showing a selected section, not the climber: the selected section at full colour, all others dimmed (on MIP one grey, `555555`, whatever their grade, #181), no climber line. The points as filled disks just inside the gauge (0.0433 of the screen across), 0.0096 clear of the sections and of each other, a point moving one lane further in where it would touch one already placed (dangers first, then exits, then rests); a disk is lit where the selected section shows the point (*section points*), dimmed elsewhere.
 
 ## chevron (page 15)
 
