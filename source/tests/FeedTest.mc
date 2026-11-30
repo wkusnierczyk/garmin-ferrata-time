@@ -164,7 +164,7 @@ module FeedTest {
         for (var i = 0; i < marks.size(); i++) {
             while (input.minute < marks[i]) { f.tick(); }
             var st = f.tracker.state(), m = input.minute, e = Climb.demoElapsed(m, Climb.totalM().toFloat());
-            var pace = m < 10 ? Climb.PACE : e / m, left = (Climb.totalM() - m) * pace;
+            var pace = m < Tracker.PACE_AFTER ? Climb.PACE : e / m, left = (Climb.totalM() - m) * pace;
             Test.assertMessage(near(st.pace, pace, 0.005), "minute " + m + ": pace " + st.pace + ", the demo's " + pace);
             Test.assertMessage(near(st.left(), left, 0.2), "minute " + m + ": left " + st.left() + ", the demo's " + left);
             Test.assertMessage(near(st.clock(), Climb.START_CLOCK + e, 0.1),

@@ -13,9 +13,12 @@ module ReplayTest {
     }
 
     // The guidebook minute at which the demo's clock has run e minutes: Climb.demoElapsed solved for
-    // the minute, on the ferrata in use.
+    // the minute, on the ferrata in use: e / PACE up to Tracker.PACE_AFTER, then the root of
+    // a m^2 + (PACE - a A) m - e.
     function minuteAt(e as Float) as Float {
-        var a = Climb.TIRING / Climb.totalM(), b = Climb.PACE;
+        var A = Tracker.PACE_AFTER.toFloat();
+        if (e <= A * Climb.PACE) { return e / Climb.PACE; }
+        var a = Climb.TIRING / Climb.totalM(), b = Climb.PACE - a * A;
         return ((Math.sqrt(b * b + 4 * a * e) - b) / (2 * a)).toFloat();
     }
 

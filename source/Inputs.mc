@@ -96,7 +96,8 @@ class SensorInput extends Input {
 // 0.1.0's made-up climb as readings: the part in use (the ferrata from the head, or the approach) in
 // about two minutes at the demo's vertical pace (Climb.demoMinute), then a hold at its end. At
 // guidebook minute m the clock reads Climb.demoElapsed(m) minutes past the part's start (08:22 for the
-// first): a climber who tires as the part goes on (#196), starting each part fresh at Climb.PACE, so
+// first, and for each new climb): a climber who tires as the part goes on (#196), each part at
+// Climb.PACE until the tracker measures a pace (Tracker.PACE_AFTER), so
 // the tracker measures a pace that grows and every page's forecast moves, as on a real hike (owner,
 // Q27). The watch reads the route's altitude there less 12 m (so the calibration at the start shows),
 // and the position the route's points give. Never records anything.
@@ -145,6 +146,15 @@ class DemoInput extends Input {
 
     // Whether the demo holds at the part's end: on the approach, at the head (the head's offer, Q27).
     function atEnd() as Boolean { return startMs != null && minute >= Climb.totalM(); }
+
+    // A new climb (after Save or Discard): its clock from 08:22 again, not from where the last one
+    // ended (the review of #199), or a second run would start with the last car missed.
+    function rewind() as Void {
+        startMs = null;
+        minute = 0.0;
+        lastT = Climb.START_CLOCK * 60;
+        startT = lastT;
+    }
 
     // The next part from its start, at the caller's next reading; the time of day goes on.
     function restart() as Void {

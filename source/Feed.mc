@@ -6,8 +6,8 @@ import Toybox.Lang;
 
 // The input the app is built for, feeding the tracker: what the view does each tick, and what the
 // climb flow's menus (FlowMenus, #51) do to the climb, kept out of the view so the tests can drive it.
-// A climb waits on the ready screen until the climber starts it where they are; the demo, at 0.1.0's
-// pace, plays the part started from its start (its watch 12 m low, so the calibration shows as the
+// A climb waits on the ready screen until the climber starts it where they are; the demo, its climber
+// tiring (#196, DemoInput), plays the part started from its start (its watch 12 m low, so the calibration shows as the
 // offset) and holds at the top until the climber ends it. Ferrata reads the sensors and Ferrata Demo
 // plays the demo, each built for it (#140: ferrata.jungle, demo.jungle). A replay build (make run
 // REPLAY=1, replay.jungle) is the app's, and plays its recording in the sensors' place.

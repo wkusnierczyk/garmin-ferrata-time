@@ -55,15 +55,16 @@ module Climb {
     var START_ALT as Number = 0;
     // Own pace against the guidebook: 8 percent slower.
     const PACE = 1.08;
-    // Ferrata Demo's climber tires (#196; the mocks' tiring climber): at guidebook minute m of a part,
-    // with T the ferrata's guidebook minutes, the part's clock has run m (PACE + TIRING m / T)
-    // (demoElapsed), so its pace so far, which the tracker measures (Tracker.repace), is PACE +
-    // TIRING m / T, up from PACE at the start to PACE + TIRING (about 2) at the top, and the pace of
-    // the moment PACE + 2 TIRING m / T. Every forecast at that pace then grows as a real tired climber's
-    // would, and the margin to the demo's last car (Numbers.demoDestination) falls by TIRING a guidebook
-    // minute: the mock's, two hours at the head and none at 85 % of the climb, 120 / (0.85 x 154) for the
-    // demo route's 154 minutes.
-    const TIRING = 0.92;
+    // Ferrata Demo's climber tires (#196; the mocks' tiring climber), from the guidebook minute the
+    // tracker first measures a pace at (Tracker.PACE_AFTER, A), so the forecasts never step there: at
+    // guidebook minute m of a part, with T the ferrata's guidebook minutes, the part's clock has run
+    // m (PACE + TIRING (m - A) / T) (demoElapsed; m PACE up to A), so its pace so far, which the tracker
+    // measures (Tracker.repace), is PACE + TIRING (m - A) / T, up from PACE at A to about 2 at the top.
+    // Every forecast at that pace then grows as a real tired climber's would, and the margin to the
+    // demo's last car (Numbers.demoDestination) falls by TIRING a guidebook minute from A: the mock's,
+    // two hours at the head and none at 85 % of the climb, 120 / (0.85 x 154 - 10) for the demo
+    // route's 154 minutes.
+    const TIRING = 0.99;
     // The demo clock reads 08:22 at the start.
     const START_CLOCK = 8 * 60 + 22;
     // How sure the position is, in metres up or down.
@@ -333,7 +334,8 @@ module Climb {
     // The demo's clock at guidebook minute m of a part, in minutes from its start, for a ferrata of
     // total guidebook minutes (TIRING).
     function demoElapsed(m as Float, total as Float) as Float {
-        return m * (PACE + TIRING * m / total);
+        var tired = m - Tracker.PACE_AFTER;
+        return m * (PACE + (tired > 0 ? TIRING * tired / total : 0.0));
     }
 
     // Height climbed (gained) at a distance along the route.
