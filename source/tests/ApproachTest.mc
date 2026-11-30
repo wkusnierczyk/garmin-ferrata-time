@@ -1,0 +1,381 @@
+using Toybox.Graphics;
+using Toybox.Math;
+
+import Toybox.Lang;
+import Toybox.Test;
+
+// Pages 1 to 7 and 12 to 15 on the approach (#90; design/real-functionality.md, "On the approach"):
+// the ferrata not started, walking current, the head as the next point. Checked on what the pages
+// draw (NextTest.RecDraw).
+module ApproachTest {
+
+    // The pages with an approach state, by their number less 1.
+    const PAGES = [0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14] as Array<Number>;
+
+    // The texts drawn, a letter-spaced word's letters joined back into the word.
+    function words(d as NextTest.RecDraw) as Array<String> {
+        var out = [] as Array<String>, word = "", last = -1.0;
+        for (var i = 0; i < d.strs.size(); i++) {
+            var s = d.strs[i], t = d.texts[i];
+            if (s.length() == 1 && word.length() > 0 && (t[0] - last).abs() < 0.01) {
+                word += s;
+            } else {
+                if (word.length() > 0) { out.add(word); }
+                word = s;
+            }
+            last = t[2] + d.SPACING;
+            if (s.length() > 1) { out.add(word); word = ""; }
+        }
+        if (word.length() > 0) { out.add(word); }
+        return out;
+    }
+
+    function holds(list as Array<String>, s as String) as Boolean { return list.indexOf(s) >= 0; }
+
+    // On every page with an approach state: HEAD, the box W and the ferrata's first grade drawn, no
+    // NOW, and the approach's part in use again after (everythingOnTheScreen).
+    function checkPage(d as NextTest.RecDraw, page as Number, first as String, len as Array<Number>, n as Number,
+            where as String) as Void {
+        var w = words(d);
+        Test.assertMessage(mentions(w, "HEAD"), where + ": HEAD " + w);
+        Test.assertMessage(!mentions(w, "NOW"), where + ": no NOW");
+        // Page 15 shows the ferrata's first section in its own box; the others walking, W.
+        if (page != 14) { Test.assertMessage(holds(w, "W"), where + ": W"); }
+        Test.assertMessage(hasStart(w, first), where + ": the first grade " + first + " in " + w);
+        Test.assertMessage(!Climb.FERRATA && Climb.LEN == len && Climb.count() == n, where + ": the approach back in use");
+    }
+
+    // Whether a word drawn has s in it (page 15 joins its words with a dot: "HEAD · REST").
+    function mentions(list as Array<String>, s as String) as Boolean {
+        for (var i = 0; i < list.size(); i++) { if (list[i].find(s) != null) { return true; } }
+        return false;
+    }
+
+    function hasStart(list as Array<String>, s as String) as Boolean {
+        for (var i = 0; i < list.size(); i++) {
+            if (list[i].length() >= s.length() && s.equals(list[i].substring(0, s.length()))) { return true; }
+        }
+        return false;
+    }
+
+    // Everything the pages draw on the approach stays on the round screen (within half its width of
+    // the centre, a pixel's leeway), on the demo's and the Daubenhorn's approaches in metres and on the
+    // demo's in feet too; and every page draws what checkPage looks for.
+    (:test, :noreplay)
+    function everythingOnTheScreen(logger as Logger) as Boolean {
+        var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
+        Numbers.toHead = null;
+        for (var r = 0; r < 2 * parts.size(); r++) {
+            // In either unit, set here, not the simulator's; feet on the demo's only, and not the
+            // Sulzfluh's (RoutesTest draws it), for the test's time.
+            if (parts[r / 2][1] != :approach || (r % 2 == 1 && r / 2 > 1) || r / 2 > 3) { continue; }
+            Widgets.feetSet = r % 2 == 1;
+            Climb.use(parts[r / 2][0] as Route, :ferrata);
+            var first = Widgets.BOX_NAME[Widgets.section(0, false)];
+            Climb.use(parts[r / 2][0] as Route, :approach);
+            var len = Climb.LEN, n = Climb.count();
+            // The figures are laid out from their widest, so one place stands for all.
+            var places = [Climb.totalD() / 2.0] as Array<Float>;
+            for (var s = 0; s < places.size(); s++) {
+                for (var p = 0; p < PAGES.size(); p++) {
+                    d.reset();
+                    Pages.drawPage(PAGES[p], d, PagesTest.at(places[s]));
+                    checkPage(d, PAGES[p], first, len, n, "part " + r + ", page " + (PAGES[p] + 1));
+                    for (var t = 0; t < d.texts.size(); t++) {
+                        var b = d.texts[t];
+                        Test.assertMessage(NumbersTest.boxClear(d, b, 0.5 + px),
+                            "part " + r + ", page " + (PAGES[p] + 1) + ": " + d.strs[t] + " at " + b);
+                    }
+                }
+            }
+        }
+        Widgets.feetSet = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Pages 5 to 7: the HEAD line keeps 6 % of the width clear of the edge, as drawn, its five parts
+    // in one line (HEAD, in, the distance, its unit, the time), and holds still as the climber walks.
+    (:test, :noreplay)
+    function headRowClearAndStill(logger as Logger) as Boolean {
+        var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
+        Numbers.toHead = null;
+        for (var r = 0; r < parts.size(); r++) {
+            if (parts[r][1] != :approach) { continue; }
+            Climb.use(parts[r][0] as Route, :approach);
+            for (var page = 4; page <= 6; page++) {
+                var ends = null as Array<Float>?;
+                for (var s = 0; s <= 1; s++) {
+                    d.reset();
+                    Pages.drawPage(page, d, PagesTest.at((Climb.totalD() * s).toFloat()));
+                    var i = d.strs.indexOf("HEAD"), where = "part " + r + ", page " + (page + 1) + " at " + s;
+                    Test.assertMessage(i >= 0 && i + 4 < d.strs.size(), where + ": the line");
+                    Test.assertEqualMessage(d.strs[i + 1], "in", where);
+                    var b = d.texts[i];
+                    for (var k = 1; k <= 4; k++) { b = NextTest.union(b, d.texts[i + k]); }
+                    // 6 % clear where one of its sizes is; on page 7, high on the screen, a long line at
+                    // the smallest (the mock's rule) may come nearer the edge, but stays on the screen.
+                    Test.assertMessage(NumbersTest.boxClear(d, b, (page == 6 ? 0.5 : 0.44) + px), where + ": clear of the edge " + b);
+                    // The line's start, and the time's, hold still.
+                    var at = [d.texts[i][0], d.texts[i + 4][0]] as Array<Float>;
+                    if (ends == null) { ends = at; }
+                    Test.assertMessage((at[0] - (ends as Array<Float>)[0]).abs() < 0.0001, where + ": HEAD still");
+                    Test.assertMessage((at[1] - (ends as Array<Float>)[1]).abs() < 0.0001, where + ": the time still");
+                }
+            }
+        }
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // The ascent not started (page 12's along the gauge's gap): 0 and the ferrata's whole ascent, not
+    // the approach's.
+    (:test)
+    function ascentNotStarted(logger as Logger) as Boolean {
+        var r = GradesTest.daubenhorn(), d = NextTest.recorder();
+        Climb.use(r, :ferrata);
+        var total = Widgets.ascentHeight(Climb.netAt(Climb.count()).toFloat(), Widgets.feet()).format("%d");
+        Climb.use(r, :approach);
+        Numbers.toHead = null;
+        Pages.drawPage(11, d, PagesTest.at(Climb.totalD() / 2.0));
+        Test.assertMessage(d.strs.indexOf("0") >= 0 && d.strs.indexOf(total) >= 0, "0 and " + total + " in " + d.strs);
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // The distance to the head as the pages write it: metres to 10 m under 995, then kilometres to one
+    // place; feet to 10 ft under 995 ft, then miles.
+    (:test)
+    function headDistances(logger as Logger) as Boolean {
+        var cases = [[80.0, false, "80", "m"], [994.0, false, "990", "m"], [995.0, false, "1.0", "km"],
+            [2400.0, false, "2.4", "km"], [-5.0, false, "0", "m"], [100.0, true, "330", "ft"],
+            [400.0, true, "0.2", "mi"]] as Array<Array>;
+        for (var i = 0; i < cases.size(); i++) {
+            var c = cases[i], got = Flow.toHead(c[0] as Float, c[1] as Boolean);
+            Test.assertEqualMessage(got[0], c[2] as String, "case " + i);
+            Test.assertEqualMessage(got[1], c[3] as String, "case " + i);
+        }
+        return true;
+    }
+
+    // The time and distance the pages show are the approach's left (Numbers.approachLeft): from the
+    // tracker where it gives them, as the approach's own screen.
+    (:test)
+    function figuresFromTheTracker(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        Climb.use(RouteTest.demo(), :approach);
+        Numbers.toHead = [2400.0, 36.0];
+        Pages.drawPage(4, d, PagesTest.at(10.0));
+        Numbers.toHead = null;
+        var dist = Flow.toHead(2400.0, Widgets.feet());
+        Test.assertMessage(d.strs.indexOf(dist[0]) >= 0 && d.strs.indexOf(dist[1]) >= 0 && d.strs.indexOf("0:36") >= 0,
+            dist[0] + " " + dist[1] + " 0:36 in " + d.strs);
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Page 15 on the approach steps through the ferrata's sections, from its first.
+    (:test)
+    function sectionPreviewOnTheFerrata(logger as Logger) as Boolean {
+        Climb.use(RouteTest.demo(), :ferrata);
+        var n = Climb.count();
+        Climb.use(RouteTest.demo(), :approach);
+        Test.assertEqualMessage(Pages.sectionCount(), n, "the ferrata's sections");
+        Test.assertEqualMessage(Pages.climberSection(PagesTest.at(10.0)), 0, "from its first");
+        Test.assertMessage(!Climb.FERRATA, "the approach back in use");
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // A start far from the head (GPS gives the straight line to it, unbounded): 15 km, in either unit.
+    // The figures are laid out wider rather than running into their neighbours: on pages 1, 5 and 7
+    // the number ends before its unit starts, on 5 and 7 "in" ends before the number starts; page 1's
+    // mark stays on the screen, page 3's group keeps its margin and page 5's line 6 % clear. Page 7's
+    // line, high on the screen, is the owner's to place (design/page-7.md): not checked against the edge.
+    (:test, :noreplay)
+    function farFromTheHead(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), px = 1.0 / d.w;
+        Climb.use(RouteTest.demo(), :approach);
+        Numbers.toHead = [15000.0, 30.0];
+        for (var u = 0; u < 2; u++) {
+            var ft = u == 1;
+            Widgets.feetSet = ft;
+            var dist = Flow.toHead(15000.0, ft), pages = [0, 2, 4, 6] as Array<Number>;
+            for (var p = 0; p < pages.size(); p++) {
+                var page = pages[p], where = (ft ? "feet" : "metres") + ", page " + (page + 1);
+                d.reset();
+                Pages.drawPage(page, d, PagesTest.at(10.0));
+                if (page == 2) {
+                    Test.assertMessage(d.strs.indexOf(" " + dist[0] + " " + dist[1]) >= 0, where + ": the next line in " + d.strs);
+                } else {
+                    var n = d.strs.indexOf(dist[0]);
+                    Test.assertMessage(n > 0 && d.strs[n + 1].equals(dist[1]), where + ": " + dist[0] + " " + dist[1] + " in " + d.strs);
+                    Test.assertMessage(d.texts[n][2] <= d.texts[n + 1][0] + px, where + ": the number before its unit");
+                    if (page != 0) {
+                        Test.assertMessage(d.texts[n - 1][2] <= d.texts[n][0] + px, where + ": \"in\" before the number");
+                    }
+                }
+                if (page == 6) { continue; }
+                var r = page == 4 ? 0.44 : (page == 2 ? 0.5 - Widgets.GROUP_MARGIN : 0.5);
+                for (var t = 0; t < d.texts.size(); t++) {
+                    Test.assertMessage(NumbersTest.boxClear(d, d.texts[t], r + px), where + ": " + d.strs[t] + " at " + d.texts[t]);
+                }
+            }
+        }
+        Widgets.feetSet = null;
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // No climber outline on the route drawings on the approach (pages 1 to 4, 12 and 13), nothing in
+    // the climber's orange but the ascent's ring; on the ferrata page 1 draws one.
+    (:test)
+    function noOutlineOnTheApproach(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), pages = [0, 1, 2, 3, 11, 12] as Array<Number>;
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :approach);
+        for (var p = 0; p < pages.size(); p++) {
+            d.reset();
+            Pages.drawPage(pages[p], d, PagesTest.at(30.0));
+            Test.assertEqualMessage(d.climber, 0, "page " + (pages[p] + 1));
+        }
+        Climb.use(RouteTest.demo(), :ferrata);
+        d.reset();
+        Pages.drawPage(0, d, PagesTest.at(Climb.totalD() / 2.0));
+        Test.assertMessage(d.climber > 0, "the ferrata's outline is counted");
+        return true;
+    }
+
+    // Page 2: the half-transparent box covers the head's mark, the word and the figures.
+    (:test)
+    function pageTwoGroundCoversTheMark(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :approach);
+        Pages.drawPage(1, d, PagesTest.at(30.0));
+        Test.assertEqualMessage(d.shades.size(), 1, "one box");
+        var g = d.shades[0], h = d.strs.indexOf("H");
+        Test.assertMessage(h >= 0, "the mark drawn");
+        for (var t = h; t < d.texts.size(); t++) {
+            var b = d.texts[t];
+            Test.assertMessage(b[0] >= g[0] && b[2] <= g[2] && b[1] >= g[1] && b[3] <= g[3], d.strs[t] + " at " + b + " in " + g);
+        }
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Pages 5 and 6: nothing below the W box but the HEAD line; the lowest altitude is at W's top, the
+    // head's (page 5) or 0 (page 6).
+    (:test)
+    function columnFromTheHead(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        Widgets.feetSet = false;
+        Climb.use(RouteTest.demo(), :ferrata);
+        var head = Widgets.borderAltitude(0, false).format("%d");
+        Climb.use(RouteTest.demo(), :approach);
+        Numbers.toHead = null;
+        for (var page = 4; page <= 5; page++) {
+            d.reset();
+            Pages.drawPage(page, d, PagesTest.at(30.0));
+            // The W box: the tallest box drawn.
+            var w = d.shapes[0];
+            for (var k = 1; k < d.shapes.size(); k++) { if (d.shapes[k][3] - d.shapes[k][1] > w[3] - w[1]) { w = d.shapes[k]; } }
+            for (var k = 0; k < d.shapes.size(); k++) {
+                Test.assertMessage(d.shapes[k][1] < w[3] - 0.001, "page " + (page + 1) + ": a box below W at " + d.shapes[k]);
+            }
+            // The lowest altitude above W's bottom.
+            var low = "", y = 0.0;
+            for (var t = 0; t < d.texts.size(); t++) {
+                if (d.texts[t][3] < w[3] && d.texts[t][3] > y && !d.strs[t].equals("m") && !d.strs[t].equals("W")) {
+                    low = d.strs[t];
+                    y = d.texts[t][3];
+                }
+            }
+            Test.assertEqualMessage(low, page == 4 ? head : "0", "page " + (page + 1) + ": the altitude at W's top");
+        }
+        Widgets.feetSet = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Page 15 on the approach: the first section's foot shows the distance and the time to the head,
+    // not its altitude (below the box; above it when the section descends); the next section shows
+    // both its altitudes, as on the ferrata.
+    (:test)
+    function sectionPreviewFoot(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), routes = [RouteTest.demo(), descentFirst()] as Array<Route>;
+        Widgets.feetSet = false;
+        Numbers.toHead = null;
+        for (var r = 0; r < routes.size(); r++) {
+            Climb.use(routes[r], :ferrata);
+            var down = Climb.descends(0), first = Pages.sectionLines(0, false), second = Pages.sectionLines(1, false);
+            Climb.use(routes[r], :approach);
+            var st = PagesTest.at(30.0), h = Numbers.approachLeft(st), time = Numbers.hmm(h[1]);
+            var foot = down ? first[0] : first[1], top = down ? first[1] : first[0];
+            for (var sel = 0; sel <= 1; sel++) {
+                var where = "route " + r + ", section " + sel;
+                Pages.selected = sel;
+                d.reset();
+                Pages.drawPage(14, d, st);
+                var t = d.strs.indexOf(time);
+                if (sel == 0) {
+                    Test.assertMessage(t >= 0, where + ": the time " + time + " in " + d.strs);
+                    Test.assertMessage(down ? d.texts[t][3] < 0.5 : d.texts[t][3] > 0.5, where + ": in the foot's place");
+                    Test.assertMessage(d.strs.indexOf(foot.format("%d")) < 0, where + ": no foot altitude");
+                    Test.assertMessage(d.strs.indexOf(top.format("%d")) >= 0, where + ": the top's altitude");
+                } else {
+                    Test.assertMessage(t < 0, where + ": no time");
+                    Test.assertMessage(d.strs.indexOf(second[0].format("%d")) >= 0 && d.strs.indexOf(second[1].format("%d")) >= 0,
+                        where + ": both altitudes in " + d.strs);
+                }
+            }
+        }
+        Pages.selected = -1;
+        Widgets.feetSet = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // A route whose ferrata starts going down from the head, after a walk.
+    function descentFirst() as Route {
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "dd", "name" => "Down first", "short" => "Down",
+            "approach" => [{"len" => 200, "up" => 30, "grade" => 0, "min" => 20, "name" => "Walk", "side" => 0.0}],
+            "sections" => [{"len" => 60, "up" => -20, "grade" => 3, "min" => 10, "name" => "Down", "side" => 0.3},
+                {"len" => 150, "up" => 140, "grade" => 5, "min" => 40, "name" => "Wall", "side" => -0.3}],
+            "points" => [{"kind" => "approach", "at" => -200, "type" => "Car park", "name" => "Car park"},
+                {"kind" => "head", "at" => 0, "alt" => 1500, "name" => "Head"},
+                {"kind" => "top", "at" => 210, "name" => "Top"}]}) as Route;
+    }
+
+
+    // Pages 1 and 2: the head's mark, HEAD at the figures' size over them (owner, 2026-11-30), stays
+    // right of the ascent's ring and on the screen, at the rule's widest and for a start 15 km out, in
+    // either unit.
+    (:test, :noreplay)
+    function headMarkClearOfTheAscent(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), px = 1.0 / d.w;
+        Climb.use(RouteTest.demo(), :approach);
+        var heads = [null, [15000.0, 30.0]] as Array<[Float, Float]?>;
+        for (var c = 0; c < 4; c++) {
+            Widgets.feetSet = c % 2 == 1;
+            Numbers.toHead = heads[c / 2];
+            for (var page = 0; page <= 1; page++) {
+                d.reset();
+                Pages.drawPage(page, d, PagesTest.at(10.0));
+                var line = Pages.profileLeft(d) + Widgets.RING_OUTER, h = d.strs.indexOf("H"), where = "case " + c + ", page " + (page + 1);
+                Test.assertMessage(h >= 0, where + ": the mark");
+                for (var t = h; t < d.texts.size(); t++) {
+                    var b = d.texts[t];
+                    Test.assertMessage(b[0] >= line - px, where + ": " + d.strs[t] + " right of the ascent at " + b);
+                    Test.assertMessage(NumbersTest.boxClear(d, b, 0.5 + px), where + ": " + d.strs[t] + " on the screen at " + b);
+                }
+            }
+        }
+        Widgets.feetSet = null;
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+}
