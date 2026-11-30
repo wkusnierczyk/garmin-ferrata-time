@@ -196,7 +196,8 @@ jobs:
   # The unit tests (#46), as Matrix Time runs them: a job of its own, so a red here is not read as a
   # compile failure. monkeydo pushes the test build into a running simulator, a GUI application;
   # the image carries the simulator and xvfb, and xvfb-run gives it a display. timeout-minutes,
-  # because a hung monkeydo is this job's characteristic failure; with room over the step's 6 to 10 minutes on a slow runner as pages are added (#192).
+  # because a hung monkeydo is this job's characteristic failure. The limits leave room over the
+  # step's 6 to 10 minutes on a slow runner, which grows as pages are added (#192).
   test:
     name: unit tests
     runs-on: ubuntu-latest
