@@ -149,9 +149,11 @@ module Climb {
         var list = r.sections, len = Route.lengthOf(list);
         var at = [[] as Array<Number>, [] as Array<Number>, [] as Array<Number>, [len] as Array<Number>] as Array<Array<Number> >;
         for (var p = 0; p < r.points.size(); p++) {
-            var pt = r.points[p], kind = pt["kind"] as Object?, a = pt["at"] as Number;
-            if (a < 0 || a > len) { continue; }
-            if ("exit".equals(kind)) { at[0].add(a); } else if ("danger".equals(kind)) { at[2].add(a); }
+            // Only an exit or a danger is read: a point of another kind need not have a place (at).
+            var pt = r.points[p], kind = pt["kind"] as Object?, k = "exit".equals(kind) ? 0 : ("danger".equals(kind) ? 2 : -1);
+            if (k < 0) { continue; }
+            var a = pt["at"] as Number;
+            if (a >= 0 && a <= len) { at[k].add(a); }
         }
         var d = 0;
         for (var i = 0; i < list.size(); i++) {
