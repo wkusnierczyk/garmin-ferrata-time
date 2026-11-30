@@ -12,6 +12,10 @@ export/
 FerrataTime*-settings.json
 test_build-settings.json
 
+# And <prg>-fit_contributions.json once the app has custom FIT fields (#53, resources/fit/fit.xml).
+FerrataTime*-fit_contributions.json
+test_build-fit_contributions.json
+
 # Python's bytecode caches, from running the tools.
 __pycache__/
 

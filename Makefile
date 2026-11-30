@@ -484,5 +484,6 @@ check-manifests:
 ## Remove build output
 clean:
 	rm -f $(APP).prg $(APP).prg.debug.xml $(APP)-replay.prg $(APP)-replay.prg.debug.xml \
-	  $(APP)-demo.prg $(APP)-demo.prg.debug.xml $(TEST_OUTPUT) $(TEST_OUTPUT).debug.xml
+	  $(APP)-demo.prg $(APP)-demo.prg.debug.xml $(TEST_OUTPUT) $(TEST_OUTPUT).debug.xml \
+	  $(APP)*-fit_contributions.json test_build-fit_contributions.json
 	rm -rf export
