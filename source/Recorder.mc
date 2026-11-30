@@ -112,7 +112,13 @@ class NullRecorder {
 //   ignored; and, hidden, the seconds on each screen, an array: the approach's screen in slot 0, page
 //   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
 //
-// Its state is plain fields, for the resume after a crash (#54) to keep.
+// For the resume after a crash (#54), what to save and restore: atLandmark, atAltitude, menus, prompts,
+// taken, promptedAt, screenMs, calT and part. Not running (a restored climb is paused, its timer
+// stopped), not session or fields (live objects: a restored climb makes a new session), and not the
+// last* caches (a new session's fields are empty: a kept cache would hold back their first setData).
+// After a restore, F_CALS is set again to atLandmark + atAltitude and the error fields to 0, and the
+// restored climb enters by neither began nor onPhase(IDLE, ...): its timer starts at Continue, and part
+// restored lets Start from head add the ferrata's lap.
 class Recorder extends NullRecorder {
 
     // FitContributor's numbers (DATA_TYPE_*, MESG_TYPE_*), not its constants: see FitSession.
@@ -165,7 +171,11 @@ class Recorder extends NullRecorder {
     var taken as Number = 0;
     var promptedAt as Number = -1;
     var screenMs as Array<Number>;
-    // The reading time (seconds) of the last calibration, the start's at first.
+    // The reading time (seconds) of the last calibration, the start's at first. The tracker's clock
+    // (Reading.t: monotonic within a run, past midnight too), not one of its own, so cal_since is
+    // measured as the tracker measures its parts; across a relaunch (#54) it is comparable only as the
+    // tracker's own times are, so the resume restores both the same way. Time.now() would survive a
+    // relaunch but jumps when the watch's clock is set, and the tests drive the readings' time.
     var calT as Number = 0;
     // The record values last set, so a field is set only when it changes (Smart Recording).
     var lastSection as Number = -1;
