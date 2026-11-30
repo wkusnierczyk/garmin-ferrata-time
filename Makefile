@@ -328,11 +328,11 @@ font-sources:
 # garmin-graphics-generator script, which may belong to another interpreter. 0.8.1 is the first
 # release that records the renderer in the jungle's "Regenerate with:" line.
 #
-# Both apps, every time (#149): Ferrata Demo's icons are the app's with a white outline, drawn by the
-# same file's render_demo into demo/resources-icon-<size>/ and mapped from demo.jungle, which only the
-# demo's build reads. A change to the drawing is a change to both. No fallback icon for the demo:
-# every product is mapped. The README's table serves both apps, as their products are the same
-# (make check-manifests): the app's call writes it, and both check it.
+# Both apps, every time (#149): Ferrata Demo's icons are the app's inside a rounded square (#174),
+# drawn by the same file's render_demo into demo/resources-icon-<size>/ and mapped from demo.jungle,
+# which only the demo's build reads. A change to the drawing is a change to both. No fallback icon
+# for the demo: every product is mapped. The README's table serves both apps, as their products are
+# the same (make check-manifests): the app's call writes it, and both check it.
 ## The generator's virtual environment, which install-garmin-graphics-generator replaces
 GRAPHICS_VENV ?= $(HOME)/.local/share/venvs/garmin-graphics-generator
 # test -x, not $(wildcard): wildcard splits a path with spaces, and reads [ and * as patterns.
