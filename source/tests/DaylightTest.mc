@@ -146,7 +146,8 @@ module DaylightTest {
     // What daylightPage draws for page 24 (page 25, intervals) at state st, recorded: everything 6 % of
     // the width clear of the edge (Numbers.FIT_R), to half a pixel; every time right-aligned at the
     // time's column and in its row's colour; the row signs left of the times in their colour (or black,
-    // their cut-outs), the daylight signs right of them, centred on their column, in their colour.
+    // their cut-outs), the daylight signs right of them, centred on their column and within their box
+    // (the rays' round ends a hair beyond), in their colour.
     // Returns what should hold still, by row: the time's right edge and baseline, the row sign's centre
     // across and the daylight sign's.
     function drawn(d as NextTest.RecDraw, st as Climb.State, intervals as Boolean, where as String) as Array<Float> {
@@ -173,7 +174,9 @@ module DaylightTest {
             var r = MarginTest.row([0.0, 0.0, 0.0, G[2], 0.0, 0.0, 0.0, 0.0, G[7]] as Array<Float>, (s[1] + s[3]) / 2, Numbers.MARGIN_MID * fs);
             if ((s[0] + s[2]) / 2 > G[4]) {
                 Test.assertEqualMessage(sc, want[r][5] as Number, where + ", row " + r + ": the daylight sign's colour");
-                Test.assertMessage(s[0] >= G[5] - G[6] / 2 - eps && s[2] <= G[5] + G[6] / 2 + eps, where + ", row " + r + ": the daylight sign in its box");
+                // Within its box but for the rays' round ends, 0.47 of it and half a stroke from the centre.
+                var reach = G[6] * (0.47 + Symbols.DAY_PEN / 2) + eps;
+                Test.assertMessage(s[0] >= G[5] - reach && s[2] <= G[5] + reach, where + ", row " + r + ": the daylight sign in its box");
                 days[r] = days[r] == null ? s : NextTest.union(days[r] as Array<Float>, s);
             } else {
                 Test.assertMessage(sc == (want[r][1] as Number) || sc == Graphics.COLOR_BLACK, where + ", row " + r + ": a sign's colour " + sc);
