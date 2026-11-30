@@ -4,7 +4,7 @@ Status: built from the mock and page 20 (2026-11-30, #69); the owner's check on 
 Reference mock: `design/demo/page-21.html` (the pages mock; page 21 was 12 before #112)  
 Code: `source/Numbers.mc` (`perGrade`, `gained`), shared with page 20; its menu `source/FlowMenus.mc` (`openPageMenu`)
 
-The height gained in each grade so far, after page 20 (`design/page-20.md`), the cycle's last page. Page 20 says where the time went; page 21 where the height came from.
+The height gained in each grade so far, after page 20 (`design/page-20.md`); page 37 (`design/page-37.md`) follows it. Page 20 says where the time went; page 21 where the height came from.
 
 ## Values
 
