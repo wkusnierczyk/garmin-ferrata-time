@@ -5,14 +5,14 @@ import Toybox.Lang;
 
 // The pages, as the mocks draw them (the Daubenhorn grid: pages 1 to 15, in the owner's order and
 // numbers, 2026-11-23, #112), laid out in shares of the screen's width. Pages 16 to 37 follow, one
-// issue each (#67 on), in Numbers: so far pages 16 to 20.
+// issue each (#67 on), in Numbers: so far pages 16 to 21.
 module Pages {
 
     // The pages in the cycle: pages 8 to 11, the stacks, are parked (too noisy, #110) and left out of the
     // app (owner, 2026-11-26, #128): the cycle goes from page 7 to page 12. Their code stays. Pages 16 to
-    // 19, the progress in numbers (Numbers, #67), follow page 15, and page 20, the time per grade (#68),
-    // the cycle's last, follows them.
-    const COUNT = 16;
+    // 19, the progress in numbers (Numbers, #67), follow page 15, then page 20, the time per grade (#68),
+    // and page 21, the ascent per grade (#69), the cycle's last.
+    const COUNT = 17;
     const PARKED_FROM = 7;
     const PARKED = 4;
     // Page 15, the section preview (its place in the cycle), and the section it shows (-1: the climber's).
@@ -21,8 +21,9 @@ module Pages {
     const SECTION_BY = 0.5;
     const SECTION_BW = 0.317308;
     const SECTION_BH = 0.221154;
-    // Page 20's place in the cycle: holding Up there opens its menu (FlowMenus.openPageMenu).
+    // Pages 20 and 21's places in the cycle: holding Up on either opens their menu (FlowMenus.openPageMenu).
     const GRADES_PAGE = 15;
+    const ASCENT_GRADES_PAGE = 16;
     var selected as Number = -1;
 
     // Page 15's words, letter-spaced, measured once: the points' words by their kind (Widgets.POI_WORD),
@@ -81,8 +82,10 @@ module Pages {
             case 16:
             case 17:
             case 18: { Numbers.progressOne(d, st, page - 16); break; }
-            // Page 20: the time per grade (design/page-20.md).
-            default: { Numbers.timePerGrade(d, st); break; }
+            // Page 20: the time per grade (design/page-20.md); page 21: the ascent per grade, in its
+            // layout (design/page-21.md).
+            case 19: { Numbers.perGrade(d, st, false); break; }
+            default: { Numbers.perGrade(d, st, true); break; }
         }
     }
 

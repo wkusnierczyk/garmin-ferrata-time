@@ -25,7 +25,7 @@ class FlowItem {
 }
 
 // A menu: which one (:routes, :start, :paused, :calibrate, :landmarks, :end, :head, :summary, :confirm,
-// or page 20's :zeroRows), which also says its title (FlowDraw), its rows, the one selected, and the
+// or pages 20 and 21's :zeroRows and :zeroAscent), which also says its title (FlowDraw), its rows, the one selected, and the
 // menu Back returns to.
 class FlowMenu {
 
@@ -489,10 +489,12 @@ class FlowMenus {
 
     // A page's menu (#68): holding Up on page 20 (its place in the cycle, Pages.GRADES_PAGE) opens ROWS
     // at 0:00, Show or Hide, on the one in use, while the climb goes on; Start on a row sets it, Back
-    // leaves it as it was. Not while the flow has the screen. False when none opens.
+    // leaves it as it was. On page 21 (#69) the same menu and choice, one for both pages, titled ROWS
+    // at 0 m (or ft). Not while the flow has the screen. False when none opens.
     function openPageMenu(place as Number) as Boolean {
-        if (place != Pages.GRADES_PAGE || onScreen()) { return false; }
-        var m = new FlowMenu(:zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
+        var ascent = place == Pages.ASCENT_GRADES_PAGE;
+        if ((place != Pages.GRADES_PAGE && !ascent) || onScreen()) { return false; }
+        var m = new FlowMenu(ascent ? :zeroAscent : :zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
             new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
         m.sel = Numbers.showZero ? 0 : 1;
         open(m, null);
@@ -500,7 +502,7 @@ class FlowMenus {
         return true;
     }
 
-    // Written to the showZeroRows property, the phone's setting too (Numbers); a test's flow keeps it
+    // Written to the showZeroRows property, the phone's setting too, for pages 20 and 21 (Numbers); a test's flow keeps it
     // itself.
     function keepShowZero(show as Boolean) as Void { Numbers.keepShowZero(show); }
 

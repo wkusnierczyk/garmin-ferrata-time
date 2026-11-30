@@ -7,7 +7,8 @@ import Toybox.Lang;
 // The number pages, 16 to 37 of the pages mock (design/demo/page-16.html and on; the Daubenhorn and
 // Sulzfluh grids), one issue each (#67 on), ported from the demo the owner checked on the watch
 // (2026-11-27): so far pages 16 to 19 (#67), progress as done and total (design/page-16.md), and page
-// 20 (#68), the time per grade (design/page-20.md). Sizes are
+// 20 (#68), the time per grade (design/page-20.md), and page 21 (#69), the ascent per grade, in page
+// 20's layout (design/page-21.md). Sizes are
 // shares of the screen's width, the mocks' px at 416 divided by 416. A size that depends on the route is
 // chosen once per part: the page's own, or the largest below it in the size table (FontSizes.SEMI) at
 // which the page fits (pages 17 to 19 6 % of the width clear of the edge, page 16's rows 4 %),
@@ -246,11 +247,11 @@ module Numbers {
         }
     }
 
-    // ---------------------------------------------------------------- page 20: time per grade
+    // ---------------------------------------------------------------- pages 20 and 21: per grade
 
-    // Whether page 20 shows the grades still at 0:00: the showZeroRows property, a setting on the
-    // phone (resources/settings/settings.xml) and on the watch in page 20's menu
-    // (FlowMenus.openPageMenu); Show by default, as the mock.
+    // Whether pages 20 and 21 show the grades still at 0:00 or 0 m: the showZeroRows property, a
+    // setting on the phone (resources/settings/settings.xml) and on the watch in either page's menu
+    // (FlowMenus.openPageMenu), one choice for both; Show by default, as the mocks.
     var showZero as Boolean = true;
     const SHOW_ZERO = "showZeroRows";
 
@@ -306,21 +307,44 @@ module Numbers {
         return t;
     }
 
+    // The height gained in each grade so far, by grade, in feet (ft) or metres: the route's profile up
+    // to the place, so exact where the place is: the height its sections done gain, and the current
+    // one's up to the place (Climb.heightAtDistance, the gain in proportion to the distance along it).
+    // A descent gains none; a rest counts in none. Not the tracker's climbed height (st.u, pages 16
+    // and 18), which the altimeter moves: with the rests' height, the rows add up to the profile's
+    // height at the place.
+    function gained(st as Climb.State, ft as Boolean) as Array<Float> {
+        var t = new Array<Float>[13], k = ft ? FEET : 1.0;
+        for (var g = 0; g < 13; g++) { t[g] = 0.0; }
+        for (var i = 0; i <= st.cur; i++) {
+            var g = Climb.GRADE[i];
+            if (g < 0 || g > 12) { continue; }
+            var u = i < st.cur ? Climb.gain(i).toFloat() : Climb.heightAtDistance(st.d) - Climb.uAt(i);
+            t[g] += u > 0 ? u * k : 0.0;
+        }
+        return t;
+    }
+
     // The current section's grade, -1 on a rest (no row is current then).
     function currentGrade(st as Climb.State) as Number {
         var g = Climb.GRADE[st.cur];
         return g >= 0 && g <= 12 ? g : -1;
     }
 
-    // The rows shown, top to bottom: every grade of the part, or with Hide those with time (at least
-    // the half minute 0:01 rounds from) and the current one; every grade when none is (on a rest before
-    // any grade has time), so the page is never blank.
+    // The rows shown, top to bottom, the same on pages 20 and 21, so paging between them moves no row:
+    // every grade of the part, or with Hide the grades reached, those with time (at least the half
+    // minute 0:01 rounds from) or height (the half metre or foot 1 rounds from; on the ferrata, as the
+    // approach shows no height, #90) and the current one; every grade when none is (on a rest before
+    // any grade has either), so the page is never blank. A walk with time and no height shows on page
+    // 21 too, at 0 m, dimmed as a zero (gradeTone).
     function shownGrades(st as Climb.State) as Array<Number> {
         var all = partGrades();
         if (showZero) { return all; }
-        var t = spent(st), cur = currentGrade(st), out = [] as Array<Number>;
+        var t = spent(st), h = Climb.FERRATA ? gained(st, Widgets.feet()) : null;
+        var cur = currentGrade(st), out = [] as Array<Number>;
         for (var k = 0; k < all.size(); k++) {
-            if (t[all[k]] >= 0.5 || all[k] == cur) { out.add(all[k]); }
+            var g = all[k];
+            if (t[g] >= 0.5 || (h != null && h[g] >= 0.5) || g == cur) { out.add(g); }
         }
         return out.size() > 0 ? out : all;
     }
@@ -409,7 +433,10 @@ module Numbers {
 
     // Page 20: the time spent in each grade, "{time} in {grade}", aligned on "in": the times white,
     // right-aligned before it, "in" grey, the grades Bold in their colours after it, hardest at the top.
-    // A grade at 0:00 that is not the current one is dimmed to 0.4, the current one at full brightness,
+    // Page 21 (ascent): the height gained in each, "{m} in {grade}" in page 20's layout, the unit (m or
+    // ft) grey at "in"'s size, UNIT_GAP after the digits, the two right-aligned together where the
+    // times end; on the approach, which shows no height figures (#90), a dash in place of the height.
+    // A grade at 0:00 or 0 m that is not the current one is dimmed to 0.4, the current one at full brightness,
     // the others at 0.85 (the mock). On a MIP screen's four levels a channel (#39), 0.85 would draw as
     // full and 0.4 as one level down: there the others are one level down and the rows at 0:00 two
     // (GRADE_TONE's steps). A dim never goes to black (Palette.down), so a colour whose brightest
@@ -417,25 +444,44 @@ module Numbers {
     // but W's name and the grey "in" are 555555 on both the others and the rows at 0:00, and only the
     // times tell those two apart (the owner judges it on the fenix 7X). With Hide, the rows still at
     // 0:00 are left out and the rest centred.
-    function timePerGrade(d as Draw, st as Climb.State) as Void {
-        var rows = shownGrades(st), n = rows.size();
+    function perGrade(d as Draw, st as Climb.State, ascent as Boolean) as Void {
+        var L = gradesLayout(d, st), ft = L[4] > 0.5, t = ascent ? gained(st, ft) : spent(st);
+        var tv = toneValues(st, ascent, t), rows = shownGrades(st), n = rows.size();
         if (n == 0) { return; }
-        var L = gradesLayout(d, st), fs = L[0], font = d.semi(fs), gfont = d.bold(L[1]), inF = d.semi(F32);
-        var inW = d.width(inF, "in"), cx = L[2], pitch = d.whole(fs * GRADES_PITCH), t = spent(st), cur = currentGrade(st);
-        var y0 = 0.5 - (n - 1) * pitch / 2 + CAP * fs / 2;
+        var fs = L[0], font = d.semi(fs), gfont = d.bold(L[1]), inF = d.semi(F32);
+        var inW = d.width(inF, "in"), cx = L[2], pitch = d.whole(fs * GRADES_PITCH), cur = currentGrade(st);
+        var y0 = 0.5 - (n - 1) * pitch / 2 + CAP * fs / 2, xr = cx - inW / 2 - IN_GAP;
         for (var k = 0; k < n; k++) {
-            var g = rows[k], y = y0 + k * pitch, tone = gradeTone(g == cur, t[g]), op = GRADE_TONE[tone];
-            right(d, cx - inW / 2 - IN_GAP, y, font, hmm(t[g]), d.dimmed(WHITE, op, tone));
+            var g = rows[k], y = y0 + k * pitch, tone = gradeTone(g == cur, tv[g]), op = GRADE_TONE[tone];
+            var r = gradeText(t[g], ascent, ft), uw = r[1].length() > 0 ? UNIT_GAP + d.width(inF, r[1]) : 0.0;
+            right(d, xr - uw, y, font, r[0], d.dimmed(WHITE, op, tone));
+            if (uw > 0) { right(d, xr, y, inF, r[1], d.dimmed(GREY, op, tone)); }
             d.textBase(cx, y, inF, "in", d.dimmed(GREY, op, tone), Graphics.TEXT_JUSTIFY_CENTER);
             left(d, cx + inW / 2 + IN_GAP, y, gfont, Widgets.BOX_NAME[g], d.dimmed(d.grade(g, false), op, tone));
         }
     }
 
-    // Page 20's row brightness by tone: the current grade, another, one still at 0:00. The tone is also
+    // A row's value as [the figure, its unit]: page 20's time (h:mm, no unit); page 21's height to
+    // the metre or foot (ft), "m" or "ft"; on the approach, whose pages show no height figures (#90),
+    // a dash and no unit: an approach's grade is a walk's, and its height says nothing of the ferrata.
+    function gradeText(v as Float, ascent as Boolean, ft as Boolean) as Array<String> {
+        if (!ascent) { return [hmm(v), ""] as Array<String>; }
+        return (Climb.FERRATA ? [int(v), ft ? "ft" : "m"] : ["–", ""]) as Array<String>;
+    }
+
+    // The values a row's tone is judged by, for the page's values t: its own (page 20's times, page
+    // 21's heights on the ferrata), but on the approach, where page 21 shows a dash for the height
+    // (#90), page 20's times, so the dash row dims as page 20's row does.
+    function toneValues(st as Climb.State, ascent as Boolean, t as Array<Float>) as Array<Float> {
+        return ascent && !Climb.FERRATA ? spent(st) : t;
+    }
+
+    // Pages 20 and 21's row brightness by tone: the current grade, another, one still at 0:00 or 0 m
+    // (under the half a figure rounds up from). The tone is also
     // the number of levels down on MIP (Draw.dimmed).
     const GRADE_TONE = [1.0, 0.85, 0.4] as Array<Float>;
 
-    function gradeTone(current as Boolean, spent as Float) as Number {
-        return current ? 0 : (spent < 0.5 ? 2 : 1);
+    function gradeTone(current as Boolean, v as Float) as Number {
+        return current ? 0 : (v < 0.5 ? 2 : 1);
     }
 }
