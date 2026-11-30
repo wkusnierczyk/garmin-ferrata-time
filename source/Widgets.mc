@@ -1389,8 +1389,8 @@ module Widgets {
         var ac = Math.round(gaugeAngle(st.d, byUp)).toNumber();
         for (var i = 0; i < Climb.count(); i++) {
             var g = section(i, false), arc = sectionArc(i, byUp), s0 = arc[0], s1 = arc[1];
-            // Climbed: page 12's in one grey on MIP (Draw.climbed, #181); page 13's the grade dimmed.
-            var past = byUp ? d.grade(g, true) : d.climbed(g);
+            // Climbed: in one grey on MIP (Draw.climbed, #181), else the grade dimmed.
+            var past = d.climbed(g);
             if (Climb.dAt(i + 1) <= st.d) {
                 d.arc(G_R, s0, s1, past, G_PEN);
             } else if (Climb.dAt(i) >= st.d) {
