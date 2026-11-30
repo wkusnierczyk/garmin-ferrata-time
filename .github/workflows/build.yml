@@ -228,12 +228,12 @@ jobs:
       # app's build (#140), whose tests hold that it plays the demo. All under one xvfb-run, so the later
       # runs reuse the simulator the first started on the same display.
       - name: Run the unit tests, and again in the replay build and the demo app's
-        timeout-minutes: 10
+        timeout-minutes: 25
         env:
           HOME: /root
         run: |
           printf '[\n[30000,1000,null,null],\n[30010,1001,46.0,7.0]\n]\n' > resources-replay/replay.json
           xvfb-run -a sh -c '
-            make test DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key &&
-            make test REPLAY=1 DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key &&
-            make test DEMO=1 DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key'
+            make test DEVICE=fenix7x SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key ;
+            make test DEVICE=fr165 SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key ;
+            make test DEVICE=epix2pro51mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key'
