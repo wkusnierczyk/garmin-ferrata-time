@@ -87,18 +87,66 @@ module InputsTest {
         return true;
     }
 
-    // The clock runs at the demo's pace: minute m of the guidebook at m x PACE minutes past 08:22.
-    // At the end it holds at the top.
+    // The clock runs at the demo's tiring pace (#196): minute m of the guidebook at Climb.demoElapsed(m)
+    // minutes past 08:22, the whole ferrata at PACE + TIRING. At the end it holds at the top.
     (:test)
     function demoInputEndsAtTheTop(logger as Logger) as Boolean {
         var input = new DemoInput(RouteTest.demo());
         input.read(0);
         var rd = input.read(DemoInput.LOOP_MS);
         Test.assertMessage(near(rd.alt as Float, 1568.0, 0.01), "alt " + rd.alt);
-        var end = Math.round((Climb.START_CLOCK + Climb.totalM() * Climb.PACE) * 60).toNumber();
+        var tm = Climb.totalM().toFloat();
+        Test.assertMessage(near(Climb.demoElapsed(tm, tm), tm * (Climb.PACE + Climb.TIRING), 0.01), "the top at PACE + TIRING");
+        var end = Math.round((Climb.START_CLOCK + Climb.demoElapsed(tm, tm)) * 60).toNumber();
         Test.assertEqualMessage(rd.t, end, "t at the top");
         var later = input.read(DemoInput.LOOP_MS + 4000);
         Test.assertEqualMessage(later.t, end, "the clock holds at the top");
+        return true;
+    }
+
+    // Ferrata Demo's tiring climber (#196) against its example destination (Numbers.demoDestination),
+    // driven as the view drives it: page 22's margin falls through green, yellow with a walker, red with
+    // a runner, to missed with the call sign and 112 by the top, each colour first seen in that order,
+    // from the head and from the approach (then the ferrata from the head). The slowest pace stays within
+    // what the pages are laid out for: the tracker's pace at most PACE + TIRING (about 2) and the time's
+    // estimate under ten hours (Numbers.longTime), so pages 16 to 21, 28 to 31 and 37 keep their
+    // widths. Ferrata Demo only, where the destination is.
+    (:test, :demo)
+    function demoMarginFallsThroughEveryColour(logger as Logger) as Boolean {
+        var starts = [:head, :approachPoint] as Array<Symbol>, names = ["from the head", "from the approach"] as Array<String>;
+        for (var k = 0; k < starts.size(); k++) {
+            MarginTest.none();
+            Numbers.useDemoDestination();
+            var f = new TestFeed(RouteTest.demo(), true, false);
+            f.start(starts[k]);
+            var input = f.input as DemoInput, first = [-1, -1, -1, -1] as Array<Number>, ticks = 0, t = null;
+            for (var part = Climb.FERRATA ? 1 : 0; part < 2; part++) {
+                if (part == 1 && !Climb.FERRATA) { f.startAscent(); }
+                for (var n = 0; n < DemoInput.LOOP_MS / Feed.DEMO_TICK_MS + 8; n++) {
+                    f.tick();
+                    ticks++;
+                    Numbers.activeMin = f.tracker.activeS / 60.0;
+                    Numbers.toHead = Climb.FERRATA ? null : f.tracker.toHead();
+                    var st = f.tracker.state();
+                    t = Numbers.times(st);
+                    var m = Numbers.margin(t, (Numbers.destination as [Float, Float])[1]) as Float;
+                    var c = m >= 60 ? 0 : (m >= 30 ? 1 : (m >= 0 ? 2 : 3));
+                    if (first[c] < 0) { first[c] = ticks; }
+                    Test.assertMessage(st.pace <= Climb.PACE + Climb.TIRING + 0.01, names[k] + ": pace " + st.pace);
+                    Test.assertMessage(!Numbers.longTime(st), names[k] + ": the estimate " + Numbers.estimate(st));
+                }
+                Test.assertMessage(input.atEnd(), names[k] + ": the part played to its end");
+            }
+            logger.debug(names[k] + ": green, yellow, red, missed first at ticks " + first);
+            for (var c = 0; c < 4; c++) {
+                Test.assertMessage(first[c] >= 0 && (c == 0 || first[c] > first[c - 1]), names[k] + ": the colours in order " + first);
+            }
+            Test.assertEqualMessage(first[0], 1, names[k] + ": green at the start");
+            var cells = Numbers.marginCells(PagesTest.draw(), t as Array<Float?>, false);
+            var hint = cells[4][2] as String;
+            Test.assertMessage(hint.equals("112"), names[k] + ": the call sign at the top, " + hint);
+        }
+        MarginTest.none();
         return true;
     }
 

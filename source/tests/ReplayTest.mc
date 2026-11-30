@@ -12,6 +12,13 @@ module ReplayTest {
         return x <= e && x >= -e;
     }
 
+    // The guidebook minute at which the demo's clock has run e minutes: Climb.demoElapsed solved for
+    // the minute, on the ferrata in use.
+    function minuteAt(e as Float) as Float {
+        var a = Climb.TIRING / Climb.totalM(), b = Climb.PACE;
+        return ((Math.sqrt(b * b + 4 * a * e) - b) / (2 * a)).toFloat();
+    }
+
     // The demo's climb as a replay: its readings, read as the view reads it (every 250 ms of the demo
     // clock), then put on a 10 s grid as tools/fit2replay.py does with a recording: [t, alt, null,
     // null], the altitude interpolated and in whole metres (the demo route has no positions).
@@ -56,7 +63,7 @@ module ReplayTest {
             var rd = input.read(ms);
             lastT = rd.t;
             t.update(rd);
-            var st = new Climb.State((rd.t / 60.0 - Climb.START_CLOCK) / Climb.PACE);
+            var st = new Climb.State(minuteAt(rd.t / 60.0 - Climb.START_CLOCK));
             if (Climb.UP[st.cur] != 0) {
                 var e = (t.d - st.d).abs();
                 if (Climb.UP[st.cur] > 0) {

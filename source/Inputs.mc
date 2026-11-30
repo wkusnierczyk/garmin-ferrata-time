@@ -95,9 +95,11 @@ class SensorInput extends Input {
 
 // 0.1.0's made-up climb as readings: the part in use (the ferrata from the head, or the approach) in
 // about two minutes at the demo's vertical pace (Climb.demoMinute), then a hold at its end. At
-// guidebook minute m the clock reads m x PACE minutes past the part's start (08:22 for the first), the
-// watch the route's altitude there less 12 m (so the calibration at the start shows), and the position
-// the route's points give. Never records anything.
+// guidebook minute m the clock reads Climb.demoElapsed(m) minutes past the part's start (08:22 for the
+// first): a climber who tires as the part goes on (#196), starting each part fresh at Climb.PACE, so
+// the tracker measures a pace that grows and every page's forecast moves, as on a real hike (owner,
+// Q27). The watch reads the route's altitude there less 12 m (so the calibration at the start shows),
+// and the position the route's points give. Never records anything.
 class DemoInput extends Input {
 
     // A part takes LOOP_MS of the caller's clock, then the demo holds at its end.
@@ -112,12 +114,15 @@ class DemoInput extends Input {
     // The time of day at the part's start, and at the last reading, in seconds.
     var startT as Number = Climb.START_CLOCK * 60;
     var lastT as Number = Climb.START_CLOCK * 60;
+    // The ferrata's guidebook minutes, which the climber tires over on either part (Climb.TIRING).
+    var ferrataM as Float = 1.0;
 
     // The demo plays the ferrata: it is put in use here, before the first reading.
     function initialize(r as Route) {
         Input.initialize();
         route = r;
         Climb.use(r, :ferrata);
+        ferrataM = Climb.totalM().toFloat();
     }
 
     function read(now as Number) as Reading {
@@ -126,7 +131,7 @@ class DemoInput extends Input {
         minute = Climb.demoMinute((now - s).toFloat() / LOOP_MS);
         var d = Climb.distanceAtMinute(minute);
         var alt = Climb.START_ALT + Climb.netAtDistance(d) - LOW;
-        var t = startT + Math.round(minute * Climb.PACE * 60).toNumber();
+        var t = startT + Math.round(Climb.demoElapsed(minute, ferrataM) * 60).toNumber();
         lastT = t;
         var p = positionAt(d);
         return p != null ? new Reading(alt, p[0], p[1], t) : new Reading(alt, null, null, t);
