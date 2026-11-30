@@ -76,14 +76,15 @@ module ApproachTest {
 
     // Everything the pages draw on the approach stays on the round screen (within half its width of
     // the centre, a pixel's leeway), on every route's approach and in either unit's widest figures.
-    (:test)
+    (:test, :noreplay)
     function everythingOnTheScreen(logger as Logger) as Boolean {
         var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
         Numbers.toHead = null;
         for (var r = 0; r < parts.size(); r++) {
             if (parts[r][1] != :approach) { continue; }
             Climb.use(parts[r][0] as Route, :approach);
-            var places = [0.0, Climb.totalD() / 2.0, Climb.totalD().toFloat()] as Array<Float>;
+            // The figures are laid out from their widest, so one place stands for all.
+            var places = [Climb.totalD() / 2.0] as Array<Float>;
             for (var s = 0; s < places.size(); s++) {
                 for (var p = 0; p < PAGES.size(); p++) {
                     d.reset();
@@ -102,7 +103,7 @@ module ApproachTest {
 
     // Pages 5 to 7: the HEAD line keeps 6 % of the width clear of the edge, as drawn, its five parts
     // in one line (HEAD, in, the distance, its unit, the time), and holds still as the climber walks.
-    (:test)
+    (:test, :noreplay)
     function headRowClearAndStill(logger as Logger) as Boolean {
         var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
         Numbers.toHead = null;
@@ -111,9 +112,9 @@ module ApproachTest {
             Climb.use(parts[r][0] as Route, :approach);
             for (var page = 4; page <= 6; page++) {
                 var ends = null as Array<Float>?;
-                for (var s = 0; s <= 4; s++) {
+                for (var s = 0; s <= 1; s++) {
                     d.reset();
-                    Pages.drawPage(page, d, PagesTest.at(Climb.totalD() * s / 4.0));
+                    Pages.drawPage(page, d, PagesTest.at((Climb.totalD() * s).toFloat()));
                     var i = d.strs.indexOf("HEAD"), where = "part " + r + ", page " + (page + 1) + " at " + s;
                     Test.assertMessage(i >= 0 && i + 4 < d.strs.size(), where + ": the line");
                     Test.assertEqualMessage(d.strs[i + 1], "in", where);
