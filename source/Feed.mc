@@ -167,11 +167,14 @@ class Feed {
         begun(rd);
     }
 
+    // The first record of a part, and the one after a calibration, carry the section and the place
+    // already, not the last tick's (review of #177).
     function begun(rd as Reading) as Void {
         settleFrom = null;
         recorder = newRecorder();
         recorder.began(rd.t);
         recorder.onPhase(Tracker.IDLE, tracker.phase);
+        recorder.sample(tracker);
         Pages.prepare();
     }
 
@@ -183,6 +186,7 @@ class Feed {
         tracker.startAscent(rd);
         calibrated(true, route.point("head"), at, o, rd);
         follow(from);
+        recorder.sample(tracker);
         Pages.prepare();
     }
 
@@ -206,6 +210,7 @@ class Feed {
         calibrated(true, point, at, o, rd);
         tracker.resume(rd);
         follow(from);
+        recorder.sample(tracker);
     }
 
     function calibrateTo(known as Float) as Void {
@@ -214,6 +219,7 @@ class Feed {
         calibrated(false, -1, at, o, rd);
         tracker.resume(rd);
         follow(from);
+        recorder.sample(tracker);
     }
 
     // The place, metres from the head (negative on the approach), as the activity records it.

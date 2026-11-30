@@ -452,4 +452,19 @@ module RecorderTest {
         Test.assertMessage(near(value(f, Recorder.F_CAL_CHANGE) as Float, 10.0, 0.01), "settled: " + value(f, Recorder.F_CAL_CHANGE));
         return true;
     }
+
+    // The section and the place are set at the start and at the head, before any tick (review of
+    // #177): the ferrata lap's first record is on the ferrata.
+    (:test)
+    function sampledAtTheStartAndTheHead(logger as Logger) as Boolean {
+        var f = feed();
+        f.start(:approachPoint);
+        records(f);
+        Test.assertEqualMessage(num(f, Recorder.F_PLACE), -120, "at the approach's start");
+        Test.assertEqualMessage(num(f, Recorder.F_SECTION), 0, "on the approach");
+        f.startAscent();
+        Test.assertEqualMessage(num(f, Recorder.F_PLACE), 0, "at the head");
+        Test.assertEqualMessage(num(f, Recorder.F_SECTION), 1, "the ferrata's first section");
+        return true;
+    }
 }
