@@ -1,4 +1,5 @@
 using Toybox.Math;
+using Toybox.WatchUi;
 
 import Toybox.Lang;
 import Toybox.Test;
@@ -39,6 +40,9 @@ class RecFeed extends Feed {
     var wants as Boolean;
     var session as FakeSession? = null;
     var sessions as Number = 0;
+    // Whether it records as a feed on the sensors outside a replay, in every build, so the recording's
+    // tests run in the replay build too; false leaves it to Feed.records.
+    var forced as Boolean = true;
 
     function initialize(r as Route, isDemo as Boolean) {
         set = new SetInput();
@@ -50,12 +54,36 @@ class RecFeed extends Feed {
 
     function newInput(isDemo as Boolean) as Input { return isDemo ? Feed.newInput(isDemo) : set; }
 
+    function records() as Boolean { return forced ? !demo : Feed.records(); }
+
     function newSession(name as String) as FitSession {
         var s = new FakeSession();
         session = s;
         sessions++;
         return s;
     }
+}
+
+// A view whose feed is a RecFeed, recording to a fake session.
+class RecView extends View {
+
+    function initialize(r as Route) {
+        View.initialize([Routes.entry(r)] as Array<RouteEntry>, 0, r);
+    }
+
+    function newFeed(r as Route) as Feed { return new RecFeed(r, false); }
+}
+
+// A delegate that keeps the Ask list rather than pushing it.
+class AskKeeper extends Delegate {
+
+    var shown as Number = 0;
+
+    function initialize(v as View) {
+        Delegate.initialize(v);
+    }
+
+    function showAsk(menu as WatchUi.Menu2) as Void { shown++; }
 }
 
 // The climb recorded as a Garmin activity (#53): the session's timer follows the climb, a lap at the
@@ -97,11 +125,10 @@ module RecorderTest {
         return x <= e && x >= -e;
     }
 
-    // Only a feed that may record (the sensors, outside a replay build) records.
-    function records(f as RecFeed) as Boolean {
-        if (!f.records()) { return false; }
+    // The feed records (RecFeed forces it, in every build): its recorder is a Recorder on a session.
+    function records(f as RecFeed) as Void {
         Test.assertMessage(f.recorder instanceof Recorder, "a recorder");
-        return true;
+        Test.assertEqualMessage(f.sessions, 1, "one session");
     }
 
     // The approach and the ferrata, a lap each: the timer starts at the start, a lap at the head.
@@ -109,7 +136,7 @@ module RecorderTest {
     function approachThenAscentMakesTwoLaps(logger as Logger) as Boolean {
         var f = feed();
         f.start(:approachPoint);
-        if (!records(f)) { return true; }
+        records(f);
         f.startAscent();
         f.end(-1);
         f.save();
@@ -123,7 +150,7 @@ module RecorderTest {
     function startAscentWhilePausedStartsTheTimerThenTheLap(logger as Logger) as Boolean {
         var f = feed();
         f.start(:approachPoint);
-        if (!records(f)) { return true; }
+        records(f);
         f.pause();
         f.startAscent();
         Test.assertEqualMessage(log(f), ["start", "stop", "start", "lap"].toString(), "the session");
@@ -136,7 +163,7 @@ module RecorderTest {
     function pauseStopsTimer(logger as Logger) as Boolean {
         var f = feed();
         f.start(:head);
-        if (!records(f)) { return true; }
+        records(f);
         f.pause();
         f.resume();
         f.end(-1);
@@ -155,7 +182,7 @@ module RecorderTest {
     function discardWhilePausedDiscards(logger as Logger) as Boolean {
         var f = feed();
         f.start(:head);
-        if (!records(f)) { return true; }
+        records(f);
         f.pause();
         f.discard();
         Test.assertEqualMessage(log(f), ["start", "stop", "discard"].toString(), "the session");
@@ -166,6 +193,7 @@ module RecorderTest {
     (:test)
     function demoNeverCreatesSession(logger as Logger) as Boolean {
         var f = new RecFeed(RouteTest.demo(), true);
+        f.forced = false;
         f.start(:approachPoint);
         Test.assertMessage(!(f.recorder instanceof Recorder), "the demo's recorder records nothing");
         f.startAscent();
@@ -176,15 +204,29 @@ module RecorderTest {
         return true;
     }
 
-    // A feed on the sensors records unless the build is a replay (Feed.records); nothing is recorded
-    // before the start.
-    (:test)
-    function sensorsRecordOutsideAReplay(logger as Logger) as Boolean {
-        var f = feed();
+    // Ferrata's feed on the sensors records (Feed.records, not RecFeed's): a Recorder and one session
+    // from the start, none before.
+    (:test, :noreplay)
+    function sensorsRecord(logger as Logger) as Boolean {
+        var f = new RecFeed(RouteTest.demo(), false);
+        f.forced = false;
+        Test.assertMessage(f.records(), "the sensors record");
         Test.assertMessage(!(f.recorder instanceof Recorder), "nothing before the start");
         f.start(:head);
-        Test.assertEqualMessage(f.recorder instanceof Recorder, f.records(), "a recorder as records() says");
-        Test.assertEqualMessage(f.sessions, f.records() ? 1 : 0, "sessions");
+        Test.assertMessage(f.recorder instanceof Recorder, "a recorder");
+        Test.assertEqualMessage(f.sessions, 1, "one session");
+        return true;
+    }
+
+    // A replay build never records, though its input is on the sensors' path (#57).
+    (:test, :replay)
+    function aReplayNeverRecords(logger as Logger) as Boolean {
+        var f = new RecFeed(RouteTest.demo(), false);
+        f.forced = false;
+        Test.assertMessage(!f.records(), "a replay does not record");
+        f.start(:head);
+        Test.assertMessage(!(f.recorder instanceof Recorder), "no recorder");
+        Test.assertEqualMessage(f.sessions, 0, "no session");
         return true;
     }
 
@@ -194,7 +236,7 @@ module RecorderTest {
     function sampleWritesSectionAndPlace(logger as Logger) as Boolean {
         var f = feed();
         f.start(:approachPoint);
-        if (!records(f)) { return true; }
+        records(f);
         f.tick();
         Test.assertEqualMessage(num(f, Recorder.F_SECTION), 0, "section on the approach");
         Test.assertEqualMessage(num(f, Recorder.F_PLACE), -120, "place at the approach's start");
@@ -213,7 +255,7 @@ module RecorderTest {
     function calibrationAtALandmarkRecordsItsError(logger as Logger) as Boolean {
         var f = feed();
         f.start(:head);
-        if (!records(f)) { return true; }
+        records(f);
         f.set.t += 600;
         f.set.alt = 1300.0;
         f.pause();
@@ -232,7 +274,7 @@ module RecorderTest {
     function headAndAltitudeCalibrations(logger as Logger) as Boolean {
         var f = feed();
         f.start(:approachPoint);
-        if (!records(f)) { return true; }
+        records(f);
         f.tracker.d = 100.0;
         f.set.t += 300;
         f.startAscent();
@@ -257,7 +299,7 @@ module RecorderTest {
     function usageReachesTheSummary(logger as Logger) as Boolean {
         var f = feed();
         f.start(:head);
-        if (!records(f)) { return true; }
+        records(f);
         var r = f.recorder;
         r.prompted(BENCH);
         f.pause();
@@ -290,7 +332,7 @@ module RecorderTest {
         var f = new RecFeed(RouteTest.demo(), false);
         var fl = new UnitsFlow(f, false);
         f.start(:head);
-        if (!records(f)) { return true; }
+        records(f);
         // Start pauses and opens the menu, Back closes it, Start opens it again, Continue resumes.
         fl.press(:start);
         fl.press(:back);
@@ -318,6 +360,76 @@ module RecorderTest {
         if (rec instanceof Recorder) {
             Test.assertMessage(!(rec.session instanceof FakeSession), "the base session");
         }
+        f.discard();
+        f.stop();
+        return true;
+    }
+
+    // A prompt at the top, the climber ending there: taken, not ignored (review of #177).
+    (:test)
+    function anEndAtThePromptedPointTakesThePrompt(logger as Logger) as Boolean {
+        var f = feed();
+        f.start(:head);
+        var r = f.recorder as Recorder;
+        r.prompted(TOP);
+        f.pause();
+        f.end(TOP);
+        Test.assertEqualMessage(r.taken, 1, "taken");
+        r.prompted(BENCH);
+        f.unend();
+        f.end(-1);
+        Test.assertEqualMessage(r.taken, 1, "an end here takes no prompt");
+        f.save();
+        Test.assertEqualMessage(num(f, Recorder.F_PROMPTS_IGNORED), 1, "the Bench's ignored");
+        return true;
+    }
+
+    // The time on each screen goes to the screen the view shows (View.timeScreen): the approach's own
+    // in slot 0, a page in its number's slot; nothing while a menu covers it, nor before the start.
+    (:test)
+    function timeGoesToTheScreenShown(logger as Logger) as Boolean {
+        var v = new RecView(RouteTest.demo());
+        var f = v.feed as RecFeed, fl = v.flow as FlowMenus;
+        v.tick();
+        f.start(:approachPoint);
+        var r = f.recorder as Recorder, ms = v.tickMs();
+        Test.assertEqualMessage(r.screenMs[Recorder.SLOT_APPROACH], 0, "nothing before the start");
+        v.tick();
+        Test.assertEqualMessage(r.screenMs[Recorder.SLOT_APPROACH], ms, "the approach's screen");
+        v.nextPage(1);
+        v.tick();
+        var slot = Pages.pageAt(v.page) + 1;
+        Test.assertEqualMessage(r.screenMs[slot], ms, "page " + slot);
+        v.press(:start);
+        v.tick();
+        Test.assertEqualMessage(r.screenMs[slot], ms, "nothing under the pause menu");
+        Test.assertEqualMessage(r.screenMs[Recorder.SLOT_APPROACH], ms, "nor to the approach's screen");
+        fl.press(:back);
+        v.tick();
+        Test.assertEqualMessage(r.screenMs[slot], 2 * ms, "paused, the page again");
+        f.discard();
+        f.stop();
+        return true;
+    }
+
+    // The head's offer counts as a prompt (FlowMenus.offerHead), taken by Start from head; holding Up
+    // off page 20 opens Ask, a menu opened (Delegate.onMenu).
+    (:test)
+    function headOfferAndAskAreCounted(logger as Logger) as Boolean {
+        var v = new RecView(RouteTest.demo());
+        var f = v.feed as RecFeed, fl = v.flow as FlowMenus, del = new AskKeeper(v);
+        f.start(:approachPoint);
+        var r = f.recorder as Recorder;
+        Test.assertMessage(fl.offerHead(), "the head offered");
+        Test.assertEqualMessage(r.prompts, 1, "a prompt");
+        Test.assertEqualMessage(r.promptedAt, f.route.point("head"), "at the head");
+        fl.menu = null;
+        f.startAscent();
+        Test.assertEqualMessage(r.taken, 1, "taken by Start from head");
+        v.page = 0;
+        Test.assertMessage(del.onMenu(), "Ask");
+        Test.assertEqualMessage(del.shown, 1, "Ask shown");
+        Test.assertEqualMessage(r.menus, 1, "a menu opened");
         f.discard();
         f.stop();
         return true;

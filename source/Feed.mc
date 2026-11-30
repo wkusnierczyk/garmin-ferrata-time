@@ -231,6 +231,7 @@ class Feed {
     function end(point as Number) as Void {
         var from = tracker.phase;
         tracker.end(point, reading());
+        recorder.ended(point);
         follow(from);
     }
 

@@ -102,8 +102,8 @@ The activity carries custom fields (`FitContributor`; `resources/fit/fit.xml`), 
 | 8 | `cal_at_landmark` | session | summary | calibrations at a point, Start from head included |
 | 9 | `cal_at_altitude` | session | summary | calibrations to an altitude entered |
 | 10 | `menus_opened` | session | summary | menus the climber opened: the pause menu (each time), page 20's, Ask |
-| 11 | `prompts_taken` | session | summary | GPS prompts (#52) followed by a calibration at their point before the next prompt or calibration |
-| 12 | `prompts_ignored` | session | summary | the other GPS prompts |
+| 11 | `prompts_taken` | session | summary | GPS prompts (#52) the climber followed: a calibration at the prompted point (at the head, Start from head), or an end there (End at the top or an exit), before the next prompt, calibration or end |
+| 12 | `prompts_ignored` | session | summary | the other GPS prompts: the climber went on without calibrating or ending at the point |
 | 13 | `screen_time` | session | FIT only | seconds on each screen while the climb is started and no menu covers it, an array of 38: slot 0 the approach's screen, slot n page n |
 
 Records take no strings and an app has at most 256 bytes a message, so the per-calibration error is not a list: it rides on the records, and the record where `calibrations` steps gives each calibration's time and position. The time per page is one array indexed by page number, not a field a page, so it reads the same whatever the page cycle.

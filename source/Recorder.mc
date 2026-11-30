@@ -73,6 +73,10 @@ class NullRecorder {
     function prompted(point as Number) as Void {
     }
 
+    // The climb ended at a point (-1: here).
+    function ended(point as Number) as Void {
+    }
+
     // The climber opened a menu.
     function menuOpened() as Void {
     }
@@ -148,8 +152,8 @@ class Recorder extends NullRecorder {
     var running as Boolean = false;
     var part as Tracker.Phase = Tracker.IDLE;
     // The usage (#53): calibrations at a landmark and to an altitude, the menus opened, the GPS prompts
-    // and how many were taken (a calibration at the prompted point before the next prompt or
-    // calibration); the point last prompted, -1 for none; the milliseconds on each screen.
+    // and how many were taken (a calibration or an end at the prompted point before the next prompt,
+    // calibration or end); the point last prompted, -1 for none; the milliseconds on each screen.
     var atLandmark as Number = 0;
     var atAltitude as Number = 0;
     var menus as Number = 0;
@@ -266,6 +270,13 @@ class Recorder extends NullRecorder {
     function prompted(point as Number) as Void {
         prompts++;
         promptedAt = point;
+    }
+
+    // An end at the point last prompted (the top, an exit) takes the prompt: the climber did what it
+    // offered (review of #177).
+    function ended(point as Number) as Void {
+        if (point >= 0 && point == promptedAt) { taken++; }
+        promptedAt = -1;
     }
 
     function menuOpened() as Void {

@@ -34,7 +34,7 @@ class View extends WatchUi.View {
 
     // On the routes on the watch, the feed on the last one used (last), read already (r; #141).
     function initialize(routes as Array<RouteEntry>, last as Number, r as Route?) {
-        View.initialize();
+        WatchUi.View.initialize();
         if (r != null) {
             var f = newFeed(r);
             feed = f;
