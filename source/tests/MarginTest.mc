@@ -184,37 +184,40 @@ module MarginTest {
         return true;
     }
 
-    // The size is chosen in the 416 px widths alone (marginRefFits; NextTest checks them against the
-    // 416 fonts), not in the screen's fonts, so a screen's own rounding cannot change it: page 22 (hh:mm)
-    // 46, page 23 (h:mm) 52 on every bundled part; page 23 46 when its first frame in the part has
-    // durations of ten hours or more, to the top or to the last departure.
+    // Pages 22 and 23 share one size, 52 px at 416, on every bundled part and on every screen, with
+    // times of day (hh:mm) and with durations of ten hours or more, to the top or to the last departure
+    // (owner, 2026-12-01): only the columns widen.
     (:test)
-    function sizeFromTheReferenceWidths(logger as Logger) as Boolean {
+    function bothPagesAtFiftyTwo(logger as Logger) as Boolean {
         var ps = GradesTest.parts();
         for (var p = 0; p < ps.size(); p++) {
             none();
             Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
             var t = Numbers.times(at(0.0, 1.0));
-            Test.assertEqualMessage(Numbers.marginLayout(t, false)[0], Numbers.NEXT_SIZES[1], "part " + p + ": page 22 at 46");
+            Test.assertEqualMessage(Numbers.marginLayout(t, false)[0], Numbers.F52, "part " + p + ": page 22 at 52");
             Test.assertEqualMessage(Numbers.marginLayout(t, true)[0], Numbers.F52, "part " + p + ": page 23 at 52");
         }
         none();
         Climb.use(GradesTest.daubenhorn(), :approach);
         var L = Numbers.marginLayout(Numbers.times(at(0.0, 1.7)), true);
         Test.assertEqualMessage(L[1].toNumber(), 2, "over ten hours to the top");
-        Test.assertEqualMessage(L[0], Numbers.NEXT_SIZES[1], "46");
+        Test.assertEqualMessage(L[0], Numbers.F52, "still 52");
         none();
         Climb.use(DescentTest.dipRoute(), :ferrata);
         Numbers.destination = [20.0, 1140.0];
         L = Numbers.marginLayout(Numbers.times(at(0.0, 1.0)), true);
         Test.assertEqualMessage(L[1].toNumber(), 2, "11 hours to the last departure");
-        Test.assertEqualMessage(L[0], Numbers.NEXT_SIZES[1], "46 from the destination");
+        Test.assertEqualMessage(L[0], Numbers.F52, "52 with the destination");
         none();
         return true;
     }
 
+    // How far from the edge pages 22 and 23 keep: at 52 with hh:mm about 4.5 % of the width (owner,
+    // 2026-12-01, as pages 28 to 31), so 4 % (NumbersTest.clear's 0.46), to half a pixel.
+    const CLEAR_R = 0.46;
+
     // What marginPage draws for page 22 (page 23, intervals) at state st, recorded (NextTest.RecDraw),
-    // checked on the way: everything 6 % of the width clear of the edge (to half a pixel); every value
+    // checked on the way: everything 4 % of the width clear of the edge (CLEAR_R); every value
     // within its column, those right-aligned at its right edge, in its cell's colour (marginCells); "?"
     // at 46 above it; in each cell the sign before its value, no further left than its column (the
     // runner a hair, as it leans), in its colour or black (its cut-outs); one dim line, its colour the
@@ -230,7 +233,7 @@ module MarginTest {
         var signs = new Array<Array<Float>?>[6], vals = new Array<Array<Float>?>[6];
         for (var i = 0; i < d.texts.size(); i++) {
             var t = d.texts[i], j = t[0] + t[2] > 2 * mid ? 1 : 0, c = row(G, t[3], 0.0) * 2 + j;
-            Test.assertMessage(NumbersTest.boxClear(d, t, Numbers.FIT_R), where + ": " + d.strs[i] + " clear of the edge");
+            Test.assertMessage(NumbersTest.boxClear(d, t, CLEAR_R), where + ": " + d.strs[i] + " clear of the edge");
             Test.assertMessage(t[0] >= G[4 + 2 * j] - eps && t[2] <= G[5 + 2 * j] + eps, where + ": " + d.strs[i] + " within its column");
             if (d.justs[i] == Graphics.TEXT_JUSTIFY_RIGHT && !d.strs[i].equals(":")) {
                 Test.assertMessage((t[2] - G[5 + 2 * j]).abs() <= eps, where + ": " + d.strs[i] + " at its column's right");
@@ -245,7 +248,7 @@ module MarginTest {
         var rules = 0;
         for (var i = 0; i < d.shapes.size(); i++) {
             var s = d.shapes[i];
-            Test.assertMessage(NumbersTest.boxClear(d, s, Numbers.FIT_R), where + ": shape " + i + " clear of the edge");
+            Test.assertMessage(NumbersTest.boxClear(d, s, CLEAR_R), where + ": shape " + i + " clear of the edge");
             if (s[3] - s[1] < Numbers.RULE_W + eps && s[2] - s[0] > 0.3) {
                 rules++;
                 Test.assertMessage(s[0] >= G[4] - eps && s[2] <= G[7] + eps, where + ": the line across the table");
@@ -296,8 +299,8 @@ module MarginTest {
     // without a destination and with one (a walker's margin on page 22, a runner's on page 23 at the
     // first state; once missed at the slow pace the call sign, with the emergency number on page 22):
     // what is drawn fits, keeps to its columns and is in its colours (drawn), and holds still through
-    // the part, each cell's value and sign where they were whenever both frames draw them; the layout
-    // changes at most once in a part (page 23's durations outgrowing their column at the slow pace).
+    // the part, each cell's value and sign where they were whenever both frames draw them, but for
+    // page 23's columns widening as its durations pass ten hours (the slow pace).
     (:test, :noreplay)
     function pagesFitAndHoldStill(logger as Logger) as Boolean {
         var d = NextTest.recorder(), ps = [[RouteTest.demo(), :ferrata], [GradesTest.daubenhorn(), :approach],
@@ -307,7 +310,7 @@ module MarginTest {
                 var intervals = k % 2 == 1, known = k >= 2, where = "part " + p + ", page " + (intervals ? 23 : 22) + (known ? ", known" : "");
                 none();
                 Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
-                var sts = someStates(), first = null as Array<Float>?, was = null as Array<Float>?, changes = 0;
+                var sts = someStates(), first = null as Array<Float>?, was = null as Array<Float>?;
                 if (known) {
                     Numbers.destination = [60.0, (Numbers.times(sts[0])[Numbers.T_TOP] as Float) + 60 + (intervals ? 20 : 45)];
                     Numbers.sos = intervals ? null : "112";
@@ -315,12 +318,11 @@ module MarginTest {
                 for (var s = 0; s < sts.size(); s++) {
                     var pos = drawn(d, sts[s], intervals, where + " at state " + s);
                     var L = Numbers.cache[Numbers.MARGIN_KEY + (intervals ? 1 : 0)] as Array<Float>;
-                    if (was == null || L[0] != was[0] || L[1] != was[1]) {
-                        if (was != null) { changes++; }
+                    Test.assertEqualMessage(L[0], Numbers.F52, where + " at state " + s + ": at 52");
+                    if (was == null || L[1] != was[1]) {
                         first = null;
                         was = [L[0], L[1]] as Array<Float>;
                     }
-                    Test.assertMessage(changes <= 1, where + " at state " + s + ": the layout changed again");
                     if (first == null) { first = pos; }
                     for (var i = 0; i < pos.size(); i++) {
                         if (pos[i] < 0 || first[i] < 0) { continue; }
@@ -349,8 +351,8 @@ module MarginTest {
     }
 
     // A pace that later puts page 23's durations past ten hours widens the time's columns by a digit for
-    // the rest of the part; at 52 the wider table would come nearer the edge than 6 %, so the size steps
-    // down to 46, once: it stays there and the columns wide as the pace comes back.
+    // the rest of the part, the size kept at 52 (owner, 2026-12-01): the table moves once, and stays
+    // as the pace comes back.
     (:test, :noreplay)
     function aLongPauseWidensPageTwentyThree(logger as Logger) as Boolean {
         none();
@@ -364,7 +366,7 @@ module MarginTest {
         drawn(d, at(q, 4.0), true, "the spike");
         L = Numbers.cache[Numbers.MARGIN_KEY + 1] as Array<Float>;
         Test.assertEqualMessage(L[1].toNumber(), 2, "hh:mm past ten hours");
-        Test.assertEqualMessage(L[0], Numbers.NEXT_SIZES[1], "46");
+        Test.assertEqualMessage(L[0], Numbers.F52, "still 52");
         drawn(d, at(q, 1.0), true, "the pace back");
         Test.assertMessage(Numbers.cache[Numbers.MARGIN_KEY + 1] == L, "the layout kept");
         none();

@@ -682,34 +682,26 @@ module Numbers {
         return n > 3 ? n : 3;
     }
 
-    // Whether the table fits at NEXT_SIZES[i], its times' hours hd digits, the hint hn: the three rows,
-    // centred on the screen by their digits, from the digits' or the signs' top, whichever stands
-    // higher, to the last baseline, 6 % of the width clear of the edge, in the 416 widths (page 28's
-    // REF_NEXT_*). The same on every screen.
-    function marginRefFits(i as Number, hd as Number, hn as Number) as Boolean {
-        var f = NEXT_SIZES[i], dg = REF_NEXT_DIGIT[i], time = (hd + 2) * dg + REF_NEXT_COLON[i], hint = hn * dg;
-        var sym = (Math.round(f * MARGIN_SYM * 416) / 416.0).toFloat(), p = (Math.round(f * MARGIN_PITCH * 416) / 416.0).toFloat();
-        var c0 = sym + MARGIN_GAP * f + (hint > time ? hint : time), c1 = sym + MARGIN_GAP * f + time;
-        var w = c0 + MARGIN_COLS * f + c1, y0 = 0.5 - p + CAP * f / 2, up = MARGIN_MID * f + sym / 2;
-        return fits([0.5 - w / 2, y0 - (up > CAP * f ? up : CAP * f), 0.5 + w / 2, y0 + 2 * p] as Array<Float>, FIT_R);
-    }
+    // Pages 22 and 23's size, the same on both and on every screen, 0.125 (52 px at 416), the mock's
+    // page 23 and the pages' value size (owner, 2026-12-01: the two pages at different sizes looked
+    // bad). With hh:mm, page 22 always and page 23 past ten hours, the table comes within about 4.5 %
+    // of the width of the edge rather than 6 %, which the owner accepts, as on pages 28 to 31.
+    const MARGIN_SIZE = F52;
 
     // Page 22's or 23's layout (intervals), chosen once per part (from the page's first frame in the
-    // part) and kept: [the size, the hours' digits, the hint's]. The size the largest of page 28's steps, 52 down to 32 px at
-    // 416 (the mock's, none above 52), at which the table keeps 6 % of the width clear of the edge, in
-    // the 416 widths (marginRefFits); the smallest if none does. Should a duration later need another
-    // hours digit (page 23, a long pause), the column widens by it for the rest of the part, and the
-    // size steps down only if the wider table no longer keeps clear at it (page 23 at 52 with hh:mm
-    // does not): the columns never narrow and the size never grows back within a part.
+    // part) and kept: [the size, MARGIN_SIZE; the hours' digits, the hint's]. Should a duration later
+    // need another hours digit (page 23, a long pause), the columns widen by it for the rest of the
+    // part, the size kept: the columns never narrow.
     function marginLayout(t as Array<Float?>, intervals as Boolean) as Array<Float> {
-        var key = MARGIN_KEY + (intervals ? 1 : 0), L = cache[key], hd = marginHours(t, intervals), i = 0;
-        if (L != null && hd <= L[1]) { return L; }
-        var hn = L != null ? L[2].toNumber() : hintDigits();
-        if (L != null) { while (NEXT_SIZES[i] > L[0] + 0.0001) { i++; } }
-        while (i < NEXT_SIZES.size() - 1 && !marginRefFits(i, hd, hn)) { i++; }
-        L = [NEXT_SIZES[i], hd.toFloat(), hn.toFloat()] as Array<Float>;
-        cache[key] = L;
-        marginDrawn[intervals ? 1 : 0] = null;
+        var key = MARGIN_KEY + (intervals ? 1 : 0), L = cache[key], hd = marginHours(t, intervals);
+        if (L == null) {
+            L = [MARGIN_SIZE, hd.toFloat(), hintDigits().toFloat()] as Array<Float>;
+            cache[key] = L;
+            marginDrawn[intervals ? 1 : 0] = null;
+        } else if (hd > L[1]) {
+            L[1] = hd.toFloat();
+            marginDrawn[intervals ? 1 : 0] = null;
+        }
         return L;
     }
 
