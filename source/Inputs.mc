@@ -138,6 +138,9 @@ class DemoInput extends Input {
         return Climb.START_ALT + Climb.netAtDistance(Climb.distanceAtMinute(m)) - LOW;
     }
 
+    // Whether the demo holds at the part's end: on the approach, at the head (the head's offer, Q27).
+    function atEnd() as Boolean { return startMs != null && minute >= Climb.totalM(); }
+
     // The next part from its start, at the caller's next reading; the time of day goes on.
     function restart() as Void {
         startMs = null;

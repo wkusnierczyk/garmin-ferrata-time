@@ -34,6 +34,8 @@ module Climb {
     // Whether the part is the ferrata (else the approach): only the ferrata starts at its head and ends
     // at the route's top.
     var FERRATA as Boolean = true;
+    // The route the part is from: on the approach, pages 1 to 15 draw its ferrata (Pages.ferrataIn, #90).
+    var route as Route? = null;
 
     // The ferrata's height gained and guidebook minutes in each grade (0 the walk to 12 F/G), and
     // whether it has the grade, whichever part is in use: page 37 shows the hard climbing still ahead,
@@ -74,6 +76,8 @@ module Climb {
     function use(r as Route, part as Symbol) as Void {
         var ferrata = part == :ferrata;
         FERRATA = ferrata;
+        route = r;
+        Pages.ferrataPart = null;
         var list = ferrata ? r.sections : r.approach;
         var n = list.size();
         LEN = new [n] as Array<Number>;
@@ -573,6 +577,9 @@ module Climb {
         var startClock as Float = START_CLOCK.toFloat();
         // Minutes since the start of the part, when the tracker gives them; else the demo's, m at pace.
         var given as Float? = null;
+        // On the approach (#90), the state pages 1 to 15 draw: the ferrata not started, at its head, with
+        // the rest of the approach, [metres to the head, minutes at the climber's pace]; null elsewhere.
+        var toHead as [Float, Float]? = null;
 
         function initialize(minute as Float) {
             m = minute;

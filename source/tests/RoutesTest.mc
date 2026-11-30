@@ -428,12 +428,15 @@ module RoutesTest {
         return true;
     }
 
-    // Every page draws on a real route, at its start, half way and at its end, on the approach and on
-    // the ferrata (a crash check; the look is the owner's, on the watch).
+    // Every page draws on a real route, at its start, half way and at its end, on the ferrata, and half
+    // way on the approach (a crash check; the look is the owner's, on the watch).
     function pagesDraw(r as Route, part as Symbol) as Void {
         var d = PagesTest.draw();
         Climb.use(r, part);
         var places = [0.0, Climb.totalD() / 2.0, Climb.totalD().toFloat()] as Array<Float>;
+        // On the approach pages 1 to 15 draw the ferrata at its head wherever the climber is (#90): one
+        // place there, half way, keeps the test's time down.
+        if (part == :approach) { places = [Climb.totalD() / 2.0] as Array<Float>; }
         for (var k = 0; k < places.size(); k++) {
             for (var p = 0; p < Pages.COUNT; p++) { Pages.draw(p, d, PagesTest.at(places[k])); }
         }

@@ -19,6 +19,14 @@ A preview of a section the user picks, built on page 13, after page 14; pages 16
 - The page opens on the climber's section; moving to another page and back opens it there again.
 - Difficulty colours: heat with amber, no purple, a colour per half step.
 
+## On the approach (#90)
+
+As every page on the approach (`design/real-functionality.md`, *On the approach*): the ferrata reads not started: the pages draw the ferrata, not the approach, at its head (0 climbed, the whole route ahead, its own heights), with no climber outline (the climber is not on it yet; drawing the approach is #111); the current grade is the approach's walking, W; the head is the next point, with its distance (metres to 10 m under 995 m, then kilometres to one place; in feet, feet to 10 ft under 995 ft, then miles) and the time to it at the climber's pace, both from GPS where it can (as the approach's own screen).
+
+- The preview opens on the ferrata's first section, the next thing ahead, and steps through the ferrata's sections; it follows the climber again whenever the part changes.
+- That section's foot is the head: in its altitude's place (below the box, or above it on a descent) the distance to the head and the time to it (SemiBold 0.0962, the unit 0.0577 grey 0.0072 after the number, the time 0.3 of the size after the unit), centred. Its top's altitude, a figure of the ferrata ahead, stays; `HEAD` stays among its words. Another section previews as on the ferrata.
+- The gap ascent not started.
+
 ## Open
 
 - Buttons for stepping, besides taps, on watches without a touchscreen.
