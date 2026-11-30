@@ -63,7 +63,7 @@ module GradesTest {
 
     // The rows as text: "{time} in {grade}" each, top to bottom.
     function rows(st as Climb.State) as String {
-        var shown = Numbers.shownGrades(st), t = Numbers.spent(st), s = "";
+        var t = Numbers.spent(st), shown = Numbers.shownGrades(st, t), s = "";
         for (var k = 0; k < shown.size(); k++) {
             s += (k > 0 ? ", " : "") + Numbers.hmm(t[shown[k]]) + " in " + Widgets.BOX_NAME[shown[k]];
         }

@@ -5,7 +5,7 @@ import Toybox.Lang;
 
 // The buttons go to the climb flow (#51) first: Start and Back open its menus (before the start Back
 // closes the app at once, #121), and Up and Down move in them while the flow has the
-// screen, else change page. Holding Up opens page 20's menu there (#68), else Ask.
+// screen, else change page. Holding Up opens page 20 or 21's menu there (#68, #69), else Ask.
 // On page 15 a tap on a chevron steps the previewed section; other taps do nothing.
 // A button's behaviour (onSelect, onBack, onNextPage ...) comes first, and onKey only when it returns
 // false (BehaviorDelegate's documented order, #117).
@@ -91,7 +91,7 @@ class Delegate extends WatchUi.BehaviorDelegate {
         return view.press(:back);
     }
 
-    // Holding Up: on page 20 its menu (#68), elsewhere Ask.
+    // Holding Up: on page 20 or 21 its menu (#68, #69), elsewhere Ask.
     function onMenu() as Boolean {
         if (view.openPageMenu()) { return true; }
         view.menuOpened();

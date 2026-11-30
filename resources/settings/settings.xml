@@ -1,4 +1,4 @@
-<!-- The phone's settings; the watch has each too (showZeroRows: page 20's menu, hold Up there, #68). -->
+<!-- The phone's settings; the watch has each too (showZeroRows: page 20 or 21's menu, hold Up there, #68, #69). -->
 <settings>
     <setting propertyKey="@Properties.showZeroRows" title="@Strings.ShowZeroRowsTitle">
         <settingConfig type="boolean"/>
