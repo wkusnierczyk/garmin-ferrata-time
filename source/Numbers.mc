@@ -408,8 +408,11 @@ module Numbers {
     // A grade at 0:00 that is not the current one is dimmed to 0.4, the current one at full brightness,
     // the others at 0.85 (the mock). On a MIP screen's four levels a channel (#39), 0.85 would draw as
     // full and 0.4 as one level down: there the others are one level down and the rows at 0:00 two
-    // (GRADE_TONE's steps), so the three still read apart. With Hide, the rows still at 0:00 are left
-    // out and the rest centred.
+    // (GRADE_TONE's steps). A dim never goes to black (Palette.down), so a colour whose brightest
+    // channel is AA has only one level below it: the times read three apart (FFFFFF, AAAAAA, 555555),
+    // but W's name and the grey "in" are 555555 on both the others and the rows at 0:00, and only the
+    // times tell those two apart (the owner judges it on the fenix 7X). With Hide, the rows still at
+    // 0:00 are left out and the rest centred.
     function timePerGrade(d as Draw, st as Climb.State) as Void {
         var rows = shownGrades(st), n = rows.size();
         if (n == 0) { return; }

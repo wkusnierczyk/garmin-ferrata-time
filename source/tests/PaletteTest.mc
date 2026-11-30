@@ -107,24 +107,35 @@ module PaletteTest {
     }
 
     // Page 20 on MIP (#68): the current row brightest, the others a level down, the rows at 0:00 two:
-    // the times (white) three apart, and every grade's current row apart from its others.
+    // the times (white) three apart, and every grade's current row apart from its others. A dim never
+    // goes to black, so W's name (AAAAAA) and the grey "in" have one level below them: 555555 on the
+    // others and on the rows at 0:00 alike, the times alone telling those apart. Every other grade's
+    // name reads three apart.
     (:test)
-    function mipPage20TonesReadApart(logger as Logger) as Boolean {
+    function mipPage20Tones(logger as Logger) as Boolean {
         var d = PagesTest.draw();
         Palette.use(mip());
-        var white = [] as Array<Number>, cur = [] as Array<Number>, past = [] as Array<Number>;
+        var white = [] as Array<Number>, cur = [] as Array<Number>, past = [] as Array<Number>, zero = [] as Array<Number>;
         for (var k = 0; k < 3; k++) { white.add(d.dimmed(Numbers.WHITE, Numbers.GRADE_TONE[k], k)); }
         for (var g = 0; g < 13; g++) {
             cur.add(d.dimmed(d.grade(g, false), 1.0, Numbers.gradeTone(true, 0.0)));
             past.add(d.dimmed(d.grade(g, false), 0.85, Numbers.gradeTone(false, 60.0)));
+            zero.add(d.dimmed(d.grade(g, false), 0.4, Numbers.gradeTone(false, 0.0)));
         }
-        var grey = d.dimmed(Numbers.GREY, 0.4, Numbers.gradeTone(false, 0.0));
+        var greyPast = d.dimmed(Numbers.GREY, 0.85, Numbers.gradeTone(false, 60.0));
+        var greyZero = d.dimmed(Numbers.GREY, 0.4, Numbers.gradeTone(false, 0.0));
         restore();
         Test.assertEqualMessage(white[0], 0xffffff, "the current time white");
         Test.assertEqualMessage(white[1], 0xaaaaaa, "another time a level down");
         Test.assertEqualMessage(white[2], 0x555555, "a time at 0:00 two");
-        for (var g = 0; g < 13; g++) { Test.assertMessage(cur[g] != past[g], "grade " + g + ": current and other apart"); }
-        Test.assertEqualMessage(grey, 0x555555, "\"in\" at 0:00 still on the screen");
+        for (var g = 0; g < 13; g++) {
+            Test.assertMessage(cur[g] != past[g], "grade " + g + ": current and other apart");
+            if (g > 0) { Test.assertMessage(past[g] != zero[g], "grade " + g + ": other and 0:00 apart"); }
+        }
+        Test.assertEqualMessage(past[0], 0x555555, "W's name on another row");
+        Test.assertEqualMessage(zero[0], 0x555555, "W's name at 0:00 the same, never black");
+        Test.assertEqualMessage(greyPast, 0x555555, "\"in\" on another row");
+        Test.assertEqualMessage(greyZero, 0x555555, "\"in\" at 0:00 the same, never black");
         return true;
     }
 
