@@ -16,7 +16,7 @@ module InputsTest {
     }
 
     // The demo through the tracker keeps to the demo's own place on every climbing and descending
-    // section (the plan's bar: 15 m; within a metre on the steep descent), and ends at the top. Driven
+    // section (the plan's bar: 15 m; within a metre and a half on the steep descent), and ends at the top. Driven
     // as the view drives it, a reading every tick.
     (:test)
     function demoThroughTrackerFollowsDemoClock(logger as Logger) as Boolean {
@@ -43,8 +43,10 @@ module InputsTest {
         Test.assertMessage(checked > 100, "climbing readings checked: " + checked);
         Test.assertMessage(down > 50, "descending readings checked: " + down);
         // The Dihedral falls 4.4 m a metre along, so the height alone places the climber to a fraction of
-        // a metre there: a metre is room enough, and lag on the descent shows (the review of #101).
-        Test.assertMessage(worstDown <= 1.0, "on the descent, worst " + worstDown + " m");
+        // a metre there: a metre and a half is room enough, and lag on the descent shows (the review of
+        // #101). Not one metre since the demo's climber tires (#196): time moves the place on at the pace
+        // so far, a little faster than the pace of the moment, so it leads the height by about a metre.
+        Test.assertMessage(worstDown <= 1.5, "on the descent, worst " + worstDown + " m");
         Test.assertMessage(near(t.d, Climb.totalD().toFloat(), 0.01), "at the top, d " + t.d);
         return true;
     }
