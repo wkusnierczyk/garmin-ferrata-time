@@ -118,6 +118,8 @@ module FlowDraw {
             titleParts(d, [["HEAD", Widgets.GREEN, true], ["?", Flow.GREY, true]]);
         } else if (id == :confirm) {
             titleParts(d, [["DISCARD", Flow.WHITE, true], ["?", Flow.GREY, true]]);
+        } else if (id == :resume) {
+            titleParts(d, [["RESUME CLIMB", Flow.WHITE, true], ["?", Flow.GREY, true]]);
         } else if (id == :landmarks) {
             titleParts(d, [["at ", Flow.GREY, false], ["LANDMARK", Flow.WHITE, true]]);
         } else if (id == :routes) {

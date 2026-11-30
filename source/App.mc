@@ -17,16 +17,50 @@ class App extends Application.AppBase {
     // later is the only one read.
     var route as Route?;
     var view as View?;
+    // The climb kept for a resume (#54), not stale, its route on the watch: offered at the first view.
+    var kept as Dictionary? = null;
 
     // The pages count from the ferrata head: the approach is a part of its own, shown only while on it
     // (its screen first, then the pages, #121).
     function onStart(state as Dictionary?) as Void {
+        Log.say("app", "start");
         Numbers.loadShowZero();
         routes = Routes.load();
         last = Routes.last(routes);
+        keptClimb();
         var r = routes.size() > 0 ? Routes.open(routes[last]) : null;
         route = r;
         if (r != null) { Climb.use(r, :ferrata); }
+    }
+
+    // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
+    // stale, or on a route no longer on the watch, is dropped without a word.
+    (:noreplay, :nodemo)
+    function keptClimb() as Void {
+        var x = Resume.read();
+        if (x == null) {
+            Log.say("res", "none kept");
+            return;
+        }
+        var i = Resume.offered(x, routes, Resume.now(), Resume.today());
+        if (i < 0) {
+            Log.say("res", "dropped " + (Resume.check(x, Resume.now(), Resume.today()) == null ? "stale or format" : "route gone"));
+            Resume.write(null);
+            return;
+        }
+        Log.say("res", "kept, route " + i);
+        last = i;
+        kept = x as Dictionary;
+    }
+
+    // Ferrata Demo and a replay build record nothing, so neither offers nor drops the climb the app
+    // kept (review of #185): the replay build shares its storage.
+    (:demo)
+    function keptClimb() as Void {
+    }
+
+    (:replay)
+    function keptClimb() as Void {
     }
 
     // A setting changed on the phone: page 20's rows at 0:00 (#68), as its menu on the watch sets them.
@@ -35,15 +69,27 @@ class App extends Application.AppBase {
         WatchUi.requestUpdate();
     }
 
-    // Lets go of the GPS.
+    // A climb not saved is kept and its activity saved (#54); the GPS let go.
     function onStop(state as Dictionary?) as Void {
         var v = view;
-        if (v != null) { v.stop(); }
+        if (v != null) {
+            var f = v.feed;
+            if (f != null) {
+                var r = f.recorder;
+                Log.say("app", "stop phase " + f.tracker.phase + " running " + (r instanceof Recorder ? r.running : false));
+            }
+            v.stop();
+        } else {
+            Log.say("app", "stop");
+        }
     }
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
         var r = route;
         var v = new View(routes, last, r != null ? new AppFeed(r) : null);
+        var fl = v.flow, d = kept;
+        if (fl != null && d != null) { fl.offerResume(d); }
+        kept = null;
         route = null;
         view = v;
         return [v, new Delegate(v)];
