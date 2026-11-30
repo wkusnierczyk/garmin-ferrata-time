@@ -133,19 +133,23 @@ module Numbers {
     }
 
     // How near page 16's rows come to the edge at size f, as a share of the width (0.04: 4 % clear),
-    // in metres and in feet: each row measured on its own, from its value done (as wide as its total at
-    // most) to its total and unit, from its digits' top to its baseline, and its symbol's box. Done
-    // never passes the total, so the totals set the extent wherever the climber is.
+    // in metres and in feet: each row measured on its own, where it is drawn: its numbers from the value
+    // done (as wide as its total at most) to the total, from the digits' top to the baseline; the unit
+    // after them at its own size, from its capitals' top (CAP of 32) to the baseline; and its symbol's
+    // box. The unit stands far lower than the digits, so a box from the digits' top out to the unit
+    // overstated the corner, and on the screens whose digits round wider than at 416 (280, 360, 390
+    // and 454) took four-digit totals below 52 (#169). Done never passes the total, so the totals set
+    // the extent wherever the climber is.
     function progressClearance(d as Draw, st as Climb.State, f as Float) as Float {
         var font = d.semi(f), uf = d.semi(F32), ofW = d.whole(f * 0.87), gap = 0.028846;
         var pitch = d.whole(f * 1.4), top = 0.5 + CAP * f / 2 - pitch, worst = 0.0;
         for (var u = 0; u < 2; u++) {
             for (var k = 0; k < 3; k++) {
                 var r = rowIn(st, k, u == 1), wt = d.width(font, r[1]), y = top + k * pitch, sy = y - f * 0.36;
-                var uw = r[2].length() > 0 ? 0.009615 + d.width(uf, r[2]) : 0.0;
-                var pts = [0.5 - ofW / 2 - gap - wt, y - CAP * f, 0.5 + ofW / 2 + gap + wt + uw, y,
+                var xt = 0.5 + ofW / 2 + gap + wt, uw = r[2].length() > 0 ? 0.009615 + d.width(uf, r[2]) : 0.0;
+                var pts = [0.5 - ofW / 2 - gap - wt, y - CAP * f, xt, y, xt, y - CAP * F32, xt + uw, y,
                     0.5 - ofW / 2, sy - ofW / 2, 0.5 + ofW / 2, sy + ofW / 2] as Array<Float>;
-                for (var a = 0; a < 8; a += 4) {
+                for (var a = 0; a < 12; a += 4) {
                     for (var c = 0; c < 4; c++) {
                         var dx = pts[a + (c % 2 == 0 ? 0 : 2)] - 0.5, dy = pts[a + (c < 2 ? 1 : 3)] - 0.5;
                         var q = dx * dx + dy * dy;
