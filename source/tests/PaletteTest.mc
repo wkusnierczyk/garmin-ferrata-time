@@ -130,8 +130,9 @@ module PaletteTest {
         return true;
     }
 
-    // On MIP the climbed parts of pages 1, 12 and 15 are one grey for every grade (#181): apart from
-    // every grade's colour and the labels' grey, and not black. Off MIP each is its grade dimmed.
+    // Draw.climbed (#181): on MIP one grey for every grade, apart from every grade's colour and the
+    // labels' grey, and not black; off MIP each grade dimmed, as before. It holds the colour, not that
+    // the pages draw with it.
     (:test)
     function mipClimbedIsOneGrey(logger as Logger) as Boolean {
         var d = PagesTest.draw();
