@@ -17,6 +17,8 @@ class App extends Application.AppBase {
     // later is the only one read.
     var route as Route?;
     var view as View?;
+    // The climb kept for a resume (#54), not stale, its route on the watch: offered at the first view.
+    var kept as Dictionary? = null;
 
     // The pages count from the ferrata head: the approach is a part of its own, shown only while on it
     // (its screen first, then the pages, #121).
@@ -24,9 +26,27 @@ class App extends Application.AppBase {
         Numbers.loadShowZero();
         routes = Routes.load();
         last = Routes.last(routes);
+        keptClimb();
         var r = routes.size() > 0 ? Routes.open(routes[last]) : null;
         route = r;
         if (r != null) { Climb.use(r, :ferrata); }
+    }
+
+    // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
+    // stale, or on a route no longer on the watch, is dropped without a word.
+    function keptClimb() as Void {
+        var x = Resume.read();
+        if (x == null) { return; }
+        var d = Resume.check(x, Resume.now(), Resume.today());
+        var id = d != null ? d["route"] as Object? : null;
+        for (var i = 0; i < routes.size() && id != null; i++) {
+            if (routes[i].id.equals(id)) {
+                last = i;
+                kept = d;
+                return;
+            }
+        }
+        Resume.write(null);
     }
 
     // A setting changed on the phone: page 20's rows at 0:00 (#68), as its menu on the watch sets them.
@@ -35,7 +55,7 @@ class App extends Application.AppBase {
         WatchUi.requestUpdate();
     }
 
-    // Lets go of the GPS.
+    // A climb not saved is kept and its activity saved (#54); the GPS let go.
     function onStop(state as Dictionary?) as Void {
         var v = view;
         if (v != null) { v.stop(); }
@@ -44,6 +64,9 @@ class App extends Application.AppBase {
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
         var r = route;
         var v = new View(routes, last, r != null ? new AppFeed(r) : null);
+        var fl = v.flow, d = kept;
+        if (fl != null && d != null) { fl.offerResume(d); }
+        kept = null;
         route = null;
         view = v;
         return [v, new Delegate(v)];

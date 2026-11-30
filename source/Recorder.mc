@@ -55,7 +55,7 @@ class NullRecorder {
     function initialize() {
     }
 
-    // The climb started at reading time t (seconds), calibrated there.
+    // The climb started at t (the feed's clock, seconds since the epoch), calibrated there.
     // atPoint: calibrated at the point it started at (the head, the approach's start).
     function began(t as Number, atPoint as Boolean) as Void {
     }
@@ -111,6 +111,20 @@ class NullRecorder {
 
     function discard() as Void {
     }
+
+    // The app stops with the climb not saved (#54): its activity so far saved, as it stands.
+    function close(t as Tracker) as Void {
+    }
+
+    // What a resume keeps of the activity (#54): none here.
+    function toDict() as Dictionary<String, Object>? {
+        return null;
+    }
+
+    // The activity's counts kept (toDict), restored; false when anything is missing or wrong.
+    function restore(k as Kept) as Boolean {
+        return true;
+    }
 }
 
 // The climb recorded as a Garmin activity (design/real-functionality.md, section 8; #53): a
@@ -132,13 +146,13 @@ class NullRecorder {
 //   ignored; and, hidden, the seconds on each screen, an array: the approach's screen in slot 0, page
 //   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
 //
-// For the resume after a crash (#54), what to save and restore: atLandmark, atAltitude, pauseMenus,
-// otherMenus, prompts, taken, promptedAt, screenMs, calT, part and lapDrift0. Not lapHeld or lapDue (a lap waiting is released at any pause, and a
-// restored climb is paused). Not running (a
-// restored climb is paused, its timer stopped), not session or fields (live objects: a restored
-// climb makes a new session), and not the last* caches (a new session's fields are empty: a kept
-// cache would hold back their first setData). After a restore, F_CALS is set again to atLandmark +
-// atAltitude and the error fields to 0, and the restored climb enters by neither began nor
+// For the resume after a crash (#54), what is kept and restored (toDict, restore): atLandmark,
+// atAltitude, pauseMenus, otherMenus, prompts, taken, promptedAt, screenMs, calT, part and lapDrift0.
+// Not lapHeld or lapDue (a lap waiting is released at any pause, and a restored climb is paused). Not
+// running (a restored climb is paused, its timer stopped), not session or fields (live objects: a
+// restored climb makes a new session), and not the last* caches (a new session's fields are empty: a
+// kept cache would hold back their first setData). After a restore, F_CALS is set again to atLandmark
+// + atAltitude and the error fields are 0, and the restored climb enters by neither began nor
 // onPhase(IDLE, ...): its timer starts at Continue, and part restored lets Start from head add the
 // ferrata's lap.
 class Recorder extends NullRecorder {
@@ -186,6 +200,8 @@ class Recorder extends NullRecorder {
     // Whether the timer runs, and the part the current lap is (APPROACH or ASCENT; IDLE before the
     // first).
     var running as Boolean = false;
+    // Whether the timer has ever run: a session never started is not saved (closing).
+    var started as Boolean = false;
     var part as Tracker.Phase = Tracker.IDLE;
     // The usage (#53): calibrations at a landmark and to an altitude, the menus opened (the pause menu, the others), the GPS prompts
     // and how many were taken (a calibration or an end at the prompted point before the next prompt,
@@ -198,11 +214,10 @@ class Recorder extends NullRecorder {
     var taken as Number = 0;
     var promptedAt as Number = -1;
     var screenMs as Array<Number>;
-    // The reading time (seconds) of the last calibration, the start's at first. The tracker's clock
-    // (Reading.t: monotonic within a run, past midnight too), not one of its own, so cal_since is
-    // measured as the tracker measures its parts; across a relaunch (#54) it is comparable only as the
-    // tracker's own times are, so the resume restores both the same way. Time.now() would survive a
-    // relaunch but jumps when the watch's clock is set, and the tests drive the readings' time.
+    // When the last calibration was, the start's at first: seconds since the epoch (Time.now(), the
+    // feed's clock), so cal_since holds across midnight and across a relaunch (#54), which the
+    // readings' time of day does not. The watch's clock set between two calibrations moves it by as
+    // much; the tests drive the feed's clock.
     var calT as Number = 0;
     // The record values last set, so a field is set only when it changes (Smart Recording).
     var lastSection as Number = -1;
@@ -273,6 +288,7 @@ class Recorder extends NullRecorder {
             if (!running) {
                 session.start();
                 running = true;
+                started = true;
             }
             if (part != Tracker.IDLE && part != to) {
                 if (lapHeld) {
@@ -352,7 +368,7 @@ class Recorder extends NullRecorder {
 
     // A calibration the climber made: at a landmark (a point, the head's at Start from head included)
     // or to an altitude entered; jump, metres the place moved (the point's at less the estimate, at a
-    // point); change, metres the offset moved; t, the reading's time. A calibration at the point last
+    // point); change, metres the offset moved; t, the feed's clock (calT). A calibration at the point last
     // prompted takes the prompt.
     function calibrated(landmark as Boolean, point as Number, jump as Float, change as Float, t as Number) as Void {
         if (landmark) { atLandmark++; } else { atAltitude++; }
@@ -413,6 +429,41 @@ class Recorder extends NullRecorder {
     function discard() as Void {
         stopTimer();
         session.discard();
+    }
+
+    // A session whose timer never ran (a restored climb not yet continued) has nothing to save.
+    function close(t as Tracker) as Void {
+        if (started) { save(t); }
+    }
+
+    function toDict() as Dictionary<String, Object>? {
+        return {
+            "land" => atLandmark, "alt" => atAltitude, "pause" => pauseMenus, "other" => otherMenus,
+            "prompts" => prompts, "taken" => taken, "promptedAt" => promptedAt, "screen" => screenMs,
+            "calT" => calT, "part" => part as Number, "lap0" => lapDrift0
+        } as Dictionary<String, Object>;
+    }
+
+    // Into a new recorder, before its session starts: the counts go on from where they were, and the
+    // record's calibrations field from their sum.
+    function restore(k as Kept) as Boolean {
+        atLandmark = k.num("land");
+        atAltitude = k.num("alt");
+        pauseMenus = k.num("pause");
+        otherMenus = k.num("other");
+        prompts = k.num("prompts");
+        taken = k.num("taken");
+        promptedAt = k.num("promptedAt");
+        var ms = k.nums("screen", 0);
+        calT = k.num("calT");
+        var p = k.num("part");
+        lapDrift0 = k.float("lap0");
+        if (!k.ok || ms.size() != SLOTS || (p != Tracker.APPROACH && p != Tracker.ASCENT)) { return false; }
+        if (atLandmark < 0 || atAltitude < 0 || pauseMenus < 0 || otherMenus < 0 || taken < 0 || prompts < taken) { return false; }
+        screenMs = ms;
+        part = p as Tracker.Phase;
+        set(F_CALS, clamp(atLandmark + atAltitude, 254));
+        return true;
     }
 
     function stopTimer() as Void {

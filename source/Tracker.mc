@@ -445,6 +445,62 @@ class Tracker {
         return b < BAND_MAX ? b : BAND_MAX;
     }
 
+    // ---------------------------------------------------------------- kept for a resume (#54)
+
+    // A day in reading seconds: the readings count from the local midnight of the day their input
+    // started, so a climb kept with a time past it would not compare with the next run's (Resume).
+    static const DAY = 86400;
+
+    // The climb going or paused, as kept for a resume (Resume): what the place, the pace, the time,
+    // the offset and the calibrations need to go on exactly as they were. Not the last reading's
+    // (alt, fix, headLeft, offTrack: the next reading sets them), nor the end's undo (an ended climb is
+    // not kept). Null values left out (pausedFrom, offset, pending).
+    function toDict() as Dictionary<String, Object> {
+        var k = {
+            "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
+            "base" => basePace, "partT" => partT, "syncT" => syncT, "lastT" => lastT, "moveT" => moveT,
+            "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
+            "active" => activeS, "beyond" => beyond, "fixed" => fixed
+        } as Dictionary<String, Object>;
+        var from = pausedFrom, o = offset, p = pending;
+        if (from != null) { k["from"] = from as Number; }
+        if (o != null) { k["offset"] = o; }
+        if (p != null) { k["pending"] = p; }
+        return k;
+    }
+
+    // The climb kept (toDict) on route r, paused where it was: one kept going is paused at the
+    // restore, and its activity starts again at Continue. Null when anything is missing, of another
+    // type or out of its range, or the climb's clock had passed midnight (DAY): the caller drops it.
+    static function fromDict(r as Route, k as Kept) as Tracker? {
+        var t = new Tracker(r);
+        var p = k.num("phase"), from = p == PAUSED ? k.num("from") : p;
+        t.phase = PAUSED;
+        t.pausedFrom = from as Phase;
+        t.offset = k.maybeFloat("offset");
+        t.drifts = k.floats("drifts");
+        t.d = k.float("d");
+        t.u = k.float("u");
+        t.pace = k.float("pace");
+        t.m0 = k.float("m0");
+        t.basePace = k.float("base");
+        t.partT = k.num("partT");
+        t.syncT = k.num("syncT");
+        t.lastT = k.num("lastT");
+        t.moveT = k.num("moveT");
+        t.startClock = k.float("clock");
+        t.pending = k.maybeFloat("pending");
+        t.pendingGuess = k.bool("guess");
+        t.fromKnown = k.bool("known");
+        t.calibratedAt = k.nums("cal", r.points.size());
+        t.activeS = k.num("active");
+        t.beyond = k.float("beyond");
+        t.fixed = k.bool("fixed");
+        if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
+        if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.activeS < 0 || t.lastT >= DAY) { return null; }
+        return t;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     // A new climb: no offset, drift or calibration yet, the activity's time from 0.

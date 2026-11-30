@@ -104,6 +104,9 @@ class FlowMenus {
 
     // How long SAVED or DISCARDED shows, in milliseconds (#121): Back closes it sooner.
     const TOAST_MS = 3000;
+    // How often a climb going or paused is kept for a resume besides at its changes (#54), in
+    // milliseconds: a crash loses at most this much of the place and the time.
+    const KEEP_MS = 60000;
 
     var feed as Feed;
     // The routes on the watch, in the route list's order (F0, #141), and which of them the feed climbs.
@@ -147,6 +150,10 @@ class FlowMenus {
     var guide as String = "";
     // The large altitude's size (FlowDraw.bigSize), worked out once a route; -1 until then.
     var bigK as Number = -1;
+    // The climb kept for a resume (#54) while RESUME CLIMB? asks, checked already; and the
+    // milliseconds since the climb was last kept.
+    var resumable as Dictionary? = null;
+    var keptMs as Number = 0;
 
     // The feed's route alone, until offer() gives the routes on the watch.
     function initialize(f as Feed) {
@@ -259,9 +266,11 @@ class FlowMenus {
         return entry != null;
     }
 
-    // Each tick, after the feed's reading: the GPS prompts, and the toast's time runs out.
+    // Each tick, after the feed's reading: the GPS prompts, the climb kept, and the toast's time runs
+    // out.
     function tick(ms as Number) as Void {
         prompt();
+        keep(ms);
         if (toast == null) { return; }
         toastMs -= ms;
         if (toastMs <= 0) { closeToast(); }
@@ -272,8 +281,14 @@ class FlowMenus {
     }
 
     // A button: :start, :back, :up or :down. False when the flow does not take it: Up and Down during
-    // the climb (the pages change).
+    // the climb (the pages change). What it changed in the climb is kept at once (#54).
     function press(key as Symbol) as Boolean {
+        var taken = pressKey(key);
+        keep(0);
+        return taken;
+    }
+
+    function pressKey(key as Symbol) as Boolean {
         // SAVED and DISCARDED stay their time; Back closes them at once (#121).
         if (toast != null) {
             if (key == :back) { closeToast(); }
@@ -347,14 +362,15 @@ class FlowMenus {
         } else if (key == :start) {
             select(m, m.items[m.sel]);
         } else if (key == :back) {
-            // A submenu returns to its menu; the summary stays (Save, Resume or Discard); the route list
+            // A submenu returns to its menu; the summary (Save, Resume or Discard) and RESUME CLIMB? stay
+            // until the climber chooses (#54); the route list
             // closes the app at once (#141); the Start menu returns to the ready screen, the head's
             // offer leaves the approach going, the pause menu leaves the climb paused.
             if (m.parent != null) {
                 menu = m.parent;
             } else if (m.id == :routes) {
                 quit = true;
-            } else if (m.id != :summary) {
+            } else if (m.id != :summary && m.id != :resume) {
                 menu = null;
             }
         }
@@ -413,6 +429,10 @@ class FlowMenus {
             showToast("DISCARDED", Widgets.RED);
         } else if (id == :no) {
             menu = m.parent;
+        } else if (id == :resumeClimb) {
+            resumeClimb();
+        } else if (id == :dropClimb) {
+            dropClimb();
         } else if (id == :showZero || id == :hideZero) {
             menu = null;
             keepShowZero(id == :showZero);
@@ -531,6 +551,106 @@ class FlowMenus {
         toastMs = TOAST_MS;
     }
 
+    // ---------------------------------------------------------------- the resume (#54)
+
+    // The climb as kept for a resume (Resume's format): the tracker, the activity's counts, the
+    // prompts' state, and when and on which route; null when the recorder keeps nothing (not
+    // recording).
+    function kept() as Dictionary? {
+        var rec = feed.recorder.toDict();
+        if (rec == null) { return null; }
+        var d = {
+            "v" => Resume.VERSION, "route" => feed.route.id, "at" => Resume.now(), "day" => Resume.today(),
+            "t" => feed.tracker.toDict(), "r" => rec,
+            "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted}
+        } as Dictionary<String, Object>;
+        var s = feed.settleFrom;
+        if (s != null) { d["s"] = s; }
+        return d as Dictionary;
+    }
+
+    // Kept at each change of the climb (Feed.changed), and once KEEP_MS while it is going or paused;
+    // removed once it has ended, been saved or discarded. Only a climb that records (never the demo
+    // or a replay), and not while RESUME CLIMB? asks.
+    function keep(ms as Number) as Void {
+        if (!feed.records() || resumable != null) { return; }
+        keptMs += ms;
+        if (!feed.changed && !(feed.climbing() && keptMs >= KEEP_MS)) { return; }
+        feed.changed = false;
+        keptMs = 0;
+        feed.store(feed.climbing() ? kept() : null);
+    }
+
+    // The app stops (App.onStop) with a climb not saved (owner, #54): one going or paused is kept, to
+    // resume, and its activity so far saved, as it stands, as is an ended one's; the resume starts a
+    // new one, so one climb may become two activities. A crash calls nothing: the climb as last kept
+    // resumes, its activity is lost.
+    function closing() as Void {
+        if (!feed.records()) { return; }
+        var p = phase();
+        if (p == Tracker.IDLE) { return; }
+        if (feed.climbing()) { feed.store(kept()); }
+        feed.recorder.close(feed.tracker);
+    }
+
+    // At launch, a climb kept and not stale (Resume.check): RESUME CLIMB? when it is on this route,
+    // in this format, and reads whole; else dropped, without a word. Over the route list, which
+    // Discard leaves open.
+    function offerResume(d as Dictionary) as Void {
+        var k = new Kept(d);
+        if (!feed.records() || k.num("v") != Resume.VERSION || !feed.route.id.equals(k.str("route"))
+            || restored(k) == null) {
+            feed.store(null);
+            return;
+        }
+        resumable = d;
+        open(resumeMenu(), null);
+    }
+
+    // The tracker of the climb kept, with everything else in it checked: the activity's counts, the
+    // prompts' points and the waiting offset; null when anything is missing or wrong.
+    function restored(k as Kept) as Tracker? {
+        var t = Tracker.fromDict(feed.route, k.sub("t"));
+        var f = k.sub("f"), n = feed.route.points.size();
+        f.bool("head");
+        f.nums("prompted", n);
+        f.nums("quieted", n);
+        k.maybeFloat("s");
+        var probe = new Recorder(new FitSession());
+        if (!probe.restore(k.sub("r")) || !f.ok || !k.ok) { return null; }
+        return t;
+    }
+
+    // Resume: the climb paused where it was, the prompts as they were (none made again), a new
+    // activity with the counts kept, started at Continue.
+    function resumeClimb() as Void {
+        var d = resumable;
+        resumable = null;
+        menu = null;
+        if (d == null) { return; }
+        var k = new Kept(d);
+        var t = restored(k);
+        if (t == null) {
+            feed.store(null);
+            return;
+        }
+        newClimb();
+        var f = k.sub("f"), n = feed.route.points.size();
+        headOffered = f.bool("head");
+        prompted = f.nums("prompted", n);
+        quieted = f.nums("quieted", n);
+        feed.restore(t, k.sub("r"), k.maybeFloat("s"));
+    }
+
+    // Discard: the climb kept is dropped, and the app goes on as it opens: the route list, or with one
+    // route the ready screen.
+    function dropClimb() as Void {
+        resumable = null;
+        menu = null;
+        feed.store(null);
+        if (routes.size() > 1) { openRoutes(); }
+    }
+
     // ---------------------------------------------------------------- the GPS prompts
 
     // The triggers (#52, #113), from the last reading's fix: near the head on the approach, the head's
@@ -563,6 +683,7 @@ class FlowMenus {
         if (phase() != Tracker.APPROACH || headOffered) { return false; }
         if (isOpen()) { return false; }
         headOffered = true;
+        feed.changed = true;
         feed.recorder.prompted(feed.route.point("head"));
         buzz();
         open(headMenu(), null);
@@ -695,6 +816,13 @@ class FlowMenus {
             new FlowItem(:save, "Save", Widgets.GREEN),
             new FlowItem(:resume, "Resume", Flow.WHITE),
             discardItem()]);
+    }
+
+    // RESUME CLIMB? (#54), as DISCARD? asks: Resume first and selected, Discard its pill filled red.
+    function resumeMenu() as FlowMenu {
+        var drop = new FlowItem(:dropClimb, "Discard", Widgets.RED);
+        drop.fill = true;
+        return new FlowMenu(:resume, [new FlowItem(:resumeClimb, "Resume", Flow.WHITE), drop]);
     }
 
     // DISCARD is the one destructive row: its pill filled red.
