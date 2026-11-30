@@ -69,8 +69,11 @@ class View extends WatchUi.View {
         return f != null ? f.tickMs() : Feed.SENSOR_TICK_MS;
     }
 
-    // Lets go of the input (the GPS).
+    // The app stops: a climb not saved is kept and its activity saved (#54), then the input (the GPS)
+    // let go.
     function stop() as Void {
+        var fl = flow;
+        if (fl != null) { fl.closing(); }
         var f = feed;
         if (f != null) { f.stop(); }
     }

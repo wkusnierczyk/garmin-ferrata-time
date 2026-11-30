@@ -75,6 +75,9 @@ class RecFeed extends Feed {
 
     function records() as Boolean { return forced ? !demo : Feed.records(); }
 
+    // The activity's clock: the test's input's time, which the tests move on.
+    function clock() as Number { return set.t; }
+
     function newSession(name as String) as FitSession {
         var s = new FakeSession();
         session = s;

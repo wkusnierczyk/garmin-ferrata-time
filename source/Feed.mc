@@ -1,4 +1,5 @@
 using Toybox.System;
+using Toybox.Time;
 using Toybox.WatchUi;
 
 import Toybox.Lang;
@@ -29,6 +30,11 @@ class Feed {
     // The demo's clock, in milliseconds: it runs only while the climb is not paused, so a pause stops
     // the demo, as in 0.1.0.
     var demoMs as Number = 0;
+    // Whether the climb changed since it was last kept for a resume (#54; FlowMenus.keep): its phase,
+    // a calibration, a start or an end.
+    var changed as Boolean = false;
+    // The climb as last kept (store), in a feed that keeps it nowhere else: a test's.
+    var kept as Dictionary? = null;
 
     // A feed on r, none without a route: a test's view's (the app's is an AppFeed).
     static function on(r as Route?) as Feed? {
@@ -88,6 +94,15 @@ class Feed {
 
     function tickMs() as Number { return demo ? DEMO_TICK_MS : SENSOR_TICK_MS; }
 
+    // The activity's clock (#53, #54): seconds since the epoch, which a relaunch and midnight leave
+    // going on, as the readings' time of day does not. A test's feed drives its own.
+    function clock() as Number { return Time.now().value(); }
+
+    // The climb kept for a resume (Resume), or removed (null). This one keeps it here only, so a
+    // test's feed never leaves a climb in the simulator's storage; the app's (AppFeed) keeps it in the
+    // watch's.
+    function store(d as Dictionary?) as Void { kept = d; }
+
     // The clock the input reads: the demo's own, or the system's.
     function now() as Number { return demo ? demoMs : System.getTimer(); }
 
@@ -142,7 +157,11 @@ class Feed {
     function tick() as Void {
         if (demo && running()) { demoMs += DEMO_TICK_MS; }
         if (climbing()) {
+            var waiting = tracker.pending != null;
             tracker.update(reading());
+            // A calibration that waited for an altitude settles: a change, kept at once, paused too
+            // (Codex on #185), so a resume never applies it again against another altitude.
+            if (waiting && tracker.pending == null) { changed = true; }
             settle();
             recorder.sample(tracker);
         }
@@ -177,8 +196,9 @@ class Feed {
     // already, not the last tick's (review of #177).
     function begun(rd as Reading, atPoint as Boolean) as Void {
         settleFrom = null;
+        changed = true;
         recorder = newRecorder();
-        recorder.began(rd.t, atPoint);
+        recorder.began(clock(), atPoint);
         recorder.onPhase(Tracker.IDLE, tracker.phase);
         recorder.sample(tracker);
         Pages.prepare();
@@ -189,6 +209,7 @@ class Feed {
     function startAscent() as Void {
         if (demo) { demoPart(true); }
         var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
+        changed = true;
         tracker.startAscent(rd);
         calibrated(true, route.point("head"), at, o, rd);
         // The approach's lap ends with the head's calibration in its offset and drift (onPhase); one
@@ -245,7 +266,8 @@ class Feed {
         var now = tracker.offset;
         var change = o != null && now != null && tracker.pending == null ? now - o : 0.0;
         settleFrom = tracker.pending != null ? o : null;
-        recorder.calibrated(landmark, point, place() - at, change, rd.t);
+        changed = true;
+        recorder.calibrated(landmark, point, place() - at, change, clock());
     }
 
     // A waiting calibration's offset, settled by a reading with an altitude: its change to the recorder.
@@ -270,7 +292,10 @@ class Feed {
 
     // The activity follows the tracker's phase (#53).
     function follow(from as Tracker.Phase) as Void {
-        if (tracker.phase != from) { recorder.onPhase(from, tracker.phase); }
+        if (tracker.phase != from) {
+            changed = true;
+            recorder.onPhase(from, tracker.phase);
+        }
     }
 
     // End at a point, or here (-1); Resume on the summary undoes it.
@@ -295,6 +320,7 @@ class Feed {
     // then.
     function save() as Boolean {
         if (!recorder.save(tracker)) { return false; }
+        changed = true;
         recorder = new NullRecorder();
         input.rewind();
         ready();
@@ -302,10 +328,26 @@ class Feed {
     }
 
     function discard() as Void {
+        changed = true;
         recorder.discard();
         recorder = new NullRecorder();
         input.rewind();
         ready();
+    }
+
+    // A climb kept for a resume (#54), its tracker restored already (Tracker.fromDict), paused where it
+    // was: the part it was on in use again, a new activity with the counts kept (rec; the climb's
+    // first is saved, or lost in a crash), its timer started at Continue, and the offset a calibration
+    // waits to settle from (settle).
+    function restore(t as Tracker, rec as Kept, settle as Float?) as Void {
+        tracker = t;
+        Climb.use(route, t.pausedFrom == Tracker.ASCENT ? :ferrata : :approach);
+        settleFrom = settle;
+        var r = newRecorder();
+        r.restore(rec);
+        recorder = r;
+        changed = true;
+        Pages.prepare();
     }
 
     // The demo plays one part from its start: the ferrata from the head, or the approach from its
@@ -318,8 +360,8 @@ class Feed {
 }
 
 // The app's feed, made only by App.getInitialView for the app's view: its Recorder writes the watch's own activity
-// (#53). Ferrata Demo has none (it never records, and asks for no Fit permission), so there this is
-// the feed as it is.
+// (#53), and the climb is kept in the watch's storage for a resume (#54). Ferrata Demo has no session
+// (it never records, and asks for no Fit permission), and keeps no climb (records() is false there).
 class AppFeed extends Feed {
 
     function initialize(r as Route) {
@@ -328,4 +370,7 @@ class AppFeed extends Feed {
 
     (:nodemo)
     function newSession(name as String) as FitSession { return new GarminSession(name); }
+
+    // In the watch's storage, for the next launch (#54).
+    function store(d as Dictionary?) as Void { Resume.write(d); }
 }
