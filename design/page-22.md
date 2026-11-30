@@ -4,7 +4,7 @@ Status: built from the mock and the demo's scratch port (2026-11-30, #70), the d
 Reference mock: `design/demo/page-22.html` (the pages mock, `liveb` and `livei`; pages 22 and 23 were 13 and 13a before #112, the table the old 13b, settled by the owner on 2026-11-21)  
 Code: `source/Numbers.mc` (`marginPage`, `times`, `marginCells`, `marginLayout`, `marginGeometry`), the signs `source/Symbols.mc` (`sign`)
 
-Will the climber make the last ride down? Now, the top and the arrival at the ride, against its last departure, and the margin between them. Page 23 is the same as durations from now. They follow page 21 (`design/page-21.md`); pages 28 to 31 (`design/page-28.md`) follow them.
+Will the climber make the last ride down? Now, the top and the arrival at the ride, against its last departure, and the margin between them. Page 23 is the same as durations from now. They follow page 21 (`design/page-21.md`); pages 24 and 25 (`design/page-24.md`) follow them.
 
 ## Values
 

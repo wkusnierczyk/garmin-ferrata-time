@@ -46,7 +46,7 @@ module MarginTest {
         Test.assertMessage(a != null && (a - b).abs() < 0.001, what + ": " + a + ", not " + b);
     }
 
-    // Pages 22 and 23 follow page 21; pages 28 to 31 follow them (NextTest).
+    // Pages 22 and 23 follow page 21; pages 24 and 25 follow them (DaylightTest).
     (:test)
     function marginPagesFollowPageTwentyOne(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.MARGIN_PAGE, Pages.ASCENT_GRADES_PAGE + 1, "page 22 after page 21");
