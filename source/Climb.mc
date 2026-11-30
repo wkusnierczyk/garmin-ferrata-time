@@ -34,7 +34,7 @@ module Climb {
     // Whether the part is the ferrata (else the approach): only the ferrata starts at its head and ends
     // at the route's top.
     var FERRATA as Boolean = true;
-    // The route the part is from: on the approach, pages 1 to 15 draw its ferrata (Pages.ferrataIn, #90).
+    // The route the part is from: on the approach, pages 1 to 21 draw its ferrata (Pages.ferrataIn, #90).
     var route as Route? = null;
 
     // The ferrata's height gained and guidebook minutes in each grade (0 the walk to 12 F/G), and
@@ -284,10 +284,11 @@ module Climb {
     }
 
     function totalD() as Number { return dAt(count()); }
-    // At least 1: an approach that gains no height (flat, or going down) would leave the pages that
-    // draw the climb by height dividing by 0. Pages on the approach hide height figures (owner,
-    // 2026-11-22); until then, a guard against dividing by 0.
-    function totalU() as Number { var u = uAt(count()); return u > 0 ? u : 1; }
+    // The height the part gains: 0 on an approach that runs flat or goes down, or on a ferrata that
+    // gains none. Nothing divides by it: the pages on the approach draw the ferrata (#90), and every
+    // drawing by height takes a part that gains none as having no height to share out (Widgets.shareAt,
+    // gaugeLayout, profileY).
+    function totalU() as Number { return uAt(count()); }
     function totalM() as Number { return mAt(count()); }
 
     // The demo plays the climb at a vertical pace: each section takes as long as the metres it climbs
@@ -577,7 +578,7 @@ module Climb {
         var startClock as Float = START_CLOCK.toFloat();
         // Minutes since the start of the part, when the tracker gives them; else the demo's, m at pace.
         var given as Float? = null;
-        // On the approach (#90), the state pages 1 to 15 draw: the ferrata not started, at its head, with
+        // On the approach (#90), the state pages 1 to 21 draw: the ferrata not started, at its head, with
         // the rest of the approach, [metres to the head, minutes at the climber's pace]; null elsewhere.
         var toHead as [Float, Float]? = null;
 

@@ -3,7 +3,7 @@ import Toybox.Test;
 
 // Page 21 (#69, design/page-21.md): the height gained in each grade, "{m} in {grade}", in page 20's
 // layout (GradesTest), hardest first, from the route's profile up to the place; in the unit the watch
-// shows; a dash on the approach, which shows no height figures (#90); every row's figures within the
+// shows; on the approach the ferrata's grades at 0 m (#90, ApproachTest); every row's figures within the
 // left column page 20's layout keeps for them, 6 % of the width clear of the edge; the menu and its
 // choice page 20's.
 module AscentGradesTest {
@@ -85,8 +85,8 @@ module AscentGradesTest {
             var st = at(150.0), h = Numbers.gained(st, false);
             Test.assertEqualMessage(rows(st, false), "25 m in B, 0 m in W", "a flat walk with time: 0 m in W");
             Test.assertEqualMessage(GradesTest.rows(st), "0:05 in B, 0:10 in W", "page 20's rows, the same grades");
-            Test.assertEqualMessage(Numbers.gradeTone(false, Numbers.toneValues(st, true, h)[0]), 2, "W dimmed as a zero");
-            Test.assertEqualMessage(Numbers.gradeTone(false, Numbers.toneValues(st, false, Numbers.spent(st))[0]), 1, "on page 20 a grade done");
+            Test.assertEqualMessage(Numbers.gradeTone(false, h[0]), 2, "W dimmed as a zero");
+            Test.assertEqualMessage(Numbers.gradeTone(false, Numbers.spent(st)[0]), 1, "on page 20 a grade done");
             Numbers.showZero = true;
             Test.assertEqualMessage(rows(st, false), "0 m in C, 25 m in B, 0 m in W", "with Show, every grade");
         } catch (e) {
@@ -96,29 +96,12 @@ module AscentGradesTest {
         return true;
     }
 
-    // On the approach the pages show no height figures (#90): page 21 keeps the approach's rows (a walk,
-    // W, as page 20) with a dash in place of the height, in either unit, dimmed and kept with Hide by
-    // page 20's times, not by the height it hides. Page 20's times are unchanged.
+    // A row's figure and unit: page 20's time, page 21's height to the metre or foot.
     (:test)
-    function aDashOnTheApproach(logger as Logger) as Boolean {
-        Numbers.showZero = true;
-        Climb.use(GradesTest.daubenhorn(), :approach);
-        var mid = at(Climb.totalD() / 2.0);
-        Test.assertEqualMessage(rows(mid, false), "– in W", "in metres");
-        Test.assertEqualMessage(rows(mid, true), "– in W", "in feet");
-        var tv = Numbers.toneValues(mid, true, Numbers.gained(mid, false));
-        Test.assertEqualMessage(tv[0], Numbers.spent(mid)[0], "the dash row's tone from page 20's time");
-        try {
-            Numbers.showZero = false;
-            Test.assertEqualMessage(rows(mid, false), "– in W", "kept with Hide");
-        } catch (e) {
-            Numbers.showZero = true;
-            throw e;
-        }
-        Numbers.showZero = true;
-        Test.assertEqualMessage(Numbers.gradeText(75.0, false, false)[0], "1:15", "page 20's time");
-        Climb.use(GradesTest.daubenhorn(), :ferrata);
-        Test.assertEqualMessage(Numbers.gradeText(20.4, true, false).toString(), ["20", "m"].toString(), "on the ferrata");
+    function rowText(logger as Logger) as Boolean {
+        Test.assertEqualMessage(Numbers.gradeText(75.0, false, false).toString(), ["1:15", ""].toString(), "page 20's time");
+        Test.assertEqualMessage(Numbers.gradeText(20.4, true, false).toString(), ["20", "m"].toString(), "in metres");
+        Test.assertEqualMessage(Numbers.gradeText(20.4, true, true).toString(), ["20", "ft"].toString(), "in feet");
         return true;
     }
 

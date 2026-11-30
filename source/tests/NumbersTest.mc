@@ -112,7 +112,7 @@ module NumbersTest {
         return true;
     }
 
-    // On an approach that gains no height the ascent reads 0 of 0, not of 1 (Climb.totalU's guard).
+    // On an approach that gains no height its ascent is 0 of 0, not of 1 (#90: Climb.totalU's guard is gone).
     (:test)
     function flatApproachGainsNothing(logger as Logger) as Boolean {
         Climb.use(withApproach(200, 0), :approach);

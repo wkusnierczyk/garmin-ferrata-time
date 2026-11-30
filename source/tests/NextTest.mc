@@ -417,6 +417,8 @@ module NextTest {
         var texts as Array<Array<Float> > = [] as Array<Array<Float> >;
         var strs as Array<String> = [] as Array<String>;
         var justs as Array<Number> = [] as Array<Number>;
+        // The texts' colours, as drawn (pages 20 and 21's tones).
+        var inks as Array<Number> = [] as Array<Number>;
         var boxes as Array<Array<Float> > = [] as Array<Array<Float> >;
         var shapes as Array<Array<Float> > = [] as Array<Array<Float> >;
         // The strokes (brush, seg, arc) and dots drawn in the climber's orange: the outline on the
@@ -430,6 +432,7 @@ module NextTest {
             texts = [] as Array<Array<Float> >;
             strs = [] as Array<String>;
             justs = [] as Array<Number>;
+            inks = [] as Array<Number>;
             boxes = [] as Array<Array<Float> >;
             shapes = [] as Array<Array<Float> >;
             climber = 0;
@@ -462,6 +465,7 @@ module NextTest {
             texts.add([x0, yf + a * (1 - CAP), x0 + wd, yf + a] as Array<Float>);
             strs.add(str);
             justs.add(justify);
+            inks.add(c);
             Draw.textTop(x, y, font, str, c, justify);
         }
 
