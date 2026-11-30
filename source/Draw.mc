@@ -201,8 +201,8 @@ class Draw {
         return dim ? darken(c, 0.33) : c;
     }
 
-    // The climbed parts and passed arcs of pages 1, 12 and 15, and page 15's other sections (#181, the
-    // owner's pick C): on MIP one grey whatever the grade, as a level down (FF to AA) can't be told from
+    // Page 1's climbed parts, page 12's passed arcs and, on page 15, every section but the one shown
+    // (#181, the owner's pick C): on MIP one grey whatever the grade, as a level down (FF to AA) can't be told from
     // what is ahead on the fēnix 7X in daylight; elsewhere the grade dimmed, as grade draws it. The
     // palette's darker grey: no grade is drawn in it, the labels' grey (MUTED) is AAAAAA, and it is the
     // last level above black.
