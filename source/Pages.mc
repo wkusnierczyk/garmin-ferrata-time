@@ -63,9 +63,10 @@ module Pages {
     }
 
     // Draws a page by its number less 1, the parked ones too (the tests draw every page). On the
-    // approach pages 1 to 15 draw the ferrata not started (approachState).
+    // approach pages 1 to 7 and 12 to 15 draw the ferrata not started (approachState).
     function drawPage(page as Number, d as Draw, st as Climb.State) as Void {
-        if (page <= 14 && onApproach()) {
+        // Not the parked stacks, pages 8 to 11, which have no approach state.
+        if (page <= 14 && (page < 7 || page > 10) && onApproach()) {
             var h = Numbers.approachLeft(st), mine = ferrataIn();
             drawOn(page, d, approachState(st, h));
             ferrataOut(mine);
@@ -131,6 +132,8 @@ module Pages {
     // drawing (ferrataIn) and the approach's put back after (ferrataOut): a few references a frame, the
     // ferrata's worked out once per approach and kept here, with what the widgets measured on them.
     var ferrataPart as Part? = null;
+    // The approach's, kept while the ferrata's is in use; both saved in place, so a frame makes none.
+    var approachPart as Part? = null;
 
     // Whether the pages draw on the approach: its part in use, the route it is from known.
     function onApproach() as Boolean { return !Climb.FERRATA && Climb.route != null; }
@@ -146,10 +149,13 @@ module Pages {
     // Puts the ferrata's part in use, worked out the first time on this approach (Climb.use, which also
     // forgets what the widgets measured), and returns the approach's, to put back with ferrataOut.
     function ferrataIn() as Part {
-        var mine = new Part(), f = ferrataPart;
+        var mine = approachPart;
+        if (mine == null) { mine = new Part(); approachPart = mine; } else { mine.save(); }
+        var f = ferrataPart;
         if (f == null) {
             Climb.use(Climb.route as Route, :ferrata);
             f = new Part();
+            ferrataPart = f;
         }
         f.load();
         return mine;
@@ -157,7 +163,8 @@ module Pages {
 
     // Keeps the ferrata's part with what the drawing measured on it, and puts the approach's back.
     function ferrataOut(mine as Part) as Void {
-        ferrataPart = new Part();
+        var f = ferrataPart;
+        if (f != null) { f.save(); } else { ferrataPart = new Part(); }
         mine.load();
     }
 
@@ -175,20 +182,32 @@ module Pages {
     // One part's route variables: Climb's, and the widgets' measures and layouts worked out from them
     // (those Widgets.forgetRoute drops).
     class Part {
-        var len as Array<Number>, up as Array<Number>, grade as Array<Number>, min as Array<Number>;
-        var name as Array<String>, half as Array<Number>, exitAt as Array<Number>, exitName as Array<String>;
-        var side as Array<Float>, dangerAt as Array<Number>, ferrata as Boolean, startAlt as Number;
+        // Defaults only for the type checker: save fills every one.
+        var len as Array<Number> = [] as Array<Number>, up as Array<Number> = [] as Array<Number>;
+        var grade as Array<Number> = [] as Array<Number>, min as Array<Number> = [] as Array<Number>;
+        var name as Array<String> = [] as Array<String>, half as Array<Number> = [] as Array<Number>;
+        var exitAt as Array<Number> = [] as Array<Number>, exitName as Array<String> = [] as Array<String>;
+        var side as Array<Float> = [] as Array<Float>, dangerAt as Array<Number> = [] as Array<Number>;
+        var ferrata as Boolean = true, startAlt as Number = 0;
         var cumD as Array<Number>?, cumU as Array<Number>?, cumM as Array<Number>?, cumN as Array<Number>?;
         var netRange as [Number, Number]?, cumW as Array<Float>?;
-        var zoomKey as Float, zoomArgs as Array<Float>, zoomFit as Array<Float>?, zoomBox as Array<Float>;
-        var ascentWidest as Float?, ascentWidestFeet as Boolean, ascentInsetFor as Array<Float>?;
-        var widest as Array<Float?>, widestFeet as Array<Boolean>, relativeWidest as Float?, relativeFeet as Boolean;
-        var columnFits as Array<Array<Float>?>, columnFitFeet as Array<Boolean>, stackSideWidest as Float?;
-        var gaugeStarts as Array<Array<Float>?>, front as Array<Array<Float>>?, frontScreen as Array<Array<Float>>?;
+        var zoomKey as Float = -1.0, zoomArgs as Array<Float> = [] as Array<Float>, zoomFit as Array<Float>?;
+        var zoomBox as Array<Float> = [] as Array<Float>;
+        var ascentWidest as Float?, ascentWidestFeet as Boolean = false, ascentInsetFor as Array<Float>?;
+        var widest as Array<Float?> = [] as Array<Float?>, widestFeet as Array<Boolean> = [] as Array<Boolean>;
+        var relativeWidest as Float?, relativeFeet as Boolean = false;
+        var columnFits as Array<Array<Float>?> = [] as Array<Array<Float>?>;
+        var columnFitFeet as Array<Boolean> = [] as Array<Boolean>, stackSideWidest as Float?;
+        var gaugeStarts as Array<Array<Float>?> = [] as Array<Array<Float>?>;
+        var front as Array<Array<Float>>?, frontScreen as Array<Array<Float>>?;
         var frontZoomed as Array<Array<Float>>?, pathCum as Array<Float>?, groupPlaced as Array<Float>?;
-        var groupFeet as Boolean, groupAt as Array<Float>;
+        var groupFeet as Boolean = false, groupAt as Array<Float> = [] as Array<Float>;
+        var headRule as Dictionary<String, Array<Float> >?;
 
-        function initialize() {
+        function initialize() { save(); }
+
+        // Takes the variables in use.
+        function save() as Void {
             len = Climb.LEN; up = Climb.UP; grade = Climb.GRADE; min = Climb.MIN; name = Climb.NAME;
             half = Climb.HALF; exitAt = Climb.EXIT_AT; exitName = Climb.EXIT_NAME; side = Climb.SIDE;
             dangerAt = Climb.DANGER_AT; ferrata = Climb.FERRATA; startAlt = Climb.START_ALT;
@@ -202,6 +221,7 @@ module Pages {
             stackSideWidest = Widgets.stackSideWidest; gaugeStarts = Widgets.gaugeStarts; front = Widgets.front;
             frontScreen = Widgets.frontScreen; frontZoomed = Widgets.frontZoomed; pathCum = Widgets.pathCum;
             groupPlaced = Widgets.groupPlaced; groupFeet = Widgets.groupFeet; groupAt = Widgets.groupAt;
+            headRule = Widgets.headRule;
         }
 
         function load() as Void {
@@ -218,6 +238,7 @@ module Pages {
             Widgets.stackSideWidest = stackSideWidest; Widgets.gaugeStarts = gaugeStarts; Widgets.front = front;
             Widgets.frontScreen = frontScreen; Widgets.frontZoomed = frontZoomed; Widgets.pathCum = pathCum;
             Widgets.groupPlaced = groupPlaced; Widgets.groupFeet = groupFeet; Widgets.groupAt = groupAt;
+            Widgets.headRule = headRule;
         }
     }
 
@@ -272,7 +293,7 @@ module Pages {
         // On the approach (#90) the head, its distance and time, in the altitude group's place: an
         // altitude is a height figure.
         if (st.toHead != null) {
-            if (zoom) { Widgets.headMarkGround(d, ax, altTop); }
+            if (zoom) { Widgets.headMarkGround(d, st, ax, altTop); }
             Widgets.headMark(d, st, ax, altTop);
             return;
         }
@@ -287,8 +308,8 @@ module Pages {
     // large as fits, 4 % of the width and a pixel from the bezel (Widgets.columnFilled, #160); on the
     // approach (#90) at page 7's size, as the HEAD line needs the room: the column W in the current slot
     // and the ferrata's first sections above it, nothing below, and in the empty slot below, one line,
-    // "HEAD in {distance} {time}" (Widgets.headRow; owner, 2026-11-25), its capitals' top a gap and 2 px
-    // at 416 below the W box.
+    // "HEAD in {distance} {time}" (Widgets.headRow; owner, 2026-11-25), its baseline a gap, 2 px at 416
+    // and 0.71 of 40 px below the W box, whatever its size (the mock's).
     function columnPage(d as Draw, st as Climb.State, relative as Boolean) as Void {
         if (st.toHead == null) {
             Widgets.columnFilled(d, st, relative);
@@ -394,7 +415,7 @@ module Pages {
     const FRONT_GROUP = 1.5;
 
     function frontPage(d as Draw, st as Climb.State, zoom as Boolean) as Void {
-        var place = Widgets.groupPlace(d, 0.5, FRONT_GROUP, st.toHead != null);
+        var place = Widgets.groupPlace(d, 0.5, FRONT_GROUP, st.toHead);
         if (zoom) {
             Widgets.frontZoom(d, st, 0.442308, 0.884615, 0.153846, 0.846154, place[1] + Widgets.GROUP_MARGIN);
         } else {

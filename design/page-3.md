@@ -27,6 +27,6 @@ As every page on the approach (`design/real-functionality.md`, *On the approach*
 
 - The front view drawn whole and undimmed, no outline; page 4 zoomed on the ferrata's first 100 m.
 - The group: the box W; above it, in the altitude's place, `HEAD` (Bold 0.0577, letter-spaced, green) and, 0.0192 after it, the time to the head (SemiBold 0.0962), centred on the box together; below it the ferrata's first grade and the distance to the head ("C 2.4 km").
-- The group's place is worked out from those lines at their widest (the time at the approach's guidebook time at half the pace, the distance at the approach's length or 9.9 km), and from the altitude's, so it stays put on the approach and moves only at the head.
+- The group's place is worked out from those lines and from the altitude's, the figures at the widest by rule (the distance at 990, or past a kilometre or mile at the approach's length, at least 9.9 km; the time at the approach's guidebook time at half the pace, at least 8:59), or the figures shown when they are wider: a start far from the head (GPS gives the straight line to it, which has no bound) lays it out again, wider; so it stays put on the approach and moves only at the head, or for a start far from it.
 
 The demo route's sideways travel is made up (`Climb.SIDE`). A real route needs a frontal track traced from a topo; a GPS track gives the map view, not the face.
