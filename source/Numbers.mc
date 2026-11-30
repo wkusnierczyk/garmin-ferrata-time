@@ -45,6 +45,8 @@ module Numbers {
     function forget() as Void {
         cache = {} as Dictionary<Number, Array<Float>>;
         grades = null;
+        hard = null;
+        aheadDrawn = [null, null] as Array<Array<Float>?>;
     }
 
     // Whether the box [x0, y0, x1, y1] keeps clear of the edge: every corner within r of the centre.
@@ -489,45 +491,76 @@ module Numbers {
     // ---------------------------------------------------------------- page 37: ahead
 
     // Page 37's place in the cache, its title's size and gap to the first row's digits, the rows'
-    // pitch, the unit's gap after the ascent (4 px at 416), the dim grey of "m" and "in" (the mock's
-    // #7f8a8a), and a row with nothing left ahead at 0.35 (the mock), two levels down on MIP, as page
-    // 20's rows at 0:00 (Draw.dimmed).
+    // pitch, the unit's gap after the ascent (4 px at 416), and a row with nothing left ahead at 0.35
+    // (the mock), two levels down on MIP, as page 20's rows at 0:00 (Draw.dimmed). "m" and "in" are
+    // the pages' dim grey (Pages.DIM, the mock's #7f8a8a).
     const AHEAD_KEY = 5;
     const AHEAD_TITLE = F40;
     const AHEAD_TITLE_GAP = 0.067308;
     const AHEAD_PITCH = 1.3;
     const AHEAD_UNIT_GAP = 0.009615;
-    const DIM = 0x7f8a8a;
     const AHEAD_DIM = 0.35;
     const AHEAD_DIM_STEPS = 2;
     // The columns' gaps: 14 px at 416, narrowed 2 at a time down to 6 (#109; owner, 2026-11-25).
     const AHEAD_GAP = 0.033654;
     const AHEAD_GAP_MIN = 0.014423;
     const AHEAD_GAP_STEP = 0.004808;
+    // The two sizes, 52 and 40 px at 416 (the mock's ml and s).
+    const AHEAD_SIZES = [F52, F40] as Array<Float>;
     // The size is chosen in Barlow Condensed (owner, 2026-11-25, #109: page 37 keeps the size it has
     // there), which the watch does not carry: its widths are Semi Condensed's times the ratio of the
-    // two faces' advances, measured in the mock's browser at 52 and 40 px: the digits 0.937, the colon
-    // 0.829, the unit 0.890, "AHEAD" 0.844, the Bold grades 0.88; "in" is Semi Condensed in the mock
-    // either way.
+    // two faces' advances: the tabular digits 0.937 and the colon 0.829 (measured in the mock's
+    // browser at 52 and 40 px), "m" 0.890, "ft" 0.867, "AHEAD" 0.844 (the SemiBold fonts' advance
+    // widths, which give the browser's "m", colon and "AHEAD" to the third place), the Bold grades
+    // 0.88; "in" is Semi Condensed in the mock either way.
     const C_DIGIT = 0.937;
     const C_COLON = 0.829;
-    const C_UNIT = 0.890;
+    const C_M = 0.890;
+    const C_FT = 0.867;
     const C_TITLE = 0.844;
     const C_BOLD = 0.88;
+    // The size and the gaps are chosen from the glyphs' widths at 416 px, as shares of the width (the
+    // advances of the 416 fonts, resources/fonts, which AheadTest checks against the fonts on a 416
+    // screen), not from the screen's own fonts: their widths round differently at each resolution,
+    // and on the bundled routes the choice is within a pixel of the edge, so each screen would choose
+    // its own size. By the size (52, 40): a tabular digit and the colon in SemiBold; "m", "ft" and
+    // "in" in SemiBold 32; "AHEAD" in SemiBold 40; the grades' names, W to F/G, in Bold 52 and 36 (the
+    // largest Bold not above 40).
+    const REF_DIGIT = [0.0625, 0.048077] as Array<Float>;
+    const REF_COLON = [0.038462, 0.028846] as Array<Float>;
+    const REF_M = 0.057692;
+    const REF_FT = 0.050481;
+    const REF_IN = 0.057692;
+    const REF_TITLE = 0.262019;
+    const REF_GRADE = [
+        [0.098558, 0.072115, 0.194712, 0.067308, 0.189904, 0.067308, 0.189904, 0.067308, 0.1875, 0.064904,
+            0.180288, 0.060096, 0.182692] as Array<Float>,
+        [0.067308, 0.050481, 0.137019, 0.048077, 0.132212, 0.045673, 0.132212, 0.048077, 0.129808, 0.043269,
+            0.125, 0.043269, 0.127404] as Array<Float>] as Array<Array<Float> >;
 
-    // The rows: the three hardest grades the ferrata has, hardest first (owner, 2026-11-22: no fixed
-    // cutoff, the third hardest is the cutoff), fewer on a ferrata with fewer; a walk and a rest never.
-    // The ferrata's whichever part is in use, so the approach shows the rows of the head.
+    // The rows, worked out once per part: the three hardest grades the ferrata has, hardest first
+    // (owner, 2026-11-22: no fixed cutoff, the third hardest is the cutoff), fewer on a ferrata with
+    // fewer; a walk and a rest never. The ferrata's whichever part is in use, so the approach shows the
+    // rows of the head.
+    var hard as Array<Number>? = null;
+    // The table drawn, by whether its times have hh:mm (aheadGeometry), worked out once per part.
+    var aheadDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
+
     function hardest() as Array<Number> {
-        var out = [] as Array<Number>;
-        for (var g = 12; g > 0 && out.size() < 3; g--) { if (Climb.FERRATA_HAS[g]) { out.add(g); } }
+        var out = hard;
+        if (out == null) {
+            out = [] as Array<Number>;
+            for (var g = 12; g > 0 && out.size() < 3; g--) { if (Climb.FERRATA_HAS[g]) { out.add(g); } }
+            hard = out;
+        }
         return out;
     }
 
     // What is left ahead in each grade, by grade: [the height still to gain, in feet (ft) or metres;
-    // the guidebook's minutes still to go at the climber's pace]. The ferrata's whole, less what
-    // pages 20 and 21 count done (spent, gained: the sections done and the current one up to the
-    // place); on the approach (#90) the whole ferrata, as at the head.
+    // the guidebook's minutes still to go at the climber's pace (the tracker's, pauses included, as
+    // page 20's)]. The ferrata's whole, less what pages 20 and 21 count done (spent, gained: the
+    // sections done and the current one up to the place); on the approach (#90) the whole ferrata, as
+    // at the head.
     function aheadIn(st as Climb.State, ft as Boolean) as Array<Array<Float> > {
         var k = ft ? FEET : 1.0, up = new Array<Float>[13], min = new Array<Float>[13];
         var doneUp = Climb.FERRATA ? gained(st, ft) : null, doneMin = Climb.FERRATA ? spent(st) : null;
@@ -549,98 +582,121 @@ module Numbers {
         return up < 0.5 && min < 0.5;
     }
 
-    // Page 37's table at size f with gaps gap, for the rows hard, in the unit shown (ft) and with
-    // times past ten hours (long), in Semi Condensed or (condensed) Condensed's widths: [f, gap, the
-    // ascent's column (as many digits as the most the ferrata climbs in one of the rows' grades, and
-    // the unit), the time's (h:mm, or hh:mm), the grades' (the widest name), the width, the pitch, the
-    // title's baseline, the first row's, 1 if the table and the title keep 6 % of the width clear of
-    // the edge]. Digits are tabular: one digit's width stands for each. The rows are centred on the
-    // screen by their digits' height, the title above them.
-    function aheadTable(d as Draw, hard as Array<Number>, f as Float, gap as Float, ft as Boolean, long as Boolean,
-            condensed as Boolean) as Array<Float> {
-        var font = d.semi(f), uf = d.semi(F32), gfont = d.bold(boldAtMost(f)), n = hard.size();
-        var kd = condensed ? C_DIGIT : 1.0, kc = condensed ? C_COLON : 1.0, ku = condensed ? C_UNIT : 1.0;
-        var kt = condensed ? C_TITLE : 1.0, kb = condensed ? C_BOLD : 1.0;
-        var up = 1.0;
-        for (var k = 0; k < n; k++) {
-            var u = Climb.FERRATA_UP[hard[k]] * (ft ? FEET : 1.0);
-            if (u > up) { up = u; }
-        }
-        var digit = d.width(font, "0") * kd;
-        var c1 = int(up).length() * digit + AHEAD_UNIT_GAP + d.width(uf, ft ? "ft" : "m") * ku;
-        var c2 = (long ? 4 : 3) * digit + d.width(font, ":") * kc, c4 = 0.0;
-        for (var k = 0; k < n; k++) {
-            var nw = d.width(gfont, Widgets.BOX_NAME[hard[k]]) * kb;
-            if (nw > c4) { c4 = nw; }
-        }
-        var w = c1 + gap + c2 + gap + d.width(uf, "in") + gap + c4, p = d.whole(f * AHEAD_PITCH);
-        var yr = 0.5 - (n > 0 ? n - 1 : 0) * p / 2 + CAP * f / 2, yt = yr - CAP * f - AHEAD_TITLE_GAP;
-        var tw = d.width(d.semi(AHEAD_TITLE), "AHEAD") * kt;
-        var ok = fits([0.5 - w / 2, yr - CAP * f, 0.5 + w / 2, yr + (n > 0 ? n - 1 : 0) * p] as Array<Float>, FIT_R)
-            && fits([0.5 - tw / 2, yt - CAP * AHEAD_TITLE, 0.5 + tw / 2, yt] as Array<Float>, FIT_R);
-        return [f, gap, c1, c2, c4, w, p, yt, yr, ok ? 1.0 : 0.0] as Array<Float>;
-    }
-
-    // Whether a row's time ahead is ten hours or more (hh:mm, a digit wider).
-    function longAhead(st as Climb.State, hard as Array<Number>) as Boolean {
-        var min = aheadIn(st, false)[1];
-        for (var k = 0; k < hard.size(); k++) { if (min[hard[k]] >= 599.5) { return true; } }
+    // Whether a row's time ahead, of the minutes by grade min, is ten hours or more (hh:mm, a digit
+    // wider).
+    function longAhead(min as Array<Float>) as Boolean {
+        var rows = hardest();
+        for (var k = 0; k < rows.size(); k++) { if (min[rows[k]] >= 599.5) { return true; } }
         return false;
     }
 
-    // Page 37's layout, once per part (again once when a row's time passes ten hours, then kept for the
-    // part, as page 20's), in the unit the watch shows (Widgets.feet), again should it change:
-    // aheadTable's, with [1 past ten hours, 1 in feet] after it. The size the mock's: 52, or 40 where
-    // the table at 52 would not fit in Barlow Condensed with 14 px gaps (owner, 2026-11-25, #109);
-    // drawn in Semi Condensed, the gaps narrowing from 14 px at 416 to 6, 2 at a time, until it fits.
-    // On a screen where it does not at 6, the size goes down the table until it does (the smallest if
-    // none does): not the mock's case at 416. Laid out from the ferrata's own sums, whichever part is
-    // in use, so the approach's layout is the head's.
-    function aheadLayout(d as Draw, st as Climb.State) as Array<Float> {
-        return aheadLayoutIn(d, st, Widgets.feet());
+    // The most height the ferrata gains in one of the rows' grades, in feet (ft) or metres, at least
+    // 1: the ascent column is as many digits wide (ahead never exceeds it).
+    function aheadMostUp(ft as Boolean) as Float {
+        var rows = hardest(), up = 1.0;
+        for (var k = 0; k < rows.size(); k++) {
+            var u = Climb.FERRATA_UP[rows[k]] * (ft ? FEET : 1.0);
+            if (u > up) { up = u; }
+        }
+        return up;
     }
 
-    function aheadLayoutIn(d as Draw, st as Climb.State, ft as Boolean) as Array<Float> {
+    // Whether a table w wide at size f, its rows pitch apart, its title tw wide, keeps 6 % of the width
+    // clear of the edge: the rows in the mock's three slots, centred on the screen by their digits'
+    // height as three rows, the first n of them drawn (fewer rows keep the top slots, as the mock lays
+    // them out), the title above.
+    function aheadFits(w as Float, f as Float, p as Float, n as Number, tw as Float) as Boolean {
+        var yr = 0.5 - p + CAP * f / 2, yt = yr - CAP * f - AHEAD_TITLE_GAP;
+        var rows = n == 0 || fits([0.5 - w / 2, yr - CAP * f, 0.5 + w / 2, yr + (n - 1) * p] as Array<Float>, FIT_R);
+        return rows && fits([0.5 - tw / 2, yt - CAP * AHEAD_TITLE, 0.5 + tw / 2, yt] as Array<Float>, FIT_R);
+    }
+
+    // Whether the table fits at the size AHEAD_SIZES[i] with gaps gap, in the unit shown (ft) and with
+    // times past ten hours (long), in the 416 px widths (REF_), in Semi Condensed or (condensed)
+    // Condensed's widths. The same on every screen.
+    function aheadRefFits(i as Number, gap as Float, ft as Boolean, long as Boolean, condensed as Boolean) as Boolean {
+        var rows = hardest(), f = AHEAD_SIZES[i];
+        var kd = condensed ? C_DIGIT : 1.0, kc = condensed ? C_COLON : 1.0, kt = condensed ? C_TITLE : 1.0;
+        var kb = condensed ? C_BOLD : 1.0, unit = ft ? REF_FT * (condensed ? C_FT : 1.0) : REF_M * (condensed ? C_M : 1.0);
+        var c1 = int(aheadMostUp(ft)).length() * REF_DIGIT[i] * kd + AHEAD_UNIT_GAP + unit;
+        var c2 = (long ? 4 : 3) * REF_DIGIT[i] * kd + REF_COLON[i] * kc, c4 = 0.0;
+        for (var k = 0; k < rows.size(); k++) {
+            var nw = REF_GRADE[i][rows[k]] * kb;
+            if (nw > c4) { c4 = nw; }
+        }
+        var w = c1 + gap + c2 + gap + REF_IN + gap + c4, p = Math.round(f * AHEAD_PITCH * 416) / 416.0;
+        return aheadFits(w, f, p.toFloat(), rows.size(), REF_TITLE * kt);
+    }
+
+    // Page 37's size and gaps, [the size, the gaps]: the mock's, 52 where the table at 52 would keep
+    // 6 % of the width clear of the edge in Barlow Condensed with 14 px gaps, else 40 (owner,
+    // 2026-11-25, #109); drawn in Semi Condensed, the gaps narrowing from 14 px at 416 to 6, 2 at a
+    // time, until it fits, and at 6 if it never does (no bundled route's case). All in the 416 widths,
+    // so every screen chooses the same.
+    function aheadChoice(ft as Boolean, long as Boolean) as Array<Float> {
+        var i = aheadRefFits(0, AHEAD_GAP, ft, long, true) ? 0 : 1, gap = AHEAD_GAP;
+        while (!aheadRefFits(i, gap, ft, long, false) && gap > AHEAD_GAP_MIN + 0.0001) { gap -= AHEAD_GAP_STEP; }
+        return [AHEAD_SIZES[i], gap] as Array<Float>;
+    }
+
+    // Page 37's layout, chosen once per part (from the times at its first frame, the largest the part's
+    // times are as they only fall) and kept for the part, in the unit the watch shows (Widgets.feet),
+    // again should it change: [the size, the gaps, 1 if the times had hh:mm then, 1 in feet]. A pace
+    // that later puts a row past ten hours widens the time column by a digit (aheadGeometry), the size
+    // and the gaps kept.
+    function aheadLayout(ft as Boolean, long as Boolean) as Array<Float> {
         var L = cache[AHEAD_KEY];
-        if (L != null && (L[11] > 0.5) != ft) { L = null; }
-        if (L != null && L[10] > 0.5) { return L; }
-        var hard = hardest(), long = longAhead(st, hard);
-        if (L != null && !long) { return L; }
-        var size = aheadTable(d, hard, F52, AHEAD_GAP, ft, long, true)[9] > 0.5 ? F52 : F40, gap = AHEAD_GAP;
-        var T = aheadTable(d, hard, size, gap, ft, long, false);
-        while (T[9] < 0.5 && gap > AHEAD_GAP_MIN + 0.0001) {
-            gap -= AHEAD_GAP_STEP;
-            T = aheadTable(d, hard, size, gap, ft, long, false);
+        if (L != null && (L[3] > 0.5) == ft) { return L; }
+        var c = aheadChoice(ft, long);
+        L = [c[0], c[1], long ? 1.0 : 0.0, ft ? 1.0 : 0.0] as Array<Float>;
+        cache[AHEAD_KEY] = L;
+        aheadDrawn = [null, null] as Array<Array<Float>?>;
+        return L;
+    }
+
+    // The table as drawn at layout L, with hh:mm (long) or h:mm times, in the screen's fonts, its
+    // columns from the widest values: [the size, the gaps, the left edge, the ascent column's right
+    // edge (the unit's), the time's, "in"'s centre, the grades' left edge, the width, the pitch, the
+    // title's baseline, the first row's]. Worked out once per part and kind of time.
+    function aheadGeometry(d as Draw, L as Array<Float>, long as Boolean) as Array<Float> {
+        var G = aheadDrawn[long ? 1 : 0];
+        if (G != null) { return G; }
+        var fs = L[0], gap = L[1], ft = L[3] > 0.5, rows = hardest();
+        var font = d.semi(fs), uf = d.semi(F32), gfont = d.bold(boldAtMost(fs)), inW = d.width(uf, "in");
+        var c1 = d.width(font, zeros(int(aheadMostUp(ft)).length())) + AHEAD_UNIT_GAP + d.width(uf, ft ? "ft" : "m");
+        var c2 = d.width(font, long ? "00:00" : "0:00"), c4 = 0.0;
+        for (var k = 0; k < rows.size(); k++) {
+            var nw = d.width(gfont, Widgets.BOX_NAME[rows[k]]);
+            if (nw > c4) { c4 = nw; }
         }
-        for (var i = 1; T[9] < 0.5 && sizeBelow(size, i) > 0; i++) {
-            T = aheadTable(d, hard, sizeBelow(size, i), gap, ft, long, false);
-        }
-        T.add(long ? 1.0 : 0.0);
-        T.add(ft ? 1.0 : 0.0);
-        cache[AHEAD_KEY] = T;
-        return T;
+        var w = c1 + gap + c2 + gap + inW + gap + c4, p = d.whole(fs * AHEAD_PITCH);
+        var x0 = 0.5 - d.half(w), x1 = x0 + c1, x2 = x1 + gap + c2;
+        var yr = 0.5 - p + CAP * fs / 2;
+        G = [fs, gap, x0, x1, x2, x2 + gap + inW / 2, x2 + gap + inW + gap, w, p, yr - CAP * fs - AHEAD_TITLE_GAP, yr] as Array<Float>;
+        aheadDrawn[long ? 1 : 0] = G;
+        return G;
     }
 
     // Page 37: AHEAD, and a row for each of the ferrata's three hardest grades, "{ascent} m  {time} in
-    // {grade}": the height still to gain in it and the time still to go (the stopwatch's: at the
-    // climber's pace), white, right-aligned in their columns; "m" (or "ft") and "in" dim, "in" centred
-    // in its column; the grade Bold in its colour, left-aligned. A grade with nothing left ahead is
-    // dimmed, its row kept. On the approach the whole ferrata is ahead, as at the head: no approach
-    // row and no head line (#90; owner, 2026-11-25).
+    // {grade}": the height still to gain in it and the time still to go at the climber's pace, white,
+    // right-aligned in their columns; "m" (or "ft") and "in" dim, "in" centred in its column; the grade
+    // Bold in its colour, left-aligned. A grade with nothing left ahead is dimmed, its row kept. On the
+    // approach the whole ferrata is ahead, as at the head: no approach row and no head line (#90;
+    // owner, 2026-11-25). The sums once a frame.
     function ahead(d as Draw, st as Climb.State) as Void {
-        var L = aheadLayout(d, st), ft = L[11] > 0.5, v = aheadIn(st, ft), hard = hardest();
-        var fs = L[0], gap = L[1], font = d.semi(fs), gfont = d.bold(boldAtMost(fs)), uf = d.semi(F32);
-        var unit = ft ? "ft" : "m", uw = d.width(uf, unit), inW = d.width(uf, "in"), pitch = L[6];
-        var x1 = 0.5 - d.half(L[5]) + L[2], x2 = x1 + gap + L[3], x3 = x2 + gap + inW / 2, x4 = x2 + gap + inW + gap;
-        d.textBase(0.5, L[7], d.semi(AHEAD_TITLE), "AHEAD", d.dimmed(WHITE, 1.0, 0), Graphics.TEXT_JUSTIFY_CENTER);
-        for (var k = 0; k < hard.size(); k++) {
-            var g = hard[k], up = v[0][g], min = v[1][g], y = L[8] + k * pitch;
+        var ft = Widgets.feet(), v = aheadIn(st, ft), long = longAhead(v[1]), L = aheadLayout(ft, long);
+        var G = aheadGeometry(d, L, long || L[2] > 0.5), rows = hardest();
+        var font = d.semi(G[0]), gfont = d.bold(boldAtMost(G[0])), uf = d.semi(F32), unit = ft ? "ft" : "m";
+        var uw = d.width(uf, unit);
+        d.textBase(0.5, G[9], d.semi(AHEAD_TITLE), "AHEAD", d.dimmed(WHITE, 1.0, 0), Graphics.TEXT_JUSTIFY_CENTER);
+        for (var k = 0; k < rows.size(); k++) {
+            var g = rows[k], up = v[0][g], min = v[1][g], y = G[10] + k * G[8];
             var done = aheadDone(up, min), op = done ? AHEAD_DIM : 1.0, steps = done ? AHEAD_DIM_STEPS : 0;
-            right(d, x1, y, uf, unit, d.dimmed(DIM, op, steps));
-            right(d, x1 - uw - AHEAD_UNIT_GAP, y, font, int(up), d.dimmed(WHITE, op, steps));
-            right(d, x2, y, font, hmm(min), d.dimmed(WHITE, op, steps));
-            d.textBase(x3, y, uf, "in", d.dimmed(DIM, op, steps), Graphics.TEXT_JUSTIFY_CENTER);
-            left(d, x4, y, gfont, Widgets.BOX_NAME[g], d.dimmed(d.grade(g, false), op, steps));
+            right(d, G[3], y, uf, unit, d.dimmed(Pages.DIM, op, steps));
+            right(d, G[3] - uw - AHEAD_UNIT_GAP, y, font, int(up), d.dimmed(WHITE, op, steps));
+            right(d, G[4], y, font, hmm(min), d.dimmed(WHITE, op, steps));
+            d.textBase(G[5], y, uf, "in", d.dimmed(Pages.DIM, op, steps), Graphics.TEXT_JUSTIFY_CENTER);
+            left(d, G[6], y, gfont, Widgets.BOX_NAME[g], d.dimmed(d.grade(g, false), op, steps));
         }
     }
 }
