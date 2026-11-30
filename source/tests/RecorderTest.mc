@@ -70,16 +70,6 @@ class RecFeed extends Feed {
     }
 }
 
-// A view whose feed is a RecFeed, recording to a fake session.
-class RecView extends View {
-
-    function initialize(r as Route) {
-        View.initialize([Routes.entry(r)] as Array<RouteEntry>, 0, r);
-    }
-
-    function newFeed(r as Route) as Feed { return new RecFeed(r, false); }
-}
-
 // A delegate that keeps the Ask list rather than pushing it.
 class AskKeeper extends Delegate {
 
@@ -103,6 +93,12 @@ module RecorderTest {
     const HEAD = 1;
     const BENCH = 4;
     const TOP = 7;
+
+    // A view whose feed is a RecFeed, recording to a fake session.
+    function recView() as View {
+        var r = RouteTest.demo();
+        return new View([Routes.entry(r)] as Array<RouteEntry>, 0, new RecFeed(r, false));
+    }
 
     function feed() as RecFeed {
         return new RecFeed(RouteTest.demo(), false);
@@ -358,7 +354,7 @@ module RecorderTest {
     // AppView, makes the app's feed, so no test leaves a real activity running in the simulator.
     (:test)
     function aTestsViewNeverRecordsForReal(logger as Logger) as Boolean {
-        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, r);
+        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r));
         var f = v.feed as Feed;
         Test.assertMessage(!(f instanceof AppFeed), "not the app's feed");
         f.start(:head);
@@ -394,7 +390,7 @@ module RecorderTest {
     // in slot 0, a page in its number's slot; nothing while a menu covers it, nor before the start.
     (:test)
     function timeGoesToTheScreenShown(logger as Logger) as Boolean {
-        var v = new RecView(RouteTest.demo());
+        var v = recView();
         var f = v.feed as RecFeed, fl = v.flow as FlowMenus;
         v.tick();
         f.start(:approachPoint);
@@ -422,7 +418,7 @@ module RecorderTest {
     // off page 20 opens Ask, a menu opened (Delegate.onMenu).
     (:test)
     function headOfferAndAskAreCounted(logger as Logger) as Boolean {
-        var v = new RecView(RouteTest.demo());
+        var v = recView();
         var f = v.feed as RecFeed, fl = v.flow as FlowMenus, del = new AskKeeper(v);
         f.start(:approachPoint);
         var r = f.recorder as Recorder;

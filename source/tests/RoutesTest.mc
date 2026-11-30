@@ -180,7 +180,7 @@ module RoutesTest {
     (:test)
     function nothingOfTheLastRouteLeft(logger as Logger) as Boolean {
         var list = entries(), a = Routes.open(list[0]) as Route;
-        var v = new View(list, 0, a), fl = v.flow as FlowMenus;
+        var v = new View(list, 0, Feed.on(a)), fl = v.flow as FlowMenus;
         v.press(:start);
         v.press(:start);
         FlowTest.pick(fl, (fl.menu as FlowMenu).indexOf(:atApproach));
@@ -229,7 +229,7 @@ module RoutesTest {
     // after an end is the same climb and keeps its page.
     (:test)
     function newClimbOnTheFirstPage(logger as Logger) as Boolean {
-        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, r), fl = v.flow as FlowMenus;
+        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), fl = v.flow as FlowMenus;
         v.press(:start);
         FlowTest.pick(fl, (fl.menu as FlowMenu).indexOf(:atHead));
         v.press(:start);
@@ -290,16 +290,16 @@ module RoutesTest {
     // The app opened as the watch opens it: the view on the last route used, F0 over it.
     (:test)
     function viewOpensOnTheList(logger as Logger) as Boolean {
-        var list = entries(), v = new View(list, 1, Routes.open(list[1]));
+        var list = entries(), v = new View(list, 1, Feed.on(Routes.open(list[1])));
         var fl = v.flow as FlowMenus;
         Test.assertMessage(fl.menu != null && (fl.menu as FlowMenu).id == :routes, "F0");
         Test.assertEqualMessage((fl.menu as FlowMenu).sel, 1, "the Sulzfluh selected");
         Test.assertEqualMessage((v.feed as Feed).route.id, "sulzfluh", "on the Sulzfluh");
         (v.feed as Feed).stop();
-        var one = new View([list[0]] as Array<RouteEntry>, 0, Routes.open(list[0]));
+        var one = new View([list[0]] as Array<RouteEntry>, 0, Feed.on(Routes.open(list[0])));
         Test.assertMessage((one.flow as FlowMenus).menu == null, "one route: F1");
         (one.feed as Feed).stop();
-        var none = new View([] as Array<RouteEntry>, 0, null);
+        var none = new View([] as Array<RouteEntry>, 0, Feed.on(null));
         Test.assertMessage(none.feed == null && none.flow == null, "no route: nothing to climb");
         return true;
     }

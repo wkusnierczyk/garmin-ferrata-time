@@ -276,7 +276,7 @@ module GradesTest {
     // another page the view opens none (Ask is the delegate's then).
     (:test)
     function holdingUpOnPageTwentyOpensItsMenu(logger as Logger) as Boolean {
-        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, r), del = new Delegate(v);
+        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), del = new Delegate(v);
         var fl = v.flow as FlowMenus;
         fl.feed.start(:head);
         v.page = Pages.GRADES_PAGE - 1;

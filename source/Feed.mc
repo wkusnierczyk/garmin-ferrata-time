@@ -30,6 +30,11 @@ class Feed {
     // the demo, as in 0.1.0.
     var demoMs as Number = 0;
 
+    // A feed on r, none without a route: a test's view's (the app's is an AppFeed).
+    static function on(r as Route?) as Feed? {
+        return r != null ? new Feed(r) : null;
+    }
+
     function initialize(r as Route) {
         route = r;
         // Set by begin(); the placeholders keep the fields non-null for the type checker.
@@ -77,7 +82,8 @@ class Feed {
     }
 
     // The activity a Recorder writes. This one records nothing, so a test's feed, or a test's view's,
-    // never starts one in the simulator; the app's (AppFeed, which only AppView makes) is the watch's.
+    // never starts one in the simulator; the app's (AppFeed, which only App.getInitialView makes) is
+    // the watch's.
     function newSession(name as String) as FitSession { return new FitSession(); }
 
     function tickMs() as Number { return demo ? DEMO_TICK_MS : SENSOR_TICK_MS; }
@@ -292,7 +298,7 @@ class Feed {
     }
 }
 
-// The app's feed, made only by the app's view (AppView): its Recorder writes the watch's own activity
+// The app's feed, made only by App.getInitialView for the app's view: its Recorder writes the watch's own activity
 // (#53). Ferrata Demo has none (it never records, and asks for no Fit permission), so there this is
 // the feed as it is.
 class AppFeed extends Feed {

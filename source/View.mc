@@ -32,22 +32,19 @@ class View extends WatchUi.View {
     var feed as Feed?;
     var flow as FlowMenus?;
 
-    // On the routes on the watch, the feed on the last one used (last), read already (r; #141).
-    function initialize(routes as Array<RouteEntry>, last as Number, r as Route?) {
-        WatchUi.View.initialize();
-        if (r != null) {
-            var f = newFeed(r);
+    // On the routes on the watch, the feed f on the last one used (last), its route read already (#141);
+    // null without a route. The caller makes the feed: the app an AppFeed, which records the climb as
+    // the watch's own activity (#53); a test a Feed (Feed.on), whose sessions record nothing, so no
+    // test's view leaves a recording running in the simulator (review of #177).
+    function initialize(routes as Array<RouteEntry>, last as Number, f as Feed?) {
+        View.initialize();
+        if (f != null) {
             feed = f;
             var fl = new FlowMenus(f);
             fl.offer(routes, last);
             flow = fl;
         }
     }
-
-    // The feed: one whose recorder never starts the watch's own activity, so a test's view (the tests
-    // make View, never AppView) cannot leave a recording running in the simulator (review of #177).
-    // The app's view, AppView, gives the app's feed.
-    function newFeed(r as Route) as Feed { return new Feed(r); }
 
     function onShow() as Void {
         dotsMs = DOTS_MS;
@@ -215,15 +212,4 @@ class View extends WatchUi.View {
         WatchUi.requestUpdate();
         return taken;
     }
-}
-
-// The app's view (App.getInitialView, and nowhere else): its feed, AppFeed, records the climb as the
-// watch's own activity (#53).
-class AppView extends View {
-
-    function initialize(routes as Array<RouteEntry>, last as Number, r as Route?) {
-        View.initialize(routes, last, r);
-    }
-
-    function newFeed(r as Route) as Feed { return new AppFeed(r); }
 }
