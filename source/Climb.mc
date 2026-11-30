@@ -81,7 +81,7 @@ module Climb {
             LEN[i] = s["len"] as Number;
             UP[i] = s["up"] as Number;
             HALF[i] = s["grade"] as Number;
-            GRADE[i] = HALF[i];
+            GRADE[i] = gradeOf(HALF[i]);
             MIN[i] = Route.minutes(s);
             NAME[i] = s["name"] as String;
             SIDE[i] = (s["side"] as Numeric).toFloat();
@@ -120,14 +120,15 @@ module Climb {
         }
     }
 
-    // FERRATA_UP, FERRATA_MIN and FERRATA_HAS from the ferrata's sections.
+    // FERRATA_UP, FERRATA_MIN and FERRATA_HAS from the ferrata's sections, keyed as GRADE (gradeOf),
+    // so page 37 subtracts what pages 20 and 21 count done, keyed by GRADE, grade for grade.
     function ferrataSums(list as Array<Dictionary>) as Void {
         FERRATA_UP = new Array<Number>[13];
         FERRATA_MIN = new Array<Number>[13];
         FERRATA_HAS = new Array<Boolean>[13];
         for (var g = 0; g < 13; g++) { FERRATA_UP[g] = 0; FERRATA_MIN[g] = 0; FERRATA_HAS[g] = false; }
         for (var i = 0; i < list.size(); i++) {
-            var s = list[i], g = s["grade"] as Number, up = s["up"] as Number;
+            var s = list[i], g = gradeOf(s["grade"] as Number), up = s["up"] as Number;
             if (g < 0 || g > 12) { continue; }
             FERRATA_UP[g] += up > 0 ? up : 0;
             FERRATA_MIN[g] += Route.minutes(s);
@@ -144,6 +145,10 @@ module Climb {
             }
         }
     }
+
+    // The grade the pages key by (GRADE) for a half step h of the route file: h itself until the K
+    // setting (#58), which changes it here, for GRADE and the ferrata's sums together.
+    function gradeOf(h as Number) as Number { return h; }
 
     // A grade in the route file's half steps (1 A, 2 A/B ... 11 F, 12 F/G; 0 walking, -1 rest) on
     // the K scale: A is K1 to E K5, a half step rounds up to the harder grade, and F and above are K5.
