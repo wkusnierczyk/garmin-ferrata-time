@@ -6,8 +6,9 @@ import Toybox.Lang;
 // The climb flow's symbols as the flow mock draws them (#121), with Dc primitives in proportion: the
 // rows' symbols (page 16's path, ascent and stopwatch, the peak and the drift's arrow), the pause
 // symbol, pages 22 to 27's signs (sign), and the marks beside the buttons on the right (play, check,
-// cross) on their half-transparent squares. A row symbol is drawn in a unit box of size k centred on (cx, cy), its strokes 0.1 of k
-// wide with round ends and joints. The curves' points are worked out once.
+// cross) on their half-transparent squares. A row symbol is drawn in a unit box of size k centred on
+// (cx, cy), its strokes 0.1 of k wide with round ends and joints. The curves' points are worked out
+// once.
 module Symbols {
 
     const PATH = 0x3a86ff;

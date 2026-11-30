@@ -507,23 +507,45 @@ module Numbers {
     var ride as Symbol = :car;
     var sos as String? = null;
 
-    // The times ahead: [now, the top, the destination (null without one), the rest of the approach], the
-    // first three in minutes of the day, the last in minutes. Now is the part's clock (the tracker's:
-    // the time of day). The top is now and what is left to it at the climber's pace, as page 31 counts
-    // it (nextIn): on the approach the rest of the approach (approachLeft) and the ferrata's whole, so now
-    // reads before the head and every forecast adds the rest of the approach (#90). The destination is
-    // the top and the walk to the ride.
+    // The times ahead, by index: now (T_NOW), the top (T_TOP), the destination (T_DEST, null without
+    // one), and the rest of the approach (T_REST). The first three are minutes from midnight of the day
+    // the part started (the tracker's startClock and its time since, Climb.State.clock), never wrapped:
+    // past midnight they go on above 1440 (clk shows them as times of day), so they can be subtracted
+    // and compared. A departure given as a time of day is put on the same base by departureNear. The
+    // rest of the approach is in minutes. Now is the part's clock. The top is now and what is left to it
+    // at the climber's pace, as page 31 counts it (nextIn): on the approach the rest of the approach
+    // (approachLeft) and the ferrata's whole, so now reads before the head and every forecast adds the
+    // rest of the approach (#90). The destination is the top and the walk to the ride.
+    const T_NOW = 0;
+    const T_TOP = 1;
+    const T_DEST = 2;
+    const T_REST = 3;
+
     function times(st as Climb.State) as Array<Float?> {
         var now = st.clock(), top = now + nextIn(st, NEXT_TOP, false)[3], dst = destination;
         return [now, top, dst != null ? top + dst[0] : null, Climb.FERRATA ? 0.0 : approachLeft(st)[1]] as Array<Float?>;
     }
 
-    // The margin at times t: the last departure less the arrival at the destination, in whole minutes, so
-    // its sign, colour and figure agree with the time shown; negative once missed; null without a
+    // A departure dep given as a time of day (minutes, 0 to 1440) on times' base: the day's occurrence
+    // nearest the arrival at arrival (on that base), so a 0:30 departure after a 23:50 arrival is 40
+    // minutes later, not 23 hours 20 earlier, and one missed by minutes reads as missed.
+    function departureNear(dep as Float, arrival as Float) as Float {
+        return dep + 1440 * Math.round((arrival - dep) / 1440.0).toNumber();
+    }
+
+    // A time on times' base cut to the whole minute, as a clock shows it: the minutes shown, so a
+    // duration or margin from them agrees with the times beside it.
+    function minute(m as Float) as Float { return Math.floor(m).toFloat(); }
+
+    // The margin at times t for the last departure dep (a time of day; null: none known): the departure
+    // (departureNear) less the arrival at the destination as shown (minute), in whole minutes, so its
+    // sign, colour and figure agree with the times shown; negative once missed; null without a
     // destination.
-    function margin(t as Array<Float?>) as Float? {
-        var dst = destination, dest = t[2];
-        return dst != null && dest != null ? Math.round(dst[1] - dest).toFloat() : null;
+    function margin(t as Array<Float?>, dep as Float?) as Float? {
+        var dest = t[T_DEST];
+        if (dep == null || dest == null) { return null; }
+        var a = minute(dest);
+        return minute(departureNear(dep, a)) - a;
     }
 
     // The margin's colour: green an hour or more, yellow 30 to 60 minutes, red under 30 and once missed
@@ -538,28 +560,31 @@ module Numbers {
         return m < 0 || m >= 60 ? null : (m < 30 ? :runner : :walker);
     }
 
-    // A time of day as h:mm, past midnight from 0:00 again.
+    // A time on times' base as a time of day, h:mm, cut to the minute as a clock (8:00:40 is 8:00), past
+    // midnight from 0:00 again, before it from 23:59 back.
     function clk(m as Float) as String {
-        var t = ((Math.round(m).toNumber() % 1440) + 1440) % 1440;
+        var t = ((minute(m).toNumber() % 1440) + 1440) % 1440;
         return (t / 60).format("%d") + ":" + (t % 60).format("%02d");
     }
 
-    // A time m shown: a time of day, or (intervals) the duration from now, never below 0:00.
+    // A time m shown: a time of day, or (intervals) the duration from now, between the minutes shown,
+    // never below 0:00.
     function timeAt(m as Float, now as Float, intervals as Boolean) as String {
-        return intervals ? hmm(m - now) : clk(m);
+        return intervals ? hmm(minute(m) - minute(now)) : clk(m);
     }
 
     // A time not known yet: "–:––", en dashes (owner, 2026-11-23), its colon on the x of the colons of
     // the times right-aligned at xr above and below it, each dash centred in a digit's width: two under
-    // the minutes, one under the hours' last digit. The digits are tabular.
+    // the minutes, one under the hours' last digit. The digits are tabular. dW and cW are a digit's and
+    // the colon's widths in f, measured once with the layout.
     const DASHES = "–:––";
 
-    function dashTime(d as Draw, xr as Float, y as Float, f as Graphics.FontType, c as Number) as Void {
-        var dW = d.width(f, "0"), cx = xr - 2 * dW;
+    function dashTime(d as Draw, xr as Float, y as Float, f as Graphics.FontType, c as Number, dW as Float, cW as Float) as Void {
+        var cx = xr - 2 * dW;
         d.textBase(xr - dW / 2, y, f, "–", c, Graphics.TEXT_JUSTIFY_CENTER);
         d.textBase(xr - 1.5 * dW, y, f, "–", c, Graphics.TEXT_JUSTIFY_CENTER);
         right(d, cx, y, f, ":", c);
-        d.textBase(cx - d.width(f, ":") - dW / 2, y, f, "–", c, Graphics.TEXT_JUSTIFY_CENTER);
+        d.textBase(cx - cW - dW / 2, y, f, "–", c, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // Pages 22 and 23's places in the cache (MARGIN_KEY + 1 for page 23), the colours the mock draws them
@@ -579,8 +604,9 @@ module Numbers {
     // The digits' height the mock places the line by: 0.72 of the size.
     const RULE_AT = 0.72;
     const NO_SOS = "---";
-    // The "?" glyph is in the text sizes, 46 px at 416 at most: larger, it is drawn at 46.
-    const F46 = 0.1106;
+    // The "?" glyph is in the text sizes, 46 px at 416 at most (NEXT_SIZES[QUESTION]): larger, it is
+    // drawn at 46.
+    const QUESTION = 1;
 
     // The tables drawn (marginGeometry), by page, worked out once per part and again when a column widens.
     var marginDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
@@ -595,10 +621,10 @@ module Numbers {
     // their places, their signs dim (#4a5050, the walker for the margin's, the call sign the hint's) and
     // dim dashes for their values (#7f8a8a, Pages.DIM); on MIP both 555555 (Draw.dimmed).
     function marginCells(d as Draw, t as Array<Float?>, intervals as Boolean) as Array<Array> {
-        var now = t[0] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
-        var dimText = d.dimmed(Pages.DIM, 1.0, 0), dst = destination, dest = t[2], m = margin(t);
+        var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
+        var dimText = d.dimmed(Pages.DIM, 1.0, 0), dst = destination, dest = t[T_DEST], m = margin(t, dst != null ? dst[1] : null);
         var cells = [[intervals ? :watch : :clock, Widgets.GREEN, timeAt(now, now, intervals), white, false],
-            null, [:summit, Widgets.WARNING, timeAt(t[1] as Float, now, intervals), white, false], null, null, null] as Array<Array?>;
+            null, [:summit, Widgets.WARNING, timeAt(t[T_TOP] as Float, now, intervals), white, false], null, null, null] as Array<Array?>;
         if (dst == null || dest == null || m == null) {
             cells[1] = [ride, dimSign, DASHES, dimText, false];
             cells[3] = [ride, dimSign, DASHES, dimText, false];
@@ -609,7 +635,7 @@ module Numbers {
         }
         var s = sos, c = marginColour(m);
         cells[1] = [ride, Widgets.REST, timeAt(dest, now, intervals), white, false];
-        cells[3] = [ride, Widgets.RED, timeAt(dst[1], now, intervals), white, false];
+        cells[3] = [ride, Widgets.RED, timeAt(departureNear(dst[1], minute(dest)), now, intervals), white, false];
         cells[4] = m < 0 ? [:phone, SOS, s != null ? s : "?", SOS, true] : [null, 0, "", 0, false];
         cells[5] = [marginFigure(m), c, hmm(m), c, false];
         return cells as Array<Array>;
@@ -619,9 +645,12 @@ module Numbers {
     // destination and the last departure from now. Page 22's times of day are laid out as hh:mm.
     function marginHours(t as Array<Float?>, intervals as Boolean) as Number {
         if (!intervals) { return 2; }
-        var now = t[0] as Float, most = (t[1] as Float) - now, dst = destination, dest = t[2];
-        if (dest != null && dest - now > most) { most = dest - now; }
-        if (dst != null && dst[1] - now > most) { most = dst[1] - now; }
+        var now = minute(t[T_NOW] as Float), most = minute(t[T_TOP] as Float) - now, dst = destination, dest = t[T_DEST];
+        if (dest != null) {
+            var a = minute(dest), dep = dst != null ? minute(departureNear(dst[1], a)) : a;
+            if (a - now > most) { most = a - now; }
+            if (dep - now > most) { most = dep - now; }
+        }
         return (Math.round(most > 0 ? most : 0.0).toNumber() / 60).format("%d").length();
     }
 
@@ -644,8 +673,8 @@ module Numbers {
         return fits([0.5 - w / 2, y0 - (up > CAP * f ? up : CAP * f), 0.5 + w / 2, y0 + 2 * p] as Array<Float>, FIT_R);
     }
 
-    // Page 22's or 23's layout (intervals), chosen once per part (from its first frame) and kept: [the
-    // size, the hours' digits, the hint's]. The size the largest of page 28's steps, 52 down to 32 px at
+    // Page 22's or 23's layout (intervals), chosen once per part (from the page's first frame in the
+    // part) and kept: [the size, the hours' digits, the hint's]. The size the largest of page 28's steps, 52 down to 32 px at
     // 416 (the mock's, none above 52), at which the table keeps 6 % of the width clear of the edge, in
     // the 416 widths (marginRefFits); the smallest if none does. Should a duration later need another
     // hours digit (page 23, a long pause), the column widens by it for the rest of the part, and the
@@ -665,9 +694,10 @@ module Numbers {
 
     // The table as drawn at layout L, in the screen's fonts, its columns from the widest values: [the
     // size, the signs' size, the gap from a sign to its value, the pitch, the left column's left and
-    // right edges, the right column's, the first baseline]. The columns each as wide as a sign, the gap
-    // and the widest time (hours of L's digits and ":00"), the left one at least the hint's digits; the
-    // table centred across the screen, its rows on it by their digits.
+    // right edges, the right column's, the first baseline, a digit's width and the colon's]. The
+    // columns each as wide as a sign, the gap and the widest time (hours of L's digits and ":00"), the
+    // left one at least the hint's digits; the table centred across the screen, its rows on it by their
+    // digits.
     function marginGeometry(d as Draw, L as Array<Float>, intervals as Boolean) as Array<Float> {
         var G = marginDrawn[intervals ? 1 : 0];
         if (G != null) { return G; }
@@ -675,7 +705,8 @@ module Numbers {
         var time = d.width(font, zeros(L[1].toNumber()) + ":00"), hint = d.width(font, zeros(L[2].toNumber()));
         var c0 = sym + gap + (hint > time ? hint : time), c1 = sym + gap + time, cg = MARGIN_COLS * fs;
         var x0 = 0.5 - d.half(c0 + cg + c1);
-        G = [fs, sym, gap, p, x0, x0 + c0, x0 + c0 + cg, x0 + c0 + cg + c1, 0.5 - p + CAP * fs / 2] as Array<Float>;
+        G = [fs, sym, gap, p, x0, x0 + c0, x0 + c0 + cg, x0 + c0 + cg + c1, 0.5 - p + CAP * fs / 2,
+            d.width(font, "0"), d.width(font, ":")] as Array<Float>;
         marginDrawn[intervals ? 1 : 0] = G;
         return G;
     }
@@ -689,7 +720,7 @@ module Numbers {
         var fs = G[0], font = d.semi(fs), sym = G[1], p = G[3];
         for (var c = 0; c < 6; c++) {
             var cell = cells[c], j = c % 2, y = G[8] + (c / 2) * p, xl = G[4 + 2 * j], xr = G[5 + 2 * j];
-            var s = cell[2] as String, f = s.equals("?") && fs > F46 ? d.semi(F46) : font, sx = xl + sym / 2;
+            var q = NEXT_SIZES[QUESTION], s = cell[2] as String, f = s.equals("?") && fs > q ? d.semi(q) : font, sx = xl + sym / 2;
             if (cell[4] as Boolean) { sx = xr - d.width(f, s) - G[2] - sym / 2; }
             var kind = cell[0] as Symbol?;
             if (kind == :watch) {
@@ -698,7 +729,7 @@ module Numbers {
                 Symbols.sign(d, kind, sx, y - MARGIN_MID * fs, sym, cell[1] as Number);
             }
             if (s.equals(DASHES)) {
-                dashTime(d, xr, y, font, cell[3] as Number);
+                dashTime(d, xr, y, font, cell[3] as Number, G[9], G[10]);
             } else if (s.length() > 0) {
                 right(d, xr, y, f, s, cell[3] as Number);
             }

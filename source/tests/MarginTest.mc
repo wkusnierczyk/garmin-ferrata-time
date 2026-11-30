@@ -63,25 +63,57 @@ module MarginTest {
         // The dip: 50 guidebook minutes, 31.67 of them done 200 m along (10 m into S3's 60).
         Climb.use(DescentTest.dipRoute(), :ferrata);
         var t = Numbers.times(at(0.0, 1.0));
-        near(t[0], 480.0, "now at the head");
-        near(t[1], 530.0, "the top");
-        Test.assertMessage(t[2] == null, "no destination");
-        near(t[3], 0.0, "no approach on the ferrata");
+        near(t[Numbers.T_NOW], 480.0, "now at the head");
+        near(t[Numbers.T_TOP], 530.0, "the top");
+        Test.assertMessage(t[Numbers.T_DEST] == null, "no destination");
+        near(t[Numbers.T_REST], 0.0, "no approach on the ferrata");
         t = Numbers.times(at(200.0, 1.0));
-        near(t[0], 480.0 + 30.0 + 10.0 / 6.0, "now 200 m on");
-        near(t[1], 530.0, "the top at the guidebook's pace");
-        near(Numbers.times(at(0.0, 1.5))[1], 555.0, "the top at 1.5");
+        near(t[Numbers.T_NOW], 480.0 + 30.0 + 10.0 / 6.0, "now 200 m on");
+        near(t[Numbers.T_TOP], 530.0, "the top at the guidebook's pace");
+        near(Numbers.times(at(0.0, 1.5))[Numbers.T_TOP], 555.0, "the top at 1.5");
         // The Daubenhorn's approach: 40 minutes, then 330 on the ferrata.
         Climb.use(GradesTest.daubenhorn(), :approach);
         t = Numbers.times(at(0.0, 1.0));
-        near(t[0], 480.0, "now, before the head");
-        near(t[1], 850.0, "the top after the approach and the ferrata");
-        near(t[3], 40.0, "the rest of the approach");
-        near(Numbers.times(at(0.0, 1.2))[1], 924.0, "at 1.2");
+        near(t[Numbers.T_NOW], 480.0, "now, before the head");
+        near(t[Numbers.T_TOP], 850.0, "the top after the approach and the ferrata");
+        near(t[Numbers.T_REST], 40.0, "the rest of the approach");
+        near(Numbers.times(at(0.0, 1.2))[Numbers.T_TOP], 924.0, "at 1.2");
         Numbers.toHead = [1000.0, 30.0];
         t = Numbers.times(at(0.0, 1.2));
-        near(t[1], 906.0, "by the tracker's rest of the approach");
-        near(t[3], 30.0, "the tracker's");
+        near(t[Numbers.T_TOP], 906.0, "by the tracker's rest of the approach");
+        near(t[Numbers.T_REST], 30.0, "the tracker's");
+        none();
+        return true;
+    }
+
+    // The times of day as a clock shows them: cut to the minute (8:00:40 is 8:00), past midnight from
+    // 0:00, before it from 23:59 back; a departure as a time of day put on times' base nearest the
+    // arrival, so the margin holds across midnight; durations and the margin from the minutes shown,
+    // so they agree with the times beside them.
+    (:test)
+    function aClockAndMidnight(logger as Logger) as Boolean {
+        Test.assertEqualMessage(Numbers.clk(480.7), "8:00", "8:00:42");
+        Test.assertEqualMessage(Numbers.clk(1500.0), "1:00", "past midnight");
+        Test.assertEqualMessage(Numbers.clk(-30.0), "23:30", "before midnight");
+        near(Numbers.departureNear(30.0, 1430.0), 1470.0, "0:30 after a 23:50 arrival");
+        near(Numbers.departureNear(1410.0, 1470.0), 1410.0, "23:30 before a 0:30 arrival");
+        near(Numbers.departureNear(1110.0, 600.0), 1110.0, "the same day");
+        near(Numbers.margin([0.0, 0.0, 1430.0, 0.0] as Array<Float?>, 30.0), 40.0, "40 minutes across midnight");
+        near(Numbers.margin([0.0, 0.0, 1470.0, 0.0] as Array<Float?>, 1410.0), -60.0, "missed across midnight");
+        Test.assertMessage(Numbers.margin([0.0, 0.0, 1470.0, 0.0] as Array<Float?>, null) == null, "no departure");
+        none();
+        Climb.use(DescentTest.dipRoute(), :ferrata);
+        // Started at 23:20: the top at 0:10, the ride at 0:30, its last departure at 1:00.
+        var st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 1400.0, 25);
+        Numbers.destination = [20.0, 60.0];
+        Test.assertEqualMessage(cells(st, false), "clock 23:20, car 0:30, summit 0:10, car 1:00, -, walker 0:30", "page 22 past midnight");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, car 1:10, summit 0:50, car 1:40, -, walker 0:30", "page 23 past midnight");
+        // Started at 8:00:36, the ride 20.3 minutes after the top: the arrival shown 9:10, the margin
+        // from it, 0:50, as page 23's 2:00 less 1:10.
+        st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 480.6, 25);
+        Numbers.destination = [20.3, 600.0];
+        Test.assertEqualMessage(cells(st, false), "clock 8:00, car 9:10, summit 8:50, car 10:00, -, walker 0:50", "page 22 to the minute");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, car 1:10, summit 0:50, car 2:00, -, walker 0:50", "page 23 agrees");
         none();
         return true;
     }
@@ -151,10 +183,12 @@ module MarginTest {
         return true;
     }
 
-    // One size on every screen, from the 416 widths: page 22 (hh:mm) 46, page 23 (h:mm) 52 on every
-    // route; page 23 with durations of ten hours or more from the part's first frame 46.
+    // The size is chosen in the 416 px widths alone (marginRefFits; NextTest checks them against the
+    // 416 fonts), not in the screen's fonts, so a screen's own rounding cannot change it: page 22 (hh:mm)
+    // 46, page 23 (h:mm) 52 on every bundled part; page 23 46 when its first frame in the part has
+    // durations of ten hours or more, to the top or to the last departure.
     (:test)
-    function sizeTheSameOnEveryScreen(logger as Logger) as Boolean {
+    function sizeFromTheReferenceWidths(logger as Logger) as Boolean {
         var ps = GradesTest.parts();
         for (var p = 0; p < ps.size(); p++) {
             none();
@@ -169,55 +203,76 @@ module MarginTest {
         Test.assertEqualMessage(L[1].toNumber(), 2, "over ten hours to the top");
         Test.assertEqualMessage(L[0], Numbers.NEXT_SIZES[1], "46");
         none();
+        Climb.use(DescentTest.dipRoute(), :ferrata);
+        Numbers.destination = [20.0, 1140.0];
+        L = Numbers.marginLayout(Numbers.times(at(0.0, 1.0)), true);
+        Test.assertEqualMessage(L[1].toNumber(), 2, "11 hours to the last departure");
+        Test.assertEqualMessage(L[0], Numbers.NEXT_SIZES[1], "46 from the destination");
+        none();
         return true;
     }
 
     // What marginPage draws for page 22 (page 23, intervals) at state st, recorded (NextTest.RecDraw),
     // checked on the way: everything 6 % of the width clear of the edge (to half a pixel); every value
-    // within its column, those right-aligned at its right edge; in each cell the sign before its value
-    // and no further left than its column (the runner a hair, as it leans); one dim line, between row
-    // 2's baseline and row 3's digits. Returns what holds still: the right-aligned values' right edges,
-    // the other texts' edges, the baselines and the shapes.
+    // within its column, those right-aligned at its right edge, in its cell's colour (marginCells); "?"
+    // at 46 above it; in each cell the sign before its value, no further left than its column (the
+    // runner a hair, as it leans), in its colour or black (its cut-outs); one dim line, its colour the
+    // rule's, between row 2's baseline and row 3's digits. Returns what should hold still, by cell: the
+    // values' right edge, their baseline and the sign's centre across, -1 where the cell draws none.
     function drawn(d as NextTest.RecDraw, st as Climb.State, intervals as Boolean, where as String) as Array<Float> {
+        var want = Numbers.marginCells(d, Numbers.times(st), intervals);
         d.reset();
         Numbers.marginPage(d, st, intervals);
         var L = Numbers.cache[Numbers.MARGIN_KEY + (intervals ? 1 : 0)] as Array<Float>;
         var G = Numbers.marginGeometry(d, L, intervals), eps = 0.5 / d.w, fs = G[0], p = G[3], mid = (G[5] + G[6]) / 2;
-        var signs = new Array<Array<Float>?>[6], vals = new Array<Array<Float>?>[6], pos = [] as Array<Float>;
+        var q = Numbers.NEXT_SIZES[Numbers.QUESTION];
+        var signs = new Array<Array<Float>?>[6], vals = new Array<Array<Float>?>[6];
         for (var i = 0; i < d.texts.size(); i++) {
-            var t = d.texts[i], j = t[0] + t[2] > 2 * mid ? 1 : 0;
+            var t = d.texts[i], j = t[0] + t[2] > 2 * mid ? 1 : 0, c = row(G, t[3], 0.0) * 2 + j;
             Test.assertMessage(NumbersTest.boxClear(d, t, Numbers.FIT_R), where + ": " + d.strs[i] + " clear of the edge");
             Test.assertMessage(t[0] >= G[4 + 2 * j] - eps && t[2] <= G[5 + 2 * j] + eps, where + ": " + d.strs[i] + " within its column");
             if (d.justs[i] == Graphics.TEXT_JUSTIFY_RIGHT && !d.strs[i].equals(":")) {
                 Test.assertMessage((t[2] - G[5 + 2 * j]).abs() <= eps, where + ": " + d.strs[i] + " at its column's right");
             }
-            var c = row(G, t[3], 0.0) * 2 + j;
+            Test.assertEqualMessage(d.cols[i], want[c][3] as Number, where + ": " + d.strs[i] + "'s colour");
+            if (d.strs[i].equals("?") && fs > q) {
+                Test.assertMessage((t[2] - t[0] - d.width(d.semi(q), "?")).abs() <= eps, where + ": ? at 46");
+                questions++;
+            }
             vals[c] = vals[c] == null ? t : NextTest.union(vals[c] as Array<Float>, t);
-            pos.addAll(d.justs[i] == Graphics.TEXT_JUSTIFY_RIGHT ? [t[2], t[3]] as Array<Float> : [t[0], t[2], t[3]] as Array<Float>);
         }
         var rules = 0;
         for (var i = 0; i < d.shapes.size(); i++) {
             var s = d.shapes[i];
             Test.assertMessage(NumbersTest.boxClear(d, s, Numbers.FIT_R), where + ": shape " + i + " clear of the edge");
-            pos.addAll(s);
             if (s[3] - s[1] < Numbers.RULE_W + eps && s[2] - s[0] > 0.3) {
                 rules++;
                 Test.assertMessage(s[0] >= G[4] - eps && s[2] <= G[7] + eps, where + ": the line across the table");
                 Test.assertMessage(s[1] >= G[8] + p && s[3] <= G[8] + 2 * p - Numbers.CAP * fs, where + ": the line between rows 2 and 3");
+                Test.assertEqualMessage(d.shapeCols[i], d.dimmed(Numbers.RULE, 1.0, 0), where + ": the line's colour");
                 continue;
             }
             var c = row(G, (s[1] + s[3]) / 2, Numbers.MARGIN_MID * fs) * 2 + (s[0] + s[2] > 2 * mid ? 1 : 0);
+            var sc = d.shapeCols[i];
+            Test.assertMessage(sc == (want[c][1] as Number) || sc == Graphics.COLOR_BLACK, where + ", cell " + c + ": a sign's colour " + sc);
             signs[c] = signs[c] == null ? s : NextTest.union(signs[c] as Array<Float>, s);
         }
         Test.assertEqualMessage(rules, 1, where + ": one dim line");
+        var pos = [] as Array<Float>;
         for (var c = 0; c < 6; c++) {
             var s = signs[c], v = vals[c];
-            if (s == null || v == null) { continue; }
-            Test.assertMessage(s[2] <= v[0] + eps, where + ", cell " + c + ": the sign before its value");
-            Test.assertMessage(s[0] >= G[4 + 2 * (c % 2)] - 0.05 * G[1], where + ", cell " + c + ": the sign in its column");
+            if (s != null && v != null) {
+                Test.assertMessage(s[2] <= v[0] + eps, where + ", cell " + c + ": the sign before its value");
+                Test.assertMessage(s[0] >= G[4 + 2 * (c % 2)] - 0.05 * G[1], where + ", cell " + c + ": the sign in its column");
+            }
+            pos.addAll((v != null ? [v[2], v[3]] : [-1.0, -1.0]) as Array<Float>);
+            pos.add(s != null ? (s[0] + s[2]) / 2 : -1.0);
         }
         return pos;
     }
+
+    // How many "?" drawn has checked at 46.
+    var questions as Number = 0;
 
     // The row (0 to 2) whose baseline, raised by up, is nearest y.
     function row(G as Array<Float>, y as Float, up as Float) as Number {
@@ -238,9 +293,10 @@ module MarginTest {
 
     // On the demo's ferrata, the Daubenhorn's approach and the Sulzfluh's ferrata, pages 22 and 23,
     // without a destination and with one (a walker's margin on page 22, a runner's on page 23 at the
-    // first state; the emergency number once missed): what is drawn fits and keeps to its columns
-    // (drawn), and without a destination holds still through the part: only a duration outgrowing its
-    // column moves it, once (the slow pace on page 23).
+    // first state; once missed at the slow pace the call sign, with the emergency number on page 22):
+    // what is drawn fits, keeps to its columns and is in its colours (drawn), and holds still through
+    // the part, each cell's value and sign where they were whenever both frames draw them; the layout
+    // changes at most once in a part (page 23's durations outgrowing their column at the slow pace).
     (:test, :noreplay)
     function pagesFitAndHoldStill(logger as Logger) as Boolean {
         var d = NextTest.recorder(), ps = [[RouteTest.demo(), :ferrata], [GradesTest.daubenhorn(), :approach],
@@ -250,24 +306,43 @@ module MarginTest {
                 var intervals = k % 2 == 1, known = k >= 2, where = "part " + p + ", page " + (intervals ? 23 : 22) + (known ? ", known" : "");
                 none();
                 Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
-                var sts = someStates(), first = null as Array<Float>?, was = null as Array<Float>?;
+                var sts = someStates(), first = null as Array<Float>?, was = null as Array<Float>?, changes = 0;
                 if (known) {
-                    Numbers.destination = [60.0, (Numbers.times(sts[0])[1] as Float) + 60 + (intervals ? 20 : 45)];
-                    Numbers.sos = "112";
+                    Numbers.destination = [60.0, (Numbers.times(sts[0])[Numbers.T_TOP] as Float) + 60 + (intervals ? 20 : 45)];
+                    Numbers.sos = intervals ? null : "112";
                 }
                 for (var s = 0; s < sts.size(); s++) {
                     var pos = drawn(d, sts[s], intervals, where + " at state " + s);
-                    if (known) { continue; }
                     var L = Numbers.cache[Numbers.MARGIN_KEY + (intervals ? 1 : 0)] as Array<Float>;
-                    if (was == null || L[0] != was[0] || L[1] != was[1]) { first = null; was = [L[0], L[1]] as Array<Float>; }
+                    if (was == null || L[0] != was[0] || L[1] != was[1]) {
+                        if (was != null) { changes++; }
+                        first = null;
+                        was = [L[0], L[1]] as Array<Float>;
+                    }
+                    Test.assertMessage(changes <= 1, where + " at state " + s + ": the layout changed again");
                     if (first == null) { first = pos; }
-                    Test.assertEqualMessage(pos.size(), first.size(), where + " at state " + s + ": as much drawn");
                     for (var i = 0; i < pos.size(); i++) {
+                        if (pos[i] < 0 || first[i] < 0) { continue; }
                         Test.assertMessage((pos[i] - first[i]).abs() < 0.0001, where + " at state " + s + ": position " + i + " moved");
                     }
                 }
             }
         }
+        none();
+        return true;
+    }
+
+    // Once missed on page 23 at 52 with no emergency number, "?" is drawn at 46, the largest size that
+    // has it, and the table still fits.
+    (:test, :noreplay)
+    function aQuestionMarkAtFortySix(logger as Logger) as Boolean {
+        none();
+        Climb.use(DescentTest.dipRoute(), :ferrata);
+        Numbers.destination = [20.0, 540.0];
+        questions = 0;
+        drawn(NextTest.recorder(), at(0.0, 1.0), true, "missed");
+        Test.assertEqualMessage((Numbers.cache[Numbers.MARGIN_KEY + 1] as Array<Float>)[0], Numbers.F52, "page 23 at 52");
+        Test.assertEqualMessage(questions, 1, "? drawn");
         none();
         return true;
     }
