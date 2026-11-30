@@ -1,0 +1,23 @@
+<!-- The climb's custom FIT fields (#53, source/Recorder.mc, which creates them with these ids): how
+     Garmin Connect shows them. The record fields chart the section and the place; the calibrations'
+     count and error are in every record but not charted (a calibration is where the count steps).
+     The summary shows the session's numbers; the time on each screen, an array, is in the FIT file
+     only. Ids are never renumbered, so older activities read the same. -->
+<resources>
+    <fitContributions>
+        <fitField id="0" displayInChart="true" sortOrder="0" precision="0" chartTitle="@Strings.FitSection" dataLabel="@Strings.FitSection" fillColor="#8ECAE6" unitLabel="@Strings.FitNumber"/>
+        <fitField id="1" displayInChart="true" sortOrder="1" precision="0" chartTitle="@Strings.FitPlace" dataLabel="@Strings.FitPlace" unitLabel="@Strings.FitMetres" fillColor="#4CAF50"/>
+        <fitField id="2" displayInChart="false" sortOrder="2" precision="0" dataLabel="@Strings.FitCals" unitLabel="@Strings.FitTimes"/>
+        <fitField id="3" displayInChart="false" sortOrder="3" precision="0" dataLabel="@Strings.FitCalJump" unitLabel="@Strings.FitMetres"/>
+        <fitField id="4" displayInChart="false" sortOrder="4" precision="1" dataLabel="@Strings.FitCalChange" unitLabel="@Strings.FitMetres"/>
+        <fitField id="5" displayInChart="false" sortOrder="5" precision="0" dataLabel="@Strings.FitCalSince" unitLabel="@Strings.FitSeconds"/>
+        <fitField id="6" displayInActivitySummary="true" sortOrder="6" precision="1" dataLabel="@Strings.FitOffset" unitLabel="@Strings.FitMetres"/>
+        <fitField id="7" displayInActivitySummary="true" sortOrder="7" precision="1" dataLabel="@Strings.FitDrift" unitLabel="@Strings.FitMetres"/>
+        <fitField id="8" displayInActivitySummary="true" sortOrder="8" precision="0" dataLabel="@Strings.FitAtLandmark" unitLabel="@Strings.FitTimes"/>
+        <fitField id="9" displayInActivitySummary="true" sortOrder="9" precision="0" dataLabel="@Strings.FitAtAltitude" unitLabel="@Strings.FitTimes"/>
+        <fitField id="10" displayInActivitySummary="true" sortOrder="10" precision="0" dataLabel="@Strings.FitMenus" unitLabel="@Strings.FitTimes"/>
+        <fitField id="11" displayInActivitySummary="true" sortOrder="11" precision="0" dataLabel="@Strings.FitPromptsTaken" unitLabel="@Strings.FitTimes"/>
+        <fitField id="12" displayInActivitySummary="true" sortOrder="12" precision="0" dataLabel="@Strings.FitPromptsIgnored" unitLabel="@Strings.FitTimes"/>
+        <fitField id="13" displayInActivitySummary="false" sortOrder="13" precision="0" dataLabel="@Strings.FitScreenTime" unitLabel="@Strings.FitSeconds"/>
+    </fitContributions>
+</resources>

@@ -319,6 +319,7 @@ class FlowMenus {
             // buzz and pause again (the review of PR #172); on the ferrata, Calibrate selected.
             var near = feed.paused() || feed.demo ? -1 : feed.tracker.nearPoint(done());
             if (!feed.paused()) { feed.pause(); }
+            feed.recorder.menuOpened();
             var pm = pauseMenu();
             open(pm, null);
             if (near >= 0) {
@@ -490,6 +491,7 @@ class FlowMenus {
             new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
         m.sel = Numbers.showZero ? 0 : 1;
         open(m, null);
+        feed.recorder.menuOpened();
         return true;
     }
 
@@ -556,6 +558,7 @@ class FlowMenus {
         if (phase() != Tracker.APPROACH || headOffered) { return false; }
         if (isOpen()) { return false; }
         headOffered = true;
+        feed.recorder.prompted(feed.route.point("head"));
         buzz();
         open(headMenu(), null);
         return true;
@@ -569,6 +572,7 @@ class FlowMenus {
         if (isOpen()) { return false; }
         prompted.add(point);
         pausedAt = point;
+        feed.recorder.prompted(point);
         buzz();
         calibrated = null;
         feed.pause();

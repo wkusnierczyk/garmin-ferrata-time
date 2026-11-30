@@ -36,7 +36,7 @@ class View extends WatchUi.View {
     function initialize(routes as Array<RouteEntry>, last as Number, r as Route?) {
         View.initialize();
         if (r != null) {
-            var f = new Feed(r);
+            var f = new AppFeed(r);
             feed = f;
             var fl = new FlowMenus(f);
             fl.offer(routes, last);
@@ -78,11 +78,30 @@ class View extends WatchUi.View {
         var f = feed;
         if (f != null) { f.tick(); }
         var fl = flow;
+        if (f != null && fl != null) { timeScreen(f, fl); }
         if (fl != null) {
             fl.tick(tickMs());
             leaveIfClosed(fl);
         }
         WatchUi.requestUpdate();
+    }
+
+    // The time on each screen, for the activity (#53): the approach's own (F4) and the pages, by number,
+    // while the climb is started and no menu is over them; not the ready screen, the menus, the
+    // CALIBRATED confirmation or the summary.
+    function timeScreen(f as Feed, fl as FlowMenus) as Void {
+        if (!f.climbing()) { return; }
+        if (!fl.onScreen()) {
+            f.recorder.onScreen(Pages.pageAt(page) + 1, tickMs());
+        } else if (fl.onApproach() && fl.approachShown && !fl.isOpen() && fl.calibrated == null && fl.toast == null) {
+            f.recorder.onScreen(Recorder.SLOT_APPROACH, tickMs());
+        }
+    }
+
+    // The climber opened a menu (the Ask list), for the activity (#53).
+    function menuOpened() as Void {
+        var f = feed;
+        if (f != null) { f.recorder.menuOpened(); }
     }
 
     // After Back on the route list, or on the ready screen with one route (#121, #141), the app leaves.

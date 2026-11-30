@@ -38,11 +38,17 @@ def test_each_difference_is_found(tmp_path, change, expect):
     assert any(expect in f for f in found), found
 
 
-def test_the_demo_wants_the_apps_permissions_less_the_sensors(tmp_path):
+def test_the_demo_wants_the_apps_permissions_less_the_sensors_and_recording(tmp_path):
     app = tmp_path / "manifest.xml"
-    app.write_text(APP.replace('<iq:uses-permission id="Sensor"/>', '<iq:uses-permission id="Sensor"/>\n<iq:uses-permission id="Fit"/>'))
+    app.write_text(APP.replace('<iq:uses-permission id="Sensor"/>', '<iq:uses-permission id="Sensor"/>\n<iq:uses-permission id="Communications"/>'))
     found = check.differences(app, REPO / "manifest-demo.xml")
-    assert any("['Fit'] wanted" in f for f in found), found
+    assert any("['Communications'] wanted" in f for f in found), found
+
+
+def test_the_demo_asks_for_no_recording_permission(tmp_path):
+    changed = DEMO.replace("<iq:permissions/>", '<iq:permissions><iq:uses-permission id="Fit"/></iq:permissions>')
+    found = check.differences(REPO / "manifest.xml", write(tmp_path, changed))
+    assert any("permissions" in f for f in found), found
 
 
 def test_main_refuses_one_argument(capsys):
