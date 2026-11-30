@@ -1,0 +1,38 @@
+# Ferrata. Pages 22 and 23: the margin to the last cable car or bus
+
+Status: built from the mock and the demo's scratch port (2026-11-30, #70), the destination's cells dim until the route carries one (#83, not in 0.2.0; owner, 2026-11-30); the owner's check on the watch to come  
+Reference mock: `design/demo/page-22.html` (the pages mock, `liveb` and `livei`; pages 22 and 23 were 13 and 13a before #112, the table the old 13b, settled by the owner on 2026-11-21)  
+Code: `source/Numbers.mc` (`marginPage`, `times`, `marginCells`, `marginLayout`, `marginGeometry`), the signs `source/Symbols.mc` (`sign`)
+
+Will the climber make the last ride down? Now, the top and the arrival at the ride, against its last departure, and the margin between them. Page 23 is the same as durations from now. They follow page 21 (`design/page-21.md`); pages 28 to 31 (`design/page-28.md`) follow them.
+
+## Values
+
+- **The times ahead** (`Numbers.times`, the model pages 24 to 27 share, #71 and #72): now, the top, the destination and the rest of the approach.
+  - **Now** is the part's clock, the tracker's: the time of day.
+  - **The top** is now and what is left to it at the climber's pace: the guidebook's minutes from the place to the top at the tracker's pace, as page 31 counts them (`Numbers.nextIn`). The pace is the tracker's, pauses included, as on pages 16 to 37.
+  - **The destination** (the ride, a cable car or a bus) is the top and the walk from it to the ride.
+  - **The last departure** is the ride's, a time of day.
+  - **The margin** is the last departure less the arrival at the destination, in whole minutes, so its colour and figure agree with the figure shown: green an hour or more, yellow 30 to 60 minutes with a walker, red under 30 with a runner (owner). Once missed it is clipped at 0:00 and stays red, with no figure, and the hint shows the orange call sign with the route's emergency number, or with "?" where the route has none (owner, 2026-11-23: the sign already says call).
+- **Page 22** shows them as times of day (`h:mm`, from 0:00 again past midnight); **page 23** as durations from now (`h:mm`), now a stopwatch at 0:00 (owner, 2026-11-21).
+- **Without a destination**: the route format has none yet (#83, not in 0.2.0; owner, 2026-11-22, and 2026-11-30: ship pages 22 and 23 with these cells dim). The arrival, the last departure, the hint and the margin keep their places: their signs dim (the cable car for the ride, the call sign for the hint, the walker for the margin's), en dashes `–:––` for the times, their colon under the colons of the times above (owner, 2026-11-23), and `---` for the hint, the mock's with no emergency number. So pages 22 and 23 show only now and the top for now. The code takes a destination (`Numbers.destination`: the walk from the top and the last departure; `ride`, `sos`) for #83 to fill; the tests set one.
+
+## Layout
+
+- A table of two columns and three rows: row 1 now (a green clock; page 23 a green stopwatch) and the arrival (the ride, blue `#3a86ff`); row 2 the top (a yellow summit, `#ffd60a`) and the last departure (the ride, red `#ff4b4b`); row 3 the hint and the margin. The values SemiBold, now's, the top's and the ride's white, the margin in its colour, the hint orange (`#ff8c1a`).
+- In each cell the sign at the column's left edge and the value right-aligned at its right edge; the hint's call sign instead a gap before its number.
+- In proportion to the size f (owner, 2026-11-22: tighter, so the table takes the pages' value size): the signs 0.55 of f across, their centres 0.36 of f above the baseline, 0.15 of f from a sign to its value, the columns 0.35 of f apart, the rows 1.4 of f apart, centred on the screen by their digits. The walker and the runner are drawn 1.4 times their box, as a thin figure reads smaller than the clock or the cable car, and centred on their own extent (owner, 2026-11-23).
+- A dim line (`#444`, 2 px at 416, 0.0048 of the width) between rows 2 and 3, midway between row 2's baseline and the top of row 3's digits, across the table.
+- **The columns** are as wide as the widest value each can hold, so nothing moves through the climb: a sign, the gap and the widest time, `00:00` on page 22; on page 23 as many hours' digits as the longest duration at the part's first frame (`0:00`, or `00:00` from ten hours); the left column at least as wide as the hint (three digits, or the emergency number's). The digits are tabular. Should a duration later need another hours' digit (a long pause), page 23's columns widen by it for the rest of the part and never narrow.
+- **The size** is the largest of page 28's steps from 0.125 (52 px at 416) down (46, 44, 40, 36, 32) at which the table keeps 6 % of the width clear of the edge, from the digits' or the signs' top, whichever stands higher, to the last baseline: page 22 at 0.1106 (46 px; at 52 it would come within 4.5 % of the edge), page 23 at 0.125 (52 px), on every route, as the mock. Laid out once per part. Should page 23 widen to `hh:mm` at 52, the wider table no longer keeps 6 % clear, and the size steps down to 46, once, for the rest of the part: the one change page 28 does not make (its rows keep clear when they widen).
+- **The same on every screen.** As pages 28 to 31 and 37, the size is chosen from the glyphs' widths at 416 px, as shares of the width (page 28's `Numbers.REF_NEXT_*`, which the tests check against the 416 fonts), and the table drawn in the screen's own fonts. At those sizes it keeps about 10 % of the width clear, far from the 6 %, so no screen's rounding comes near it.
+- "?" is in the text sizes, 46 px at most: on page 23 at 52 it is drawn at 46.
+- On MIP (#39) the dim signs (the mock's `#4a5050`), the dim dashes (`#7f8a8a`, `Pages.DIM`) and the line go through `Draw.dimmed` and the palette: all `555555`, the last grey above black. The colours are the palette's (green `55FF55`, yellow `FFFF00`, red `FF0000`, blue `0055FF`); the call sign's orange is the nearest level, `FFAA00`.
+
+## On the approach
+
+As decided for every page that shows times (#90; owner, 2026-11-25): now reads before the head, and every forecast adds the rest of the approach, as the approach shows it (`Tracker.toHead`: by GPS where there is a fix, else along the approach, with the guidebook's minutes at the climber's pace). The top is now, the rest of the approach and the ferrata's whole at the climber's pace. There is no HEAD line and no approach row: the head's distance and time are gone from pages 16 on. The mock's per-page note, a HEAD line under the rows, is from before that decision; its code draws none since 2026-11-25.
+
+## Fit
+
+The tests (`source/tests/MarginTest.mc`) check the times ahead on the ferrata and on the approach (with and without the tracker's rest of the approach); the cells without a destination and with one (each margin colour and figure at its thresholds, and missed, with and without an emergency number), on page 22 and page 23; the size on every bundled part, and with durations of ten hours or more; what `Numbers.marginPage` draws, as it draws it (a `Draw` that records every text and shape): on the demo's ferrata, the Daubenhorn's approach and the Sulzfluh's ferrata, with and without a destination, everything 6 % of the width clear of the edge (to half a pixel, at the size the tests run at: 416 in CI), every value within its column and right-aligned at its edge, every sign before its value and in its column, one dim line between rows 2 and 3, and without a destination nothing moving through the part; a long pause that widens page 23's columns and steps its size down once; and the dims on MIP and off.
