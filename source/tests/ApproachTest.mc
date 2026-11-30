@@ -444,7 +444,7 @@ module ApproachTest {
                         var g = grades[k];
                         if (!s.equals(Widgets.BOX_NAME[g])) { continue; }
                         names++;
-                        Test.assertEqualMessage(d.inks[t], d.dimmed(d.grade(g, false), zero, 2), where + ": " + s + " not current");
+                        Test.assertEqualMessage(d.cols[t], d.dimmed(d.grade(g, false), zero, 2), where + ": " + s + " not current");
                     }
                 }
                 Test.assertEqualMessage(n, grades.size(), where + ": every grade at " + figure);

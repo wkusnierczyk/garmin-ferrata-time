@@ -25,6 +25,7 @@ class App extends Application.AppBase {
     function onStart(state as Dictionary?) as Void {
         Log.say("app", "start");
         Numbers.loadShowZero();
+        Numbers.useDemoDestination();
         routes = Routes.load();
         last = Routes.last(routes);
         keptClimb();

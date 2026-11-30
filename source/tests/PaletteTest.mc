@@ -19,7 +19,8 @@ module PaletteTest {
             "colours" => {"c8d0d0" => "AAAAAA", "99aaaa" => "AAAAAA", "9aa0a3" => "AAAAAA", "7f8a8a" => "555555",
                 "777777" => "555555", "666666" => "555555", "4a5050" => "555555", "444444" => "555555",
                 "333333" => "555555", "ff6f3c" => "FF5500", "3a86ff" => "0055FF", "3fd77f" => "55FF55",
-                "ff4b4b" => "FF0000", "ffd60a" => "FFFF00", "8ecae6" => "AAFFFF"}
+                "ff4b4b" => "FF0000", "ffd60a" => "FFFF00", "8ecae6" => "AAFFFF",
+                "ff8c1a" => "FFAA00"}
         } as Dictionary;
     }
 
