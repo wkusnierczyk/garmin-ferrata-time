@@ -391,8 +391,13 @@ class FlowMenus {
         } else if (id == :endHere) {
             endAt(-1);
         } else if (id == :save) {
+            // A save that fails keeps the summary under NOT SAVED, to try again or discard (review of
+            // #177).
+            if (!feed.save()) {
+                showToast("NOT SAVED", Widgets.RED);
+                return;
+            }
             menu = null;
-            feed.save();
             newClimb();
             showToast("SAVED", Widgets.GREEN);
         } else if (id == :resume) {

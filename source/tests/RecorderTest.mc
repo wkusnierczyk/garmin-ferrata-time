@@ -21,7 +21,13 @@ class FakeSession extends FitSession {
 
     function addLap() as Void { log.add("lap"); }
 
-    function save() as Void { log.add("save"); }
+    // Whether a save succeeds.
+    var saves as Boolean = true;
+
+    function save() as Boolean {
+        log.add("save");
+        return saves;
+    }
 
     function discard() as Void { log.add("discard"); }
 
@@ -465,6 +471,31 @@ module RecorderTest {
         f.startAscent();
         Test.assertEqualMessage(num(f, Recorder.F_PLACE), 0, "at the head");
         Test.assertEqualMessage(num(f, Recorder.F_SECTION), 1, "the ferrata's first section");
+        return true;
+    }
+
+    // A save that fails keeps the climb and the summary under NOT SAVED; Save again saves it, or
+    // Discard drops it (review of #177).
+    (:test)
+    function aFailedSaveKeepsTheClimb(logger as Logger) as Boolean {
+        var f = feed();
+        var fl = new UnitsFlow(f, false);
+        f.start(:head);
+        records(f);
+        var s = f.session as FakeSession;
+        s.saves = false;
+        f.end(-1);
+        fl.open(fl.summaryMenu(), null);
+        fl.press(:start);
+        FlowTest.text(fl.toast, "NOT SAVED", "NOT SAVED shows");
+        Test.assertEqualMessage(f.tracker.phase, Tracker.ENDED, "the climb kept");
+        Test.assertMessage(fl.menu != null && (fl.menu as FlowMenu).id == :summary, "the summary kept");
+        fl.press(:back);
+        s.saves = true;
+        fl.press(:start);
+        FlowTest.text(fl.toast, "SAVED", "saved the second time");
+        Test.assertEqualMessage(f.tracker.phase, Tracker.IDLE, "the ready screen");
+        Test.assertEqualMessage(s.log.toString(), ["start", "stop", "save", "save"].toString(), "the session");
         return true;
     }
 }

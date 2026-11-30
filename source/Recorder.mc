@@ -35,7 +35,9 @@ class FitSession {
     function addLap() as Void {
     }
 
-    function save() as Void {
+    // True when the activity was saved (ActivityRecording's save may fail, e.g. with the storage full).
+    function save() as Boolean {
+        return true;
     }
 
     function discard() as Void {
@@ -89,7 +91,9 @@ class NullRecorder {
     function onScreen(slot as Number, ms as Number) as Void {
     }
 
-    function save(t as Tracker) as Void {
+    // True when saved, as nothing is to save here.
+    function save(t as Tracker) as Boolean {
+        return true;
     }
 
     function discard() as Void {
@@ -308,8 +312,8 @@ class Recorder extends NullRecorder {
     }
 
     // The summary's fields, then the activity saved; the timer stopped first if it runs (an end stops
-    // it already).
-    function save(t as Tracker) as Void {
+    // it already). False when the save failed: the session is kept, to try again or discard.
+    function save(t as Tracker) as Boolean {
         summary(t);
         set(F_AT_LANDMARK, clamp(atLandmark, 254));
         set(F_AT_ALTITUDE, clamp(atAltitude, 254));
@@ -320,7 +324,7 @@ class Recorder extends NullRecorder {
         for (var i = 0; i < SLOTS; i++) { secs[i] = clamp(screenMs[i] / 1000, MAX16); }
         set(F_SCREEN_TIME, secs);
         stopTimer();
-        session.save();
+        return session.save();
     }
 
     // Nothing kept: also for a paused climb that never ended (the pause menu's Discard, #158).

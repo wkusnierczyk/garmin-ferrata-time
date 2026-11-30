@@ -22,7 +22,7 @@ class GarminSession extends FitSession {
 
     function addLap() as Void { session.addLap(); }
 
-    function save() as Void { session.save(); }
+    function save() as Boolean { return session.save(); }
 
     function discard() as Void { session.discard(); }
 

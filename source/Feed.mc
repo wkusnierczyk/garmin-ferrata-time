@@ -265,12 +265,15 @@ class Feed {
 
     // Save or discard the climb, then the ready screen, a replay rewound to its start. Save follows an
     // end; Discard may also drop a paused climb that never ended (the pause menu's Discard, #158): the
-    // recorder stops the activity's timer if it runs, then saves or discards the activity (#53).
-    function save() as Void {
-        recorder.save(tracker);
+    // recorder stops the activity's timer if it runs, then saves or discards the activity (#53). A save
+    // that fails leaves the climb as it was, ended, for the climber to save again or discard; false
+    // then.
+    function save() as Boolean {
+        if (!recorder.save(tracker)) { return false; }
         recorder = new NullRecorder();
         input.rewind();
         ready();
+        return true;
     }
 
     function discard() as Void {
