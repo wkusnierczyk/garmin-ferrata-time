@@ -144,21 +144,26 @@ module Climb {
         }
     }
 
-    // FERRATA_POINTS from the route's ferrata and its points.
+    // FERRATA_POINTS from the route's ferrata and its points. An exit only where a section starts, as
+    // EXIT_AT keeps it for the other pages; a rest where a stretch of rest sections starts, so two rest
+    // sections in a row are one rest.
     function ferrataPoints(r as Route) as Void {
-        var list = r.sections, len = Route.lengthOf(list);
+        var list = r.sections, len = Route.lengthOf(list), starts = [] as Array<Number>;
         var at = [[] as Array<Number>, [] as Array<Number>, [] as Array<Number>, [len] as Array<Number>] as Array<Array<Number> >;
+        var d = 0, wasRest = false;
+        for (var i = 0; i < list.size(); i++) {
+            var rest = gradeOf(list[i]["grade"] as Number) < 0;
+            if (rest && !wasRest) { at[1].add(d); }
+            wasRest = rest;
+            starts.add(d);
+            d += list[i]["len"] as Number;
+        }
         for (var p = 0; p < r.points.size(); p++) {
             // Only an exit or a danger is read: a point of another kind need not have a place (at).
             var pt = r.points[p], kind = pt["kind"] as Object?, k = "exit".equals(kind) ? 0 : ("danger".equals(kind) ? 2 : -1);
             if (k < 0) { continue; }
             var a = pt["at"] as Number;
-            if (a >= 0 && a <= len) { at[k].add(a); }
-        }
-        var d = 0;
-        for (var i = 0; i < list.size(); i++) {
-            if (gradeOf(list[i]["grade"] as Number) < 0) { at[1].add(d); }
-            d += list[i]["len"] as Number;
+            if (a >= 0 && a <= len && (k == 2 || starts.indexOf(a) >= 0)) { at[k].add(a); }
         }
         FERRATA_POINTS = new Array<Array<Array<Float> > >[4];
         for (var k = 0; k < 4; k++) {
