@@ -19,12 +19,22 @@ module NumbersTest {
                 {"kind" => "top", "at" => 100, "name" => "Top"}]}) as Route;
     }
 
-    // The parts the fit is checked on, [route, part]: the demo's ferrata and approach, the Daubenhorn's
-    // ferrata (four-digit path, three-digit ascent), and an approach of 12 km (a five-digit path in
-    // metres, 39370 ft).
+    // The parts the fit is checked on, [route, part]: the demo's ferrata, the Daubenhorn's (four-digit
+    // path, three-digit ascent), and a long one whose path has four digits in metres and five in feet
+    // (longFerrata). Ferratas only: on the approach pages 16 to 19 draw the ferrata (#90).
     function parts() as Array<Array> {
-        return [[RouteTest.demo(), :ferrata], [RouteTest.demo(), :approach], [PagesTest.daubenhorn(false), :ferrata],
-            [withApproach(12000, 0), :approach]] as Array<Array>;
+        return [[RouteTest.demo(), :ferrata], [PagesTest.daubenhorn(false), :ferrata], [longFerrata(), :ferrata]] as Array<Array>;
+    }
+
+    // A ferrata of eight 400 m sections climbing 50 m each: a path of 3225 m, 10581 ft, and 400 m up.
+    function longFerrata() as Route {
+        var sections = [] as Array<Dictionary>;
+        for (var i = 0; i < 8; i++) {
+            sections.add({"len" => 400, "up" => 50, "grade" => 1 + i % 5, "min" => 30, "name" => "S" + i, "side" => 0.0});
+        }
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "long", "name" => "Long", "short" => "Long",
+            "sections" => sections, "points" => [{"kind" => "head", "at" => 0, "alt" => 1000, "name" => "Head"},
+                {"kind" => "top", "at" => 3200, "name" => "Top"}]}) as Route;
     }
 
     // States along the part in use: the start, every section's end and middle, and the end; the active
@@ -219,7 +229,7 @@ module NumbersTest {
     // start (each place chooses anew, the cache dropped, so it is the layout that holds, not the cache):
     // 52 with totals of four digits or fewer, in either unit (owner, 2026-11-28), on every screen
     // (#169: run it with DEVICE= each resolution, 280 to 466), and a size of the table below 52 for the
-    // 12 km approach's five-digit path; every row keeps 4 % of the width clear of the edge, measured
+    // long ferrata's path, five digits in feet; every row keeps 4 % of the width clear of the edge, measured
     // here row by row in the font drawn. Logged per part: the nearest row with the
     // estimate under ten hours and past it, and what the one-box measure made of them.
     (:test)
@@ -230,7 +240,7 @@ module NumbersTest {
             var sts = states(), where = "part " + p + ": ";
             Numbers.forget();
             var fs = Numbers.progressSize(d, shown(sts[0]));
-            if (p < 3) {
+            if (p < 2) {
                 Test.assertEqualMessage(fs, Numbers.F52, where + "four-digit totals at 52");
             } else {
                 Test.assertMessage(fs < Numbers.F52 && FontSizes.SEMI.indexOf(fs) >= 0, where + "a five-digit total steps down: " + fs);

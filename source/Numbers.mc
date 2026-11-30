@@ -180,7 +180,7 @@ module Numbers {
 
     // Page 16's size: 52, as the demo and the later pages' rows of figures (owner, 2026-11-28), or,
     // only where a row would come closer than 4 % of the width to the edge (a five-digit total, such as
-    // a 12 km approach's path), the largest below it in the table at which none does, in metres and in
+    // a path of more than 3048 m in feet), the largest below it in the table at which none does, in metres and in
     // feet, so nothing moves through the climb; the smallest if none does.
     function progressSize(d as Draw, st as Climb.State) as Float {
         var f = cached(0, st);

@@ -26,7 +26,7 @@ Page 20's: holding Up on page 21 opens it, the title ROWS at 0 m (at 0 ft in fee
 
 ## Fit
 
-Page 20's layout, so its fit (6 % of the width clear of the edge, every row's own box, at every resolution the app builds for, 280 to 466 px). The tests (`source/tests/AscentGradesTest.mc`) check, on the demo's ferrata and approach and on the Daubenhorn's and the Sulzfluh's ferratas and approaches, in metres and in feet, with every row and with the zeros hidden, that through the climb every row as drawn (its figures and unit) stays within the left column and keeps 6 % of the width clear of the edge, that the layout holds still, and that the page draws everywhere.
+Page 20's layout, so its fit (6 % of the width clear of the edge, every row's own box, at every resolution the app builds for, 280 to 466 px). The tests (`source/tests/AscentGradesTest.mc`) check, on the demo's, the Daubenhorn's and the Sulzfluh's ferratas (on the approach the page draws the ferrata), in metres and in feet, with every row and with the zeros hidden, that through the climb every row as drawn (its figures and unit) stays within the left column and keeps 6 % of the width clear of the edge, that the layout holds still, and that the page draws everywhere, on the approaches too.
 
 ## On the approach
 

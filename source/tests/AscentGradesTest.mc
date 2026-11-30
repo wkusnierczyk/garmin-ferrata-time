@@ -122,13 +122,13 @@ module AscentGradesTest {
         return out;
     }
 
-    // Through the climb of every part page 20 checks (GradesTest.parts), in metres and in feet, with
+    // Through the climb of every ferrata page 20 checks (GradesTest.ferratas), in metres and in feet, with
     // every row shown and with the zeros hidden: page 21 draws in page 20's layout (the same size and
     // columns whichever of the two is drawn first), every row's figures within the left column it
     // keeps for the widest, so nothing moves, and every row 6 % of the width clear of the edge.
     (:test)
     function pageTwentyOneFitsInPageTwentysLayout(logger as Logger) as Boolean {
-        var d = PagesTest.draw(), ps = parts();
+        var d = PagesTest.draw(), ps = GradesTest.ferratas();
         try {
             for (var p = 0; p < ps.size(); p++) {
                 Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
