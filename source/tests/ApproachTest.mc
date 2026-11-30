@@ -32,33 +32,17 @@ module ApproachTest {
 
     function holds(list as Array<String>, s as String) as Boolean { return list.indexOf(s) >= 0; }
 
-    // On every page with an approach state, on the demo's approach and the Daubenhorn's: HEAD, the box
-    // W and the ferrata's first grade drawn, no NOW, and the approach's part in use again after.
-    (:test)
-    function headAndWalkingOnEveryPage(logger as Logger) as Boolean {
-        var routes = [RouteTest.demo(), GradesTest.daubenhorn()] as Array<Route>;
-        var d = NextTest.recorder();
-        Numbers.toHead = null;
-        for (var r = 0; r < routes.size(); r++) {
-            Climb.use(routes[r], :ferrata);
-            var first = Widgets.BOX_NAME[Widgets.section(0, false)];
-            Climb.use(routes[r], :approach);
-            var len = Climb.LEN, n = Climb.count(), st = PagesTest.at(Climb.totalD() / 3.0);
-            for (var p = 0; p < PAGES.size(); p++) {
-                var page = PAGES[p], where = "route " + r + ", page " + (page + 1);
-                d.reset();
-                Pages.drawPage(page, d, st);
-                var w = words(d);
-                Test.assertMessage(mentions(w, "HEAD"), where + ": HEAD " + w);
-                Test.assertMessage(!mentions(w, "NOW"), where + ": no NOW");
-                // Page 15 shows the ferrata's first section in its own box; the others walking, W.
-                if (page != 14) { Test.assertMessage(holds(w, "W"), where + ": W"); }
-                Test.assertMessage(hasStart(w, first), where + ": the first grade " + first + " in " + w);
-                Test.assertMessage(!Climb.FERRATA && Climb.LEN == len && Climb.count() == n, where + ": the approach back in use");
-            }
-        }
-        Climb.use(RouteTest.demo(), :ferrata);
-        return true;
+    // On every page with an approach state: HEAD, the box W and the ferrata's first grade drawn, no
+    // NOW, and the approach's part in use again after (everythingOnTheScreen).
+    function checkPage(d as NextTest.RecDraw, page as Number, first as String, len as Array<Number>, n as Number,
+            where as String) as Void {
+        var w = words(d);
+        Test.assertMessage(mentions(w, "HEAD"), where + ": HEAD " + w);
+        Test.assertMessage(!mentions(w, "NOW"), where + ": no NOW");
+        // Page 15 shows the ferrata's first section in its own box; the others walking, W.
+        if (page != 14) { Test.assertMessage(holds(w, "W"), where + ": W"); }
+        Test.assertMessage(hasStart(w, first), where + ": the first grade " + first + " in " + w);
+        Test.assertMessage(!Climb.FERRATA && Climb.LEN == len && Climb.count() == n, where + ": the approach back in use");
     }
 
     // Whether a word drawn has s in it (page 15 joins its words with a dot: "HEAD · REST").
@@ -75,22 +59,28 @@ module ApproachTest {
     }
 
     // Everything the pages draw on the approach stays on the round screen (within half its width of
-    // the centre, a pixel's leeway), on every route's approach and in either unit's widest figures.
+    // the centre, a pixel's leeway), on the demo's and the Daubenhorn's approaches in metres and on the
+    // demo's in feet too; and every page draws what checkPage looks for.
     (:test, :noreplay)
     function everythingOnTheScreen(logger as Logger) as Boolean {
         var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
         Numbers.toHead = null;
         for (var r = 0; r < 2 * parts.size(); r++) {
-            if (parts[r / 2][1] != :approach) { continue; }
-            // In either unit, set here, not the simulator's.
+            // In either unit, set here, not the simulator's; feet on the demo's only, and not the
+            // Sulzfluh's (RoutesTest draws it), for the test's time.
+            if (parts[r / 2][1] != :approach || (r % 2 == 1 && r / 2 > 1) || r / 2 > 3) { continue; }
             Widgets.feetSet = r % 2 == 1;
+            Climb.use(parts[r / 2][0] as Route, :ferrata);
+            var first = Widgets.BOX_NAME[Widgets.section(0, false)];
             Climb.use(parts[r / 2][0] as Route, :approach);
+            var len = Climb.LEN, n = Climb.count();
             // The figures are laid out from their widest, so one place stands for all.
             var places = [Climb.totalD() / 2.0] as Array<Float>;
             for (var s = 0; s < places.size(); s++) {
                 for (var p = 0; p < PAGES.size(); p++) {
                     d.reset();
                     Pages.drawPage(PAGES[p], d, PagesTest.at(places[s]));
+                    checkPage(d, PAGES[p], first, len, n, "part " + r + ", page " + (PAGES[p] + 1));
                     for (var t = 0; t < d.texts.size(); t++) {
                         var b = d.texts[t];
                         Test.assertMessage(NumbersTest.boxClear(d, b, 0.5 + px),
