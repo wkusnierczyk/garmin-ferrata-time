@@ -200,21 +200,28 @@ module NumbersTest {
             0.5 + ofW / 2 + gap + widest + 0.009615 + ftW, top + 2 * pitch + (down > 0 ? down : 0.0)] as Array<Float>;
     }
 
-    // How near a row's text comes to the edge, measured here: from its value done to its total and unit,
-    // from its digits' top to its baseline.
+    // How near a row's text comes to the edge, measured here where it is drawn: its numbers from the
+    // value done to the total, from the digits' top to the baseline; the unit after them from its own
+    // capitals' top (CAP of 32) to the baseline.
     function rowClearance(d as Draw, st as Climb.State, f as Float, k as Number, ft as Boolean) as Float {
         var font = d.semi(f), row = Numbers.rowIn(st, k, ft), ofW = d.whole(f * 0.87), gap = 0.028846;
         var pitch = d.whole(f * 1.4), y = 0.5 + Numbers.CAP * f / 2 - pitch + k * pitch;
-        var x1 = 0.5 + ofW / 2 + gap + d.width(font, row[1]);
-        if (row[2].length() > 0) { x1 += 0.009615 + d.width(d.semi(Numbers.F32), row[2]); }
-        return margin([0.5 - ofW / 2 - gap - d.width(font, row[0]), y - Numbers.CAP * f, x1, y] as Array<Float>);
+        var xt = 0.5 + ofW / 2 + gap + d.width(font, row[1]);
+        var c = margin([0.5 - ofW / 2 - gap - d.width(font, row[0]), y - Numbers.CAP * f, xt, y] as Array<Float>);
+        if (row[2].length() > 0) {
+            var x1 = xt + 0.009615 + d.width(d.semi(Numbers.F32), row[2]);
+            var cu = margin([xt, y - Numbers.CAP * Numbers.F32, x1, y] as Array<Float>);
+            if (cu < c) { c = cu; }
+        }
+        return c;
     }
 
     // Page 16 at every place of every part, in metres and in feet: the size is the one chosen at the
     // start (each place chooses anew, the cache dropped, so it is the layout that holds, not the cache):
-    // 52 with totals of four digits or fewer, in either unit (owner, 2026-11-28), and a size of the
-    // table below 52 for the 12 km approach's five-digit path; every row keeps 4 % of the width clear of
-    // the edge, measured here row by row in the font drawn. Logged per part: the nearest row with the
+    // 52 with totals of four digits or fewer, in either unit (owner, 2026-11-28), on every screen
+    // (#169: run it with DEVICE= each resolution, 280 to 466), and a size of the table below 52 for the
+    // 12 km approach's five-digit path; every row keeps 4 % of the width clear of the edge, measured
+    // here row by row in the font drawn. Logged per part: the nearest row with the
     // estimate under ten hours and past it, and what the one-box measure made of them.
     (:test)
     function pageSixteenFitsAndHoldsItsSize(logger as Logger) as Boolean {
