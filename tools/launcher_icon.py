@@ -2,13 +2,13 @@
 
 The renderer of make icons (#133): garmin-graphics-generator icons -R tools/launcher_icon.py calls
 render(size) once per size the products' devices ask for, and writes resources-icon-<size>/.
-Ferrata Demo's icons (#149, #174) are the same drawing, smaller, inside a rounded square drawn around
-the icon's box in the drawing's colour, to tell the two apps apart in the launcher:
--R tools/launcher_icon.py:render_demo writes demo/resources-icon-<size>/, which only demo.jungle maps.
-The drawing and its colour are the app's SVG, never copied, so a change to the drawing reaches the
-demo's icon at the next make icons. Run as a script, it renders one size to a
-file, or checks the committed icons of both apps against the drawing (what garmin-graphics-generator
-icons --check does not: it checks sizes and the mapping only):
+Ferrata Demo's icons (#149, #174) are the same drawing, smaller, inside a rounded square drawn
+around the icon's box in the drawing's colour, to tell the two apps apart in the launcher:
+-R tools/launcher_icon.py:render_demo writes demo/resources-icon-<size>/, which only demo.jungle
+maps. The drawing and its colour are the app's SVG, never copied, so a change to the drawing reaches
+the demo's icon at the next make icons. Run as a script, it renders one size to a file, or checks
+the committed icons of both apps against the drawing (what garmin-graphics-generator icons --check
+does not: it checks sizes and the mapping only):
 
 python3 tools/launcher_icon.py <size> <out.png>
 python3 tools/launcher_icon.py demo <size> <out.png>
@@ -32,11 +32,13 @@ FALLBACK = ROOT / "resources" / "drawables" / "launcher_icon.png"
 # mapped in demo.jungle, and make check-icons reports one that is not.
 DEMO_ICONS = ROOT / "demo"
 
-# The demo's frame (#174): a rounded square along the icon's edge, inside it, in the drawing's colour
-# (the SVG's color attribute). Its stroke, its corner radius and the drawing's inset on every side
-# are fractions of the icon's edge, so it has the same proportions at every size (the stroke 1.9 px
-# at 38, 3.5 px at 70). The square is drawn at SUPERSAMPLE times the size and resampled down, so its
-# edge is antialiased; the drawing inside it is the app's, drawn natively at its own smaller size.
+# The demo's frame (#174): a rounded square along the icon's edge, inside it, in the drawing's
+# colour (the SVG's color attribute). Its stroke, its corner radius and the drawing's inset on every
+# side are fractions of the icon's edge, so it has about the same proportions at every size. The
+# stroke and the inset are rounded to whole pixels at the size, for crisp straight edges (the stroke
+# 2 px at 38 and 40, 3 px from 54 to 65, 4 px at 70; the inset about 12 %). The square is drawn at
+# SUPERSAMPLE times the size and resampled down, so its corners are antialiased; the drawing inside
+# it is the app's, drawn natively at its own smaller size.
 FRAME = 0.05
 FRAME_RADIUS = 0.22
 FRAME_INSET = 0.12
@@ -81,13 +83,15 @@ def render_demo(size):
     the renderer garmin-graphics-generator calls for the demo."""
     from PIL import Image, ImageDraw
 
+    # The stroke in whole pixels of the icon, so its inner edge is not a faint ring; the radius in
+    # whole supersampled pixels, as Pillow draws a fractional one unevenly from corner to corner.
     edge = size * SUPERSAMPLE
     square = Image.new("L", (edge, edge))
     ImageDraw.Draw(square).rounded_rectangle(
         (0, 0, edge - 1, edge - 1),
-        radius=FRAME_RADIUS * edge,
+        radius=round(FRAME_RADIUS * edge),
         outline=255,
-        width=max(1, round(FRAME * edge)),
+        width=max(1, round(FRAME * size)) * SUPERSAMPLE,
     )
     icon = Image.new("RGBA", (size, size), colour() + (0,))
     icon.putalpha(square.resize((size, size), Image.Resampling.BOX))
