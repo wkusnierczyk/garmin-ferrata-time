@@ -76,7 +76,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 
 .PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
-  check-garmin-graphics-generator install-garmin-graphics-generator
+  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip
 
 all: build
 
@@ -474,6 +474,16 @@ else
 	@$(MONKEYC) -f "$(JUNGLE)" -e -r -w -y "$(KEY)" -o $(EXPORT)
 	@echo "Export complete: $(EXPORT)"
 endif
+
+# The MIP palette mapping (#39): one resourcePath line per product whose device definition is a
+# 64-colour screen without alpha blending, in monkey.jungle. Python 3 and the device definitions.
+## Rewrite monkey.jungle's MIP palette mapping from the manifest's products' device definitions
+mip:
+	@$(PYTHON) tools/mip-jungle.py --write
+
+## Check monkey.jungle's MIP palette mapping against the manifest's products' device definitions
+check-mip:
+	@$(PYTHON) tools/mip-jungle.py
 
 # Pure Python, no SDK.
 ## Check that manifest-demo.xml is manifest.xml but for the app id, name and the sensors' permissions

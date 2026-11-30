@@ -1586,7 +1586,7 @@ module Widgets {
 
     function ascentGauge(d as Draw, st as Climb.State, ends as Boolean) as Void {
         var nums = ascentNumbers(st, feet());
-        d.dc.setColor(SCALE, Graphics.COLOR_TRANSPARENT);
+        d.ink(SCALE);
         d.dc.setPenWidth(d.s(0.004808));
         d.dc.drawArc(d.s(0.5), d.s(0.5), d.s(AG_R), Graphics.ARC_CLOCKWISE, AG_FROM, (AG_FROM - AG_SPAN + 360) % 360);
         var r = d.onCircle(AG_R, AG_FROM - ascentShare(st) * AG_SPAN);
