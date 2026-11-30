@@ -41,6 +41,13 @@ module Climb {
     var FERRATA_UP as Array<Number> = [] as Array<Number>;
     var FERRATA_MIN as Array<Number> = [] as Array<Number>;
     var FERRATA_HAS as Array<Boolean> = [] as Array<Boolean>;
+    // The ferrata's points pages 28 to 31 count down to, whichever part is in use (on the approach the
+    // whole ferrata is ahead, #90), by kind: 0 the exits, 1 the rests (the start of each rest stretch),
+    // 2 the dangers, each where the route file puts them on the ferrata, in order along it, and 3 the
+    // top (Numbers.NEXT_TOP). Each [metres along the ferrata from its head, the path to it from the
+    // head (each section's length and height combined, as Widgets.pathAt), the height gained to it (a
+    // descent gains none), the guidebook's minutes to it].
+    var FERRATA_POINTS as Array<Array<Array<Float> > > = [] as Array<Array<Array<Float> > >;
 
     // Altitude at the start of the part.
     var START_ALT as Number = 0;
@@ -88,6 +95,7 @@ module Climb {
         }
         cumD = null; cumU = null; cumM = null; cumN = null; cumW = null; netRange = null;
         ferrataSums(r.sections);
+        ferrataPoints(r);
         Widgets.forgetRoute();
 
         // Points: at is metres from the head, so the approach's are shifted by its length.
@@ -134,6 +142,56 @@ module Climb {
             FERRATA_MIN[g] += Route.minutes(s);
             FERRATA_HAS[g] = true;
         }
+    }
+
+    // FERRATA_POINTS from the route's ferrata and its points. An exit only where a section starts, as
+    // EXIT_AT keeps it for the other pages; a rest where a stretch of rest sections starts, so two rest
+    // sections in a row are one rest.
+    function ferrataPoints(r as Route) as Void {
+        var list = r.sections, len = Route.lengthOf(list), starts = [] as Array<Number>;
+        var at = [[] as Array<Number>, [] as Array<Number>, [] as Array<Number>, [len] as Array<Number>] as Array<Array<Number> >;
+        var d = 0, wasRest = false;
+        for (var i = 0; i < list.size(); i++) {
+            var rest = gradeOf(list[i]["grade"] as Number) < 0;
+            if (rest && !wasRest) { at[1].add(d); }
+            wasRest = rest;
+            starts.add(d);
+            d += list[i]["len"] as Number;
+        }
+        for (var p = 0; p < r.points.size(); p++) {
+            // Only an exit or a danger is read: a point of another kind need not have a place (at).
+            var pt = r.points[p], kind = pt["kind"] as Object?, k = "exit".equals(kind) ? 0 : ("danger".equals(kind) ? 2 : -1);
+            if (k < 0) { continue; }
+            var a = pt["at"] as Number;
+            if (a >= 0 && a <= len && (k == 2 || starts.indexOf(a) >= 0)) { at[k].add(a); }
+        }
+        FERRATA_POINTS = new Array<Array<Array<Float> > >[4];
+        for (var k = 0; k < 4; k++) {
+            at[k].sort(null);
+            var out = [] as Array<Array<Float> >;
+            for (var j = 0; j < at[k].size(); j++) { out.add(ferrataAt(list, at[k][j].toFloat())); }
+            FERRATA_POINTS[k] = out;
+        }
+    }
+
+    // The entry of FERRATA_POINTS for metres at along the ferrata's sections list: within a section in
+    // proportion to the distance along it.
+    function ferrataAt(list as Array<Dictionary>, at as Float) as Array<Float> {
+        var d = 0.0, path = 0.0, up = 0.0, m = 0.0;
+        for (var i = 0; i < list.size(); i++) {
+            var s = list[i], l = (s["len"] as Number).toFloat(), h = (s["up"] as Number).toFloat();
+            var p = Math.sqrt(l * l + h * h).toFloat(), g = h > 0 ? h : 0.0, mi = Route.minutes(s).toFloat();
+            if (at <= d + l) {
+                var f = l > 0 ? (at - d) / l : 0.0;
+                if (f < 0) { f = 0.0; }
+                return [at, path + f * p, up + f * g, m + f * mi] as Array<Float>;
+            }
+            d += l;
+            path += p;
+            up += g;
+            m += mi;
+        }
+        return [at, path, up, m] as Array<Float>;
     }
 
     // Exits in the order they come, their names with them; the route file need not list them so.

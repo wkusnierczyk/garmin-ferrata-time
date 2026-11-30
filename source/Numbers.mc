@@ -8,7 +8,8 @@ import Toybox.Lang;
 // Sulzfluh grids), one issue each (#67 on), ported from the demo the owner checked on the watch
 // (2026-11-27): so far pages 16 to 19 (#67), progress as done and total (design/page-16.md), and page
 // 20 (#68), the time per grade (design/page-20.md), page 21 (#69), the ascent per grade, in page
-// 20's layout (design/page-21.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
+// 20's layout (design/page-21.md), pages 28 to 31 (#73), what is left to the next exit, rest and danger and to
+// the top (design/page-28.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
 // shares of the screen's width, the mocks' px at 416 divided by 416. A size that depends on the route is
 // chosen once per part: the page's own, or the largest below it in the size table (FontSizes.SEMI) at
 // which the page fits (pages 17 to 19 6 % of the width clear of the edge, page 16's rows 4 %),
@@ -38,7 +39,7 @@ module Numbers {
 
     // Sizes worked out once per part, by page (0 for page 16, 1 to 3 for pages 17 to 19): [the size,
     // 1 if the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout);
-    // page 37's (AHEAD_KEY, aheadLayout).
+    // pages 28 to 31's (NEXT_KEY, nextLayout); page 37's (AHEAD_KEY, aheadLayout).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
@@ -47,6 +48,7 @@ module Numbers {
         grades = null;
         hard = null;
         aheadDrawn = [null, null] as Array<Array<Float>?>;
+        nextDrawn = null;
     }
 
     // Whether the box [x0, y0, x1, y1] keeps clear of the edge: every corner within r of the centre.
@@ -486,6 +488,285 @@ module Numbers {
 
     function gradeTone(current as Boolean, v as Float) as Number {
         return current ? 0 : (v < 0.5 ? 2 : 1);
+    }
+
+    // ---------------------------------------------------------------- pages 28 to 31: to the next point
+
+    // Pages 28 to 31 (design/page-28.md): what is left to the next exit (28), rest (29) or danger (30),
+    // or to the top (31), by kind as Climb.FERRATA_POINTS: the top's kind, and the pages' place in the
+    // cache.
+    const NEXT_TOP = 3;
+    const NEXT_KEY = 6;
+    // Row 1, black words on a filled rounded box: by kind, in green, the rest's blue, the warning's
+    // yellow (Widgets.GREEN, REST, WARNING) and the top's red (Widgets.RED); with none of its kind
+    // ahead, the kind's word in a dim box beside a red TOP (owner, 2026-11-22).
+    const NEXT_WORD = ["NEXT EXIT", "NEXT REST", "NEXT DANGER", "TOP"] as Array<String>;
+    const NONE_WORD = ["EXIT", "REST", "DANGER"] as Array<String>;
+    const NEXT_FILL = [Widgets.GREEN, Widgets.REST, Widgets.WARNING, Widgets.RED] as Array<Number>;
+    // The boxes' words Bold 36 px at 416 on all four pages in every state (owner), the boxes 49 px
+    // high, the words 0.41 of their size from the box's sides, two boxes 0.3 of it apart, the corners
+    // rounded 10/34 of it (the mock's).
+    const BOX_FONT = 0.0865;
+    const BOX_H = 0.117788;
+    const BOX_PAD = 0.035481;
+    const BOX_GAP = 0.025962;
+    const BOX_R = 0.025452;
+    // The dim box: the pages' dim grey (Pages.DIM) at 0.583, the mock's #4a5050; on MIP one level down,
+    // which leaves 555555, the last grey above black (Draw.dimmed).
+    const NONE_DIM = 0.583;
+    // The values' sizes tried, the mock's steps from 52 px at 416 down: 52, 46, 44, 40, 36 and 32. The
+    // symbols 0.82 of the size, the gap before them 0.32, the rows 1.41 apart; the unit 4 px after the
+    // numbers, at the largest size not above half the values'.
+    const NEXT_SIZES = [F52, 0.1106, 0.1058, F40, 0.0865, F32] as Array<Float>;
+    const NEXT_SYM = 0.82;
+    const NEXT_SYM_GAP = 0.32;
+    const NEXT_PITCH = 1.41;
+    const NEXT_UNIT_GAP = 0.009615;
+    // The symbols' centres stand 0.36 of the size above the baseline (page 16's).
+    const NEXT_MID = 0.36;
+    // The size is chosen from the glyphs' widths at 416 px, as shares of the width (the 416 fonts',
+    // which NextTest checks on a 416 screen), not each screen's own, so every screen chooses the same
+    // (design/page-37.md). By the size in NEXT_SIZES: a tabular digit and the colon in SemiBold, "m"
+    // and "ft" at the unit's size; the box words in Bold 36: NEXT_WORD, then NONE_WORD.
+    const REF_NEXT_DIGIT = [0.0625, 0.055288, 0.052885, 0.048077, 0.043269, 0.038462] as Array<Float>;
+    const REF_NEXT_COLON = [0.038462, 0.033654, 0.03125, 0.028846, 0.026442, 0.024038] as Array<Float>;
+    const REF_NEXT_M = [0.043269, 0.038462, 0.038462, 0.036058, 0.03125, 0.028846] as Array<Float>;
+    const REF_NEXT_FT = [0.038462, 0.033654, 0.033654, 0.033654, 0.028846, 0.024038] as Array<Float>;
+    const REF_WORD = [0.362981, 0.387019, 0.490385, 0.139423, 0.158654, 0.182692, 0.286058] as Array<Float>;
+
+    // The rest of the approach as the approach shows it, [metres, minutes at the climber's pace]
+    // (Tracker.toHead: by GPS where there is a fix), set by the view before each frame on the
+    // approach; null on the ferrata, or where no tracker gives it (the tests), when the place's own:
+    // the approach's metres left and its guidebook minutes left at the pace.
+    var toHead as [Float, Float]? = null;
+
+    function approachLeft(st as Climb.State) as [Float, Float] {
+        var h = toHead;
+        return h != null ? h : [Climb.totalD() - st.d, st.left()];
+    }
+
+    // The table drawn (nextGeometry), worked out once per part and again when its columns widen.
+    var nextDrawn as Array<Float>? = null;
+
+    // What is left to the next point of a kind (0 exit, 1 rest, 2 danger) or to the top (NEXT_TOP), in
+    // feet (ft) or metres: [1 if one of the kind is ahead (the top always), else 0, when the rows count
+    // down to the top instead; the distance; the height to gain; the minutes at the climber's pace].
+    // On the ferrata the next is the first beyond the place, the distance the path from the place to it
+    // (each section's length and height combined), the height the profile's to it less what the
+    // climber has climbed (st.u, as page 16 counts it), the time the guidebook's minutes from the place
+    // at the pace. On the approach (#90) the next is the first on the way: one on the approach itself
+    // ahead of the place (approachNext), else the ferrata's first. The distance and the time are the
+    // rest of the approach (approachLeft) and, for a point on the ferrata, the ferrata's from the head;
+    // the height the ferrata's only, from the head (the approach's own, up or down, never counts: 0 to
+    // a point on the approach). The approach's share of the distance is the approach screen's, along
+    // the ground or by GPS, not a path with the height combined. Never below 0.
+    function nextIn(st as Climb.State, kind as Number, ft as Boolean) as Array<Float> {
+        var pts = Climb.FERRATA_POINTS, p = pts[NEXT_TOP][0], some = kind == NEXT_TOP ? 1.0 : 0.0;
+        var dist = 0.0, up = 0.0, min = 0.0, k = ft ? FEET : 1.0;
+        var on = Climb.FERRATA || kind == NEXT_TOP ? -1.0 : approachNext(st, kind);
+        if (on >= 0) {
+            var h = approachLeft(st);
+            dist = h[0] - (Climb.totalD() - on);
+            min = h[1] - (Climb.totalM() - Climb.minuteAtDistance(on)) * st.pace;
+            return [1.0, (dist > 0 ? dist : 0.0) * k, 0.0, min > 0 ? min : 0.0] as Array<Float>;
+        }
+        if (kind != NEXT_TOP) {
+            var a = pts[kind];
+            for (var j = 0; j < a.size(); j++) {
+                if (!Climb.FERRATA || a[j][0] > st.d + 0.01) { p = a[j]; some = 1.0; break; }
+            }
+        }
+        if (Climb.FERRATA) {
+            dist = p[1] - Widgets.pathAtDistance(st.d);
+            up = p[2] - st.u;
+            min = (p[3] - st.m) * st.pace;
+        } else {
+            var h = approachLeft(st);
+            dist = h[0] + p[1];
+            up = p[2];
+            min = h[1] + p[3] * st.pace;
+        }
+        return [some, (dist > 0 ? dist : 0.0) * k, (up > 0 ? up : 0.0) * k, min > 0 ? min : 0.0] as Array<Float>;
+    }
+
+    // On the approach, the next point of a kind on the approach itself beyond the place, in metres
+    // along it (Climb.EXIT_AT, the start of a stretch of rest sections, Climb.DANGER_AT), or -1 when
+    // none is.
+    function approachNext(st as Climb.State, kind as Number) as Float {
+        var from = st.d + 0.01;
+        if (kind == 0) {
+            for (var j = 0; j < Climb.EXIT_AT.size(); j++) {
+                var e = Climb.dAt(Climb.EXIT_AT[j]);
+                if (e > from) { return e.toFloat(); }
+            }
+        } else if (kind == 1) {
+            for (var i = 0; i < Climb.count(); i++) {
+                if (Climb.GRADE[i] < 0 && (i == 0 || Climb.GRADE[i - 1] >= 0) && Climb.dAt(i) > from) { return Climb.dAt(i).toFloat(); }
+            }
+        } else {
+            for (var j = 0; j < Climb.DANGER_AT.size(); j++) {
+                if (Climb.DANGER_AT[j] > from) { return Climb.DANGER_AT[j].toFloat(); }
+            }
+        }
+        return -1.0;
+    }
+
+    // The rows' text: [the distance, the height, the time], to the metre or foot and as h:mm.
+    function nextText(v as Array<Float>) as Array<String> {
+        return [int(v[1]), int(v[2]), hmm(v[3])] as Array<String>;
+    }
+
+    // The digits of the widest distance the part can show, at least four (the mock's column): the whole
+    // part's to the top from its start, on the approach the whole approach's and the ferrata's.
+    function nextDigits(ft as Boolean) as Number {
+        var w = Climb.FERRATA_POINTS[NEXT_TOP][0][1] + (Climb.FERRATA ? 0.0 : Climb.totalD().toFloat());
+        var n = int(w * (ft ? FEET : 1.0)).length();
+        return n > 4 ? n : 4;
+    }
+
+    // The digits of the hours in the time to the top, the longest any of the four pages shows: 1 for
+    // h:mm, 2 for hh:mm (ten hours or more) and so on.
+    function nextHours(st as Climb.State) as Number {
+        return (Math.round(nextIn(st, NEXT_TOP, false)[3]).toNumber() / 60).format("%d").length();
+    }
+
+    // The largest size not above half of f, the unit's.
+    function unitSize(f as Float) as Float {
+        var t = FontSizes.SEMI, best = t[0];
+        for (var i = 1; i < t.size(); i++) { if (t[i] <= f / 2 + 0.0001) { best = t[i]; } }
+        return best;
+    }
+
+    // The widest row of boxes on any of the four pages, in the 416 widths: a word alone, or a kind's
+    // beside TOP.
+    function refBoxRow() as Float {
+        var w = 0.0;
+        for (var k = 0; k < 4; k++) {
+            var b = REF_WORD[k] + 2 * BOX_PAD;
+            if (b > w) { w = b; }
+        }
+        for (var k = 0; k < 3; k++) {
+            var b = REF_WORD[4 + k] + REF_WORD[3] + 4 * BOX_PAD + BOX_GAP;
+            if (b > w) { w = b; }
+        }
+        return w;
+    }
+
+    // The boxes of a table at size f, [the box row's, then each row's], [x0, y0, x1, y1]: the box row bw
+    // wide; each row w wide, from the digits' or the symbol's top, whichever stands higher, to the
+    // baseline or the symbol's bottom, the symbol sym across; the box row and the rows pitch p apart,
+    // centred on the screen by the boxes' and the symbols' middles.
+    function nextBoxes(f as Float, w as Float, bw as Float, sym as Float, p as Float, x0 as Float) as Array<Array<Float> > {
+        var y0 = 0.5 - 1.5 * p + NEXT_MID * f, by = y0 - NEXT_MID * f - BOX_H / 2;
+        var out = [[0.5 - bw / 2, by, 0.5 + bw / 2, by + BOX_H] as Array<Float>] as Array<Array<Float> >;
+        for (var k = 1; k <= 3; k++) {
+            var y = y0 + k * p, mid = y - NEXT_MID * f, top = y - CAP * f, bottom = mid + sym / 2;
+            if (mid - sym / 2 < top) { top = mid - sym / 2; }
+            out.add([x0, top, x0 + w, bottom > y ? bottom : y] as Array<Float>);
+        }
+        return out;
+    }
+
+    // Whether the table fits at NEXT_SIZES[i], its distances nd digits wide, its times' hours hd, in
+    // feet (ft) or metres: the box row and every row 6 % of the width clear of the edge, in the 416
+    // widths. The same on every screen.
+    function nextRefFits(i as Number, nd as Number, hd as Number, ft as Boolean) as Boolean {
+        var f = NEXT_SIZES[i], col = nd * REF_NEXT_DIGIT[i], c2 = (hd + 2) * REF_NEXT_DIGIT[i] + REF_NEXT_COLON[i];
+        if (c2 > col) { col = c2; }
+        var sym = (Math.round(f * NEXT_SYM * 416) / 416.0).toFloat(), p = (Math.round(f * NEXT_PITCH * 416) / 416.0).toFloat();
+        var w = (col + NEXT_UNIT_GAP + (ft ? REF_NEXT_FT[i] : REF_NEXT_M[i]) + NEXT_SYM_GAP * f + sym).toFloat();
+        var b = nextBoxes(f, w, refBoxRow(), sym, p, 0.5 - w / 2);
+        for (var k = 0; k < b.size(); k++) { if (!fits(b[k], FIT_R)) { return false; } }
+        return true;
+    }
+
+    // Pages 28 to 31's layout, one for all four, chosen once per part (from its first frame) and kept,
+    // in the unit the watch shows (Widgets.feet), again should it change: [the size, the distances'
+    // digits, the digits of the hours in the times, 1 in feet]. The columns from the widest the part
+    // can show: the distance to the top from the part's start, the time to the top at its first frame
+    // (the times only fall through a part at a steady pace). The size the mock's, 52, or, where the
+    // table would come nearer the edge than 6 % of the width (a distance of many digits), the largest
+    // below it that keeps it clear (page 16's step-down), in the 416 widths; the smallest if none
+    // does. Should a value later outgrow its column (a long pause adds a digit to the hours, or on the
+    // approach a GPS distance to the head longer than the approach), nextWiden widens it for the rest
+    // of the part, the size kept: the columns never narrow and the size never drops within a part.
+    function nextLayout(st as Climb.State, ft as Boolean) as Array<Float> {
+        var L = cache[NEXT_KEY];
+        if (L != null && (L[3] > 0.5) == ft) { return L; }
+        var nd = nextDigits(ft), hd = nextHours(st), i = 0;
+        while (i < NEXT_SIZES.size() - 1 && !nextRefFits(i, nd, hd, ft)) { i++; }
+        L = [NEXT_SIZES[i], nd.toFloat(), hd.toFloat(), ft ? 1.0 : 0.0] as Array<Float>;
+        cache[NEXT_KEY] = L;
+        nextDrawn = null;
+        return L;
+    }
+
+    // Widens layout L's columns, kept for the part, to what the four pages show at state st, should it
+    // be wider: the distance and the time to the top, the widest of them (on the approach, a point on
+    // the approach is nearer).
+    function nextWiden(L as Array<Float>, st as Climb.State) as Void {
+        var v = nextIn(st, NEXT_TOP, L[3] > 0.5), nd = int(v[1]).length(), hd = nextHours(st);
+        if (nd > L[1]) { L[1] = nd.toFloat(); nextDrawn = null; }
+        if (hd > L[2]) { L[2] = hd.toFloat(); nextDrawn = null; }
+    }
+
+    // The table as drawn at layout L, in the screen's fonts, its column from the widest values: [the
+    // size, the unit's size, the left edge, the numbers' right edge, the symbols' centre across, the
+    // symbols' size, the pitch, the box row's top, the width]. Worked out once per part and again when
+    // the columns widen.
+    function nextGeometry(d as Draw, L as Array<Float>) as Array<Float> {
+        var G = nextDrawn;
+        if (G != null) { return G; }
+        var fs = L[0], us = unitSize(fs), font = d.semi(fs), ft = L[3] > 0.5;
+        var col = d.width(font, zeros(L[1].toNumber())), c2 = d.width(font, zeros(L[2].toNumber()) + ":00");
+        if (c2 > col) { col = c2; }
+        var uw = NEXT_UNIT_GAP + d.width(d.semi(us), ft ? "ft" : "m"), sym = d.whole(fs * NEXT_SYM), p = d.whole(fs * NEXT_PITCH);
+        var w = col + uw + NEXT_SYM_GAP * fs + sym, x0 = 0.5 - d.half(w);
+        var by = 0.5 - 1.5 * p - BOX_H / 2;
+        G = [fs, us, x0, x0 + col, x0 + w - sym / 2, sym, p, by, w] as Array<Float>;
+        nextDrawn = G;
+        return G;
+    }
+
+    // The words of row 1 on a page of kind with or without one of the kind ahead (some).
+    function nextWords(kind as Number, some as Boolean) as Array<String> {
+        return (some ? [NEXT_WORD[kind]] : [NONE_WORD[kind], "TOP"]) as Array<String>;
+    }
+
+    // Pages 28 to 31: row 1, what the rows count down to, black Bold words on filled rounded boxes,
+    // centred: NEXT EXIT green, NEXT REST blue, NEXT DANGER yellow, TOP red; with none of its kind
+    // ahead, the kind's word in a dim box beside a red TOP. Below it three rows, the distance, the height
+    // and the time left (nextIn): the numbers white, right-aligned at one edge, "m" (or "ft") grey after
+    // the first two, then page 16's symbols (path, stairs, stopwatch). The four pages share one layout.
+    function nextPoint(d as Draw, st as Climb.State, kind as Number) as Void {
+        nextPointIn(d, st, kind, Widgets.feet());
+    }
+
+    // nextPoint in feet (ft) or metres.
+    function nextPointIn(d as Draw, st as Climb.State, kind as Number, ft as Boolean) as Void {
+        var v = nextIn(st, kind, ft), L = nextLayout(st, ft);
+        nextWiden(L, st);
+        var G = nextGeometry(d, L), fs = G[0], p = G[6];
+        var bf = d.bold(BOX_FONT), words = nextWords(kind, v[0] > 0.5), n = words.size();
+        var ws = new Array<Float>[n], total = BOX_GAP * (n - 1);
+        for (var j = 0; j < n; j++) {
+            ws[j] = d.width(bf, words[j]) + 2 * BOX_PAD;
+            total += ws[j];
+        }
+        var bx = 0.5 - d.half(total);
+        for (var j = 0; j < n; j++) {
+            var fill = n == 1 ? NEXT_FILL[kind] : (j == 0 ? d.dimmed(Pages.DIM, NONE_DIM, 1) : NEXT_FILL[NEXT_TOP]);
+            d.roundRect(bx, G[7], ws[j], BOX_H, BOX_R, fill);
+            d.textCapCentre(bx + ws[j] / 2, G[7] + BOX_H / 2, bf, words[j], Graphics.COLOR_BLACK);
+            bx += ws[j] + BOX_GAP;
+        }
+        var font = d.semi(fs), uf = d.semi(G[1]), t = nextText(v), unit = ft ? "ft" : "m";
+        for (var k = 0; k < 3; k++) {
+            var y = 0.5 + (k - 0.5) * p + NEXT_MID * fs;
+            right(d, G[3], y, font, t[k], WHITE);
+            if (k < 2) { left(d, G[3] + NEXT_UNIT_GAP, y, uf, unit, GREY); }
+            Symbols.row(d, ROW_SYMBOL[k], G[4], y - NEXT_MID * fs, G[5]);
+        }
     }
 
     // ---------------------------------------------------------------- page 37: ahead
