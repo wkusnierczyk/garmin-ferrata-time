@@ -157,7 +157,11 @@ class Feed {
     function tick() as Void {
         if (demo && running()) { demoMs += DEMO_TICK_MS; }
         if (climbing()) {
+            var waiting = tracker.pending != null;
             tracker.update(reading());
+            // A calibration that waited for an altitude settles: a change, kept at once, paused too
+            // (Codex on #185), so a resume never applies it again against another altitude.
+            if (waiting && tracker.pending == null) { changed = true; }
             settle();
             recorder.sample(tracker);
         }

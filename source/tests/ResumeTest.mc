@@ -467,6 +467,29 @@ module ResumeTest {
         return true;
     }
 
+    // A calibration waiting for an altitude that settles while paused is kept at once: no pending one
+    // to apply again after a crash, and the new offset (Codex on #185).
+    (:test)
+    function settledWhilePausedIsKept(logger as Logger) as Boolean {
+        var f = walked();
+        f.press(:start);
+        f.press(:back);
+        f.feed.tracker.pending = 1050.0;
+        f.feed.tracker.pendingGuess = false;
+        input(f).alt = 1000.0;
+        f.feed.kept = null;
+        f.feed.tick();
+        f.tick(1000);
+        Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "still paused");
+        var k = f.feed.kept;
+        Test.assertMessage(k != null, "kept at the settle");
+        var t = part(k as Dictionary, "t");
+        Test.assertMessage(!t.hasKey("pending"), "nothing pending");
+        var o = t["offset"] as Object?;
+        Test.assertMessage(is(o, 50.0), "the new offset " + o);
+        return true;
+    }
+
     // A feed that does not record (the demo's, a replay build's) keeps nothing, and neither offers
     // nor drops a climb kept (review of #185).
     (:test)
