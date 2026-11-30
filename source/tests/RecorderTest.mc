@@ -305,4 +305,21 @@ module RecorderTest {
         Test.assertEqualMessage(r.promptedAt, BENCH, "at the Bench");
         return true;
     }
+
+    // A test's view has a feed whose sessions record nothing (Feed.newSession): only the app's view,
+    // AppView, makes the app's feed, so no test leaves a real activity running in the simulator.
+    (:test)
+    function aTestsViewNeverRecordsForReal(logger as Logger) as Boolean {
+        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, r);
+        var f = v.feed as Feed;
+        Test.assertMessage(!(f instanceof AppFeed), "not the app's feed");
+        f.start(:head);
+        var rec = f.recorder;
+        if (rec instanceof Recorder) {
+            Test.assertMessage(!(rec.session instanceof FakeSession), "the base session");
+        }
+        f.discard();
+        f.stop();
+        return true;
+    }
 }

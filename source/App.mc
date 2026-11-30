@@ -42,7 +42,7 @@ class App extends Application.AppBase {
     }
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        var v = new View(routes, last, route);
+        var v = new AppView(routes, last, route);
         route = null;
         view = v;
         return [v, new Delegate(v)];

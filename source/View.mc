@@ -36,13 +36,18 @@ class View extends WatchUi.View {
     function initialize(routes as Array<RouteEntry>, last as Number, r as Route?) {
         View.initialize();
         if (r != null) {
-            var f = new AppFeed(r);
+            var f = newFeed(r);
             feed = f;
             var fl = new FlowMenus(f);
             fl.offer(routes, last);
             flow = fl;
         }
     }
+
+    // The feed: one whose recorder never starts the watch's own activity, so a test's view (the tests
+    // make View, never AppView) cannot leave a recording running in the simulator (review of #177).
+    // The app's view, AppView, gives the app's feed.
+    function newFeed(r as Route) as Feed { return new Feed(r); }
 
     function onShow() as Void {
         dotsMs = DOTS_MS;
@@ -210,4 +215,15 @@ class View extends WatchUi.View {
         WatchUi.requestUpdate();
         return taken;
     }
+}
+
+// The app's view (App.getInitialView, and nowhere else): its feed, AppFeed, records the climb as the
+// watch's own activity (#53).
+class AppView extends View {
+
+    function initialize(routes as Array<RouteEntry>, last as Number, r as Route?) {
+        View.initialize(routes, last, r);
+    }
+
+    function newFeed(r as Route) as Feed { return new AppFeed(r); }
 }
