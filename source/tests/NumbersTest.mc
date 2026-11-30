@@ -124,7 +124,7 @@ module NumbersTest {
     // Driven by the tracker (TrackerTest.climbing): about 60 m up the demo's first wall in 12 minutes,
     // then an hour's pause. The stopwatch is active time (owner, 2026-11-27): pages 16 and 19 show 0:12
     // after the pause as before it, not the clock's 1:12; the distance and the ascent hold; the estimate
-    // is the active time and the time left, which the slower pace makes longer.
+    // is the active time and the time left, both as before: the pace counts active time too (#195).
     (:test)
     function aPauseIsLeftOutOfTheTime(logger as Logger) as Boolean {
         var t = TrackerTest.climbing(60), before = t.state();
@@ -139,8 +139,7 @@ module NumbersTest {
         Test.assertEqualMessage(Numbers.rowIn(after, 2, false)[0], "0:12", "the stopwatch does not");
         Test.assertEqualMessage(Numbers.rowIn(after, 0, false)[0], b[0][0], "the distance holds");
         Test.assertEqualMessage(Numbers.rowIn(after, 1, false)[0], b[1][0], "the ascent holds");
-        Test.assertMessage(Numbers.estimate(after) > 12.0 + before.left(),
-            "the estimate longer at the slower pace: " + b[2][1] + " to " + Numbers.rowIn(after, 2, false)[1]);
+        Test.assertEqualMessage(Numbers.rowIn(after, 2, false)[1], b[2][1], "the estimate holds");
         Test.assertEqualMessage(Numbers.rowIn(after, 2, false)[1], Numbers.hmm(12.0 + after.left()), "active and left");
         // Pages 16 and 19 draw it.
         var d = PagesTest.draw();

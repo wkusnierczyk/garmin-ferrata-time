@@ -9,7 +9,7 @@ The time spent in each grade so far, after pages 16 to 19 (`design/page-16.md`);
 ## Values
 
 - **One row per grade the part has**: the route's half steps (W, A, A/B ... F/G), hardest at the top, a walk (W) the last. A rest is no row (the mock: owner, 2026-11-22). A grade the part does not have gets no row.
-- **The time in a grade** is an estimate (owner, 2026-11-28): the guidebook's minutes of its sections done, and of the current section up to the place, at the climber's pace (the tracker's, as the time left on the other pages), as `h:mm`. It is not the time counted: a grade done keeps changing with the pace, and a rest's time counts in no grade but slows the pace of all. Counted time per grade follows in #171.
+- **The time in a grade** is an estimate (owner, 2026-11-28): the guidebook's minutes of its sections done, and of the current section up to the place, at the climber's pace (the tracker's, as the time left on the other pages), as `h:mm`. It is not the time counted: a grade done keeps changing with the pace, and a rest's time counts in no grade. Paused, it does not slow the pace either, which counts active time only (#195); a rest taken without pausing slows the pace of all. Counted time per grade follows in #171.
 - The grades are named and coloured as on pages 1 to 15 (`Widgets.BOX_NAME`, `Palette`); the K scale comes with #58.
 
 ## Layout

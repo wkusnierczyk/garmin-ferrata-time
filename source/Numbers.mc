@@ -690,7 +690,7 @@ module Numbers {
     // (the times only fall through a part at a steady pace). The size the mock's, 52, or, where the
     // table would come nearer the edge than 6 % of the width (a distance of many digits), the largest
     // below it that keeps it clear (page 16's step-down), in the 416 widths; the smallest if none
-    // does. Should a value later outgrow its column (a long pause adds a digit to the hours, or on the
+    // does. Should a value later outgrow its column (slow going adds a digit to the hours, or on the
     // approach a GPS distance to the head longer than the approach), nextWiden widens it for the rest
     // of the part, the size kept: the columns never narrow and the size never drops within a part.
     function nextLayout(st as Climb.State, ft as Boolean) as Array<Float> {
@@ -841,7 +841,7 @@ module Numbers {
     }
 
     // What is left ahead in each grade, by grade: [the height still to gain, in feet (ft) or metres;
-    // the guidebook's minutes still to go at the climber's pace (the tracker's, pauses included, as
+    // the guidebook's minutes still to go at the climber's pace (the tracker's, pauses left out, as
     // page 20's)]. The ferrata's whole, less what pages 20 and 21 count done (spent, gained: the
     // sections done and the current one up to the place); on the approach (#90) the whole ferrata, as
     // at the head.

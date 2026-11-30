@@ -12,7 +12,7 @@ Each from the climber's state (`Climb.State`, which the tracker builds), as page
 
 - **Distance**: along the path, each section's length and height combined (as the profile's path), done of the part's, to the metre or foot.
 - **Ascent**: height gained (the sum of the positive `up`, as Garmin counts ascent) of the part's total, to the metre or foot; a part that gains nothing reads 0 of 0.
-- **Time**: the active time, the approach and the ferrata with the pauses left out (the tracker's `activeS`, the time the summary shows), of the estimate: the active time and what is left of the guidebook's minutes at the climber's pace so far, as `h:mm`. The stopwatch always means active time (owner, 2026-11-27).
+- **Time**: the active time, the approach and the ferrata with the pauses left out (the tracker's `activeS`, the time the summary shows), of the estimate: the active time and what is left of the guidebook's minutes at the climber's pace so far (over active time too, #195), as `h:mm`. The stopwatch always means active time (owner, 2026-11-27).
 
 Distance and ascent are in the watch's elevation units, metres or feet (`Widgets.feet()`, as on pages 1 to 15; owner, 2026-11-27): the system settings decide, and the app never overrides them. The time is the same in either.
 
