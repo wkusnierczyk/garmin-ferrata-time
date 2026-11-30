@@ -23,10 +23,10 @@ The time spent in each grade so far, after pages 16 to 19 (`design/page-16.md`),
 
 ## The menu
 
-Holding Up on page 20 opens its menu, drawn as the climb flow's: the title ROWS at 0:00, the rows Show and Hide, on the one in use. Start on a row sets it and closes the menu; Back closes it as it was. The climb goes on behind it. The choice is the `showZeroRows` property, also a setting on the phone (*Time per grade: show the grades still at 0:00*), so the two stay in step; Show is the default. Page 21 (`design/page-21.md`) has the same menu, titled ROWS at 0 m, and the same choice.
+Holding Up on page 20 opens its menu, drawn as the climb flow's: the title ROWS at 0:00, the rows Show and Hide, on the one in use. Start on a row sets it and closes the menu; Back closes it as it was. The climb goes on behind it. The choice is the `showZeroRows` property, also a setting on the phone (*Time and ascent per grade: show the grades still at 0*), so the two stay in step; Show is the default. Page 21 (`design/page-21.md`) has the same menu, titled ROWS at 0 m, and the same choice.
 
 - **Show**: every grade of the part, those still at 0:00 dimmed.
-- **Hide**: only the grades with time and the current one, centred again as a block, so the page grows as the climb goes on; the size and the columns stay as with every row. On a rest before any grade has time, when none would show, every row does.
+- **Hide**: only the grades reached, those with time or height (page 21's, on the ferrata) and the current one, centred again as a block, so the page grows as the climb goes on; the size and the columns stay as with every row. Pages 20 and 21 show the same rows, so paging between them moves none (review of #184). On a rest before any grade has either, when none would show, every row does.
 
 ## Fit
 

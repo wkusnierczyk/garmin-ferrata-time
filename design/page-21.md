@@ -22,7 +22,7 @@ Page 20's, the same size and columns (`Numbers.gradesLayout`; the mock: pages 20
 
 ## The menu
 
-Page 20's: holding Up on page 21 opens it, the title ROWS at 0 m (at 0 ft in feet), the rows Show and Hide. One choice for both pages, the `showZeroRows` property and the phone's setting (*Time and ascent per grade: show the grades still at 0*): the two pages answer the same question, whether to show the grades not reached yet, and a grade not reached has neither time nor height, so separate choices would only let the pages disagree on which rows they show. With Hide, only the grades with height and the current one, centred as a block; every row when none would show.
+Page 20's: holding Up on page 21 opens it, the title ROWS at 0 m (at 0 ft in feet), the rows Show and Hide. One choice for both pages, the `showZeroRows` property and the phone's setting (*Time and ascent per grade: show the grades still at 0*): the two pages answer the same question, whether to show the grades not reached yet, and a grade not reached has neither time nor height, so separate choices would only let the pages disagree on which rows they show. With Hide, the grades reached, by one rule for both pages, so paging between them never makes a row jump: those with time or height and the current one, centred as a block; every row when none would show. A grade reached that gains nothing (a flat walk, a grade that only goes down) shows on page 21 at 0 m, dimmed as a zero, as `0 m in W` (review of #184; the owner may decide otherwise).
 
 ## Fit
 
@@ -30,4 +30,4 @@ Page 20's layout, so its fit (6 % of the width clear of the edge, every row's ow
 
 ## On the approach
 
-The pages hide their height figures on the approach (#90; owner, 2026-11-22). Page 21 keeps the approach's row, as page 20 does (a walk, W, alone), with a dash in place of the height: `– in W`. The page stays recognisable, the walk current at full brightness, and shows no height, which on an approach that descends or runs flat (the Daubenhorn's goes down from the Gemmi) would say nothing about the ferrata. The mock's approach state (every grade at 0 m and a row "0:11 to HEAD") comes with #90, together with page 20's.
+The pages hide their height figures on the approach (#90; owner, 2026-11-22). Page 21 keeps the approach's row, as page 20 does (a walk, W, alone), with a dash in place of the height: `– in W`. The dash row is dimmed, and kept with Hide, by page 20's rule, its time (`Numbers.toneValues`), not by the height it hides, so on an approach's rest it reads as page 20's W row. The page stays recognisable, the walk current at full brightness, and shows no height, which on an approach that descends or runs flat (the Daubenhorn's goes down from the Gemmi) would say nothing about the ferrata. The mock's approach state (every grade at 0 m and a row "0:11 to HEAD") comes with #90, together with page 20's.
