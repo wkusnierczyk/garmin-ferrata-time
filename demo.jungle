@@ -12,13 +12,13 @@ project.manifest = manifest-demo.xml
 # demo keeps (:demo).
 base.excludeAnnotations = $(base.excludeAnnotations);nodemo
 
-# Ferrata Demo's launcher icons (#149): the app's climber with a white outline, to tell the two apps
-# apart in the launcher, drawn by tools/launcher_icon.py's render_demo into demo/resources-icon-<size>/.
-# One entry per product, appended after the one monkey.jungle gives it, so the demo's
-# resources-icon-<size> is the later directory and its LauncherIcon wins. The entries are relative
-# to this file's directory, which is how monkeyc resolves them. No fallback of its own: a product
-# that monkey.jungle maps and this block does not would get the app's icon, and make check-icons
-# reports it as unmapped. Regenerate with make icons, which redoes both apps' icons.
+# Ferrata Demo's launcher icons (#149, #174): the app's climber inside an orange rounded square, to
+# tell the two apps apart in the launcher, drawn by tools/launcher_icon.py's render_demo into
+# demo/resources-icon-<size>/. One entry per product, appended after the one monkey.jungle gives it,
+# so the demo's resources-icon-<size> is the later directory and its LauncherIcon wins. The entries
+# are relative to this file's directory, which is how monkeyc resolves them. No fallback of its own:
+# a product that monkey.jungle maps and this block does not would get the app's icon, and make
+# check-icons reports it as unmapped. Regenerate with make icons, which redoes both apps' icons.
 # BEGIN generated launcher icon mapping -- garmin-graphics-generator
 # Launcher icon size is per device, not per device family.
 # Regenerate with: garmin-graphics-generator icons -R tools/launcher_icon.py:render_demo --manifest manifest-demo.xml --jungle demo.jungle --icon-root demo --no-fallback-icon
