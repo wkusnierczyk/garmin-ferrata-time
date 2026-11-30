@@ -21,11 +21,18 @@ class App extends Application.AppBase {
     // The pages count from the ferrata head: the approach is a part of its own, shown only while on it
     // (its screen first, then the pages, #121).
     function onStart(state as Dictionary?) as Void {
+        Numbers.loadShowZero();
         routes = Routes.load();
         last = Routes.last(routes);
         var r = routes.size() > 0 ? Routes.open(routes[last]) : null;
         route = r;
         if (r != null) { Climb.use(r, :ferrata); }
+    }
+
+    // A setting changed on the phone: page 20's rows at 0:00 (#68), as its menu on the watch sets them.
+    function onSettingsChanged() as Void {
+        Numbers.loadShowZero();
+        WatchUi.requestUpdate();
     }
 
     // Lets go of the GPS.
