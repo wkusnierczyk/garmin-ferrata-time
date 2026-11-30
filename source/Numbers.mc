@@ -406,7 +406,10 @@ module Numbers {
     // Page 20: the time spent in each grade, "{time} in {grade}", aligned on "in": the times white,
     // right-aligned before it, "in" grey, the grades Bold in their colours after it, hardest at the top.
     // A grade at 0:00 that is not the current one is dimmed to 0.4, the current one at full brightness,
-    // the others at 0.85 (the mock). With Hide, the rows still at 0:00 are left out and the rest centred.
+    // the others at 0.85 (the mock). On a MIP screen's four levels a channel (#39), 0.85 would draw as
+    // full and 0.4 as one level down: there the others are one level down and the rows at 0:00 two
+    // (GRADE_TONE's steps), so the three still read apart. With Hide, the rows still at 0:00 are left
+    // out and the rest centred.
     function timePerGrade(d as Draw, st as Climb.State) as Void {
         var rows = shownGrades(st), n = rows.size();
         if (n == 0) { return; }
@@ -414,10 +417,18 @@ module Numbers {
         var inW = d.width(inF, "in"), cx = L[2], pitch = d.whole(fs * GRADES_PITCH), t = spent(st), cur = currentGrade(st);
         var y0 = 0.5 - (n - 1) * pitch / 2 + CAP * fs / 2;
         for (var k = 0; k < n; k++) {
-            var g = rows[k], y = y0 + k * pitch, op = g == cur ? 1.0 : (t[g] < 0.5 ? 0.4 : 0.85);
-            right(d, cx - inW / 2 - IN_GAP, y, font, hmm(t[g]), d.darken(WHITE, op));
-            d.textBase(cx, y, inF, "in", d.darken(GREY, op), Graphics.TEXT_JUSTIFY_CENTER);
-            left(d, cx + inW / 2 + IN_GAP, y, gfont, Widgets.BOX_NAME[g], d.darken(d.grade(g, false), op));
+            var g = rows[k], y = y0 + k * pitch, tone = gradeTone(g == cur, t[g]), op = GRADE_TONE[tone];
+            right(d, cx - inW / 2 - IN_GAP, y, font, hmm(t[g]), d.dimmed(WHITE, op, tone));
+            d.textBase(cx, y, inF, "in", d.dimmed(GREY, op, tone), Graphics.TEXT_JUSTIFY_CENTER);
+            left(d, cx + inW / 2 + IN_GAP, y, gfont, Widgets.BOX_NAME[g], d.dimmed(d.grade(g, false), op, tone));
         }
+    }
+
+    // Page 20's row brightness by tone: the current grade, another, one still at 0:00. The tone is also
+    // the number of levels down on MIP (Draw.dimmed).
+    const GRADE_TONE = [1.0, 0.85, 0.4] as Array<Float>;
+
+    function gradeTone(current as Boolean, spent as Float) as Number {
+        return current ? 0 : (spent < 0.5 ? 2 : 1);
     }
 }

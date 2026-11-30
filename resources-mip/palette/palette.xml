@@ -1,0 +1,18 @@
+<!-- The MIP palette (#39): for the products whose device definition draws in ARGB2222 or has no alpha
+     blending (64 colours, each channel 00, 55, AA or FF), mapped to this folder by monkey.jungle's
+     generated MIP mapping (make mip, tools/mip-jungle.py). It overrides resources/palette's, which
+     remaps nothing. The owner's picks of 2026-11-29 on #39 (palette A, the faithful ladder; mock
+     .dev/mocks/mip-palette in the workspace):
+
+     grades   the thirteen half steps, W to F/G (Palette.halfSteps), in place of the amber heat scale:
+              W AAAAAA, A AAFFFF, A/B AAFFAA, B FFFF00, B/C FFAA55, C FFAA00, C/D FF5555, D FF5500,
+              D/E FF0055, E to F/G FF0000.
+     colours  each other colour the code names (source/*.mc), as hex, to the MIP colour drawn for it:
+              the greys to AAAAAA or 555555, the climber FF5500, rest, path and pause 0055FF, exit
+              green 55FF55, top red FF0000, warning FFFF00, sync grade A. White stays white.
+
+     Dims are one level down per channel (FF to AA to 55 to 00) for every factor, never to black
+     (Palette.down). tools/tests/test_mip_palette.py holds every colour in the source to a key here. -->
+<resources>
+    <jsonData id="palette" filename="palette.json"/>
+</resources>

@@ -55,12 +55,51 @@ module Fonts {
 // The pages draw the route file's half steps (1 A, 2 A/B ... 11 F, 12 F/G; 0 walking), each with its
 // own colour, as the mocks' halfSteps do: a full grade its colour of the map, a half step the rounded
 // mean of its two neighbours, channel by channel. Worked out once.
+//
+// A 64-colour MIP screen (#39) draws each channel in one of four levels, 00, 55, AA and FF, and the
+// heat scale lands on too few of them: neighbouring grades blur, and the greys shift hue. Those
+// products build with resources-mip/palette (monkey.jungle's generated MIP mapping, from each
+// device definition's pixelFormat ARGB2222 or alphaBlendingSupport false), which gives the grades
+// and every other colour the code names their MIP colour; on every other screen the palette
+// resource is empty and nothing changes. Draw.ink draws through it, Draw.darken dims a level down.
 module Palette {
 
     const HEAT_AMBER = [0x6b7280, 0x8ecae6, 0xffe14d, 0xffb000, 0xff7a1a, 0xe63946] as Array<Number>;
     var half as Array<Number>? = null;
 
+    // Whether this build has the MIP palette; the code's colours to the MIP colour drawn for each.
+    // Read from the palette resource on first use (load).
+    var mip as Boolean = false;
+    var colours as Dictionary<Number, Number> = {} as Dictionary<Number, Number>;
+    var loaded as Boolean = false;
+
+    function load() as Void {
+        if (!loaded) { use(WatchUi.loadResource(Rez.JsonData.palette) as Dictionary); }
+    }
+
+    // The palette from the resource's dictionary: {"grades": [13 hex], "colours": {hex: hex}}, or
+    // {} for none. The tests hand it a MIP palette on any screen.
+    function use(j as Dictionary) as Void {
+        var g = j["grades"] as Array<String>?, m = j["colours"] as Dictionary<String, String>?;
+        colours = {} as Dictionary<Number, Number>;
+        half = null;
+        mip = g != null;
+        if (g != null) {
+            var t = new Array<Number>[g.size()];
+            for (var i = 0; i < g.size(); i++) { t[i] = g[i].toNumberWithBase(16) as Number; }
+            half = t;
+        }
+        if (m != null) {
+            var k = m.keys();
+            for (var i = 0; i < k.size(); i++) {
+                colours[k[i].toNumberWithBase(16) as Number] = (m[k[i]] as String).toNumberWithBase(16) as Number;
+            }
+        }
+        loaded = true;
+    }
+
     function halfSteps() as Array<Number> {
+        load();
         var t = half;
         if (t == null) {
             t = new Array<Number>[13];
@@ -80,6 +119,33 @@ module Palette {
         }
         return t;
     }
+
+    // The MIP colour drawn for c: its own from the palette, else each channel at the nearest of the
+    // four levels, as the screen itself would draw it (Dc.setColor takes the closest colour).
+    function of(c as Number) as Number {
+        var m = colours[c];
+        if (m != null) { return m; }
+        var r = 0;
+        for (var sh = 0; sh <= 16; sh += 8) {
+            r |= ((((c >> sh) & 0xff) + 0x2a) / 0x55 * 0x55) << sh;
+        }
+        return r;
+    }
+
+    // A MIP colour n levels down per channel (FF to AA to 55 to 00), stopping at the last level that
+    // is not black: a dimmed colour stays on the screen.
+    function down(c as Number, n as Number) as Number {
+        for (var i = 0; i < n; i++) {
+            var r = 0;
+            for (var sh = 0; sh <= 16; sh += 8) {
+                var v = (c >> sh) & 0xff;
+                r |= (v > 0x55 ? v - 0x55 : 0) << sh;
+            }
+            if (r == 0) { break; }
+            c = r;
+        }
+        return c;
+    }
 }
 
 // Drawing helpers in shares of the screen: a position or size is a fraction of the screen's width
@@ -95,6 +161,7 @@ class Draw {
     function initialize(target as Graphics.Dc) {
         dc = target;
         w = dc.getWidth().toFloat();
+        Palette.load();
     }
 
     // A share of the screen's width in whole pixels, cut towards zero. The shares are decimals, a hair
@@ -126,7 +193,17 @@ class Draw {
         return dim ? darken(c, 0.33) : c;
     }
 
+    // c at f of its brightness. On MIP (Palette.mip), where a channel has four levels, any f below 1
+    // is one level down (the owner's pick on #39, for 0.33 and 0.55 alike).
     function darken(c as Number, f as Float) as Number {
+        return dimmed(c, f, f < 1 ? 1 : 0);
+    }
+
+    // c at f of its brightness, or on MIP steps levels down: for a page with more than one dim, each
+    // its own level there (page 20's rows: the current one, the others, the ones at 0:00).
+    function dimmed(c as Number, f as Float, steps as Number) as Number {
+        if (Palette.mip) { return Palette.down(Palette.of(c), steps); }
+        if (f >= 1) { return c; }
         var r = ((c >> 16) & 0xff) * f;
         var g = ((c >> 8) & 0xff) * f;
         var b = (c & 0xff) * f;
@@ -143,6 +220,10 @@ class Draw {
     var fillIs as Number = 0;
 
     function ink(c as Number) as Void {
+        if (Palette.mip) {
+            var m = Palette.colours[c];
+            if (m != null) { c = m; }
+        }
         dc.setColor(c, Graphics.COLOR_TRANSPARENT);
         if (!(dc has :setFill) || !(Graphics has :createColor)) { return; }
         if (c != fillOf) {
@@ -235,9 +316,10 @@ class Draw {
     // say setFill takes precedence over setColor; in the simulator (SDK 9.3, epix2pro47mm) the next
     // setColor, which every other drawing here starts with, does set an opaque fill again (review of
     // #103). On the watch: the page dots, drawn after it, should stay solid on page 2. A device without
-    // the API's alpha draws it opaque black (#121, the flow's button marks).
+    // the API's alpha draws it opaque black (#121, the flow's button marks), and so does a MIP screen
+    // (#39): it has the API on API 5 but no alpha blending, and the owner chose the solid box there.
     function shade(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, a as Number) as Void {
-        if (!(Graphics has :createColor) || !(dc has :setFill)) {
+        if (Palette.mip || !(Graphics has :createColor) || !(dc has :setFill)) {
             roundRect(x, y, wd, h, r, Graphics.COLOR_BLACK);
             return;
         }
