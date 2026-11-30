@@ -177,27 +177,70 @@ module TrackerTest {
         return true;
     }
 
-    // Review Focus 3.
+    // Review Focus 3, and #195: a pause holds the place, and the pace counts active time only, so a
+    // rest leaves it and the time left as they were; the clock runs on.
     (:test)
-    function longPauseGrowsTimeLeft(logger as Logger) as Boolean {
+    function longPauseHoldsPace(logger as Logger) as Boolean {
         // 60 m up the first wall in 12 minutes.
         var t = climbing(60);
         var st = t.state();
         var left = st.left(), pace = t.pace, d = t.d;
-        var m = Climb.minuteAtDistance(d), ahead = Climb.totalM() - m;
         t.pause(at(12, 1350.0));
         Test.assertEqualMessage(t.phase, Tracker.PAUSED, "paused");
         t.update(at(72, 1350.0));
         st = t.state();
         Test.assertMessage(near(t.d, d), "the place holds");
-        Test.assertMessage(near(st.elapsed(), 72.0), "the pause counts, elapsed " + st.elapsed());
-        Test.assertMessage(t.pace > pace, "pace " + t.pace + " after " + pace);
-        // The pace is elapsed time against guidebook minutes done, so the hour adds 60 / m to it and
-        // 60 x ahead / m to the time left.
-        Test.assertMessage(near(t.pace - pace, 60.0 / m), "pace grows by 60 / m");
-        Test.assertMessage(near(st.left() - left, 60.0 * ahead / m), "left " + st.left() + " after " + left);
+        Test.assertMessage(near(st.elapsed(), 72.0), "the clock runs on, elapsed " + st.elapsed());
+        Test.assertMessage(near(t.pace, pace), "pace " + t.pace + ", was " + pace);
+        Test.assertMessage(near(st.left(), left), "left " + st.left() + ", was " + left);
         t.resume(at(72, 1350.0));
         Test.assertEqualMessage(t.phase, Tracker.ASCENT, "back on the ascent");
+        return true;
+    }
+
+    // #195: 100 of 300 guidebook minutes done at pace 1, then an hour's rest. The forecasts start from
+    // the clock at the pace over active time, so the top moves an hour later, not three (the rest
+    // projected over the 200 minutes ahead, at pace 1.6). Kept mid-rest and restored (Resume), the
+    // same, and on at pace 1 after it.
+    (:test)
+    function longRestCountsOnce(logger as Logger) as Boolean {
+        var steps = [] as Array<Array<Number> >;
+        for (var i = 0; i < 30; i++) { steps.add([100, 100]); }
+        var t = new Tracker(RouteTest.made(steps));
+        t.start(:head, at(0, 1000.0));
+        for (var k = 1; k <= 10; k++) { t.update(at(10 * k, 1000.0 + 100 * k)); }
+        var st = t.state();
+        Test.assertMessage(near(st.m, 100.0) && near(t.pace, 1.0), "minute " + st.m + ", pace " + t.pace);
+        var top = st.clock() + st.left();
+        Test.assertMessage(near(top, 300.0), "the top at minute " + top);
+        t.pause(at(100, 2000.0));
+        t.update(at(160, 2000.0));
+        st = t.state();
+        Test.assertMessage(near(t.pace, 1.0), "paused, pace " + t.pace);
+        Test.assertMessage(near(st.clock(), 160.0), "the clock " + st.clock());
+        Test.assertMessage(near(st.clock() + st.left(), top + 60.0), "the top at " + (st.clock() + st.left()));
+        var u = Tracker.fromDict(t.route, new Kept(t.toDict())) as Tracker;
+        Test.assertEqualMessage(u.partActiveS, t.partActiveS, "the part's start in active time");
+        u.resume(at(160, 2000.0));
+        u.update(at(170, 2100.0));
+        st = u.state();
+        Test.assertMessage(near(u.pace, 1.0), "after the rest, pace " + u.pace);
+        Test.assertMessage(near(st.clock() + st.left(), top + 60.0), "then the top at " + (st.clock() + st.left()));
+        return true;
+    }
+
+    // #195: on the ferrata the pace counts its own active time, not the approach's before it: as from
+    // the head.
+    (:test)
+    function paceCountsThePartOnly(logger as Logger) as Boolean {
+        var t = new Tracker(RouteTest.demo());
+        t.start(:approachPoint, at(0, 1265.0));
+        t.update(at(12, 1285.0));
+        t.startAscent(at(12, 1290.0));
+        for (var k = 1; k <= 6; k++) { t.update(at(12 + 2 * k, 1290.0 + 10 * k)); }
+        var h = climbing(60);
+        Test.assertMessage(t.activeS > h.activeS, "the approach in the activity's time");
+        Test.assertMessage(t.pace < 0.99 && near(t.pace, h.pace), "pace " + t.pace + ", from the head " + h.pace);
         return true;
     }
 
