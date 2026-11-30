@@ -838,7 +838,7 @@ module Numbers {
     }
 
     // What is left ahead in each grade, by grade: [the height still to gain, in feet (ft) or metres;
-    // the guidebook's minutes still to go at the climber's pace (the tracker's, pauses included, as
+    // the guidebook's minutes still to go at the climber's pace (the tracker's, pauses left out, as
     // page 20's)]. The ferrata's whole, less what pages 20 and 21 count done (spent, gained: the
     // sections done and the current one up to the place); on the approach (#90) the whole ferrata, as
     // at the head.

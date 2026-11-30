@@ -170,6 +170,7 @@ module ResumeTest {
         Test.assertEqualMessage(u.fromKnown, t.fromKnown, "from a known point");
         Test.assertMessage(same(u.calibratedAt, [GULLY]), "calibrated at " + u.calibratedAt);
         Test.assertEqualMessage(u.activeS, t.activeS, "active time");
+        Test.assertEqualMessage(u.partActiveS, t.partActiveS, "the part's start in active time");
         Test.assertEqualMessage(u.beyond, t.beyond, "beyond");
         Test.assertEqualMessage(u.fixed, t.fixed, "fixed");
         Test.assertMessage(is(g.feed.settleFrom, 3.0), "the offset a calibration settles from");
@@ -284,6 +285,9 @@ module ResumeTest {
         d = f.kept() as Dictionary;
         part(d, "t")["pace"] = 0.0;
         Test.assertMessage(dropped(d), "a pace of 0");
+        d = f.kept() as Dictionary;
+        part(d, "t")["active0"] = (part(d, "t")["active"] as Number) + 1;
+        Test.assertMessage(dropped(d), "the part started after the activity's time");
         d = f.kept() as Dictionary;
         part(d, "t")["drifts"] = [1.0, "x"];
         Test.assertMessage(dropped(d), "a string among the drifts");

@@ -195,10 +195,10 @@ Inputs: climbed height since the head (calibrated altitude minus the head's), el
 **Counting from the head** (owner): "climbed", the route's total and the pages' bars count from the ferrata head, matching the published total. The pages show the ferrata only; on the approach it reads not started (*On the approach* below).
 
 - **Height to place.** Height maps to a stretch of the route: from the first distance at or ahead of the current place reaching that height to the last before the route next leaves it (`firstDistanceAt` and `lastDistanceAt` exist but assume a rising route; with descents they search only ahead of the current place). On a climb the stretch is short; on a traverse it is long.
-- **Time across flats.** Within that stretch, the place advances with elapsed time at the climber's pace against the guidebook minutes.
+- **Time across flats.** Within that stretch, the place advances with active time (a pause never moves it) at the climber's pace against the guidebook minutes.
 - **Forward-only.** The place never moves back on its own; only a calibration the climber makes may move it back (section 6).
 - **Uncertainty.** The band shown on the pages is the width of the stretch plus a drift allowance that grows with time since the last calibration, replacing the demo's fixed `UNCERTAINTY`.
-- **Pace.** Elapsed time so far against the guidebook minutes for the part done. **Paused time counts as climbing time** for pace and time left, because guidebook times include rests. The recorded activity still pauses as Garmin does (section 8). This is to be tried on a real climb (owner, 2026-11-21).
+- **Pace.** The part's active time so far (pauses left out, as the stopwatch, owner 2026-11-27) against the guidebook minutes for the part done (owner, 2026-11-30, #195). Every forecast (the time left, the times ahead on pages 16 to 37, the time to the head on the approach) projects that pace over what is ahead and starts from the current clock, so a rest already taken counts once, in the clock, and is never multiplied over the rest of the climb. It replaces the earlier rule, paused time counted as climbing time (owner, 2026-11-21), under which an hour's rest a third of the way up moved the top three hours later. The recorded activity pauses as Garmin does (section 8).
 - **Time left** is the guidebook minutes still ahead, scaled by that pace.
 
 During the approach, the distance and time to the head come from GPS where it can, else from time at the climber's pace against the approach's guidebook minutes (*On the approach* below).
