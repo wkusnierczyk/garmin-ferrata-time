@@ -169,6 +169,9 @@ class Feed {
 
     function reading() as Reading { return input.read(now()); }
 
+    // Ferrata Demo holding at the end of the part it plays (DemoInput): on the approach, at the head.
+    function demoAtEnd() as Boolean { return demo && input instanceof DemoInput && (input as DemoInput).atEnd(); }
+
     // The watch's altitude now, for the Start menu and the altitude entry, without moving the input on
     // (a replay's clock starts with the climb, not with the menu).
     function peek() as Float? { return input.peek(); }

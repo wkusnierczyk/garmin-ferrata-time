@@ -40,6 +40,16 @@ class FixFeed extends Feed {
     function newInput(isDemo as Boolean) as Input { return set; }
 }
 
+// A feed playing the demo, as Ferrata Demo's.
+class DemoFeed extends Feed {
+
+    function initialize(r as Route) { Feed.initialize(r); }
+
+    function wantsDemo() as Boolean { return true; }
+
+    function newInput(isDemo as Boolean) as Input { return new DemoInput(route); }
+}
+
 // The GPS prompts (#52, #113), driven as the view drives them, a reading then the flow's tick, with
 // synthetic fixes: within 50 m of the head on the approach, its offer without pausing; within 50 m of
 // a known point on the ferrata (a landmark, an exit or the top; owner, PR #172), the pause menu with
@@ -451,6 +461,38 @@ module PromptTest {
         f.feed.demo = true;
         fixAt(f, AT_BENCH);
         Test.assertMessage(f.menu == null, "no prompt in the demo");
+        return true;
+    }
+
+    // The demo emulates a hike (owner, 2026-11-30, Q27): where its approach ends, holding at the head,
+    // the head's offer, as the GPS makes it, without pausing, once a climb. Continue approach leaves
+    // it holding there, with no second offer; Start from head goes onto the ferrata.
+    (:test)
+    function demoOffersTheHeadAtTheApproachEnd(logger as Logger) as Boolean {
+        for (var pick = 0; pick < 2; pick++) {
+            var f = new UnitsFlow(new DemoFeed(RouteTest.demo()), false);
+            f.feed.start(:approachPoint);
+            f.feed.tick();
+            f.tick(Feed.DEMO_TICK_MS);
+            Test.assertMessage(f.menu == null && f.phase() == Tracker.APPROACH, "on the approach: no offer");
+            // At the approach's end: the demo holds at the head.
+            f.feed.demoMs += DemoInput.LOOP_MS;
+            f.feed.tick();
+            Test.assertMessage(f.feed.demoAtEnd(), "holding at the head");
+            f.tick(Feed.DEMO_TICK_MS);
+            Test.assertMessage(menuIs(f, :head), "the head's offer");
+            Test.assertMessage(f.phase() == Tracker.APPROACH, "not paused");
+            if (pick == 0) {
+                FlowTest.choose(f, :continue);
+                f.feed.tick();
+                f.tick(Feed.DEMO_TICK_MS);
+                Test.assertMessage(f.menu == null && f.phase() == Tracker.APPROACH, "once a climb: still holding");
+            } else {
+                FlowTest.choose(f, :startAscent);
+                Test.assertMessage(f.phase() == Tracker.ASCENT && Climb.FERRATA, "onto the ferrata");
+            }
+        }
+        Climb.use(RouteTest.demo(), :ferrata);
         return true;
     }
 

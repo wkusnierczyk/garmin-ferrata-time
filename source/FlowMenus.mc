@@ -686,9 +686,14 @@ class FlowMenus {
     // offer; near a landmark, an exit or the top on the ferrata, the pause menu with Calibrate selected. Each once a climb
     // (headOffered, prompted); one that comes while a menu is open waits until it closes, if the fix
     // is still near.
-    // Never in the demo, whatever its route (the review of PR #172).
+    // Never in the demo, whatever its route (the review of PR #172), but the head's offer: the demo
+    // emulates a hike (owner, 2026-11-30, Q27), so where its approach ends, holding at the head, it
+    // makes the offer the GPS makes on the watch, once a climb, waiting while a menu is open.
     function prompt() as Void {
-        if (feed.demo) { return; }
+        if (feed.demo) {
+            if (phase() == Tracker.APPROACH && !headOffered && feed.demoAtEnd()) { offerHead(); }
+            return;
+        }
         var p = phase(), t = feed.tracker;
         if (pausedAt >= 0 && !t.fixNear(pausedAt)) { pausedAt = -1; }
         if (p == Tracker.APPROACH && !headOffered) {
