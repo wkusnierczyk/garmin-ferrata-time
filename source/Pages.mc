@@ -5,14 +5,15 @@ import Toybox.Lang;
 
 // The pages, as the mocks draw them (the Daubenhorn grid: pages 1 to 15, in the owner's order and
 // numbers, 2026-11-23, #112), laid out in shares of the screen's width. Pages 16 to 37 follow, one
-// issue each (#67 on), in Numbers: so far pages 16 to 21.
+// issue each (#67 on), in Numbers: so far pages 16 to 21 and 37.
 module Pages {
 
     // The pages in the cycle: pages 8 to 11, the stacks, are parked (too noisy, #110) and left out of the
     // app (owner, 2026-11-26, #128): the cycle goes from page 7 to page 12. Their code stays. Pages 16 to
     // 19, the progress in numbers (Numbers, #67), follow page 15, then page 20, the time per grade (#68),
-    // and page 21, the ascent per grade (#69), the cycle's last.
-    const COUNT = 17;
+    // page 21, the ascent per grade (#69), and page 37, the hard climbing ahead (#76), the cycle's last
+    // until pages 22 to 36 come in between.
+    const COUNT = 18;
     const PARKED_FROM = 7;
     const PARKED = 4;
     // Page 15, the section preview (its place in the cycle), and the section it shows (-1: the climber's).
@@ -24,6 +25,9 @@ module Pages {
     // Pages 20 and 21's places in the cycle: holding Up on either opens their menu (FlowMenus.openPageMenu).
     const GRADES_PAGE = 15;
     const ASCENT_GRADES_PAGE = 16;
+    // Page 37's place in the cycle, and the page drawn there.
+    const AHEAD_PAGE = 17;
+    const AHEAD = 36;
     var selected as Number = -1;
 
     // Page 15's words, letter-spaced, measured once: the points' words by their kind (Widgets.POI_WORD),
@@ -41,8 +45,10 @@ module Pages {
     }
     const DIM = 0x7f8a8a;
 
-    // The page drawn at a place in the cycle (from 0), counted as Pages.draw's cases: the parked skipped.
+    // The page drawn at a place in the cycle (from 0), counted as Pages.draw's cases: the parked skipped,
+    // and page 37 after page 21.
     function pageAt(place as Number) as Number {
+        if (place == AHEAD_PAGE) { return AHEAD; }
         return place >= PARKED_FROM ? place + PARKED : place;
     }
 
@@ -85,7 +91,11 @@ module Pages {
             // Page 20: the time per grade (design/page-20.md); page 21: the ascent per grade, in its
             // layout (design/page-21.md).
             case 19: { Numbers.perGrade(d, st, false); break; }
-            default: { Numbers.perGrade(d, st, true); break; }
+            case 20: { Numbers.perGrade(d, st, true); break; }
+            // Page 37: the hard climbing ahead (design/page-37.md). Pages 22 to 36 are not in the app
+            // yet: blank.
+            case AHEAD: { Numbers.ahead(d, st); break; }
+            default: { break; }
         }
     }
 
