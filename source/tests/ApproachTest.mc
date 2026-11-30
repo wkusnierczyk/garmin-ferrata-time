@@ -80,9 +80,11 @@ module ApproachTest {
     function everythingOnTheScreen(logger as Logger) as Boolean {
         var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
         Numbers.toHead = null;
-        for (var r = 0; r < parts.size(); r++) {
-            if (parts[r][1] != :approach) { continue; }
-            Climb.use(parts[r][0] as Route, :approach);
+        for (var r = 0; r < 2 * parts.size(); r++) {
+            if (parts[r / 2][1] != :approach) { continue; }
+            // In either unit, set here, not the simulator's.
+            Widgets.feetSet = r % 2 == 1;
+            Climb.use(parts[r / 2][0] as Route, :approach);
             // The figures are laid out from their widest, so one place stands for all.
             var places = [Climb.totalD() / 2.0] as Array<Float>;
             for (var s = 0; s < places.size(); s++) {
@@ -97,6 +99,7 @@ module ApproachTest {
                 }
             }
         }
+        Widgets.feetSet = null;
         Climb.use(RouteTest.demo(), :ferrata);
         return true;
     }
@@ -127,6 +130,7 @@ module ApproachTest {
                     var at = [d.texts[i][0], d.texts[i + 4][0]] as Array<Float>;
                     if (ends == null) { ends = at; }
                     Test.assertMessage((at[0] - (ends as Array<Float>)[0]).abs() < 0.0001, where + ": HEAD still");
+                    Test.assertMessage((at[1] - (ends as Array<Float>)[1]).abs() < 0.0001, where + ": the time still");
                 }
             }
         }
@@ -192,4 +196,166 @@ module ApproachTest {
         Climb.use(RouteTest.demo(), :ferrata);
         return true;
     }
+
+    // A start far from the head (GPS gives the straight line to it, unbounded): 15 km, in either unit.
+    // The figures are laid out wider rather than running into their neighbours: on pages 1, 5 and 7
+    // the number ends before its unit starts, on 5 and 7 "in" ends before the number starts; page 1's
+    // mark stays on the screen, page 3's group keeps its margin and page 5's line 6 % clear. Page 7's
+    // line, high on the screen, is the owner's to place (design/page-7.md): not checked against the edge.
+    (:test, :noreplay)
+    function farFromTheHead(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), px = 1.0 / d.w;
+        Climb.use(RouteTest.demo(), :approach);
+        Numbers.toHead = [15000.0, 30.0];
+        for (var u = 0; u < 2; u++) {
+            var ft = u == 1;
+            Widgets.feetSet = ft;
+            var dist = Widgets.headDistance(15000.0, ft), pages = [0, 2, 4, 6] as Array<Number>;
+            for (var p = 0; p < pages.size(); p++) {
+                var page = pages[p], where = (ft ? "feet" : "metres") + ", page " + (page + 1);
+                d.reset();
+                Pages.drawPage(page, d, PagesTest.at(10.0));
+                if (page == 2) {
+                    Test.assertMessage(d.strs.indexOf(" " + dist[0] + " " + dist[1]) >= 0, where + ": the next line in " + d.strs);
+                } else {
+                    var n = d.strs.indexOf(dist[0]);
+                    Test.assertMessage(n > 0 && d.strs[n + 1].equals(dist[1]), where + ": " + dist[0] + " " + dist[1] + " in " + d.strs);
+                    Test.assertMessage(d.texts[n][2] <= d.texts[n + 1][0] + px, where + ": the number before its unit");
+                    if (page != 0) {
+                        Test.assertMessage(d.texts[n - 1][2] <= d.texts[n][0] + px, where + ": \"in\" before the number");
+                    }
+                }
+                if (page == 6) { continue; }
+                var r = page == 4 ? 0.44 : (page == 2 ? 0.5 - Widgets.GROUP_MARGIN : 0.5);
+                for (var t = 0; t < d.texts.size(); t++) {
+                    Test.assertMessage(NumbersTest.boxClear(d, d.texts[t], r + px), where + ": " + d.strs[t] + " at " + d.texts[t]);
+                }
+            }
+        }
+        Widgets.feetSet = null;
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // No climber outline on the route drawings on the approach (pages 1 to 4, 12 and 13), nothing in
+    // the climber's orange but the ascent's ring; on the ferrata page 1 draws one.
+    (:test)
+    function noOutlineOnTheApproach(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), pages = [0, 1, 2, 3, 11, 12] as Array<Number>;
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :approach);
+        for (var p = 0; p < pages.size(); p++) {
+            d.reset();
+            Pages.drawPage(pages[p], d, PagesTest.at(30.0));
+            Test.assertEqualMessage(d.climber, 0, "page " + (pages[p] + 1));
+        }
+        Climb.use(RouteTest.demo(), :ferrata);
+        d.reset();
+        Pages.drawPage(0, d, PagesTest.at(Climb.totalD() / 2.0));
+        Test.assertMessage(d.climber > 0, "the ferrata's outline is counted");
+        return true;
+    }
+
+    // Page 2: the half-transparent box covers the head's mark, the word and the figures.
+    (:test)
+    function pageTwoGroundCoversTheMark(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :approach);
+        Pages.drawPage(1, d, PagesTest.at(30.0));
+        Test.assertEqualMessage(d.shades.size(), 1, "one box");
+        var g = d.shades[0], h = d.strs.indexOf("H");
+        Test.assertMessage(h >= 0, "the mark drawn");
+        for (var t = h; t < d.texts.size(); t++) {
+            var b = d.texts[t];
+            Test.assertMessage(b[0] >= g[0] && b[2] <= g[2] && b[1] >= g[1] && b[3] <= g[3], d.strs[t] + " at " + b + " in " + g);
+        }
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Pages 5 and 6: nothing below the W box but the HEAD line; the lowest altitude is at W's top, the
+    // head's (page 5) or 0 (page 6).
+    (:test)
+    function columnFromTheHead(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        Widgets.feetSet = false;
+        Climb.use(RouteTest.demo(), :ferrata);
+        var head = Widgets.borderAltitude(0, false).format("%d");
+        Climb.use(RouteTest.demo(), :approach);
+        Numbers.toHead = null;
+        for (var page = 4; page <= 5; page++) {
+            d.reset();
+            Pages.drawPage(page, d, PagesTest.at(30.0));
+            // The W box: the tallest box drawn.
+            var w = d.shapes[0];
+            for (var k = 1; k < d.shapes.size(); k++) { if (d.shapes[k][3] - d.shapes[k][1] > w[3] - w[1]) { w = d.shapes[k]; } }
+            for (var k = 0; k < d.shapes.size(); k++) {
+                Test.assertMessage(d.shapes[k][1] < w[3] - 0.001, "page " + (page + 1) + ": a box below W at " + d.shapes[k]);
+            }
+            // The lowest altitude above W's bottom.
+            var low = "", y = 0.0;
+            for (var t = 0; t < d.texts.size(); t++) {
+                if (d.texts[t][3] < w[3] && d.texts[t][3] > y && !d.strs[t].equals("m") && !d.strs[t].equals("W")) {
+                    low = d.strs[t];
+                    y = d.texts[t][3];
+                }
+            }
+            Test.assertEqualMessage(low, page == 4 ? head : "0", "page " + (page + 1) + ": the altitude at W's top");
+        }
+        Widgets.feetSet = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Page 15 on the approach: the first section's foot shows the distance and the time to the head,
+    // not its altitude (below the box; above it when the section descends); the next section shows
+    // both its altitudes, as on the ferrata.
+    (:test)
+    function sectionPreviewFoot(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), routes = [RouteTest.demo(), descentFirst()] as Array<Route>;
+        Widgets.feetSet = false;
+        Numbers.toHead = null;
+        for (var r = 0; r < routes.size(); r++) {
+            Climb.use(routes[r], :ferrata);
+            var down = Climb.descends(0), first = Pages.sectionLines(0, false), second = Pages.sectionLines(1, false);
+            Climb.use(routes[r], :approach);
+            var st = PagesTest.at(30.0), h = Numbers.approachLeft(st), time = Numbers.hmm(h[1]);
+            var foot = down ? first[0] : first[1], top = down ? first[1] : first[0];
+            for (var sel = 0; sel <= 1; sel++) {
+                var where = "route " + r + ", section " + sel;
+                Pages.selected = sel;
+                d.reset();
+                Pages.drawPage(14, d, st);
+                var t = d.strs.indexOf(time);
+                if (sel == 0) {
+                    Test.assertMessage(t >= 0, where + ": the time " + time + " in " + d.strs);
+                    Test.assertMessage(down ? d.texts[t][3] < 0.5 : d.texts[t][3] > 0.5, where + ": in the foot's place");
+                    Test.assertMessage(d.strs.indexOf(foot.format("%d")) < 0, where + ": no foot altitude");
+                    Test.assertMessage(d.strs.indexOf(top.format("%d")) >= 0, where + ": the top's altitude");
+                } else {
+                    Test.assertMessage(t < 0, where + ": no time");
+                    Test.assertMessage(d.strs.indexOf(second[0].format("%d")) >= 0 && d.strs.indexOf(second[1].format("%d")) >= 0,
+                        where + ": both altitudes in " + d.strs);
+                }
+            }
+        }
+        Pages.selected = -1;
+        Widgets.feetSet = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // A route whose ferrata starts going down from the head, after a walk.
+    function descentFirst() as Route {
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "dd", "name" => "Down first", "short" => "Down",
+            "approach" => [{"len" => 200, "up" => 30, "grade" => 0, "min" => 20, "name" => "Walk", "side" => 0.0}],
+            "sections" => [{"len" => 60, "up" => -20, "grade" => 3, "min" => 10, "name" => "Down", "side" => 0.3},
+                {"len" => 150, "up" => 140, "grade" => 5, "min" => 40, "name" => "Wall", "side" => -0.3}],
+            "points" => [{"kind" => "approach", "at" => -200, "type" => "Car park", "name" => "Car park"},
+                {"kind" => "head", "at" => 0, "alt" => 1500, "name" => "Head"},
+                {"kind" => "top", "at" => 210, "name" => "Top"}]}) as Route;
+    }
+
 }
