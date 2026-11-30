@@ -201,6 +201,17 @@ class Draw {
         return dim ? darken(c, 0.33) : c;
     }
 
+    // The climbed parts and passed arcs of pages 1, 12 and 15, and page 15's other sections (#181, the
+    // owner's pick C): on MIP one grey whatever the grade, as a level down (FF to AA) can't be told from
+    // what is ahead on the fēnix 7X in daylight; elsewhere the grade dimmed, as grade draws it. The
+    // palette's darker grey: no grade is drawn in it, the labels' grey (MUTED) is AAAAAA, and it is the
+    // last level above black.
+    const CLIMBED = 0x555555;
+
+    function climbed(g as Number) as Number {
+        return Palette.mip ? CLIMBED : grade(g, true);
+    }
+
     // c at f of its brightness. On MIP (Palette.mip), where a channel has four levels, any f below 1
     // is one level down (the owner's pick on #39, for 0.33 and 0.55 alike).
     function darken(c as Number, f as Float) as Number {

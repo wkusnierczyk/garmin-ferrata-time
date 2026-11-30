@@ -61,11 +61,11 @@ module Widgets {
             var ax = x0 + Climb.dAt(i) / td * w, ay = profileNetY(Climb.netAt(i).toFloat(), y0, h);
             var bx = x0 + Climb.dAt(i + 1) / td * w, by = profileNetY(Climb.netAt(i + 1).toFloat(), y0, h);
             if (Climb.dAt(i + 1) <= st.d) {
-                d.brush(ax, ay, bx, by, 0.012019, d.grade(g, true));
+                d.brush(ax, ay, bx, by, 0.012019, d.climbed(g));
             } else if (Climb.dAt(i) >= st.d) {
                 d.brush(ax, ay, bx, by, 0.012019, d.grade(g, false));
             } else {
-                d.brush(ax, ay, cx, cy, 0.012019, d.grade(g, true));
+                d.brush(ax, ay, cx, cy, 0.012019, d.climbed(g));
                 d.brush(cx, cy, bx, by, 0.012019, d.grade(g, false));
             }
         }
@@ -1389,8 +1389,10 @@ module Widgets {
         var ac = Math.round(gaugeAngle(st.d, byUp)).toNumber();
         for (var i = 0; i < Climb.count(); i++) {
             var g = section(i, false), arc = sectionArc(i, byUp), s0 = arc[0], s1 = arc[1];
+            // Climbed: page 12's in one grey on MIP (Draw.climbed, #181); page 13's the grade dimmed.
+            var past = byUp ? d.grade(g, true) : d.climbed(g);
             if (Climb.dAt(i + 1) <= st.d) {
-                d.arc(G_R, s0, s1, d.grade(g, true), G_PEN);
+                d.arc(G_R, s0, s1, past, G_PEN);
             } else if (Climb.dAt(i) >= st.d) {
                 d.arc(G_R, s0, s1, d.grade(g, false), G_PEN);
             } else {
@@ -1400,9 +1402,9 @@ module Widgets {
                 if (s0 - a < 1) {
                     d.arc(G_R, s0, s1, d.grade(g, false), G_PEN);
                 } else if (a - s1 < 1) {
-                    d.arc(G_R, s0, s1, d.grade(g, true), G_PEN);
+                    d.arc(G_R, s0, s1, past, G_PEN);
                 } else {
-                    d.arc(G_R, s0, a, d.grade(g, true), G_PEN);
+                    d.arc(G_R, s0, a, past, G_PEN);
                     d.arc(G_R, a, s1, d.grade(g, false), G_PEN);
                 }
             }
@@ -1447,7 +1449,8 @@ module Widgets {
     function selectionGauge(d as Draw, sel as Number) as Void {
         for (var i = 0; i < Climb.count(); i++) {
             var arc = sectionArc(i, true);
-            d.arc(G_R, arc[0], arc[1], d.grade(section(i, false), i != sel), G_PEN);
+            var g = section(i, false);
+            d.arc(G_R, arc[0], arc[1], i != sel ? d.climbed(g) : d.grade(g, false), G_PEN);
         }
         // Most important first, so it takes the lane nearest the gauge where two meet: dangers, exits,
         // then rests (a rest lights up with the section itself and the ones right before and after it).

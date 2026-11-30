@@ -130,6 +130,29 @@ module PaletteTest {
         return true;
     }
 
+    // On MIP the climbed parts of pages 1, 12 and 15 are one grey for every grade (#181): apart from
+    // every grade's colour and the labels' grey, and not black. Off MIP each is its grade dimmed.
+    (:test)
+    function mipClimbedIsOneGrey(logger as Logger) as Boolean {
+        var d = PagesTest.draw();
+        Palette.use(mip());
+        var climbed = [] as Array<Number>, ahead = [] as Array<Number>, label = Palette.of(d.MUTED);
+        for (var g = 0; g < 13; g++) { climbed.add(d.climbed(g)); ahead.add(d.grade(g, false)); }
+        Palette.use({} as Dictionary);
+        var off = [] as Array<Number>, dimmed = [] as Array<Number>;
+        for (var g = 0; g < 13; g++) { off.add(d.climbed(g)); dimmed.add(d.darken(Palette.halfSteps()[g], 0.33)); }
+        restore();
+        for (var g = 0; g < 13; g++) {
+            Test.assertEqualMessage(climbed[g], 0x555555, "grade " + g + " climbed in the grey");
+            for (var k = 0; k < 13; k++) { Test.assertMessage(climbed[g] != ahead[k], "the grey apart from grade " + k); }
+            Test.assertEqualMessage(off[g], dimmed[g], "off MIP, grade " + g + " dimmed as before");
+            Test.assertMessage(off[g] != 0x555555, "off MIP, grade " + g + " not the grey");
+        }
+        Test.assertMessage(climbed[0] != label, "the grey apart from the labels'");
+        Test.assertMessage(climbed[0] != 0, "the grey not black");
+        return true;
+    }
+
     // Page 20 on MIP (#68): the current row brightest, the others a level down, the rows at 0:00 two:
     // the times (white) three apart, and every grade's current row apart from its others. A dim never
     // goes to black, so W's name (AAAAAA) and the grey "in" have one level below them: 555555 on the
