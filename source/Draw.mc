@@ -120,11 +120,19 @@ module Palette {
         return t;
     }
 
+    // c as the palette names it on MIP, else c: what Draw.ink draws (the screen takes the nearest of
+    // the rest itself).
+    function mapped(c as Number) as Number {
+        if (!mip) { return c; }
+        var m = colours[c];
+        return m != null ? m : c;
+    }
+
     // The MIP colour drawn for c: its own from the palette, else each channel at the nearest of the
     // four levels, as the screen itself would draw it (Dc.setColor takes the closest colour).
     function of(c as Number) as Number {
-        var m = colours[c];
-        if (m != null) { return m; }
+        var m = mapped(c);
+        if (m != c) { return m; }
         var r = 0;
         for (var sh = 0; sh <= 16; sh += 8) {
             r |= ((((c >> sh) & 0xff) + 0x2a) / 0x55 * 0x55) << sh;
@@ -220,10 +228,7 @@ class Draw {
     var fillIs as Number = 0;
 
     function ink(c as Number) as Void {
-        if (Palette.mip) {
-            var m = Palette.colours[c];
-            if (m != null) { c = m; }
-        }
+        c = Palette.mapped(c);
         dc.setColor(c, Graphics.COLOR_TRANSPARENT);
         if (!(dc has :setFill) || !(Graphics has :createColor)) { return; }
         if (c != fillOf) {

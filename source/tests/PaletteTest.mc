@@ -89,6 +89,30 @@ module PaletteTest {
         return true;
     }
 
+    // On MIP Draw.ink draws the palette's colour for a named one, and the rest as they are (the screen
+    // takes the nearest); off MIP it draws every colour as named. fillOf holds the colour ink drew.
+    (:test)
+    function inkDrawsThePalettes(logger as Logger) as Boolean {
+        var d = PagesTest.draw();
+        if (!(d.dc has :setFill) || !(Graphics has :createColor)) { return true; }
+        Palette.use(mip());
+        d.ink(Widgets.CLIMBER);
+        var climber = d.fillOf;
+        d.ink(Pages.DIM);
+        var dim = d.fillOf;
+        d.ink(0xaa5500);
+        var level = d.fillOf;
+        Palette.use({} as Dictionary);
+        d.ink(Widgets.CLIMBER);
+        var amoled = d.fillOf;
+        restore();
+        Test.assertEqualMessage(climber, 0xff5500, "the climber's MIP colour");
+        Test.assertEqualMessage(dim, 0x555555, "Pages.DIM grey, not teal");
+        Test.assertEqualMessage(level, 0xaa5500, "a MIP colour as it is");
+        Test.assertEqualMessage(amoled, Widgets.CLIMBER, "off MIP, as named");
+        return true;
+    }
+
     // On MIP a dim is one level down a channel, for both of the pages' factors, and never black.
     (:test)
     function mipDimIsALevelDown(logger as Logger) as Boolean {
