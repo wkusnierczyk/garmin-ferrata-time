@@ -285,9 +285,10 @@ module Climb {
 
     function totalD() as Number { return dAt(count()); }
     // The height the part gains: 0 on an approach that runs flat or goes down, or on a ferrata that
-    // gains none. Nothing divides by it: the pages on the approach draw the ferrata (#90), and every
-    // drawing by height takes a part that gains none as having no height to share out (Widgets.shareAt,
-    // gaugeLayout, profileY).
+    // gains none (#90: no longer at least 1). Read for the height past the part's end
+    // (heightAtDistance) and the parked stacks' scale (Widgets.stack), neither a divisor; the drawings
+    // by height divide by their own spans, each guarded where it is 0 (Widgets.shareAt, numbersAt,
+    // gaugeLayout, profileNetY).
     function totalU() as Number { return uAt(count()); }
     function totalM() as Number { return mAt(count()); }
 
@@ -471,7 +472,7 @@ module Climb {
     // or down: [lo, hi], the route followed back and ahead from d while its real (net) height stays
     // within band of d's, over flat stretches too, to where it first leaves that band each way. A
     // descent is followed down like a climb up. On a route without descents this is the stretch
-    // firstDistanceAt and lastDistanceAt give around the height gained.
+    // around the height gained (DescentTest.firstDistanceAt and lastDistanceAt).
     function stretchAround(d as Float, band as Number) as [Float, Float] {
         var total = totalD().toFloat();
         if (d < 0) { d = 0.0; }
@@ -532,31 +533,6 @@ module Climb {
             if (off < 0 || e < off) { best = x; off = e; }
         }
         return best;
-    }
-
-    // The first distance at which the route reaches height u.
-    function firstDistanceAt(u as Float) as Float {
-        if (u <= 0) { return 0.0; }
-        for (var i = 0; i < count(); i++) {
-            if (UP[i] > 0 && uAt(i + 1) >= u) {
-                return dAt(i) + (u - uAt(i)) / UP[i].toFloat() * LEN[i];
-            }
-        }
-        return totalD().toFloat();
-    }
-
-    // The last distance at which the route is still at height u or lower.
-    function lastDistanceAt(u as Float) as Float {
-        if (u >= totalU()) { return totalD().toFloat(); }
-        for (var i = count() - 1; i >= 0; i--) {
-            if (uAt(i) <= u) {
-                if (UP[i] > 0 && uAt(i + 1) > u) {
-                    return dAt(i) + (u - uAt(i)) / UP[i].toFloat() * LEN[i];
-                }
-                return dAt(i + 1).toFloat();
-            }
-        }
-        return 0.0;
     }
 
     function clockText(minutes as Float) as String {

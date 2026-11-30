@@ -66,13 +66,39 @@ module DescentTest {
         return true;
     }
 
+    // The stretch as it was worked out before descents, for stretchAsBeforeWithoutDescents (the app
+    // no longer uses it, Climb.stretchAround): the first distance at which the route reaches height u.
+    function firstDistanceAt(u as Float) as Float {
+        if (u <= 0) { return 0.0; }
+        for (var i = 0; i < Climb.count(); i++) {
+            if (Climb.UP[i] > 0 && Climb.uAt(i + 1) >= u) {
+                return Climb.dAt(i) + (u - Climb.uAt(i)) / Climb.UP[i].toFloat() * Climb.LEN[i];
+            }
+        }
+        return Climb.totalD().toFloat();
+    }
+
+    // The last distance at which the route is still at height u or lower.
+    function lastDistanceAt(u as Float) as Float {
+        if (u >= Climb.totalU()) { return Climb.totalD().toFloat(); }
+        for (var i = Climb.count() - 1; i >= 0; i--) {
+            if (Climb.uAt(i) <= u) {
+                if (Climb.UP[i] > 0 && Climb.uAt(i + 1) > u) {
+                    return Climb.dAt(i) + (u - Climb.uAt(i)) / Climb.UP[i].toFloat() * Climb.LEN[i];
+                }
+                return Climb.dAt(i + 1).toFloat();
+            }
+        }
+        return 0.0;
+    }
+
     (:test)
     function stretchAsBeforeWithoutDescents(logger as Logger) as Boolean {
         // A climb, a flat stretch, a climb: the stretch the height gained gave, everywhere.
         Climb.use(RouteTest.made([[100, 100], [50, 0], [100, 100]] as Array<Array<Number> >), :ferrata);
         for (var d = 0; d <= 250; d += 5) {
             var u = Climb.heightAtDistance(d.toFloat()), s = Climb.stretchAround(d.toFloat(), 25);
-            var lo = Climb.firstDistanceAt(u - 25), hi = Climb.lastDistanceAt(u + 25);
+            var lo = firstDistanceAt(u - 25), hi = lastDistanceAt(u + 25);
             if (!RouteTest.near(s[0], lo) || !RouteTest.near(s[1], hi)) {
                 Test.assertMessage(false, "at " + d + ": " + s.toString() + " against " + [lo, hi].toString());
             }
