@@ -119,7 +119,9 @@ module ApproachTest {
                     Test.assertEqualMessage(d.strs[i + 1], "in", where);
                     var b = d.texts[i];
                     for (var k = 1; k <= 4; k++) { b = NextTest.union(b, d.texts[i + k]); }
-                    Test.assertMessage(NumbersTest.boxClear(d, b, 0.44 + px), where + ": clear of the edge " + b);
+                    // 6 % clear where one of its sizes is; on page 7, high on the screen, a long line at
+                    // the smallest (the mock's rule) may come nearer the edge, but stays on the screen.
+                    Test.assertMessage(NumbersTest.boxClear(d, b, (page == 6 ? 0.5 : 0.44) + px), where + ": clear of the edge " + b);
                     // The line's start, and the time's, hold still.
                     var at = [d.texts[i][0], d.texts[i + 4][0]] as Array<Float>;
                     if (ends == null) { ends = at; }
@@ -131,7 +133,8 @@ module ApproachTest {
         return true;
     }
 
-    // The ascent on page 1 not started: 0 and the ferrata's whole ascent, not the approach's.
+    // The ascent not started (page 12's along the gauge's gap): 0 and the ferrata's whole ascent, not
+    // the approach's.
     (:test)
     function ascentNotStarted(logger as Logger) as Boolean {
         var r = GradesTest.daubenhorn(), d = NextTest.recorder();
@@ -139,7 +142,7 @@ module ApproachTest {
         var total = Widgets.ascentHeight(Climb.netAt(Climb.count()).toFloat(), Widgets.feet()).format("%d");
         Climb.use(r, :approach);
         Numbers.toHead = null;
-        Pages.drawPage(0, d, PagesTest.at(Climb.totalD() / 2.0));
+        Pages.drawPage(11, d, PagesTest.at(Climb.totalD() / 2.0));
         Test.assertMessage(d.strs.indexOf("0") >= 0 && d.strs.indexOf(total) >= 0, "0 and " + total + " in " + d.strs);
         Climb.use(RouteTest.demo(), :ferrata);
         return true;
@@ -169,8 +172,9 @@ module ApproachTest {
         Numbers.toHead = [2400.0, 36.0];
         Pages.drawPage(4, d, PagesTest.at(10.0));
         Numbers.toHead = null;
-        Test.assertMessage(d.strs.indexOf("2.4") >= 0 && d.strs.indexOf("km") >= 0 && d.strs.indexOf("0:36") >= 0,
-            "2.4 km 0:36 in " + d.strs);
+        var dist = Widgets.headDistance(2400.0, Widgets.feet());
+        Test.assertMessage(d.strs.indexOf(dist[0]) >= 0 && d.strs.indexOf(dist[1]) >= 0 && d.strs.indexOf("0:36") >= 0,
+            dist[0] + " " + dist[1] + " 0:36 in " + d.strs);
         Climb.use(RouteTest.demo(), :ferrata);
         return true;
     }
