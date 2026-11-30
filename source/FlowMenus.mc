@@ -569,13 +569,14 @@ class FlowMenus {
         return d as Dictionary;
     }
 
-    // Kept at each change of the climb (Feed.changed), and once KEEP_MS while it is going or paused;
+    // Kept at each change of the climb (Feed.changed), and once KEEP_MS while it is going (paused,
+    // nothing moves that the restore does not set again; the pause and Continue are changes);
     // removed once it has ended, been saved or discarded. Only a climb that records (never the demo
     // or a replay), and not while RESUME CLIMB? asks.
     function keep(ms as Number) as Void {
         if (!feed.records() || resumable != null) { return; }
         keptMs += ms;
-        if (!feed.changed && !(feed.climbing() && keptMs >= KEEP_MS)) { return; }
+        if (!feed.changed && !(feed.running() && keptMs >= KEEP_MS)) { return; }
         feed.changed = false;
         keptMs = 0;
         feed.store(feed.climbing() ? kept() : null);
@@ -595,10 +596,12 @@ class FlowMenus {
 
     // At launch, a climb kept and not stale (Resume.check): RESUME CLIMB? when it is on this route,
     // in this format, and reads whole; else dropped, without a word. Over the route list, which
-    // Discard leaves open.
+    // Discard leaves open. A feed that does not record (the demo, a replay build) neither offers nor
+    // drops it: it never touches the climb kept (review of #185).
     function offerResume(d as Dictionary) as Void {
+        if (!feed.records()) { return; }
         var k = new Kept(d);
-        if (!feed.records() || k.num("v") != Resume.VERSION || !feed.route.id.equals(k.str("route"))
+        if (k.num("v") != Resume.VERSION || !feed.route.id.equals(k.str("route"))
             || restored(k) == null) {
             feed.store(null);
             return;
@@ -622,12 +625,18 @@ class FlowMenus {
     }
 
     // Resume: the climb paused where it was, the prompts as they were (none made again), a new
-    // activity with the counts kept, started at Continue.
+    // activity with the counts kept, started at Continue. One gone stale while the question was up
+    // (midnight passed, or 12 hours) is dropped as Discard drops it (review of #185): its times would
+    // not compare with the new run's.
     function resumeClimb() as Void {
         var d = resumable;
+        if (d == null) { return; }
+        if (Resume.check(d, now(), today()) == null) {
+            dropClimb();
+            return;
+        }
         resumable = null;
         menu = null;
-        if (d == null) { return; }
         var k = new Kept(d);
         var t = restored(k);
         if (t == null) {
@@ -641,6 +650,11 @@ class FlowMenus {
         quieted = f.nums("quieted", n);
         feed.restore(t, k.sub("r"), k.maybeFloat("s"));
     }
+
+    // The clock and the local date Resume.check judges by; a test's flow sets its own.
+    function now() as Number { return Resume.now(); }
+
+    function today() as Number { return Resume.today(); }
 
     // Discard: the climb kept is dropped, and the app goes on as it opens: the route list, or with one
     // route the ready screen.

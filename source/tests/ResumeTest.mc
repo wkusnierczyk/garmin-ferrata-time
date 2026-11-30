@@ -10,6 +10,8 @@ class ResumeFeed extends Feed {
 
     var set as FixInput;
     var session as FakeSession? = null;
+    // Whether it records; false plays a feed that does not (the demo's, a replay build's).
+    var rec as Boolean = true;
 
     function initialize(r as Route) {
         set = new FixInput();
@@ -20,7 +22,7 @@ class ResumeFeed extends Feed {
 
     function newInput(isDemo as Boolean) as Input { return set; }
 
-    function records() as Boolean { return true; }
+    function records() as Boolean { return rec; }
 
     function newSession(name as String) as FitSession {
         var s = new FakeSession();
@@ -195,6 +197,24 @@ module ResumeTest {
         return true;
     }
 
+    // A climb with no offset and nothing pending (started elsewhere, the watch with no altitude yet)
+    // comes back so: the values left out read as null.
+    (:test)
+    function roundTripWithoutOffset(logger as Logger) as Boolean {
+        var f = flow();
+        input(f).alt = null;
+        f.feed.start(:elsewhere);
+        Test.assertMessage(f.feed.tracker.offset == null && f.feed.tracker.pending == null, "unsynced");
+        var g = resumed(f);
+        var u = g.feed.tracker;
+        Test.assertEqualMessage(u.phase, Tracker.PAUSED, "paused");
+        Test.assertMessage(u.offset == null, "no offset");
+        Test.assertMessage(u.pending == null, "nothing pending");
+        Test.assertMessage(g.feed.settleFrom == null, "nothing to settle");
+        Test.assertEqualMessage(u.d, f.feed.tracker.d, "place");
+        return true;
+    }
+
     // The climb keeps the activity's timer stopped until Continue, then goes on with the same clocks.
     (:test)
     function continueStartsTheNewActivity(logger as Logger) as Boolean {
@@ -303,17 +323,31 @@ module ResumeTest {
 
     // ---------------------------------------------------------------- after the restore
 
-    // Start from head on a restored approach adds the ferrata's lap: the lap's part is restored.
-    (:test)
-    function startFromHeadAfterRestoreAddsLap(logger as Logger) as Boolean {
-        var g = resumed(walked());
-        var s = feedOf(g).session as FakeSession;
+    function startFromHead(g as FlowMenus) as Void {
         g.press(:start);
         var m = g.menu as FlowMenu;
         m.sel = m.indexOf(:startAscent);
         g.press(:start);
+    }
+
+    // Start from head on a restored approach: straight from the restore, the new activity starts on
+    // the ferrata's lap, no empty lap before it (review of #185); after Continue, a lap at the head,
+    // as the lap's part is restored.
+    (:test)
+    function startFromHeadAfterRestoreAddsLap(logger as Logger) as Boolean {
+        var g = resumed(walked());
+        var s = feedOf(g).session as FakeSession;
+        startFromHead(g);
         Test.assertEqualMessage(g.phase(), Tracker.ASCENT, "on the ferrata");
-        Test.assertEqualMessage(s.log.toString(), ["start", "lap"].toString(), "a lap at the head");
+        Test.assertEqualMessage(s.log.toString(), ["start"].toString(), "no empty lap");
+        g = resumed(walked());
+        s = feedOf(g).session as FakeSession;
+        g.press(:start);
+        g.press(:start);
+        Test.assertEqualMessage(g.phase(), Tracker.APPROACH, "the approach again");
+        startFromHead(g);
+        Test.assertEqualMessage(g.phase(), Tracker.ASCENT, "on the ferrata");
+        Test.assertEqualMessage(s.log.toString(), ["start", "stop", "start", "lap"].toString(), "a lap at the head");
         return true;
     }
 
@@ -375,10 +409,81 @@ module ResumeTest {
         f.press(:start);
         Test.assertMessage(f.feed.kept != null, "kept at the pause");
         Test.assertMessage(is(part(f.feed.kept as Dictionary, "t")["phase"] as Object?, Tracker.PAUSED), "paused");
+        f.press(:back);
+        f.feed.kept = null;
+        f.tick(60000);
+        Test.assertMessage(f.feed.kept == null, "not each minute while paused");
+        f.press(:start);
         m = f.menu as FlowMenu;
         m.sel = m.indexOf(:endHere);
         f.press(:start);
-        Test.assertMessage(f.feed.kept == null, "removed at the end");
+        Test.assertMessage(f.feed.kept == null && f.phase() == Tracker.ENDED, "removed at the end");
+        return true;
+    }
+
+    // A feed that does not record (the demo's, a replay build's) keeps nothing, and neither offers
+    // nor drops a climb kept (review of #185).
+    (:test)
+    function notRecordingKeepsNothing(logger as Logger) as Boolean {
+        var d = walked().kept() as Dictionary;
+        var f = flow();
+        feedOf(f).rec = false;
+        input(f).alt = 1000.0;
+        f.feed.start(:approachPoint);
+        f.tick(60000);
+        f.press(:start);
+        f.closing();
+        Test.assertMessage(f.feed.kept == null, "nothing kept");
+        var g = flow();
+        feedOf(g).rec = false;
+        g.feed.store(d);
+        g.offerResume(d);
+        Test.assertMessage(g.menu == null, "not offered");
+        Test.assertMessage(g.feed.kept == d, "not dropped");
+        return true;
+    }
+
+    // An ended climb is not kept, and closing the app then saves its activity.
+    (:test)
+    function closingAnEndedClimb(logger as Logger) as Boolean {
+        var f = walked();
+        f.press(:start);
+        var m = f.menu as FlowMenu;
+        m.sel = m.indexOf(:endHere);
+        f.press(:start);
+        Test.assertEqualMessage(f.phase(), Tracker.ENDED, "ended");
+        f.closing();
+        Test.assertMessage(f.feed.kept == null, "not kept");
+        var s = feedOf(f).session as FakeSession;
+        Test.assertEqualMessage(s.log[s.log.size() - 1], "save", "saved: " + s.log);
+        return true;
+    }
+
+    // A climb gone stale while RESUME CLIMB? was up is dropped when Resume is chosen (review of #185).
+    (:test)
+    function staleAtResumeDropped(logger as Logger) as Boolean {
+        var d = walked().kept() as Dictionary;
+        var g = flow();
+        g.feed.store(d);
+        g.offerResume(d);
+        Test.assertMessage(menuIs(g, :resume), "asked");
+        d["day"] = (d["day"] as Number) + 1;
+        g.press(:start);
+        Test.assertMessage(g.menu == null && g.phase() == Tracker.IDLE, "the ready screen");
+        Test.assertMessage(g.feed.kept == null, "dropped");
+        return true;
+    }
+
+    // At launch (App.keptClimb), the climb's route among those on the watch; none when it is gone.
+    (:test)
+    function launchFindsTheRoute(logger as Logger) as Boolean {
+        var d = walked().kept() as Dictionary;
+        var at = d["at"] as Number, day = d["day"] as Number;
+        var routes = [Routes.entry(RouteTest.demo()), Routes.entry(PromptTest.route())] as Array<RouteEntry>;
+        Test.assertEqualMessage(Resume.offered(d, routes, at, day), 1, "its route, second");
+        routes = [Routes.entry(RouteTest.demo())] as Array<RouteEntry>;
+        Test.assertEqualMessage(Resume.offered(d, routes, at, day), -1, "its route gone");
+        Test.assertEqualMessage(Resume.offered(null, routes, at, day), -1, "none kept");
         return true;
     }
 

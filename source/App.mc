@@ -34,19 +34,27 @@ class App extends Application.AppBase {
 
     // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
     // stale, or on a route no longer on the watch, is dropped without a word.
+    (:noreplay, :nodemo)
     function keptClimb() as Void {
         var x = Resume.read();
         if (x == null) { return; }
-        var d = Resume.check(x, Resume.now(), Resume.today());
-        var id = d != null ? d["route"] as Object? : null;
-        for (var i = 0; i < routes.size() && id != null; i++) {
-            if (routes[i].id.equals(id)) {
-                last = i;
-                kept = d;
-                return;
-            }
+        var i = Resume.offered(x, routes, Resume.now(), Resume.today());
+        if (i < 0) {
+            Resume.write(null);
+            return;
         }
-        Resume.write(null);
+        last = i;
+        kept = x as Dictionary;
+    }
+
+    // Ferrata Demo and a replay build record nothing, so neither offers nor drops the climb the app
+    // kept (review of #185): the replay build shares its storage.
+    (:demo)
+    function keptClimb() as Void {
+    }
+
+    (:replay)
+    function keptClimb() as Void {
     }
 
     // A setting changed on the phone: page 20's rows at 0:00 (#68), as its menu on the watch sets them.

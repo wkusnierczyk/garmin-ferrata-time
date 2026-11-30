@@ -167,4 +167,16 @@ module Resume {
         if (age < 0 || age > MAX_AGE) { return null; }
         return k.d;
     }
+
+    // At launch (App.keptClimb): the index among the routes on the watch of the climb kept, x, when
+    // it may be resumed (check) and its route is still there; else -1, and the caller drops it.
+    function offered(x as Object?, routes as Array<RouteEntry>, nowSec as Number, day as Number) as Number {
+        var d = check(x, nowSec, day);
+        if (d == null) { return -1; }
+        var id = d["route"] as Object?;
+        for (var i = 0; i < routes.size(); i++) {
+            if (routes[i].id.equals(id)) { return i; }
+        }
+        return -1;
+    }
 }

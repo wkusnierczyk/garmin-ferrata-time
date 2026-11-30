@@ -154,7 +154,8 @@ class NullRecorder {
 // kept cache would hold back their first setData). After a restore, F_CALS is set again to atLandmark
 // + atAltitude and the error fields are 0, and the restored climb enters by neither began nor
 // onPhase(IDLE, ...): its timer starts at Continue, and part restored lets Start from head add the
-// ferrata's lap.
+// ferrata's lap once the new session has run on the approach; straight from the restore, the new
+// session starts on the ferrata's lap, with no empty one before it (review of #185).
 class Recorder extends NullRecorder {
 
     // FitContributor's numbers (DATA_TYPE_*, MESG_TYPE_*), not its constants: see FitSession.
@@ -285,12 +286,19 @@ class Recorder extends NullRecorder {
     // calibration in them); the ferrata's starts with the offset as it is and no drift.
     function onPhase(from as Tracker.Phase, to as Tracker.Phase) as Void {
         if (to == Tracker.APPROACH || to == Tracker.ASCENT) {
+            // A restored climb's session that has not run yet (#54): onto the ferrata it starts with the
+            // ferrata's lap, not an empty one first (the approach's lap is in the first activity).
+            var fresh = !started && part != Tracker.IDLE;
             if (!running) {
                 session.start();
                 running = true;
                 started = true;
             }
-            if (part != Tracker.IDLE && part != to) {
+            if (fresh && part != to) {
+                lapHeld = false;
+                var dr = lastDrift;
+                lapDrift0 = dr != null ? dr : 0.0;
+            } else if (part != Tracker.IDLE && part != to) {
                 if (lapHeld) {
                     lapHeld = false;
                     lapDue = true;
