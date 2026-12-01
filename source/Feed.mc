@@ -103,6 +103,14 @@ class Feed {
     // watch's.
     function store(d as Dictionary?) as Void { kept = d; }
 
+    // The pace the ferrata starts with, at which the approach shows the ferrata's time (owner, PR #198,
+    // Q47): the tracker's basePace, or in the demo on the approach the pace its climber would carry to
+    // the head were the approach to end now (#196, Q50), so the ferrata's time does not jump there.
+    function startPace() as Float {
+        if (demo && !Climb.FERRATA && input instanceof DemoInput) { return (input as DemoInput).nextBase(); }
+        return tracker.basePace;
+    }
+
     // The clock the input reads: the demo's own, or the system's.
     function now() as Number { return demo ? demoMs : System.getTimer(); }
 

@@ -262,8 +262,8 @@ module Widgets {
     // The share at a net height above the head.
     function shareAt(net as Float) as Float {
         var top = Climb.netAt(Climb.count());
-        // A part whose top is at or below its start (an approach going down) has no way up to show: the
-        // ring stays at the start (the review of #101), until the approach pages hide the height (#90).
+        // A part whose top is at or below its start (a ferrata that ends lower, or the parked stacks on an
+        // approach going down) has no way up to show: the ring stays at the start (the review of #101).
         if (top <= 0) { return 0.0; }
         var f = net / top;
         return f < 0 ? 0.0 : (f > 1 ? 1.0 : f);

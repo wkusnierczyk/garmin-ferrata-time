@@ -39,6 +39,12 @@ module GradesTest {
             [daubenhorn(), :approach], [sulzfluh(), :ferrata], [sulzfluh(), :approach]] as Array<Array>;
     }
 
+    // The ferratas alone, for the layouts of pages 20 and 21: on the approach the pages draw the
+    // ferrata (#90), so an approach's own layout is never drawn.
+    function ferratas() as Array<Array> {
+        return [[RouteTest.demo(), :ferrata], [daubenhorn(), :ferrata], [sulzfluh(), :ferrata]] as Array<Array>;
+    }
+
     function at(d as Float, pace as Float) as Climb.State {
         return Climb.State.placed(d, Climb.heightAtDistance(d), Climb.minuteAtDistance(d) * pace, pace, 480.0, 25);
     }
@@ -79,7 +85,8 @@ module GradesTest {
     }
 
     // One row per grade the part has, hardest first; a walk is W, the last; a rest is no row (the
-    // mock, owner 2026-11-22). The Daubenhorn has seven grades, its approach a walk alone.
+    // mock, owner 2026-11-22). The Daubenhorn has seven grades (on its approach page 20 shows them too,
+    // ApproachTest.gradesNotStarted).
     (:test)
     function oneRowPerGradeHardestFirst(logger as Logger) as Boolean {
         Numbers.showZero = true;
@@ -87,8 +94,6 @@ module GradesTest {
         Test.assertEqualMessage(rows(at(0.0, 1.0)), "0:00 in F/G, 0:00 in C, 0:00 in B, 0:00 in W", "the grades, hardest first");
         Climb.use(daubenhorn(), :ferrata);
         Test.assertEqualMessage(Numbers.partGrades().toString(), [8, 7, 6, 5, 4, 3, 1].toString(), "the Daubenhorn's");
-        Climb.use(daubenhorn(), :approach);
-        Test.assertEqualMessage(rows(at(0.0, 1.0)), "0:00 in W", "its approach: a walk");
         return true;
     }
 
@@ -161,7 +166,7 @@ module GradesTest {
         return out;
     }
 
-    // Through the climb of every part, the layout chosen at the start holds (the size, the grades'
+    // Through the climb of every ferrata, the layout chosen at the start holds (the size, the grades'
     // size and the "in" column) until a grade passes ten hours; then it is chosen again for the wider
     // time, as afresh, and kept for the rest of the part, even should the pace bring the time back
     // under (review of #168). Every row, all of them shown, keeps 6 % of the width clear of the edge.
@@ -170,7 +175,7 @@ module GradesTest {
     // show feet). Logged: the size per part.
     (:test)
     function pageTwentyFitsAndHoldsStill(logger as Logger) as Boolean {
-        var d = PagesTest.draw(), ps = parts();
+        var d = PagesTest.draw(), ps = ferratas();
         for (var p = 0; p < ps.size(); p++) {
             Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
             var sts = states(), where = "part " + p + ": ", n = Numbers.partGrades().size();
@@ -205,7 +210,7 @@ module GradesTest {
                 Test.assertMessage(NumbersTest.boxClear(d, rowBoxes(d, m, n)[k], Numbers.FIT_R), where + "row " + k + " in metres");
                 Test.assertMessage(NumbersTest.boxClear(d, rowBoxes(d, f, n)[k], Numbers.FIT_R), where + "row " + k + " in feet");
             }
-            if (p == 2) { Test.assertEqualMessage(m[0], 0.1058, where + "the Daubenhorn in metres at 44"); }
+            if (p == 1) { Test.assertEqualMessage(m[0], 0.1058, where + "the Daubenhorn in metres at 44"); }
             Numbers.forget();
             logger.debug(where + n + " rows at " + first[0] + " (" + m[0] + " in metres, " + f[0] + " in feet), grades at " + first[1] + ", \"in\" at " + first[2]);
         }

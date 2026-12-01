@@ -34,7 +34,7 @@ module Climb {
     // Whether the part is the ferrata (else the approach): only the ferrata starts at its head and ends
     // at the route's top.
     var FERRATA as Boolean = true;
-    // The route the part is from: on the approach, pages 1 to 15 draw its ferrata (Pages.ferrataIn, #90).
+    // The route the part is from: on the approach, pages 1 to 21 draw its ferrata (Pages.ferrataIn, #90).
     var route as Route? = null;
 
     // The ferrata's height gained and guidebook minutes in each grade (0 the walk to 12 F/G), and
@@ -296,10 +296,12 @@ module Climb {
     }
 
     function totalD() as Number { return dAt(count()); }
-    // At least 1: an approach that gains no height (flat, or going down) would leave the pages that
-    // draw the climb by height dividing by 0. Pages on the approach hide height figures (owner,
-    // 2026-11-22); until then, a guard against dividing by 0.
-    function totalU() as Number { var u = uAt(count()); return u > 0 ? u : 1; }
+    // The height the part gains: 0 on an approach that runs flat or goes down, or on a ferrata that
+    // gains none (#90: no longer at least 1). Read for the height past the part's end
+    // (heightAtDistance) and the parked stacks' scale (Widgets.stack), neither a divisor; the drawings
+    // by height divide by their own spans, each guarded where it is 0 (Widgets.shareAt, numbersAt,
+    // gaugeLayout, profileNetY).
+    function totalU() as Number { return uAt(count()); }
     function totalM() as Number { return mAt(count()); }
 
     // The demo plays the climb at a vertical pace: each section takes as long as the metres it climbs
@@ -489,7 +491,7 @@ module Climb {
     // or down: [lo, hi], the route followed back and ahead from d while its real (net) height stays
     // within band of d's, over flat stretches too, to where it first leaves that band each way. A
     // descent is followed down like a climb up. On a route without descents this is the stretch
-    // firstDistanceAt and lastDistanceAt give around the height gained.
+    // around the height gained (DescentTest.firstDistanceAt and lastDistanceAt).
     function stretchAround(d as Float, band as Number) as [Float, Float] {
         var total = totalD().toFloat();
         if (d < 0) { d = 0.0; }
@@ -552,31 +554,6 @@ module Climb {
         return best;
     }
 
-    // The first distance at which the route reaches height u.
-    function firstDistanceAt(u as Float) as Float {
-        if (u <= 0) { return 0.0; }
-        for (var i = 0; i < count(); i++) {
-            if (UP[i] > 0 && uAt(i + 1) >= u) {
-                return dAt(i) + (u - uAt(i)) / UP[i].toFloat() * LEN[i];
-            }
-        }
-        return totalD().toFloat();
-    }
-
-    // The last distance at which the route is still at height u or lower.
-    function lastDistanceAt(u as Float) as Float {
-        if (u >= totalU()) { return totalD().toFloat(); }
-        for (var i = count() - 1; i >= 0; i--) {
-            if (uAt(i) <= u) {
-                if (UP[i] > 0 && uAt(i + 1) > u) {
-                    return dAt(i) + (u - uAt(i)) / UP[i].toFloat() * LEN[i];
-                }
-                return dAt(i + 1).toFloat();
-            }
-        }
-        return 0.0;
-    }
-
     function clockText(minutes as Float) as String {
         var t = minutes.toNumber() % 1440;
         return (t / 60).format("%d") + ":" + (t % 60).format("%02d");
@@ -596,7 +573,7 @@ module Climb {
         var startClock as Float = START_CLOCK.toFloat();
         // Minutes since the start of the part, when the tracker gives them; else the demo's, m at pace.
         var given as Float? = null;
-        // On the approach (#90), the state pages 1 to 15 draw: the ferrata not started, at its head, with
+        // On the approach (#90), the state pages 1 to 21 draw: the ferrata not started, at its head, with
         // the rest of the approach, [metres to the head, minutes at the climber's pace]; null elsewhere.
         var toHead as [Float, Float]? = null;
 

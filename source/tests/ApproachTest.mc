@@ -4,9 +4,10 @@ using Toybox.Math;
 import Toybox.Lang;
 import Toybox.Test;
 
-// Pages 1 to 7 and 12 to 15 on the approach (#90; design/real-functionality.md, "On the approach"):
-// the ferrata not started, walking current, the head as the next point. Checked on what the pages
-// draw (NextTest.RecDraw).
+// Pages 1 to 7 and 12 to 21 on the approach (#90; design/real-functionality.md, "On the approach"):
+// the ferrata not started, walking current, the head as the next point on pages 1 to 15; pages 16
+// to 21 as at the head, with no head. Checked on what the pages draw (NextTest.RecDraw). And no page
+// divides by a part's height when it gains none (Climb.totalU, its guard gone).
 module ApproachTest {
 
     // The pages with an approach state, by their number less 1.
@@ -374,6 +375,260 @@ module ApproachTest {
         }
         Widgets.feetSet = null;
         Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+
+    // ---------------------------------------------------------------- pages 16 to 21 (#90, part 2)
+
+    // Pages 16 to 19 on the approach: 0 of the ferrata's distance, ascent and time (owner, 2026-11-25),
+    // the time 0:00 though the activity has run, of the ferrata's guidebook time at the pace it starts
+    // with (Numbers.startPace, not the approach's: owner, PR #198, Q47);
+    // no head; the approach's part back in use after. In metres and in feet.
+    (:test)
+    function progressNotStarted(logger as Logger) as Boolean {
+        var r = GradesTest.daubenhorn(), d = NextTest.recorder();
+        try {
+            for (var u = 0; u < 2; u++) {
+                var ft = u == 1, k0 = ft ? Numbers.FEET : 1.0, unit = ft ? "ft" : "m";
+                Widgets.feetSet = ft;
+                Climb.use(r, :ferrata);
+                var path = Numbers.int(Widgets.pathAt(Climb.count()) * k0), up = Numbers.int(Climb.totalU() * k0);
+                var time = Numbers.hmm(Climb.totalM() * 1.25);
+                Climb.use(r, :approach);
+                var len = Climb.LEN;
+                Numbers.toHead = null;
+                Numbers.activeMin = 50.0;
+                Numbers.startPace = 1.25;
+                var st = Climb.State.placed(Climb.totalD() / 2.0, 0.0, 50.0, 1.5, 480.0, 25);
+                var totals = [path, up, time] as Array<String>, done = ["0", "0", "0:00"] as Array<String>;
+                for (var page = 15; page <= 18; page++) {
+                    d.reset();
+                    Pages.drawPage(page, d, st);
+                    var where = "page " + (page + 1) + " in " + unit;
+                    for (var k = 0; k < 3; k++) {
+                        if (page > 15 && k != page - 16) { continue; }
+                        Test.assertMessage(d.strs.indexOf(totals[k]) >= 0, where + ": the ferrata's " + totals[k] + " in " + d.strs);
+                        Test.assertMessage(d.strs.indexOf(done[k]) >= 0, where + ": " + done[k] + " done in " + d.strs);
+                    }
+                    if (page != 18) {
+                        Test.assertMessage(d.strs.indexOf(unit) >= 0 && d.strs.indexOf(ft ? "m" : "ft") < 0, where + ": the unit");
+                    }
+                    Test.assertMessage(!mentions(words(d), "HEAD"), where + ": no head");
+                    Test.assertMessage(d.strs.indexOf("0:50") < 0, where + ": not the activity's time");
+                    Test.assertMessage(!Climb.FERRATA && Climb.LEN == len, where + ": the approach back in use");
+                }
+            }
+        } catch (e) {
+            Widgets.feetSet = null;
+            Numbers.activeMin = 0.0;
+            Numbers.startPace = 1.0;
+            Climb.use(RouteTest.demo(), :ferrata);
+            throw e;
+        }
+        Widgets.feetSet = null;
+        Numbers.activeMin = 0.0;
+        Numbers.startPace = 1.0;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Across the head (owner, PR #198, Q47 and Q48): the approach's last frame and the ferrata's first
+    // show pages 16 to 19 alike. The approach walked at 2.5 times the guidebook's pace, then the
+    // ferrata started from the tracker (Tracker.startAscent): the time done 0:00 on both (the ferrata's
+    // own active time, not the activity's), the totals the same (the ferrata's at its starting pace,
+    // not the approach's), and pages 16 to 19's sizes the same.
+    (:test)
+    function nothingJumpsAtTheHead(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        Widgets.feetSet = false;
+        try {
+            var t = new Tracker(RouteTest.demo());
+            t.start(:approachPoint, TrackerTest.at(0, 1270.0));
+            for (var m = 3; m <= 30; m += 3) { t.update(TrackerTest.at(m, 1270.0 + m * 19 / 30.0)); }
+            Test.assertMessage(t.pace > 2.0 && !Climb.FERRATA, "on the approach at its own pace: " + t.pace);
+            var frames = [] as Array<Array>;
+            for (var f = 0; f < 2; f++) {
+                if (f == 1) { t.startAscent(TrackerTest.at(31, 1290.0)); }
+                Numbers.fromTracker(t, t.basePace);
+                var st = t.state(), rows = [] as Array<String>, sizes = [] as Array<Float>;
+                for (var page = 15; page <= 18; page++) {
+                    d.reset();
+                    Pages.drawPage(page, d, st);
+                }
+                // The sizes the pages chose: the ferrata's, kept in its part on the approach.
+                var cache = f == 0 ? (Pages.ferrataPart as Pages.Part).numbers : Numbers.cache;
+                for (var k = 0; k < 4; k++) { sizes.add((cache[k] as Array<Float>)[0]); }
+                // The rows as the pages draw them: on the approach on the state they draw, the
+                // ferrata's part in use (Pages.drawPage).
+                var shown = st, mine = null as Pages.Part?;
+                if (f == 0) {
+                    var h = Numbers.approachLeft(st);
+                    mine = Pages.ferrataIn();
+                    shown = Pages.approachState(st, h);
+                }
+                for (var k = 0; k < 3; k++) {
+                    var r = Numbers.row(shown, k);
+                    rows.add(r[0]);
+                    rows.add(r[1]);
+                }
+                if (mine != null) { Pages.ferrataOut(mine); }
+                frames.add([rows, sizes] as Array);
+            }
+            var a = frames[0][0] as Array<String>, b = frames[1][0] as Array<String>;
+            Test.assertEqualMessage(a[4], "0:00", "0:00 done on the approach");
+            for (var i = 0; i < 6; i++) { Test.assertEqualMessage(b[i], a[i], "row value " + i + ": " + a + " then " + b); }
+            var sa = frames[0][1] as Array<Float>, sb = frames[1][1] as Array<Float>;
+            for (var k = 0; k < 4; k++) { Test.assertEqualMessage(sb[k], sa[k], "page " + (16 + k) + "'s size"); }
+        } catch (e) {
+            Widgets.feetSet = null;
+            Numbers.activeMin = 0.0;
+            Numbers.startPace = 1.0;
+            Numbers.toHead = null;
+            Climb.use(RouteTest.demo(), :ferrata);
+            throw e;
+        }
+        Widgets.feetSet = null;
+        Numbers.activeMin = 0.0;
+        Numbers.startPace = 1.0;
+        Numbers.toHead = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Pages 20 and 21 on the approach: the ferrata's grades, every one at 0:00 or 0 m, none current (all
+    // at the zero tone), no row for the approach's walk or the head (owner, 2026-11-25); with Hide too,
+    // as none is reached, every row. Page 21 in feet too: its unit, and the ferrata's layout for feet.
+    (:test)
+    function gradesNotStarted(logger as Logger) as Boolean {
+        var r = GradesTest.daubenhorn(), d = NextTest.recorder();
+        Widgets.feetSet = false;
+        Climb.use(r, :ferrata);
+        var grades = Numbers.partGrades();
+        Climb.use(r, :approach);
+        Numbers.toHead = null;
+        var st = PagesTest.at(Climb.totalD() / 2.0), zero = Numbers.GRADE_TONE[2];
+        try {
+            for (var c = 0; c < 5; c++) {
+                Numbers.showZero = c < 2 || c == 4;
+                var ft = c == 4, page = ft ? 20 : 19 + c % 2;
+                Widgets.feetSet = ft;
+                var where = "page " + (page + 1) + (c < 2 || ft ? ", Show" : ", Hide") + (ft ? ", feet" : "");
+                d.reset();
+                Pages.drawPage(page, d, st);
+                var figure = page == 19 ? "0:00" : "0", n = 0, names = 0;
+                for (var t = 0; t < d.strs.size(); t++) {
+                    var s = d.strs[t];
+                    if (s.equals(figure)) { n++; }
+                    Test.assertMessage(!s.equals("W") && !s.equals("HEAD"), where + ": " + s);
+                    for (var k = 0; k < grades.size(); k++) {
+                        var g = grades[k];
+                        if (!s.equals(Widgets.BOX_NAME[g])) { continue; }
+                        names++;
+                        Test.assertEqualMessage(d.cols[t], d.dimmed(d.grade(g, false), zero, 2), where + ": " + s + " not current");
+                    }
+                }
+                Test.assertEqualMessage(n, grades.size(), where + ": every grade at " + figure);
+                Test.assertEqualMessage(names, grades.size(), where + ": the ferrata's grades");
+                if (page == 20) {
+                    var unit = ft ? "ft" : "m";
+                    Test.assertMessage(d.strs.indexOf(unit) >= 0 && d.strs.indexOf(ft ? "m" : "ft") < 0, where + ": in " + unit);
+                    var L = (Pages.ferrataPart as Pages.Part).numbers[Numbers.GRADES_KEY] as Array<Float>;
+                    Test.assertEqualMessage(L[4], ft ? 1.0 : 0.0, where + ": the ferrata's layout for the unit");
+                }
+                Test.assertMessage(!Climb.FERRATA, where + ": the approach back in use");
+            }
+        } catch (e) {
+            Numbers.showZero = true;
+            Widgets.feetSet = null;
+            throw e;
+        }
+        Numbers.showZero = true;
+        Widgets.feetSet = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Drawing pages 16 to 21 on the approach keeps the approach's own sizes and rows apart: page 22's,
+    // page 28's and page 37's layouts, laid out on the approach, are the same after, and so are the
+    // approach's grades; none of the ferrata's lands in the approach's.
+    (:test)
+    function approachLayoutsKept(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        Numbers.toHead = null;
+        Climb.use(GradesTest.daubenhorn(), :approach);
+        var st = PagesTest.at(Climb.totalD() / 2.0);
+        Pages.draw(Pages.MARGIN_PAGE, d, st);
+        Pages.drawPage(Pages.NEXT, d, st);
+        Pages.drawPage(Pages.AHEAD, d, st);
+        var keys = [Numbers.MARGIN_KEY, Numbers.NEXT_KEY, Numbers.AHEAD_KEY] as Array<Number>;
+        var before = [] as Array<Array<Float>?>, grades = Numbers.partGrades();
+        for (var k = 0; k < keys.size(); k++) { before.add(Numbers.cache[keys[k]]); }
+        for (var page = 15; page <= 20; page++) { Pages.drawPage(page, d, st); }
+        for (var k = 0; k < keys.size(); k++) {
+            Test.assertMessage(before[k] != null && Numbers.cache[keys[k]] == before[k], "layout " + keys[k] + " kept");
+        }
+        Test.assertMessage(Numbers.grades == grades, "the approach's grades kept");
+        Test.assertMessage(Numbers.cache[0] == null && Numbers.cache[Numbers.GRADES_KEY] == null, "the ferrata's apart");
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // A ferrata that gains no height: flat, then down.
+    function levelFerrata() as Route {
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "lv", "name" => "Level", "short" => "Level",
+            "approach" => [{"len" => 300, "up" => -40, "grade" => 0, "min" => 15, "name" => "Down", "side" => 0.0}],
+            "sections" => [{"len" => 100, "up" => 0, "grade" => 3, "min" => 10, "name" => "Ledge", "side" => 0.2},
+                {"len" => 80, "up" => -30, "grade" => 4, "min" => 10, "name" => "Down", "side" => -0.2}],
+            "points" => [{"kind" => "approach", "at" => -300, "type" => "Car park", "name" => "Car park"},
+                {"kind" => "head", "at" => 0, "alt" => 1500, "name" => "Head"},
+                {"kind" => "top", "at" => 180, "name" => "Top"}]}) as Route;
+    }
+
+    // With the guard gone, a part that gains no height has 0 to divide by (Climb.totalU): a flat and a
+    // descending approach, and a ferrata that gains none, on its approach and on it. Every page in the
+    // cycle draws at the start, halfway and the end, its text where it can be seen (no coordinate
+    // thrown off by a division by 0), its shapes and boxes at finite places, and the ascent reads 0 of 0.
+    (:test, :noreplay)
+    function noHeightToDivideBy(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        var cases = [[NumbersTest.withApproach(200, 0), :approach], [NumbersTest.withApproach(200, -60), :approach],
+            [levelFerrata(), :approach], [levelFerrata(), :ferrata]] as Array<Array>;
+        Numbers.toHead = null;
+        Widgets.feetSet = false;
+        for (var c = 0; c < cases.size(); c++) {
+            Climb.use(cases[c][0] as Route, cases[c][1] as Symbol);
+            Test.assertEqualMessage(Climb.totalU(), 0, "case " + c + ": no height gained");
+            Test.assertEqualMessage(Climb.heightAtDistance(Climb.totalD() + 10.0), 0.0, "case " + c + ": none past the end");
+            var total = Climb.totalD().toFloat();
+            for (var s = 0; s <= 2; s++) {
+                var st = PagesTest.at(total * s / 2);
+                Test.assertEqualMessage(Numbers.rowIn(st, 1, false)[1], "0", "case " + c + ": the part's ascent");
+                for (var p = 0; p < Pages.COUNT; p++) {
+                    d.reset();
+                    Pages.draw(p, d, st);
+                    var where = "case " + c + ", place " + s + ", page " + (Pages.pageAt(p) + 1);
+                    for (var t = 0; t < d.texts.size(); t++) {
+                        var b = d.texts[t];
+                        for (var k = 0; k < 4; k++) {
+                            Test.assertMessage(b[k] == b[k] && b[k] > -0.5 && b[k] < 1.5, where + ": " + d.strs[t] + " at " + b);
+                        }
+                    }
+                    // The shapes and boxes at finite places (a zoomed drawing may reach past the screen).
+                    var all = [] as Array<Array<Float> >;
+                    all.addAll(d.shapes);
+                    all.addAll(d.boxes);
+                    for (var t = 0; t < all.size(); t++) {
+                        var b = all[t];
+                        for (var k = 0; k < 4; k++) {
+                            Test.assertMessage(b[k] == b[k] && b[k] > -100.0 && b[k] < 100.0, where + ": a shape at " + b);
+                        }
+                    }
+                }
+            }
+        }
+        Widgets.feetSet = null;
         Climb.use(RouteTest.demo(), :ferrata);
         return true;
     }

@@ -161,10 +161,16 @@ class DemoInput extends Input {
         base = Climb.PACE;
     }
 
+    // The pace the next part would start at were this one to end now: the pace so far of the part
+    // played, or its own before it starts.
+    function nextBase() as Float {
+        return startMs != null && minute > 0 ? Climb.demoElapsed(minute, ferrataM, base) / minute : base;
+    }
+
     // The next part from its start, at the caller's next reading; the time of day goes on, and so does
     // the pace: the next part starts at the pace so far of the part played (owner, Q50).
     function restart() as Void {
-        if (startMs != null && minute > 0) { base = Climb.demoElapsed(minute, ferrataM, base) / minute; }
+        base = nextBase();
         startMs = null;
         startT = lastT;
     }
