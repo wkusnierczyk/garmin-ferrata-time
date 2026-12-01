@@ -109,8 +109,8 @@ class Tracker {
     // approach too, as the activity's time) and pauses left out, as the activity's: samples of the
     // watch's altitude and the GPS fix every STILL_STEP of the activity's time (activeS), the oldest one
     // at or before STILL_WINDOW kept; the closed stops' seconds and how many stops (the open one
-    // counted); the open stop's start, and the last closed one's end (a resume sets it to the moment
-    // kept when a stop was going on, so a stop standing on through the resume is the same one).
+    // counted); the open stop's start (a resume keeps a stop going on open from the moment kept, so a
+    // stop standing on through the resume, or several, is the same one), and the last closed one's end.
     var stillT as Array<Number> = [] as Array<Number>;
     var stillA as Array<Float> = [] as Array<Float>;
     var stillP as Array<[Float, Float]?> = [] as Array<[Float, Float]?>;
@@ -334,7 +334,9 @@ class Tracker {
     // still where the pause began. A stop runs to the activity's time now (resting) and ends at the
     // first sample that does not stand still: the movement came within the last STILL_STEP. Readings
     // without an altitude add no sample, so a long stretch of them (the barometer gone) is one gap in
-    // the window, judged by the samples either side of it.
+    // the window, judged by the samples either side of it. A stop going on is judged on the samples
+    // there are before they span the window: after a resume, which keeps none, it goes on while they
+    // stand still and ends at the first that moves.
     function sampleStill(rd as Reading) as Void {
         var a = rd.alt;
         if ((phase != APPROACH && phase != ASCENT) || a == null) { return; }
@@ -348,7 +350,7 @@ class Tracker {
             stillA = stillA.slice(1, null);
             stillP = stillP.slice(1, null);
         }
-        if (stillT[0] <= t - STILL_WINDOW && still()) {
+        if ((stillT[0] <= t - STILL_WINDOW || stillFrom != null) && still()) {
             if (stillFrom == null) {
                 var from = stillT[0], e = stillEnd;
                 if (e != null && from - e <= STILL_MERGE) {
@@ -566,8 +568,8 @@ class Tracker {
     // (alt, fix, headLeft, offTrack: the next reading sets them), nor the end's undo (an ended climb is
     // not kept). Null values left out (pausedFrom, offset, pending). The battery's first reading counted
     // and the lowest since (drain), so its rate goes on from the climb's readings, not the starting rate
-    // again, and a charge while the app was stopped starts it again. The resting time, the stop going on
-    // closed, whether one was going on, and the stops (#75); not the samples.
+    // again, and a charge while the app was stopped starts it again. The resting time to now, whether a stop
+    // was going on, and the stops (#75); not the samples.
     function toDict() as Dictionary<String, Object> {
         var k = {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
@@ -630,8 +632,8 @@ class Tracker {
         t.partActiveS = k.num("active0");
         t.beyond = k.float("beyond");
         t.fixed = k.bool("fixed");
-        // The resting time and the stops (#75), the one going on closed: a resume keeps no samples, so
-        // a stop starts again only after STILL_WINDOW. A climb kept before pages 35 and 36 has neither,
+        // The resting time and the stops (#75); a resume keeps no samples, so a new stop is seen only
+        // after STILL_WINDOW (one going on goes on, below). A climb kept before pages 35 and 36 has neither,
         // and one with counts out of range (resting longer than the activity, or a stop shorter than
         // the window) has them dropped: both start from 0.
         if (k.d.hasKey("rest") || k.d.hasKey("stops")) {
@@ -639,9 +641,9 @@ class Tracker {
             if (rs >= 0 && n >= 0 && rs <= t.activeS && n * STILL_WINDOW <= rs) {
                 t.restS = rs;
                 t.stops = n;
-                // A stop going on when kept: one standing on after the resume merges with it (its
-                // samples are not kept, so it is seen again STILL_WINDOW later).
-                if (k.d.hasKey("still") && k.bool("still") && n > 0) { t.stillEnd = t.activeS; }
+                // A stop going on when kept goes on open from there (Codex on PR #207: kept again
+                // before a sample, it is kept going on again), until a sample after the resume moves.
+                if (k.d.hasKey("still") && k.bool("still") && n > 0) { t.stillFrom = t.activeS; }
             }
         }
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }

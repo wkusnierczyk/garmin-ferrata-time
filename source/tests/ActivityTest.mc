@@ -190,7 +190,7 @@ module ActivityTest {
         var u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
         Test.assertEqualMessage(u.resting(), rest, "restored");
         Test.assertEqualMessage(u.stops, 1, "restored");
-        Test.assertMessage(u.stillFrom == null && u.stillT.size() == 0, "no stop going on, no samples");
+        Test.assertMessage(u.stillFrom == t.activeS && u.stillT.size() == 0, "the stop going on open from there, no samples");
         k.remove("rest");
         k.remove("stops");
         u = Tracker.fromDict(t.route, new Kept(k)) as Tracker?;
@@ -245,6 +245,22 @@ module ActivityTest {
         feed(u, 1010, 1300, 1290.0, 0.0, 0.0, 0.0);
         Test.assertEqualMessage(u.stops, 1, "the same stop");
         Test.assertMessage(between(u.resting(), 670, 690), "its time from the start: " + u.resting());
+        // Kept again before a sample says anything (Codex on PR #207), then again after a minute
+        // standing: still going on, one stop.
+        var v = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(v.toDict()["still"] as Boolean, "kept again at once: going on");
+        v = Tracker.fromDict(t.route, new Kept(v.toDict())) as Tracker;
+        v.resume(new Reading(1290.0, LAT, LON, 2000));
+        feed(v, 2010, 2060, 1290.0, 0.0, 0.0, 0.0);
+        var k2 = v.toDict();
+        Test.assertMessage(k2["still"] as Boolean, "kept after a minute standing: going on");
+        var x = Tracker.fromDict(t.route, new Kept(k2)) as Tracker;
+        x.resume(new Reading(1290.0, LAT, LON, 3000));
+        feed(x, 3010, 3300, 1290.0, 0.0, 0.0, 0.0);
+        Test.assertEqualMessage(x.stops, 1, "two restores in a row: one stop");
+        Test.assertMessage(between(x.resting(), 730, 750), "its time from the start: " + x.resting());
+        feed(x, 3310, 3400, 1291.0, 1.0, 0.0, 0.0);
+        Test.assertMessage(x.stillFrom == null && x.stops == 1, "moving ends it");
         k["still"] = false;
         u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
         u.resume(new Reading(1290.0, LAT, LON, 1000));
