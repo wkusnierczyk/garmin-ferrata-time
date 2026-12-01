@@ -84,11 +84,11 @@ module Widgets {
     const LABEL_GAP = 0.004808;
 
     function labelFont(d as Draw, name as String, share as Float, w as Float, h as Float, down as Boolean,
-            pen as Float) as Graphics.FontType {
+            r as Float, pen as Float) as Graphics.FontType {
         var f = d.bold(share);
         if (!kScale) { return f; }
         var i = Fonts.nearest(share, FontSizes.BOLD);
-        while (i > 0 && d.width(f, name) > labelRoom(d, f, w, h, down, pen)) {
+        while (i > 0 && d.width(f, name) > labelRoom(d, f, w, h, down, r, pen)) {
             i--;
             f = d.bold(FontSizes.BOLD[i]);
         }
@@ -96,13 +96,15 @@ module Widgets {
     }
 
     // The room a name in font f has, centred in the box: in a rectangle LABEL_ROOM of its width; in a
-    // trapezium (down), which narrows towards its foot, its width at the foot of the capitals less its
-    // outline (pen, 0 for a filled one) and LABEL_GAP either side, so a name never comes nearer the
-    // slanted edges than that (review of #211).
-    function labelRoom(d as Draw, f as Graphics.FontType, w as Float, h as Float, down as Boolean, pen as Float) as Float {
+    // trapezium (down), its corners rounded to r, its width at the foot of the capitals (a pixel low,
+    // for the pixel they land on) less its outline (pen, 0 for a filled one) and LABEL_GAP either side,
+    // so a name never comes nearer the slanted sides than that (review of #211). The sides run from
+    // the full width r below the top to TRAP_FOOT of it r above the foot (trapeziumCorners).
+    function labelRoom(d as Draw, f as Graphics.FontType, w as Float, h as Float, down as Boolean, r as Float,
+            pen as Float) as Float {
         if (!down) { return LABEL_ROOM * w; }
-        var foot = h / 2 + d.capHeight(f) / 2;
-        return w * (1 - (1 - TRAP_FOOT) * foot / h) - 2 * (pen + LABEL_GAP);
+        var foot = h / 2 + d.capHeight(f) / 2 + 1.0 / d.w;
+        return w - w * (1 - TRAP_FOOT) * (foot - r) / (h - 2 * r) - 2 * (pen + LABEL_GAP);
     }
 
     // ---------------------------------------------------------------- profile
@@ -650,7 +652,7 @@ module Widgets {
             // The outline is the box in its colour with a black box 0.0072 of the width inside it.
             d.roundRect(x - w / 2 + 0.007212, top + 0.007212, w - 0.014423, h - 0.014423, 0.014423 * k, BLACK);
         }
-        d.textCapCentre(x, top + h / 2, labelFont(d, text, BOX_FS * k, w, h, down, filled ? 0.0 : OUTLINE), text, filled ? BLACK : colour);
+        d.textCapCentre(x, top + h / 2, labelFont(d, text, BOX_FS * k, w, h, down, 0.019231 * k, filled ? 0.0 : OUTLINE), text, filled ? BLACK : colour);
     }
 
     // The section the climber is estimated in, in a larger box centred on x; the nearest thing behind
@@ -903,7 +905,7 @@ module Widgets {
             }
             var name = gradeName(g);
             var down = i >= 0 && Climb.descends(i);
-            d.textCapCentre(cx, top + h / 2, labelFont(d, name, COL_FS * f * sc, w, h, down, big ? 0.0 : pen), name, big ? BLACK : colour);
+            d.textCapCentre(cx, top + h / 2, labelFont(d, name, COL_FS * f * sc, w, h, down, 0.019231 * f * sc, big ? 0.0 : pen), name, big ? BLACK : colour);
         }
     }
 
@@ -1557,7 +1559,7 @@ module Widgets {
             d.roundRect(x - w / 2, y - h / 2, w, h, h / 6.5, codeColour(d, g));
         }
         var name = gradeName(g);
-        d.textCapCentre(x, y, labelFont(d, name, size, w, h, down, 0.0), name, BLACK);
+        d.textCapCentre(x, y, labelFont(d, name, size, w, h, down, h / 6.5, 0.0), name, BLACK);
     }
 
     // ---------------------------------------------------------------- selection gauge (page 15)
