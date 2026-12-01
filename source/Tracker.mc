@@ -102,6 +102,9 @@ class Tracker {
     // old or poor): where pages 24 and 25 work the sun out on a route whose head has no position (#71).
     // Every reading updates it, whatever screen is shown; a new climb has a new tracker, with none.
     var lastFix as [Float, Float]? = null;
+    // The watch's battery through the climb (#72): every reading adds the charge, whatever screen is
+    // shown, for pages 26 and 27's rate of fall; a new climb has a new tracker, counting from its first.
+    var drain as Drain;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     static const PACE_AFTER = 10;
@@ -116,6 +119,7 @@ class Tracker {
 
     function initialize(r as Route) {
         route = r;
+        drain = new Drain();
         headAt = r.headPosition();
         // A track that does not cover the whole approach is no track (Codex on #139): snapped to one that
         // stops short of the head, the distance could never fall below its last point's; to one that
@@ -187,6 +191,7 @@ class Tracker {
         if (phase == IDLE || phase == ENDED) { return; }
         var p = route.points[point];
         takeTime(rd);
+        drain.add(rd.t, Drain.charge());
         alt = rd.alt;
         var known = p["alt"];
         if (known != null) { sync((known as Number).toFloat(), rd); }
@@ -462,7 +467,8 @@ class Tracker {
     // The climb going or paused, as kept for a resume (Resume): what the place, the pace, the time,
     // the offset and the calibrations need to go on exactly as they were. Not the last reading's
     // (alt, fix, headLeft, offTrack: the next reading sets them), nor the end's undo (an ended climb is
-    // not kept). Null values left out (pausedFrom, offset, pending).
+    // not kept). Null values left out (pausedFrom, offset, pending). The battery's first reading counted
+    // (drain), so its rate goes on from the climb's readings, not the starting rate again.
     function toDict() as Dictionary<String, Object> {
         var k = {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
@@ -474,6 +480,11 @@ class Tracker {
         if (from != null) { k["from"] = from as Number; }
         if (o != null) { k["offset"] = o; }
         if (p != null) { k["pending"] = p; }
+        var bt = drain.t0;
+        if (bt != null) {
+            k["bt0"] = bt.toFloat();
+            k["bc0"] = drain.c0;
+        }
         return k;
     }
 
@@ -498,6 +509,11 @@ class Tracker {
         t.moveT = k.num("moveT");
         t.startClock = k.float("clock");
         t.pending = k.maybeFloat("pending");
+        var bt = k.maybeFloat("bt0"), bc = k.maybeFloat("bc0");
+        if (bt != null && bc != null) {
+            t.drain.t0 = bt.toNumber();
+            t.drain.c0 = bc;
+        }
         t.pendingGuess = k.bool("guess");
         t.fromKnown = k.bool("known");
         t.calibratedAt = k.nums("cal", r.points.size());

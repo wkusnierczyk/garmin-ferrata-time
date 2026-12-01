@@ -4,7 +4,7 @@ Status: built from the mock and the demo's scratch port (2026-12-01, #71), with 
 Reference mock: `design/demo/page-24.html` (the pages mock, `live` and `livei`; pages 24 and 25 were 14 and 14a before #112, settled by the owner on 2026-11-21 and 22)  
 Code: `source/Numbers.mc` (`daylightPage`, `daylightPhases`, `daylightCells`, `daylightLayout`, `daylightGeometry`, `sunPlace`), `source/Sun.mc` (the sun), the signs `source/Symbols.mc` (`sign`)
 
-Will the climber be at the top, and at the ride down, in daylight? Now, the top and the destination, each with whether it falls in the day, at dusk or at night. Page 25 is the same as durations from now. They follow pages 22 and 23 (`design/page-22.md`); pages 28 to 31 (`design/page-28.md`) follow them.
+Will the climber be at the top, and at the ride down, in daylight? Now, the top and the destination, each with whether it falls in the day, at dusk or at night. Page 25 is the same as durations from now. They follow pages 22 and 23 (`design/page-22.md`); pages 26 and 27 (`design/page-26.md`) follow them.
 
 ## Values
 
