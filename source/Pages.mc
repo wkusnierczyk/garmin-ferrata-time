@@ -5,17 +5,17 @@ import Toybox.Lang;
 
 // The pages, as the mocks draw them (the Daubenhorn grid: pages 1 to 15, in the owner's order and
 // numbers, 2026-11-23, #112), laid out in shares of the screen's width. Pages 16 to 37 follow, one
-// issue each (#67 on), in Numbers: so far pages 16 to 23, 28 to 31 and 37.
+// issue each (#67 on), in Numbers: so far pages 16 to 25, 28 to 31 and 37.
 module Pages {
 
     // The pages in the cycle: pages 8 to 11, the stacks, are parked (too noisy, #110) and left out of the
     // app (owner, 2026-11-26, #128): the cycle goes from page 7 to page 12. Their code stays. Pages 16 to
     // 19, the progress in numbers (Numbers, #67), follow page 15, then page 20, the time per grade (#68),
     // page 21, the ascent per grade (#69), pages 22 and 23, the margin to the last cable car or bus
-    // (#70), pages 28 to 31, what is left to the next exit, rest and danger and to the top (#73), and
-    // page 37, the hard climbing ahead (#76), the cycle's last; pages 24 to 27 and 32 to 36 come in
-    // between as they are built.
-    const COUNT = 24;
+    // (#70), pages 24 and 25, daylight at the top and at the destination (#71), pages 28 to 31, what is
+    // left to the next exit, rest and danger and to the top (#73), and page 37, the hard climbing ahead
+    // (#76), the cycle's last; pages 26, 27 and 32 to 36 come in between as they are built.
+    const COUNT = 26;
     const PARKED_FROM = 7;
     const PARKED = 4;
     // Page 15, the section preview (its place in the cycle), and the section it shows (-1: the climber's).
@@ -29,11 +29,13 @@ module Pages {
     const ASCENT_GRADES_PAGE = 16;
     // Page 22's place in the cycle, page 23 after it (pageAt's parked shift draws them there).
     const MARGIN_PAGE = 17;
+    // Page 24's place in the cycle, page 25 after it (pageAt's parked shift draws them there).
+    const DAYLIGHT_PAGE = 19;
     // Page 28's place in the cycle, pages 29 to 31 after it, and the page drawn there (Pages.draw's case).
-    const NEXT_PAGE = 19;
+    const NEXT_PAGE = 21;
     const NEXT = 27;
     // Page 37's place in the cycle, and the page drawn there.
-    const AHEAD_PAGE = 23;
+    const AHEAD_PAGE = 25;
     const AHEAD = 36;
     var selected as Number = -1;
 
@@ -53,7 +55,7 @@ module Pages {
     const DIM = 0x7f8a8a;
 
     // The page drawn at a place in the cycle (from 0), counted as Pages.draw's cases: the parked skipped,
-    // pages 22 and 23 after page 21, pages 28 to 31 after them, and page 37 after those.
+    // pages 22 to 25 after page 21, pages 28 to 31 after them, and page 37 after those.
     function pageAt(place as Number) as Number {
         if (place == AHEAD_PAGE) { return AHEAD; }
         if (place >= NEXT_PAGE && place < NEXT_PAGE + 4) { return NEXT + place - NEXT_PAGE; }
@@ -117,14 +119,18 @@ module Pages {
             // from now (design/page-22.md).
             case 21:
             case 22: { Numbers.marginPage(d, st, page == 22); break; }
+            // Pages 24 and 25: daylight at now, the top and the destination, as times of day and as
+            // durations from now (design/page-24.md).
+            case 23:
+            case 24: { Numbers.daylightPage(d, st, page == 24); break; }
             // Pages 28 to 31: what is left to the next exit, rest and danger, and to the top
             // (design/page-28.md).
             case 27:
             case 28:
             case 29:
             case 30: { Numbers.nextPoint(d, st, page - NEXT); break; }
-            // Page 37: the hard climbing ahead (design/page-37.md). Pages 24 to 27 and 32 to 36 are not
-            // in the app yet: blank.
+            // Page 37: the hard climbing ahead (design/page-37.md). Pages 26, 27 and 32 to 36 are not in
+            // the app yet: blank.
             case AHEAD: { Numbers.ahead(d, st); break; }
             default: { break; }
         }

@@ -30,6 +30,7 @@ class ReplayInput extends Input {
         if (n == 0) { return new Reading(null, null, null, 0); }
         var s = startMs;
         if (s == null) { startMs = now; s = now; }
+        if (offset == null) { offset = Sun.offset(); }
         var t = (samples[0][0] as Number) + (now - s).toFloat() / 1000 * speed;
         while (at + 1 < n && (samples[at + 1][0] as Number) <= t) { at++; }
         var a = samples[at];

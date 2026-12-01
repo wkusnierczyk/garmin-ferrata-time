@@ -5,7 +5,7 @@ import Toybox.Lang;
 
 // The climb flow's symbols as the flow mock draws them (#121), with Dc primitives in proportion: the
 // rows' symbols (page 16's path, ascent and stopwatch, the peak and the drift's arrow), the pause
-// symbol, pages 22 to 27's signs (sign), and the marks beside the buttons on the right (play, check,
+// symbol, pages 22 to 27's signs (sign, the daylight's too), and the marks beside the buttons on the right (play, check,
 // cross) on their half-transparent squares. A row symbol is drawn in a unit box of size k centred on
 // (cx, cy), its strokes 0.1 of k wide with round ends and joints. The curves' points are worked out
 // once.
@@ -116,8 +116,11 @@ module Symbols {
     // disc), :walker and :runner (after Garmin's activity figures, filled, the limbs tapering). The
     // figures are drawn PACE_K times the box, as a thin figure reads smaller than the clock or the cable
     // car beside it, and centred on their own extent, not their box: the runner leans (owner,
-    // 2026-11-23).
+    // 2026-11-23). Pages 24 and 25's daylight signs (the mock's daylightSign, owner, 2026-11-21): :sun a
+    // filled sun, :dusk an outlined one, eight rays round each, :moon an outlined crescent, their
+    // strokes 0.09 of the box.
     const PACE_K = 1.4;
+    const DAY_PEN = 0.09;
     // The walker and the runner in a 100-unit box: the head [x, y, r], then the limbs, each circles
     // [x, y, r ...] joined by their outer tangents.
     const WALKER = [[55, 11, 9.5], [53, 26, 9, 49, 51, 8], [54, 29, 5, 59, 43, 3.6, 61, 56, 2.6],
@@ -127,8 +130,9 @@ module Symbols {
         [55, 29, 5, 42, 33, 3.6, 33, 43, 2.6], [52, 53, 6.6, 67, 60, 4.6, 62, 80, 2.8],
         [47, 53, 6.6, 34, 66, 4.6, 12, 67, 2.8]] as Array<Array<Numeric> >;
 
-    // The cable car's cabin and the two figures in the unit box, worked out once.
+    // The cable car's cabin, the moon's outline and the two figures in the unit box, worked out once.
     var cabin as Array<Float>? = null;
+    var moon as Array<Float>? = null;
     var figures as Array<Array<Array<Float> > >? = null;
 
     function signShapes() as Void {
@@ -141,6 +145,13 @@ module Symbols {
             c.add((0.7 + 0.26 * Math.sin(a)).toFloat());
         }
         cabin = c;
+        // The moon, a crescent outlined (the mock's two arcs): the outer, radius 0.38 round (0.5578,
+        // 0.4949), from (0.62, 0.12) the long way round to (0.9, 0.66), and the inner back, radius
+        // 0.3041 round (0.76, 0.39).
+        var m = [] as Array<Float>;
+        arcPts(m, 0.5578, 0.4949, 0.38, -80.6, -334.2, 16);
+        arcPts(m, 0.76, 0.39, 0.3041, 62.6, 242.6, 10);
+        moon = m;
         figures = [figure(WALKER), figure(RUNNER)] as Array<Array<Array<Float> > >;
     }
 
@@ -207,6 +218,16 @@ module Symbols {
             unitRect(d, cx, cy, k, 0.27, 0.44, 0.46, 0.18, 0.0, black);
             unitRect(d, cx, cy, k, 0.395, 0.44, 0.05, 0.18, 0.0, c);
             unitRect(d, cx, cy, k, 0.555, 0.44, 0.05, 0.18, 0.0, c);
+        } else if (kind == :sun || kind == :dusk) {
+            for (var i = 0; i < 8; i++) {
+                var a = i * Math.PI / 4, co = Math.cos(a), si = Math.sin(a);
+                d.seg(cx + co * 0.33 * k, cy + si * 0.33 * k, cx + co * 0.47 * k, cy + si * 0.47 * k, DAY_PEN * k, c, true);
+            }
+            if (kind == :sun) { d.dot(cx, cy, 0.2 * k, c); } else { d.ring(cx, cy, 0.2 * k, c, DAY_PEN * k); }
+        } else if (kind == :moon) {
+            var m = moon as Array<Float>, n = m.size();
+            stroke(d, cx, cy, k, m, DAY_PEN, c);
+            stroke(d, cx, cy, k, [m[n - 2], m[n - 1], m[0], m[1]] as Array<Float>, DAY_PEN, c);
         } else if (kind == :phone) {
             d.dot(cx, cy, 0.5 * k, c);
             stroke(d, cx, cy, k, [0.34, 0.26, 0.28, 0.38, 0.36, 0.56, 0.5, 0.69, 0.66, 0.75, 0.74, 0.69] as Array<Float>, 0.13, black);
