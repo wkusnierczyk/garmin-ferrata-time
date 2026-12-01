@@ -521,8 +521,8 @@ module SpeedTest {
     // ---------------------------------------------------------------- page 32P: plain (#209)
 
     // Page 32P on the wall at 50 m: VERTICAL and the unit as on page 32, the values white where page
-    // 32 colours them, the names dim, no reference's word and no box; at page 32's sizes, the stack
-    // centred on the screen without the box, every text within 6 % of the bezel.
+    // 32 colours them, the names dim, no reference's word and no box; every text where page 32 draws
+    // it, at its size (owner, 2026-12-01: not moved down).
     (:test)
     function plainPageDrawsNoComparison(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
@@ -542,35 +542,13 @@ module SpeedTest {
         }
         Test.assertEqualMessage(d.shapes.size(), 0, "no box");
         Test.assertEqualMessage(d.strs.size(), 6, "the title, its unit, the values and their names");
-        // Page 32's sizes: the values and the names as high and as wide.
-        var strs = [cur, avg, "VERTICAL", "Current"] as Array<String>;
+        // Every text at page 32's place and size: the same box, edge for edge.
+        var strs = [cur, avg, "VERTICAL", ft ? "ft/h" : "m/h", "Current", "Average"] as Array<String>;
         for (var k = 0; k < strs.size(); k++) {
             var a = d.texts[d.strs.indexOf(strs[k])], b = g.texts[g.strs.indexOf(strs[k])];
-            Test.assertMessage(((a[3] - a[1]) - (b[3] - b[1])).abs() < 0.001 && ((a[2] - a[0]) - (b[2] - b[0])).abs() < 0.001,
-                "\"" + strs[k] + "\" at page 32's size");
-        }
-        // Centred without the box: from the title's capitals to the names' descent, lower than page 32's.
-        var top = d.texts[d.strs.indexOf("VERTICAL")][1], bottom = d.texts[d.strs.indexOf("Average")][3] + 0.2 * Numbers.F32;
-        Test.assertMessage(((top + bottom) / 2 - 0.5).abs() < 0.01, "centred: " + top + " to " + bottom);
-        Test.assertMessage(top > g.texts[g.strs.indexOf("VERTICAL")][1], "lower than on page 32, which has the box");
-        for (var i = 0; i < d.texts.size(); i++) {
-            Test.assertMessage(Numbers.fits(d.texts[i], Numbers.FIT_R), "\"" + d.strs[i] + "\" within 6 % of the bezel");
-        }
-        return clean();
-    }
-
-    // At its widest, in either unit (the values clipped at 9999 m/h, the widest laid out), page 32P's
-    // values keep 6 % of the width clear of the edge as page 32's do.
-    (:test)
-    function plainPageFits(logger as Logger) as Boolean {
-        Climb.use(wall(), :ferrata);
-        var d = NextTest.recorder();
-        Numbers.forget();
-        for (var u = 0; u < 2; u++) {
-            var ft = u == 1, f = Numbers.speedSize(d, ft), w = d.width(d.semi(f), Numbers.SPEED_WIDEST[u]);
-            var y = Numbers.speedLayout(f, false)[1];
-            Test.assertMessage(Numbers.fits([0.5 - Numbers.SPEED_GAP - w, y - Numbers.CAP * f, 0.5 + Numbers.SPEED_GAP + w, y] as Array<Float>,
-                Numbers.FIT_R), Numbers.SPEED_WIDEST[u] + " fits without the box");
+            for (var e = 0; e < 4; e++) {
+                Test.assertMessage((a[e] - b[e]).abs() < 0.0005, "\"" + strs[k] + "\" where page 32 draws it");
+            }
         }
         return clean();
     }
