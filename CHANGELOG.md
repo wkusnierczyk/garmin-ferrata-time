@@ -37,8 +37,9 @@ Demo. Both build for 54 round watches; not yet published in the store.
 * Each climb is saved as a Mountaineering activity in Garmin Connect, named after the route, the
   approach and the ferrata a lap each, with Ferrata's own fields. (#53)
 * After a crash or a restart Ferrata asks RESUME CLIMB? and goes on from where the climb was. (#54)
-* Auto Pause, a setting, off by default: standing still pauses the recording, and the rests it
-  detects are kept out of the pace and the times ahead. (#208)
+* Rests stay out of the pace and the times ahead: a stop the watch detects counts as resting, not
+  climbing. Auto Pause, a setting, off by default, also pauses the recording while standing
+  still. (#208)
 * Pages 16 to 19 and 16L to 19L: the distance, the ascent and the active time, done and left of the
   total. (#67, #202)
 * Pages 20 and 21: the time and the height in each grade, with a setting to show or hide the grades
