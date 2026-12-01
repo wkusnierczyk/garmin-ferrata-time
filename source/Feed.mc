@@ -121,8 +121,9 @@ class Feed {
     function readPrevious(id as String) as Object? { return previousKept[id]; }
 
     // Times read back, checked against a ferrata of n sections: an array of 2 to n + 1 whole seconds,
-    // from 0 at the head, never decreasing; else null (a route file changed since, or storage that
-    // cannot be read).
+    // from 0 at the head, never decreasing; else null (storage that cannot be read, or a route file
+    // changed since to fewer sections). Only the shape is checked: a route re-split into as many or
+    // more sections passes, its times then against other boundaries.
     static function checkPrevious(x as Object?, n as Number) as Array<Number>? {
         if (!(x instanceof Array) || x.size() < 2 || x.size() > n + 1) { return null; }
         var last = 0;

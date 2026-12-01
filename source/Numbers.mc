@@ -117,6 +117,7 @@ module Numbers {
         startPace = pace;
         toHead = Climb.FERRATA ? null : t.toHead();
         climbRate = Climb.FERRATA ? t.rate() : null;
+        startD = Climb.FERRATA ? t.startD : 0.0;
     }
 
     // The active time the pages count: on the approach (#90) none, the ferrata not started (owner,
@@ -1741,26 +1742,41 @@ module Numbers {
 
     // Pages 32 to 34's values, metres an hour: [current, average, the current's reference, the
     // average's]. Current the tracker's rate (null before a minute of it); average the height gained
-    // over the ferrata's active time (pauses left out, owner, 2026-11-30), 0 in its first minute. A
+    // from where the part started (startD: the head, or partway up after an At altitude start) over
+    // the ferrata's active time (pauses left out, owner, 2026-11-30), null before its first minute. A
     // reference is null when there is nothing to compare with (the value white), under 1 on a flat
     // stretch (grey). The guidebook's: the current section's height over its minutes, and the height
-    // to the place over the minutes to it. The previous climb's: the same over its times, the place's
-    // between the section's boundaries in proportion; null past where it ended.
+    // from the start to the place over the minutes between them. The previous climb's: the same over
+    // its times, a place's between its section's boundaries in proportion; null past where it ended,
+    // and on a climbing section it passed in no time (a jump at the end or a calibration).
     function speedIn(st as Climb.State, ref as Number) as Array<Float?> {
-        var mins = active(st);
-        var avg = mins > 1 ? st.u / mins * 60 : 0.0;
+        var mins = active(st), up = st.u - Climb.heightAtDistance(startD);
+        if (up < 0) { up = 0.0; }
+        var avg = mins >= 1 ? up / mins * 60 : null;
         var rc = null, ra = null;
         if (hasReference(ref)) {
-            var a = refAt(ref, st.cur), b = refAt(ref, st.cur + 1);
+            var a = refAt(ref, st.cur), b = refAt(ref, st.cur + 1), gain = Climb.gain(st.cur);
             if (a != null && b != null) {
-                var len = Climb.LEN[st.cur], f = len > 0 ? (st.d - Climb.dAt(st.cur)) / len : 1.0;
-                if (f > 1) { f = 1.0; }
-                var at = a + (b - a) * f;
-                rc = b > a ? Climb.gain(st.cur) * 60 / (b - a) : 0.0;
-                ra = at > 1 ? st.u * 60 / at : 0.0;
+                rc = gain == 0 ? 0.0 : (b > a ? gain * 60 / (b - a) : null);
             }
+            var p0 = refAtPlace(ref, startD), p1 = refAtPlace(ref, st.d);
+            if (p0 != null && p1 != null) { ra = p1 - p0 > 1 ? up * 60 / (p1 - p0) : 0.0; }
         }
         return [climbRate, avg, rc, ra] as Array<Float?>;
+    }
+
+    // Where the part started, metres along it (Tracker.startD), set by fromTracker.
+    var startD as Float = 0.0;
+
+    // The reference's minutes from the head to the place d, between its section's boundaries in
+    // proportion; null where they are not known.
+    function refAtPlace(ref as Number, d as Float) as Float? {
+        var i = Climb.sectionAt(d), a = refAt(ref, i), b = refAt(ref, i + 1);
+        if (a == null || b == null) { return null; }
+        var len = Climb.LEN[i], f = len > 0 ? (d - Climb.dAt(i)) / len : 1.0;
+        if (f < 0) { f = 0.0; }
+        if (f > 1) { f = 1.0; }
+        return a + (b - a) * f;
     }
 
     // Whether the page has its reference: the route's guidebook times (Route.hasTimes), a previous
@@ -1787,9 +1803,10 @@ module Numbers {
     function speedColour(v as Float, g as Float?) as Number {
         if (!speedColours || g == null) { return WHITE; }
         if (g < 1) { return FLAT; }
-        if (v > g * 1.05) { return Widgets.GREEN; }
-        if (v >= g * 0.95) { return Widgets.REST; }
-        if (v >= g * 0.75) { return Widgets.WARNING; }
+        // In whole per cents, so the bounds compare exactly (1.05 is no float).
+        if (v * 100 > g * 105) { return Widgets.GREEN; }
+        if (v * 100 >= g * 95) { return Widgets.REST; }
+        if (v * 100 >= g * 75) { return Widgets.WARNING; }
         return Widgets.RED;
     }
 

@@ -48,6 +48,7 @@ module SpeedTest {
         Numbers.previous = null;
         Numbers.previousDemo = false;
         Numbers.speedColours = true;
+        Numbers.startD = 0.0;
         Numbers.forget();
         return true;
     }
@@ -172,7 +173,8 @@ module SpeedTest {
         return true;
     }
 
-    // Save keeps the climb's times for its route (an AppFeed in the watch's storage), the next climb
+    // Save keeps the climb's times for its route (here in the feed; the app's AppFeed in the watch's
+    // storage), the next climb
     // reads them; Discard keeps the last saved, as does a save that never passed a boundary past the
     // head. Not in the replay build, which records nothing (Feed.records).
     (:test, :noreplay)
@@ -235,6 +237,89 @@ module SpeedTest {
         return true;
     }
 
+    // Readings 7 s apart, so the window's start falls between two samples (every 14 s) and is
+    // interpolated: a metre a reading for 98 s, then half a metre; at 210 s the window starts at 30 s,
+    // between the samples at 28 s (1004 m) and 42 s (1006 m): 1004 + 2 * 2 / 14 m. The rate is
+    // (1022 - 1004.2857) m over 180 s: 354.29 m/h.
+    (:test)
+    function currentInterpolatesTheWindowsStart(logger as Logger) as Boolean {
+        var f = started(), s = input(f);
+        for (var k = 1; k <= 30; k++) {
+            s.t += 7;
+            s.alt = (s.alt as Float) + (k <= 14 ? 1.0 : 0.5);
+            f.feed.tick();
+        }
+        Test.assertEqualMessage(f.feed.tracker.rateT[0], 28, "the sample before the window kept");
+        near(f.feed.tracker.rate(), (1022.0 - (1004.0 + 2.0 * 2 / 14)) * 20, "interpolated at 30 s");
+        return true;
+    }
+
+    // After the approach the boundaries count the ferrata's own active time, from 0 at the head.
+    (:test)
+    function boundariesAfterTheApproach(logger as Logger) as Boolean {
+        var r = RouteTest.demo(), t = new Tracker(r);
+        t.start(:approachPoint, new Reading(1270.0, null, null, 30000));
+        t.update(new Reading(1280.0, null, null, 30300));
+        t.startAscent(new Reading(1290.0, null, null, 30300));
+        Test.assertEqualMessage(t.partActiveS, 300, "5 minutes on the approach");
+        Test.assertEqualMessage(t.bounds.toString(), "[0]", "the head at 0");
+        t.activeS = 900;
+        t.d = Climb.dAt(1).toFloat();
+        t.passBounds();
+        Test.assertEqualMessage(t.bounds.toString(), "[0, 600]", "the first boundary 10 minutes after the head");
+        return true;
+    }
+
+    // At altitude partway up a ferrata with no approach (startAt): no boundary is known below the
+    // start, so the climb takes none and is never kept as a previous climb; the average counts from
+    // the start, the guidebook's and the previous climb's too.
+    (:test)
+    function startedPartwayUp(logger as Logger) as Boolean {
+        var f = new UnitsFlow(new FlowFeed(wall()), false);
+        input(f).alt = 1050.0;
+        f.feed.startAt(1050.0);
+        var t = f.feed.tracker;
+        near(t.startD, 50.0, "started halfway up the first section");
+        Test.assertEqualMessage(t.bounds.size(), 0, "no boundary known");
+        t.activeS = 600;
+        t.d = 150.0;
+        t.passBounds();
+        Test.assertEqualMessage(t.bounds.size(), 0, "none taken after either");
+        f.feed.end(-1);
+        f.feed.save();
+        Test.assertMessage(f.feed.previous == null, "not kept as a previous climb");
+        Climb.use(wall(), :ferrata);
+        Numbers.startD = 50.0;
+        Numbers.activeMin = 5.0;
+        Numbers.climbRate = 500.0;
+        var v = Numbers.speedIn(at(100.0), Numbers.REF_GUIDE);
+        near(v[1], 600.0, "50 m from the start in 5 minutes");
+        near(v[3], 600.0, "50 m in the guidebook's 5 minutes from the start");
+        Numbers.previous = [0, 720, 1200] as Array<Number>;
+        v = Numbers.speedIn(at(100.0), Numbers.REF_PREVIOUS);
+        near(v[3], 500.0, "50 m in the previous climb's 6 minutes from the start");
+        return clean();
+    }
+
+    // A climbing section the previous climb passed in no time (a jump: an end at the top, a
+    // calibration ahead) has nothing to compare with: white, not the flat stretch's grey.
+    (:test)
+    function sectionPassedInAJump(logger as Logger) as Boolean {
+        Climb.use(wall(), :ferrata);
+        Numbers.activeMin = 12.0;
+        Numbers.climbRate = 500.0;
+        Numbers.previous = [0, 720, 720] as Array<Number>;
+        var v = Numbers.speedIn(at(50.0), Numbers.REF_PREVIOUS);
+        near(v[2], 500.0, "the first section as climbed");
+        Numbers.previous = [0, 0, 720] as Array<Number>;
+        v = Numbers.speedIn(at(50.0), Numbers.REF_PREVIOUS);
+        Test.assertMessage(v[2] == null, "climbing, passed in no time: no reference");
+        Numbers.previous = [0, 720, 720] as Array<Number>;
+        v = Numbers.speedIn(at(150.0), Numbers.REF_PREVIOUS);
+        near(v[2], 0.0, "flat, passed in no time: grey");
+        return clean();
+    }
+
     // ---------------------------------------------------------------- the values and colours
 
     // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to 25 % slower, red
@@ -244,8 +329,10 @@ module SpeedTest {
     function coloursAgainstTheReference(logger as Logger) as Boolean {
         Numbers.speedColours = true;
         Test.assertEqualMessage(Numbers.speedColour(106.0, 100.0), Widgets.GREEN, "faster");
-        Test.assertEqualMessage(Numbers.speedColour(104.0, 100.0), Widgets.REST, "4 % faster: on pace");
-        Test.assertEqualMessage(Numbers.speedColour(96.0, 100.0), Widgets.REST, "4 % slower: on pace");
+        Test.assertEqualMessage(Numbers.speedColour(105.0, 100.0), Widgets.REST, "5 % faster: on pace");
+        Test.assertEqualMessage(Numbers.speedColour(95.0, 100.0), Widgets.REST, "5 % slower: on pace");
+        Test.assertEqualMessage(Numbers.speedColour(105.1, 100.0), Widgets.GREEN, "past 5 % faster");
+        Test.assertEqualMessage(Numbers.speedColour(94.9, 100.0), Widgets.WARNING, "past 5 % slower");
         Test.assertEqualMessage(Numbers.speedColour(94.0, 100.0), Widgets.WARNING, "slower");
         Test.assertEqualMessage(Numbers.speedColour(75.0, 100.0), Widgets.WARNING, "a quarter slower");
         Test.assertEqualMessage(Numbers.speedColour(74.0, 100.0), Widgets.RED, "slower still");
@@ -279,7 +366,7 @@ module SpeedTest {
         Test.assertMessage(v[2] == null && v[3] == null, "nothing to compare with");
         Test.assertMessage(!Numbers.hasReference(Numbers.REF_PARTNER), "no partner");
         Numbers.activeMin = 0.5;
-        near(Numbers.speedIn(at(5.0), Numbers.REF_GUIDE)[1], 0.0, "no average in the first minute");
+        Test.assertMessage(Numbers.speedIn(at(5.0), Numbers.REF_GUIDE)[1] == null, "no average in the first minute: a dash");
         return clean();
     }
 

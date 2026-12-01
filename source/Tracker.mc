@@ -106,8 +106,13 @@ class Tracker {
     // (activeS less partActiveS: pauses left out) at each section boundary the place has passed, from
     // the head's 0 on: what a saved climb keeps as the route's previous climb (Feed.save, page 33);
     // empty on the approach. How many there were before the end, for Resume on the summary.
+    // A climb started partway up the ferrata (At altitude on a route without an approach, startAt)
+    // passed no boundary below its start in time: it takes none (bounds empty), so it is never kept
+    // as a previous climb. Where the part started, metres along it: page 32 to 34's average counts
+    // from there (Numbers.startD).
     var onFerrata as Boolean = false;
     var bounds as Array<Number> = [] as Array<Number>;
+    var startD as Float = 0.0;
     var endBounds as Number = 0;
     // The climb rate now (rate): the watch's own altitude, not the offset's (a calibration moves no
     // height climbed), against the ferrata's active seconds, a sample every RATE_STEP of them, the
@@ -172,6 +177,8 @@ class Tracker {
         guess(known, rd);
         d = Climb.distanceAtNet(known - Climb.START_ALT, 0.0);
         m0 = Climb.minuteAtDistance(d);
+        startD = d;
+        if (d > 0) { bounds = [] as Array<Number>; }
         var s = synced(rd);
         if (s != null) { u = s; }
     }
@@ -333,7 +340,7 @@ class Tracker {
     // now (a jump over several, at a landmark, gives them all the same). Never on the approach; a
     // place moved back (a landmark behind) keeps the boundaries passed.
     function passBounds() as Void {
-        if (!onFerrata) { return; }
+        if (!onFerrata || bounds.size() == 0) { return; }
         var n = Climb.count(), t = activeS - partActiveS;
         while (bounds.size() <= n && d >= Climb.dAt(bounds.size()) - 0.5) { bounds.add(t); }
     }
@@ -551,7 +558,7 @@ class Tracker {
             "base" => basePace, "partT" => partT, "syncT" => syncT, "lastT" => lastT, "moveT" => moveT,
             "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
             "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed,
-            "bounds" => bounds
+            "bounds" => bounds, "d0" => startD
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
@@ -611,6 +618,7 @@ class Tracker {
         var kept = k.d.hasKey("bounds");
         t.onFerrata = from == ASCENT && kept;
         t.bounds = kept ? k.nums("bounds", 0) : [] as Array<Number>;
+        t.startD = k.d.hasKey("d0") ? k.float("d0") : 0.0;
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
         if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
                 || t.lastT >= DAY) { return null; }
@@ -670,6 +678,7 @@ class Tracker {
         startClock = rd.t / 60.0;
         onFerrata = ferrata;
         bounds = ferrata ? [0] as Array<Number> : [] as Array<Number>;
+        startD = 0.0;
         rateT = [] as Array<Number>;
         rateA = [] as Array<Float>;
         // The part's first reading starts the rate's window, at 0 s.
