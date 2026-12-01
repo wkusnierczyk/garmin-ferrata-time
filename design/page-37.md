@@ -4,7 +4,7 @@ Status: built from the mock and the demo's scratch port (2026-11-30, #76); the o
 Reference mock: `design/demo/page-37.html` (the pages mock; page 37 was 19 before #112)  
 Code: `source/Numbers.mc` (`ahead`, `aheadLayout`, `aheadIn`), the ferrata's sums `source/Climb.mc` (`ferrataSums`)
 
-How much of the hard climbing is still ahead: for each of the ferrata's hardest grades, the height still to gain in it and the time still to go. It follows page 31 (`design/page-28.md`) and is the cycle's last.
+How much of the hard climbing is still ahead: for each of the ferrata's hardest grades, the height still to gain in it and the time still to go. It follows page 36 (`design/page-35.md`) and is the cycle's last.
 
 ## Values
 

@@ -66,7 +66,8 @@ module SpeedTest {
             Test.assertEqualMessage(Pages.pageAt(Pages.SPEED_PAGE + k), 31 + k, "page " + (32 + k) + " at its place");
             Test.assertMessage(Pages.pageAt(Pages.SPEED_PAGE + k) + 1 < Recorder.SLOTS, "its slot");
         }
-        Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.SPEED_PAGE + 3, "page 37 after page 34");
+        Test.assertEqualMessage(Pages.ACTIVITY_PAGE, Pages.SPEED_PAGE + 3, "page 35 after page 34 (#75)");
+        Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.ACTIVITY_PAGE + 2, "page 37 after page 36");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.COUNT - 1, "the cycle's last");
         return true;
     }

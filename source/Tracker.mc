@@ -124,6 +124,19 @@ class Tracker {
     // The watch's battery through the climb (#72): every reading adds the charge, whatever screen is
     // shown, for pages 26 and 27's rate of fall; a new climb has a new tracker, counting from its first.
     var drain as Drain;
+    // Standing still (#75, pages 35 and 36): the activity's resting time and its stops, from Start (the
+    // approach too, as the activity's time) and pauses left out, as the activity's: samples of the
+    // watch's altitude and the GPS fix every STILL_STEP of the activity's time (activeS), the oldest one
+    // at or before STILL_WINDOW kept; the closed stops' seconds and how many stops (the open one
+    // counted); the open stop's start (a resume keeps a stop going on open from the moment kept, so a
+    // stop standing on through the resume, or several, is the same one), and the last closed one's end.
+    var stillT as Array<Number> = [] as Array<Number>;
+    var stillA as Array<Float> = [] as Array<Float>;
+    var stillP as Array<[Float, Float]?> = [] as Array<[Float, Float]?>;
+    var restS as Number = 0;
+    var stops as Number = 0;
+    var stillFrom as Number? = null;
+    var stillEnd as Number? = null;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     static const PACE_AFTER = 10;
@@ -141,6 +154,19 @@ class Tracker {
     static const RATE_WINDOW = 180;
     static const RATE_STEP = 10;
     static const RATE_MIN = 60;
+    // Standing still (owner, 2026-11-30, #75): the altitude within STILL_ALT metres (highest less
+    // lowest) and the GPS fixes within STILL_MOVE metres (the first and last with one; the altitude
+    // alone with fewer than two) over
+    // STILL_WINDOW seconds of the activity, sampled every STILL_STEP; the whole window then counts as
+    // resting. A stop that starts again within STILL_MERGE of the last one's end is that stop going on
+    // (a shuffle on a ledge), the moment between counted as resting. Tuned on the owner's Daubenhorn
+    // recording (2025-08-07, 8 h 28 without a pause) through the replay input at a reading a second: 24
+    // stops of 2 to 24 minutes, 2 h 20 resting (design/page-35.md).
+    static const STILL_WINDOW = 120;
+    static const STILL_STEP = 10;
+    static const STILL_ALT = 2.0;
+    static const STILL_MOVE = 30.0;
+    static const STILL_MERGE = 60;
 
     function initialize(r as Route) {
         route = r;
@@ -304,6 +330,7 @@ class Tracker {
         var la = rd.lat, lo = rd.lon;
         fix = la != null && lo != null ? [la, lo] as [Float, Float] : null;
         if (fix != null) { lastFix = fix; }
+        sampleStill(rd);
         var known = pending;
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }
@@ -380,6 +407,77 @@ class Tracker {
         if (nowT - t0 < RATE_MIN) { return null; }
         var r = (nowA - a0) * 3600 / (nowT - t0);
         return r > 0 ? r.toFloat() : 0.0;
+    }
+
+    // ---------------------------------------------------------------- standing still (#75)
+
+    // A reading on the approach or the ferrata, not paused, with an altitude: a sample once STILL_STEP
+    // of the activity's time has passed since the last, then whether the climber stood still over the
+    // window that ends at it. A pause adds no time, so a stop goes on across one, if the climber is
+    // still where the pause began. A stop runs to the activity's time now (resting) and ends at the
+    // first sample that does not stand still: the movement came within the last STILL_STEP. Readings
+    // without an altitude add no sample, so a long stretch of them (the barometer gone) is one gap in
+    // the window, judged by the samples either side of it. A stop going on is judged on the samples
+    // there are before they span the window: after a resume, which keeps none, it goes on while they
+    // stand still and ends at the first that moves.
+    function sampleStill(rd as Reading) as Void {
+        var a = rd.alt;
+        if ((phase != APPROACH && phase != ASCENT) || a == null) { return; }
+        var t = activeS, n = stillT.size();
+        if (n > 0 && t - stillT[n - 1] < STILL_STEP) { return; }
+        stillT.add(t);
+        stillA.add(a);
+        stillP.add(fix);
+        while (stillT.size() >= 2 && stillT[1] <= t - STILL_WINDOW) {
+            stillT = stillT.slice(1, null);
+            stillA = stillA.slice(1, null);
+            stillP = stillP.slice(1, null);
+        }
+        var open = stillFrom;
+        if ((stillT[0] <= t - STILL_WINDOW || open != null) && still()) {
+            if (open == null) {
+                var from = stillT[0], e = stillEnd;
+                if (e != null && from - e <= STILL_MERGE) {
+                    if (from > e) { restS += from - e; }
+                    if (from < e) { from = e; }
+                } else {
+                    stops++;
+                }
+                stillFrom = from;
+            }
+        } else if (open != null) {
+            restS += t - (open as Number);
+            stillEnd = t;
+            stillFrom = null;
+        }
+    }
+
+    // Whether the samples stand still: the altitude within STILL_ALT, and the first and the last
+    // samples that have a fix within STILL_MOVE of each other; the altitude alone with fewer than two
+    // fixes in the window (on the wall, where the GPS has none). The first to the last fix misses a
+    // walk out and back within the window, and a traverse slower than STILL_MOVE in it (a quarter of a
+    // metre a second): both read as standing still (design/page-35.md).
+    function still() as Boolean {
+        var lo = stillA[0], hi = lo;
+        for (var i = 1; i < stillA.size(); i++) {
+            var a = stillA[i];
+            if (a < lo) { lo = a; }
+            if (a > hi) { hi = a; }
+        }
+        if (hi - lo >= STILL_ALT) { return false; }
+        var n = stillP.size(), i = 0, j = n - 1;
+        while (i < n && stillP[i] == null) { i++; }
+        while (j > i && stillP[j] == null) { j--; }
+        if (j <= i) { return true; }
+        var p = stillP[i] as [Float, Float], q = stillP[j] as [Float, Float];
+        return Geo.distance(p[0], p[1], q[0], q[1]) < STILL_MOVE;
+    }
+
+    // The activity's resting time, in seconds: the stops closed and the one going on, to now, so it
+    // grows with the total while the climber stands.
+    function resting() as Number {
+        var f = stillFrom;
+        return restS + (f != null ? activeS - f : 0);
     }
 
     // On the approach, a reading with a position (the input gives one only for a fix at most 30 s old,
@@ -551,14 +649,16 @@ class Tracker {
     // (alt, fix, headLeft, offTrack: the next reading sets them), nor the end's undo (an ended climb is
     // not kept). Null values left out (pausedFrom, offset, pending). The battery's first reading counted
     // and the lowest since (drain), so its rate goes on from the climb's readings, not the starting rate
-    // again, and a charge while the app was stopped starts it again.
+    // again, and a charge while the app was stopped starts it again. The resting time to now, whether a stop
+    // was going on, and the stops (#75); not the samples.
     function toDict() as Dictionary<String, Object> {
         var k = {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
             "base" => basePace, "partT" => partT, "syncT" => syncT, "lastT" => lastT, "moveT" => moveT,
             "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
             "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed,
-            "bounds" => bounds, "d0" => startD
+            "bounds" => bounds, "d0" => startD,
+            "rest" => resting(), "stops" => stops, "still" => stillFrom != null
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
@@ -619,6 +719,20 @@ class Tracker {
         t.onFerrata = from == ASCENT && kept;
         t.bounds = kept ? k.nums("bounds", 0) : [] as Array<Number>;
         t.startD = k.d.hasKey("d0") ? k.float("d0") : 0.0;
+        // The resting time and the stops (#75); a resume keeps no samples, so a new stop is seen only
+        // after STILL_WINDOW (one going on goes on, below). A climb kept before pages 35 and 36 has neither,
+        // and one with counts out of range (resting longer than the activity, or a stop shorter than
+        // the window) has them dropped: both start from 0.
+        if (k.d.hasKey("rest") || k.d.hasKey("stops")) {
+            var rs = k.num("rest"), n = k.num("stops");
+            if (rs >= 0 && n >= 0 && rs <= t.activeS && n * STILL_WINDOW <= rs) {
+                t.restS = rs;
+                t.stops = n;
+                // A stop going on when kept goes on open from there (Codex on PR #207: kept again
+                // before a sample, it is kept going on again), until a sample after the resume moves.
+                if (k.d.hasKey("still") && k.bool("still") && n > 0) { t.stillFrom = t.activeS; }
+            }
+        }
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
         if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
                 || t.lastT >= DAY) { return null; }
@@ -638,6 +752,13 @@ class Tracker {
         endedFrom = null;
         calibratedAt = [] as Array<Number>;
         activeS = 0;
+        stillT = [] as Array<Number>;
+        stillA = [] as Array<Float>;
+        stillP = [] as Array<[Float, Float]?>;
+        restS = 0;
+        stops = 0;
+        stillFrom = null;
+        stillEnd = null;
     }
 
     // The time of reading rd: the activity's time runs on while not paused.

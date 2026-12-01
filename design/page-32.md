@@ -4,7 +4,7 @@ Status: built from the mock and the demo's scratch port (2026-12-01, #74), with 
 Reference mock: `design/demo/page-32.html` (the pages mock, `live`, `liveq` and `liver`; pages 32 to 34 were 17, 17a and 17b before #112, settled by the owner on 2026-11-22)  
 Code: `source/Numbers.mc` (`speed`, `speedIn`, `speedColour`, `speedLayout`, `speedSize`), `source/Tracker.mc` (`rate`, `sampleRate`, `passBounds`), `source/Feed.mc` (`previous`, `storePrevious`, `checkPrevious`), the menu `source/FlowMenus.mc` (`openPageMenu`)
 
-How fast is the climber gaining height, now and on average, against a reference? Page 32 compares with the guidebook, page 33 with the climber's previous climb of the route, page 34 with a partner climbing now. They follow pages 28 to 31 (`design/page-28.md`); page 37 (`design/page-37.md`) follows them.
+How fast is the climber gaining height, now and on average, against a reference? Page 32 compares with the guidebook, page 33 with the climber's previous climb of the route, page 34 with a partner climbing now. They follow pages 28 to 31 (`design/page-28.md`); pages 35 and 36 (`design/page-35.md`) follow them.
 
 ## Values
 

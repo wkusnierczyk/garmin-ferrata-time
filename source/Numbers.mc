@@ -14,7 +14,8 @@ import Toybox.Lang;
 // battery at the top and at the destination (design/page-26.md), pages 28 to 31 (#73), what
 // is left to the next exit, rest and danger and to
 // the top (design/page-28.md), pages 32 to 34 (#74), the vertical speed against the guidebook, the
-// previous climb and a partner (design/page-32.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
+// previous climb and a partner (design/page-32.md), pages 35 and 36 (#75), moving and resting time
+// (design/page-35.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
 // shares of the screen's width, the mocks' px at 416 divided by 416. A size that depends on the route is
 // chosen once per part: the page's own, or the largest below it in the size table (FontSizes.SEMI) at
 // which the page fits (pages 17 to 19 6 % of the width clear of the edge, page 16's rows 4 %),
@@ -48,7 +49,7 @@ module Numbers {
     // and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout); pages 26
     // and 27's (BATTERY_KEY, batteryLayout); pages 28 to 31's (NEXT_KEY, nextLayout); page 37's
     // (AHEAD_KEY, aheadLayout); pages 32 to 34's size in metres and in feet (SPEED_KEY and SPEED_KEY +
-    // 1, speedSize).
+    // 1, speedSize); pages 35 and 36's values' size (ACTIVITY_KEY and ACTIVITY_KEY + 1, activitySize).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
@@ -110,10 +111,21 @@ module Numbers {
     // the pace its tiring climber would carry to the head), at which the approach shows the ferrata's time (owner, PR #198, Q47).
     var startPace as Float = 1.0;
 
+    // Pages 35 and 36 (#75): the activity's time from Start, the approach's too, pauses left out (the
+    // tracker's activeS), its resting time (Tracker.resting) and its stops, in minutes; set by the
+    // view before each frame (fromTracker).
+    var totalMin as Float = 0.0;
+    var restMin as Float = 0.0;
+    var stopCount as Number = 0;
+
     // What the number pages read from the tracker, set by the view before each frame: the part's
-    // active time, and on the approach the rest of it (toHead); and the ferrata's starting pace.
+    // active time, and on the approach the rest of it (toHead); the whole activity's time, resting time
+    // and stops (pages 35 and 36); and the ferrata's starting pace.
     function fromTracker(t as Tracker, pace as Float) as Void {
         activeMin = (t.activeS - t.partActiveS) / 60.0;
+        totalMin = t.activeS / 60.0;
+        restMin = t.resting() / 60.0;
+        stopCount = t.stops;
         startPace = pace;
         toHead = Climb.FERRATA ? null : t.toHead();
         climbRate = Climb.FERRATA ? t.rate() : null;
@@ -1468,6 +1480,173 @@ module Numbers {
             if (k < 2) { left(d, G[3] + NEXT_UNIT_GAP, y, uf, unit, GREY); }
             Symbols.row(d, ROW_SYMBOL[k], G[4], y - NEXT_MID * fs, G[5]);
         }
+    }
+
+    // ---------------------------------------------------------------- pages 35 and 36: moving and resting
+
+    // Pages 35 and 36's places in the cache: their values' size, chosen again when the total gains an
+    // hour's digit. The sizes are the mock's: the title 40 px at 416 (F40), the names 32 (F32), the
+    // values 52 on page 35 and 84 on page 36, page 35's stops 40 and page 36's last line 32; the gaps
+    // between the lines' capitals 32, 14 and 30 px at 416, the stack centred on the screen; page 35's
+    // columns 20 px from the middle one, page 36's 16 from the middle.
+    const ACTIVITY_KEY = 15;
+    const ACTIVITY_SIZES = [F52, F84] as Array<Float>;
+    const ACTIVITY_LAST = [F40, F32] as Array<Float>;
+    const ACTIVITY_COL = [0.048077, 0.038462] as Array<Float>;
+    const ACTIVITY_GAPS = [0.076923, 0.033654, 0.072115] as Array<Float>;
+    const TITLE_GAP = 0.024038;
+    // The title's baseline on both pages (owner, 2026-12-01: at one height): page 36's in the mock,
+    // 0.3165 of the width (131.7 px at 416), its stack at 84 centred on the screen. Page 35's stack is
+    // lower (its values 52), so its title sits 8.5 px at 416 higher than its own stack would put it, its
+    // values still centred, 40 px under it in place of 32. TITLE_BASE (pages 16 to 19's) is too high
+    // for this title, wider than DONE: its corners would come within 6 % of the edge.
+    const ACTIVITY_TITLE = 0.316531;
+
+    // The resting time and the stops the pages show, [minutes, stops]: in Ferrata the tracker's
+    // standing still (Tracker.sampleStill); in Ferrata Demo, which has no sensors, its demo data
+    // (demoRested).
+    (:nodemo)
+    function rested(st as Climb.State) as [Float, Number] { return [restMin, stopCount]; }
+
+    (:demo)
+    function rested(st as Climb.State) as [Float, Number] { return demoRested(st); }
+
+    // Ferrata Demo's stops (the scratch demo's and the mock's demo data), on the ferrata: each rest
+    // stretch passed or begun, a stop each, and a stop past every 40 guidebook minutes (k = 1, 2, ...
+    // while 40 k is behind), of 9, 13 and 5 minutes in turn (5 + 4 (k mod 3)). They are the demo's
+    // clock's, the tiring climber's (Climb.demoElapsed, from the pace the ferrata started at,
+    // startPace), which runs ever slower than the guidebook's: a rest stretch counts the clock's
+    // minutes spent in it, and a 40-minute stop the clock's minutes since its mark outside the rest
+    // stretches, up to its length; so the total stays the stopwatch's (the scratch demo added the stops
+    // to it), resting never grows faster than the clock and moving never goes back (the review of PR
+    // #207). None on the approach: the demo's stops are the ferrata's.
+    function demoRested(st as Climb.State) as [Float, Number] {
+        if (!Climb.FERRATA) { return [0.0, 0] as [Float, Number]; }
+        var m = st.m, rest = 0.0, n = 0;
+        for (var i = 0; i < Climb.count(); i++) {
+            if (Climb.GRADE[i] < 0 && Climb.mAt(i) < m) { n++; }
+        }
+        rest += demoRestClock(0.0, m);
+        for (var k = 1; k * 40 < m; k++) {
+            var len = 5 + 4 * (k % 3), out = demoClock(k * 40.0, m) - demoRestClock(k * 40.0, m);
+            rest += out < len ? out : len;
+            n++;
+        }
+        return [rest, n] as [Float, Number];
+    }
+
+    // The demo's clock, in minutes, from guidebook minute a to b on the ferrata (0 when b is not past a).
+    function demoClock(a as Float, b as Float) as Float {
+        if (b <= a) { return 0.0; }
+        var total = Climb.totalM().toFloat();
+        return Climb.demoElapsed(b, total, startPace) - Climb.demoElapsed(a, total, startPace);
+    }
+
+    // The demo's clock spent in rest stretches between guidebook minutes a and b.
+    function demoRestClock(a as Float, b as Float) as Float {
+        var c = 0.0;
+        for (var i = 0; i < Climb.count(); i++) {
+            if (Climb.GRADE[i] >= 0) { continue; }
+            var m0 = Climb.mAt(i).toFloat(), m1 = Climb.mAt(i + 1).toFloat();
+            c += demoClock(m0 > a ? m0 : a, m1 < b ? m1 : b);
+        }
+        return c;
+    }
+
+    // [moving, total, resting] in whole minutes and the stops: the total the activity's; moving the
+    // total less resting, rounded on its own, so it holds while the climber stands (resting grows with
+    // the total then) and never flickers a minute either way; resting the rest, so the two always add
+    // up to the total shown.
+    function activityTimes(st as Climb.State) as Array<Numeric> {
+        var r = rested(st), total = Math.round(totalMin).toFloat(), moving = Math.round(totalMin - r[0]).toFloat();
+        if (moving > total) { moving = total; }
+        if (moving < 0) { moving = 0.0; }
+        return [moving, total, total - moving, r[1]] as Array<Numeric>;
+    }
+
+    // The lines' baselines at the values' size fs and the last line's lf, the stack centred on the
+    // screen: [the title's place in it, the values, their names, the last line]. The title is drawn at
+    // ACTIVITY_TITLE on both pages.
+    function activityLines(fs as Float, lf as Float) as Array<Float> {
+        var g = ACTIVITY_GAPS;
+        var stack = CAP * F40 + g[0] + CAP * fs + g[1] + CAP * F32 + g[2] + CAP * lf;
+        var yt = 0.5 - stack / 2 + CAP * F40, y1 = yt + g[0] + CAP * fs, y2 = y1 + g[1] + CAP * F32;
+        return [yt, y1, y2, y2 + g[2] + CAP * lf] as Array<Float>;
+    }
+
+    // The values' extent at size fs on page two (36) or not (35), [x0, y0, x1, y1], with hd hours'
+    // digits: each value as wide as the widest it can get (tabular digits, so "0:00", or "00:00" from
+    // ten hours), page 35's middle column as wide as one.
+    function activityBox(d as Draw, fs as Float, two as Boolean, hd as Number) as Array<Float> {
+        var font = d.semi(fs), w = d.width(font, zeros(hd) + ":00"), col = ACTIVITY_COL[two ? 1 : 0];
+        var half = two ? col + w : w / 2 + col + w, y1 = activityLines(fs, ACTIVITY_LAST[two ? 1 : 0])[1];
+        return [0.5 - half, y1 - CAP * fs, 0.5 + half, y1] as Array<Float>;
+    }
+
+    // The values' size on page 35 or 36: the mock's, or, only when the widest values would come closer
+    // than 6 % of the width to the edge (ten hours or more on a small screen), the largest below it in
+    // the table at which they do not; chosen once per part and again when the total gains an hour's
+    // digit.
+    function activitySize(d as Draw, two as Boolean, hd as Number) as Float {
+        var key = ACTIVITY_KEY + (two ? 1 : 0), L = cache[key];
+        if (L != null && L[1].toNumber() == hd) { return L[0]; }
+        var top = ACTIVITY_SIZES[two ? 1 : 0], f = top;
+        for (var i = 1; !fits(activityBox(d, f, two, hd), FIT_R) && sizeBelow(top, i) > 0; i++) {
+            f = sizeBelow(top, i);
+        }
+        cache[key] = [f, hd.toFloat()] as Array<Float>;
+        return f;
+    }
+
+    // Pages 35 and 36 (design/page-35.md): titled "ACTIVITY" (white) and "time" (grey), centred as one.
+    // Page 35: moving (orange, the climber's), the total (white) and resting (blue, the rests'), the
+    // moving right-aligned and resting left-aligned either side of the total, centred in a column as
+    // wide as the widest time, so nothing moves; each name centred under its time, small and dim; "{n}
+    // stops" underneath, white. Page 36 (two): moving and resting meeting in the middle, their names
+    // under them, then "Total {time} · {n} stops", the words and the dot dim, the numbers white. The
+    // same on the approach: the activity runs from Start (#90), the walk is moving time.
+    function activityPage(d as Draw, st as Climb.State, two as Boolean) as Void {
+        var v = activityTimes(st), moving = hmm(v[0] as Float), total = hmm(v[1] as Float);
+        var resting = hmm(v[2] as Float), n = v[3] as Number;
+        var hd = total.length() - 3, fs = activitySize(d, two, hd), lf = ACTIVITY_LAST[two ? 1 : 0];
+        var y = activityLines(fs, lf), font = d.semi(fs), small = d.semi(F32), col = ACTIVITY_COL[two ? 1 : 0];
+        var white = d.dimmed(WHITE, 1.0, 0), dim = d.dimmed(Pages.DIM, 1.0, 0);
+        var stopWord = n == 1 ? " stop" : " stops";
+        activityTitle(d, ACTIVITY_TITLE);
+        var xl = 0.5 - col, xr = 0.5 + col;
+        if (!two) {
+            var mid = d.half(d.width(font, zeros(hd) + ":00"));
+            xl -= mid;
+            xr += mid;
+        }
+        right(d, xl, y[1], font, moving, Widgets.CLIMBER);
+        left(d, xr, y[1], font, resting, Widgets.REST);
+        if (two) {
+            right(d, xl, y[2], small, "Moving", dim);
+            left(d, xr, y[2], small, "Resting", dim);
+            var parts = ["Total ", total, " · ", n.format("%d"), stopWord] as Array<String>;
+            var cols = [dim, white, dim, white, dim] as Array<Number>, w = 0.0;
+            for (var j = 0; j < parts.size(); j++) { w += d.width(small, parts[j]); }
+            var x = 0.5 - d.half(w);
+            for (var j = 0; j < parts.size(); j++) {
+                left(d, x, y[3], small, parts[j], cols[j]);
+                x += d.width(small, parts[j]);
+            }
+            return;
+        }
+        d.textBase(0.5, y[1], font, total, white, Graphics.TEXT_JUSTIFY_CENTER);
+        d.textBase(xl - d.width(font, moving) / 2, y[2], small, "Moving", dim, Graphics.TEXT_JUSTIFY_CENTER);
+        d.textBase(0.5, y[2], small, "Total", dim, Graphics.TEXT_JUSTIFY_CENTER);
+        d.textBase(xr + d.width(font, resting) / 2, y[2], small, "Resting", dim, Graphics.TEXT_JUSTIFY_CENTER);
+        d.textBase(0.5, y[3], d.semi(F40), n.format("%d") + stopWord, white, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // "ACTIVITY" white and "time" grey, TITLE_GAP apart (10 px at 416), centred as one on the baseline y.
+    function activityTitle(d as Draw, y as Float) as Void {
+        var f = d.semi(F40), a = "ACTIVITY", b = "time", wa = d.width(f, a);
+        var x = 0.5 - d.half(wa + TITLE_GAP + d.width(f, b));
+        left(d, x, y, f, a, d.dimmed(WHITE, 1.0, 0));
+        left(d, x + wa + TITLE_GAP, y, f, b, d.dimmed(GREY, 1.0, 0));
     }
 
     // ---------------------------------------------------------------- page 37: ahead
