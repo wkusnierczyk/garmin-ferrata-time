@@ -367,6 +367,13 @@ module SpeedTest {
         Test.assertMessage(!Numbers.hasReference(Numbers.REF_PARTNER), "no partner");
         Numbers.activeMin = 0.5;
         Test.assertMessage(Numbers.speedIn(at(5.0), Numbers.REF_GUIDE)[1] == null, "no average in the first minute: a dash");
+        // A minute in, 5 m up: the guidebook took half a minute for them (Codex on #206): 600 m/h, red.
+        Numbers.activeMin = 1.0;
+        v = Numbers.speedIn(at(5.0), Numbers.REF_GUIDE);
+        near(v[1], 300.0, "5 m in a minute");
+        near(v[3], 600.0, "5 m in the guidebook's half minute");
+        Test.assertEqualMessage(Numbers.speedColour(v[1] as Float, v[3]), Widgets.RED, "red, not the flat grey");
+        Test.assertMessage(Numbers.speedIn(at(0.0), Numbers.REF_GUIDE)[3] == null, "at the start no time: nothing to compare with");
         return clean();
     }
 

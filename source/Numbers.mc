@@ -1760,7 +1760,9 @@ module Numbers {
                 rc = gain == 0 ? 0.0 : (b > a ? gain * 60 / (b - a) : null);
             }
             var p0 = refAtPlace(ref, startD), p1 = refAtPlace(ref, st.d);
-            if (p0 != null && p1 != null) { ra = p1 - p0 > 1 ? up * 60 / (p1 - p0) : 0.0; }
+            // Any time the reference took counts (Codex on #206: under a minute was taken for flat);
+            // none, at the start or over a stretch it passed in no time, is nothing to compare with.
+            if (p0 != null && p1 != null && p1 > p0) { ra = up * 60 / (p1 - p0); }
         }
         return [climbRate, avg, rc, ra] as Array<Float?>;
     }
