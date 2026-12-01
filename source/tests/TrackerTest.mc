@@ -150,8 +150,10 @@ module TrackerTest {
         for (var k = 1; k <= 10; k++) { t.update(at(k, 1000.0 + 10 * k)); }
         Test.assertMessage(near(t.d, 100.0), "at the traverse, d " + t.d);
         var last = t.d;
+        // Walking, with a fix that moves: without one, a flat this long reads as standing still, a rest,
+        // which moves no place (#208).
         for (var k = 11; k <= 40; k++) {
-            t.update(at(k, 1100.0));
+            t.update(walk(k, 1100.0));
             Test.assertMessage(t.d >= last, "minute " + k + ": d " + t.d + " behind " + last);
             Test.assertMessage(t.d <= 300.0 + 0.01, "minute " + k + ": d " + t.d + " past the traverse");
             last = t.d;

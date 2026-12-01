@@ -157,6 +157,9 @@ class Tracker {
     // Ferrata Demo (#208): no standing still detected (no sensors, no Auto Pause); the part's resting
     // is the demo's stops at the place (Climb.demoRested), which its clock has in it (DemoInput).
     var demoRests as Boolean = false;
+    // The part's resting at the last reading, in seconds of its active time (restNow): time moves the
+    // place by moving time, so what it grew by since is taken off (#208).
+    var lastRest as Number = 0;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     static const PACE_AFTER = 10;
@@ -348,9 +351,10 @@ class Tracker {
 
     // A new reading: the height maps to a stretch of the route ahead (Climb.stretchAhead), time moves
     // the place within it at the climber's pace, and the place never goes back. Time moves it on from
-    // where it is by the active time since the last reading, so a pause or a landmark sync is never
-    // undone. Unsynced, time alone moves it; with no altitude, it holds (the time waits for the next
-    // reading with one). Paused, nothing moves, the pace included: it counts active time only.
+    // where it is by the moving time since the last reading (active time less the resting seen, #208),
+    // so a pause, a rest or a landmark sync is never undone. Unsynced, time alone moves it; with no
+    // altitude, it holds (the time waits for the next reading with one). Paused, nothing moves, the
+    // pace included: it counts moving time only.
     function update(rd as Reading) as Void {
         if (phase == IDLE || phase == ENDED) { return; }
         takeTime(rd);
@@ -360,6 +364,11 @@ class Tracker {
         fix = la != null && lo != null ? [la, lo] as [Float, Float] : null;
         if (fix != null) { lastFix = fix; }
         sampleStill(rd);
+        // Time moves the place by moving time (#208), as the pace counts it: the resting since the last
+        // reading is no time on the route (a stop seen counts back to its window's start, taking
+        // that much off at once).
+        var rest = restNow(), grew = rest - lastRest;
+        lastRest = rest;
         var known = pending;
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }
@@ -371,7 +380,8 @@ class Tracker {
         if (phase == PAUSED) {
             moveT = rd.t;
         } else if (rd.alt != null && !(phase == APPROACH && beyond > 0)) {
-            var active = (rd.t - moveT) / 60.0;
+            var active = (rd.t - moveT - (grew > 0 ? grew : 0)) / 60.0;
+            if (active < 0) { active = 0.0; }
             moveT = rd.t;
             var timeD = Climb.distanceAtMinute(Climb.minuteAtDistance(d) + active / pace);
             var s = synced(rd);
@@ -549,6 +559,9 @@ class Tracker {
         var f = stillFrom;
         return restS + (f != null ? actS() - f : 0);
     }
+
+    // The part's resting within its active time, in seconds (#208): what the pace leaves out.
+    function restNow() as Number { return activeS - partActiveS - movingS(); }
 
     // The part's moving time, in seconds (#208): its active time less its resting, the time auto-paused
     // taken off that (it is resting, and not active time); in Ferrata Demo the demo's stops at the place
@@ -831,6 +844,7 @@ class Tracker {
                 t.partRestS = r0 >= 0 && r0 <= rs ? r0 : rs;
             }
         }
+        t.lastRest = t.restNow();
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
         if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
                 || t.lastT >= DAY) { return null; }
@@ -890,6 +904,7 @@ class Tracker {
         partActiveS = activeS;
         partAutoS = autoS;
         partRestS = resting();
+        lastRest = 0;
         autoPaused = false;
         syncT = rd.t;
         lastT = rd.t;
