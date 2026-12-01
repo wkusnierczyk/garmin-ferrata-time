@@ -25,7 +25,7 @@ class FlowItem {
 }
 
 // A menu: which one (:routes, :start, :paused, :calibrate, :landmarks, :end, :head, :summary, :confirm,
-// or pages 20 and 21's :zeroRows and :zeroAscent), which also says its title (FlowDraw), its rows, the one selected, and the
+// or pages 20 and 21's :zeroRows and :zeroAscent, pages 32 to 34's :speedColours), which also says its title (FlowDraw), its rows, the one selected, and the
 // menu Back returns to.
 class FlowMenu {
 
@@ -436,6 +436,9 @@ class FlowMenus {
         } else if (id == :showZero || id == :hideZero) {
             menu = null;
             keepShowZero(id == :showZero);
+        } else if (id == :coloured || id == :white) {
+            menu = null;
+            keepSpeedColours(id == :coloured);
         }
     }
 
@@ -510,10 +513,20 @@ class FlowMenus {
     // A page's menu (#68): holding Up on page 20 (its place in the cycle, Pages.GRADES_PAGE) opens ROWS
     // at 0:00, Show or Hide, on the one in use, while the climb goes on; Start on a row sets it, Back
     // leaves it as it was. On page 21 (#69) the same menu and choice, one for both pages, titled ROWS
-    // at 0 m (or ft). Not while the flow has the screen. False when none opens.
+    // at 0 m (or ft). On pages 32 to 34 (#74) VALUES, Coloured or White, one choice for the three. Not
+    // while the flow has the screen. False when none opens.
     function openPageMenu(place as Number) as Boolean {
         var ascent = place == Pages.ASCENT_GRADES_PAGE;
-        if ((place != Pages.GRADES_PAGE && !ascent) || onScreen()) { return false; }
+        if (onScreen()) { return false; }
+        if (place >= Pages.SPEED_PAGE && place < Pages.SPEED_PAGE + 3) {
+            var c = new FlowMenu(:speedColours, [new FlowItem(:coloured, "Coloured", Flow.WHITE),
+                new FlowItem(:white, "White", Flow.WHITE)] as Array<FlowItem>);
+            c.sel = Numbers.speedColours ? 0 : 1;
+            open(c, null);
+            feed.recorder.menuOpened(false);
+            return true;
+        }
+        if (place != Pages.GRADES_PAGE && !ascent) { return false; }
         var m = new FlowMenu(ascent ? :zeroAscent : :zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
             new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
         m.sel = Numbers.showZero ? 0 : 1;
@@ -525,6 +538,10 @@ class FlowMenus {
     // Written to the showZeroRows property, the phone's setting too, for pages 20 and 21 (Numbers); a test's flow keeps it
     // itself.
     function keepShowZero(show as Boolean) as Void { Numbers.keepShowZero(show); }
+
+    // Written to the speedColours property, the phone's setting too, for pages 32 to 34 (Numbers); a
+    // test's flow keeps it itself.
+    function keepSpeedColours(on as Boolean) as Void { Numbers.keepSpeedColours(on); }
 
     function open(m as FlowMenu, parent as FlowMenu?) as Void {
         m.parent = parent;

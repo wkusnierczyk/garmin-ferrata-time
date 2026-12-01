@@ -102,6 +102,25 @@ class Tracker {
     // old or poor): where pages 24 and 25 work the sun out on a route whose head has no position (#71).
     // Every reading updates it, whatever screen is shown; a new climb has a new tracker, with none.
     var lastFix as [Float, Float]? = null;
+    // Pages 32 to 34 (#74). Whether the part is the ferrata (begin). The ferrata's active seconds
+    // (activeS less partActiveS: pauses left out) at each section boundary the place has passed, from
+    // the head's 0 on: what a saved climb keeps as the route's previous climb (Feed.save, page 33);
+    // empty on the approach. How many there were before the end, for Resume on the summary.
+    // A climb started partway up the ferrata (At altitude on a route without an approach, startAt)
+    // passed no boundary below its start in time: it takes none (bounds empty), so it is never kept
+    // as a previous climb. Where the part started, metres along it: page 32 to 34's average counts
+    // from there (Numbers.startD).
+    var onFerrata as Boolean = false;
+    var bounds as Array<Number> = [] as Array<Number>;
+    var startD as Float = 0.0;
+    var endBounds as Number = 0;
+    // The climb rate now (rate): the watch's own altitude, not the offset's (a calibration moves no
+    // height climbed), against the ferrata's active seconds, a sample every RATE_STEP of them, the
+    // oldest one before RATE_WINDOW kept to interpolate at its start; and the last reading's.
+    var rateT as Array<Number> = [] as Array<Number>;
+    var rateA as Array<Float> = [] as Array<Float>;
+    var nowT as Number = 0;
+    var nowA as Float = 0.0;
     // The watch's battery through the climb (#72): every reading adds the charge, whatever screen is
     // shown, for pages 26 and 27's rate of fall; a new climb has a new tracker, counting from its first.
     var drain as Drain;
@@ -116,6 +135,12 @@ class Tracker {
     const BAND_MAX = 50;
     // Metres from the approach's track beyond which a fix is off it, not snapped (owner, #143).
     const OFF_TRACK = 200.0;
+    // "Current" on pages 32 to 34 (owner, 2026-11-30, #74): the height gained over the last 3 minutes
+    // of active time (Garmin's own is a 30 s average, within the barometer's noise and the belay stops
+    // at a ferrata's rates); a sample every 10 s of it, and a rate only once a minute of it is there.
+    static const RATE_WINDOW = 180;
+    static const RATE_STEP = 10;
+    static const RATE_MIN = 60;
 
     function initialize(r as Route) {
         route = r;
@@ -152,6 +177,8 @@ class Tracker {
         guess(known, rd);
         d = Climb.distanceAtNet(known - Climb.START_ALT, 0.0);
         m0 = Climb.minuteAtDistance(d);
+        startD = d;
+        if (d > 0) { bounds = [] as Array<Number>; }
         var s = synced(rd);
         if (s != null) { u = s; }
     }
@@ -203,6 +230,7 @@ class Tracker {
         }
         var s = synced(rd);
         if (s != null) { u = s; }
+        passBounds();
     }
 
     // Calibrate to an altitude the climber entered (At altitude, #51): a guess, so the offset changes
@@ -215,6 +243,7 @@ class Tracker {
         moveTo(Climb.distanceAtNet(known - Climb.START_ALT, d), rd);
         var s = synced(rd);
         if (s != null) { u = s; }
+        passBounds();
     }
 
     // End at a point (-1: here, no check): its altitude, when known, is checked against the watch's
@@ -227,6 +256,7 @@ class Tracker {
         endD = d;
         endU = u;
         endDrifts = drifts.size();
+        endBounds = bounds.size();
         if (point >= 0) {
             var p = route.points[point];
             var known = p["alt"];
@@ -238,6 +268,7 @@ class Tracker {
                 u = Climb.netAtDistance(d);
             }
         }
+        passBounds();
         phase = ENDED;
     }
 
@@ -247,6 +278,7 @@ class Tracker {
         d = endD;
         u = endU;
         drifts = drifts.slice(0, endDrifts);
+        bounds = bounds.slice(0, endBounds);
         if (endedFrom != PAUSED) { pausedFrom = endedFrom; }
         endedFrom = null;
         phase = PAUSED;
@@ -298,6 +330,56 @@ class Tracker {
         // A reading without altitude moves nothing, so it leaves the pace as it was: the time it
         // skipped is caught up at the next reading at that pace (Codex on #89).
         if (rd.alt != null) { repace(); }
+        passBounds();
+        sampleRate(rd);
+    }
+
+    // ---------------------------------------------------------------- pages 32 to 34 (#74)
+
+    // The boundaries the place has reached since the last: each takes the ferrata's active seconds
+    // now (a jump over several, at a landmark, gives them all the same). Never on the approach; a
+    // place moved back (a landmark behind) keeps the boundaries passed.
+    function passBounds() as Void {
+        if (!onFerrata || bounds.size() == 0) { return; }
+        var n = Climb.count(), t = activeS - partActiveS;
+        while (bounds.size() <= n && d >= Climb.dAt(bounds.size()) - 0.5) { bounds.add(t); }
+    }
+
+    // A reading on the ferrata, not paused, with an altitude: the rate's last, and a sample once
+    // RATE_STEP of active time has passed since the one before; samples older than the window go,
+    // but the last one before it.
+    function sampleRate(rd as Reading) as Void {
+        var a = rd.alt;
+        if (phase != ASCENT || a == null) { return; }
+        var t = activeS - partActiveS, n = rateT.size();
+        nowT = t;
+        nowA = a;
+        if (n == 0 || t - rateT[n - 1] >= RATE_STEP) {
+            rateT.add(t);
+            rateA.add(a);
+        }
+        while (rateT.size() >= 2 && rateT[1] <= t - RATE_WINDOW) {
+            rateT = rateT.slice(1, null);
+            rateA = rateA.slice(1, null);
+        }
+    }
+
+    // The climb rate now, metres an hour: the height gained over the last RATE_WINDOW seconds of the
+    // ferrata's active time (the altitude then interpolated between the samples either side), or over
+    // as much as there is from RATE_MIN on; null before (and after a resume, #54, which keeps no
+    // samples). A descent gains nothing: 0.
+    function rate() as Float? {
+        var n = rateT.size();
+        if (n == 0) { return null; }
+        var from = nowT - RATE_WINDOW, t0 = rateT[0], a0 = rateA[0];
+        if (t0 < from) {
+            var t1 = n >= 2 ? rateT[1] : nowT, a1 = n >= 2 ? rateA[1] : nowA;
+            if (t1 > t0) { a0 += (a1 - a0) * (from - t0) / (t1 - t0); }
+            t0 = from;
+        }
+        if (nowT - t0 < RATE_MIN) { return null; }
+        var r = (nowA - a0) * 3600 / (nowT - t0);
+        return r > 0 ? r.toFloat() : 0.0;
     }
 
     // On the approach, a reading with a position (the input gives one only for a fix at most 30 s old,
@@ -475,7 +557,8 @@ class Tracker {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
             "base" => basePace, "partT" => partT, "syncT" => syncT, "lastT" => lastT, "moveT" => moveT,
             "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
-            "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed
+            "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed,
+            "bounds" => bounds, "d0" => startD
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
@@ -531,6 +614,11 @@ class Tracker {
         t.partActiveS = k.num("active0");
         t.beyond = k.float("beyond");
         t.fixed = k.bool("fixed");
+        // The boundaries passed (#74), kept since pages 32 to 34: a climb kept before has none.
+        var kept = k.d.hasKey("bounds");
+        t.onFerrata = from == ASCENT && kept;
+        t.bounds = kept ? k.nums("bounds", 0) : [] as Array<Number>;
+        t.startD = k.d.hasKey("d0") ? k.float("d0") : 0.0;
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
         if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
                 || t.lastT >= DAY) { return null; }
@@ -588,6 +676,13 @@ class Tracker {
         fix = null;
         alt = rd.alt;
         startClock = rd.t / 60.0;
+        onFerrata = ferrata;
+        bounds = ferrata ? [0] as Array<Number> : [] as Array<Number>;
+        startD = 0.0;
+        rateT = [] as Array<Number>;
+        rateA = [] as Array<Float>;
+        // The part's first reading starts the rate's window, at 0 s.
+        sampleRate(rd);
     }
 
     // The offset becomes known less the watch's; a change from an earlier one is a drift. Without a
