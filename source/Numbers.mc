@@ -6,9 +6,9 @@ import Toybox.Lang;
 
 // The number pages, 16 to 37 of the pages mock (design/demo/page-16.html and on; the Daubenhorn and
 // Sulzfluh grids), one issue each (#67 on), ported from the demo the owner checked on the watch
-// (2026-11-27): so far pages 16 to 19 (#67), progress as done and total (design/page-16.md), and page
-// 20 (#68), the time per grade (design/page-20.md), page 21 (#69), the ascent per grade, in page
-// 20's layout (design/page-21.md), pages 22 and 23 (#70), the margin to the last cable car or bus
+// (2026-11-27): so far pages 16 to 19 (#67), progress as done and total (design/page-16.md), and
+// pages 16L to 19L (#202), what is left of the total, page 20 (#68), the time per grade
+// (design/page-20.md), page 21 (#69), the ascent per grade, in page 20's layout (design/page-21.md), pages 22 and 23 (#70), the margin to the last cable car or bus
 // (design/page-22.md), pages 28 to 31 (#73), what is left to the next exit, rest and danger and to
 // the top (design/page-28.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
 // shares of the screen's width, the mocks' px at 416 divided by 416. A size that depends on the route is
@@ -38,8 +38,9 @@ module Numbers {
 
     // ---------------------------------------------------------------- per part
 
-    // Sizes worked out once per part, by page (0 for page 16, 1 to 3 for pages 17 to 19): [the size,
-    // 1 if the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout);
+    // Sizes worked out once per part, by page (0 for page 16, 1 to 3 for pages 17 to 19; pages 16L to
+    // 19L share them: the same totals, and what is left never wider than its total): [the size, 1 if
+    // the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout);
     // pages 22 and 23's (MARGIN_KEY, marginLayout); pages 28 to 31's (NEXT_KEY, nextLayout); page 37's
     // (AHEAD_KEY, aheadLayout).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
@@ -148,6 +149,38 @@ module Numbers {
 
     const FEET = 3.28084;
 
+    // A row as pages 16L to 19L show it (#202): [left, total, unit], in the watch's elevation units.
+    function leftRow(st as Climb.State, kind as Number) as Array<String> {
+        return leftIn(st, kind, Widgets.feet());
+    }
+
+    // A row with what is left in place of what is done, in metres or feet (ft): the total less the
+    // done, each rounded as rowIn draws it, so left and done always add up to the total drawn (owner,
+    // 2026-12-01, Q56). The distance and the ascent to the metre or foot; the time the estimate less
+    // the active time, in the whole minutes h:mm shows: the time left at the climber's pace, page 31's
+    // figure (nextIn's to the top: Climb.State.left), which may round a minute apart from it. On the
+    // approach (#90) nothing is done, so the ferrata's whole totals, the time at the pace it starts
+    // with. Never below 0.
+    function leftIn(st as Climb.State, kind as Number, ft as Boolean) as Array<String> {
+        var k = ft ? FEET : 1.0, done = active(st), total = estimate(st);
+        if (kind == 0) {
+            done = (Widgets.pathAtDistance(st.d) * k).toFloat();
+            total = (Widgets.pathAt(Climb.count()) * k).toFloat();
+        } else if (kind == 1) {
+            done = (st.u * k).toFloat();
+            total = (Climb.uAt(Climb.count()) * k).toFloat();
+        }
+        var t = whole(total), l = t - whole(done);
+        if (l < 0) { l = 0; }
+        if (kind == 2) { return [hmm(l.toFloat()), hmm(t.toFloat()), ""] as Array<String>; }
+        return [l.format("%d"), t.format("%d"), ft ? "ft" : "m"] as Array<String>;
+    }
+
+    // A figure as int and hmm draw it, never below 0: rounded to the whole.
+    function whole(v as Float) as Number {
+        return Math.round(v < 0 ? 0.0 : v).toNumber();
+    }
+
     // Whether the time's estimate is ten hours or more, when h:mm gains a digit: the one change in width
     // a total can make within a part, so the sizes are chosen again then (and back).
     function longTime(st as Climb.State) as Boolean {
@@ -163,6 +196,20 @@ module Numbers {
     function keep(key as Number, st as Climb.State, f as Float) as Float {
         cache[key] = [f, longTime(st) ? 1.0 : 0.0] as Array<Float>;
         return f;
+    }
+
+    // ---------------------------------------------------------------- the titles (#202)
+
+    // Pages 16 to 19 titled DONE, pages 16L to 19L LEFT (owner, 2026-12-01, Q56), in page 37's AHEAD
+    // style: SemiBold 0.0962 (AHEAD_TITLE, 40 px at 416), white, centred; its baseline at one height on
+    // all eight pages (Q60): 0.2127 of the width from the top (88.5 px at 416), 0.0673 above the top of
+    // page 16's first row's digits at 52. On pages 17 to 19, and on page 16 at a smaller size (a long
+    // route), the gap to the numbers is larger; nothing else moves.
+    const TITLE_BASE = 0.212740;
+    const TITLES = ["DONE", "LEFT"] as Array<String>;
+
+    function title(d as Draw, left as Boolean) as Void {
+        d.textBase(0.5, TITLE_BASE, d.semi(AHEAD_TITLE), TITLES[left ? 1 : 0], d.dimmed(WHITE, 1.0, 0), Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // How near page 16's rows come to the edge at size f, as a share of the width (0.04: 4 % clear),
@@ -212,12 +259,14 @@ module Numbers {
     // Page 16: three rows, "{done} {symbol} {total} m", the symbol in place of "of", 0.87 of the size
     // across, the rows 1.4 of it apart and centred on the screen by their digits: the values done
     // right-aligned before the symbol, the totals left-aligned after it, so the rows align on the
-    // symbols.
-    function progress(d as Draw, st as Climb.State) as Void {
+    // symbols; titled DONE. Page 16L (left): the same with what is left (leftRow), titled LEFT, at
+    // page 16's size.
+    function progress(d as Draw, st as Climb.State, left as Boolean) as Void {
         var fs = progressSize(d, st), font = d.semi(fs), uf = d.semi(F32), ofW = d.whole(fs * 0.87), gap = 0.028846;
         var pitch = d.whole(fs * 1.4), top = 0.5 + CAP * fs / 2 - pitch;
+        title(d, left);
         for (var k = 0; k < 3; k++) {
-            var r = row(st, k), y = top + k * pitch;
+            var r = left ? leftRow(st, k) : row(st, k), y = top + k * pitch;
             right(d, 0.5 - ofW / 2 - gap, y, font, r[0], WHITE);
             Symbols.row(d, ROW_SYMBOL[k], 0.5, y - fs * 0.36, ofW);
             var x = 0.5 + ofW / 2 + gap;
@@ -252,7 +301,13 @@ module Numbers {
     // Pages 17 to 19's layout: at 104, the mock's size, or the largest below it at which the group fits
     // in metres and in feet, so the size is the same in either unit.
     function oneFitted(d as Draw, st as Climb.State, kind as Number) as Array<Float> {
-        var r = row(st, kind), f = cached(1 + kind, st);
+        return oneLayout(d, row(st, kind), oneSize(d, st, kind));
+    }
+
+    // Pages 17 to 19's size, chosen once per part, and pages 17L to 19L's: what is left is never wider
+    // than its total, which sets the layout.
+    function oneSize(d as Draw, st as Climb.State, kind as Number) as Float {
+        var f = cached(1 + kind, st);
         if (f == null) {
             var m = rowIn(st, kind, false), ft = rowIn(st, kind, true);
             f = F104;
@@ -261,14 +316,16 @@ module Numbers {
             }
             keep(1 + kind, st, f);
         }
-        return oneLayout(d, r, f);
+        return f;
     }
 
     // Pages 17, 18 and 19: the distance, the ascent or the time alone, large: the symbol and the value
-    // done (104) above, "of" (40) and the total (84) below, right-aligned together, the units after both.
-    function progressOne(d as Draw, st as Climb.State, kind as Number) as Void {
-        var r = row(st, kind), L = oneFitted(d, st, kind), f2 = d.semi(L[7]), uf = d.semi(F32);
-        var xr = L[0], y1 = L[2], y2 = L[3], uw = L[5];
+    // done (104) above, "of" (40) and the total (84) below, right-aligned together, the units after both;
+    // titled DONE. Pages 17L to 19L (left): the same with what is left (leftRow), titled LEFT.
+    function progressOne(d as Draw, st as Climb.State, kind as Number, left as Boolean) as Void {
+        var r = left ? leftRow(st, kind) : row(st, kind), L = oneLayout(d, r, oneSize(d, st, kind));
+        var f2 = d.semi(L[7]), uf = d.semi(F32), xr = L[0], y1 = L[2], y2 = L[3], uw = L[5];
+        title(d, left);
         Symbols.row(d, ROW_SYMBOL[kind], L[1], y1 - L[6] * CAP / 2, L[4]);
         right(d, xr - uw, y1, d.semi(L[6]), r[0], WHITE);
         right(d, xr - uw, y2, f2, r[1], TOTAL_GREY);
