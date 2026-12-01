@@ -468,7 +468,8 @@ class Tracker {
     // the offset and the calibrations need to go on exactly as they were. Not the last reading's
     // (alt, fix, headLeft, offTrack: the next reading sets them), nor the end's undo (an ended climb is
     // not kept). Null values left out (pausedFrom, offset, pending). The battery's first reading counted
-    // (drain), so its rate goes on from the climb's readings, not the starting rate again.
+    // and the lowest since (drain), so its rate goes on from the climb's readings, not the starting rate
+    // again, and a charge while the app was stopped starts it again.
     function toDict() as Dictionary<String, Object> {
         var k = {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
@@ -484,6 +485,7 @@ class Tracker {
         if (bt != null) {
             k["bt0"] = bt.toFloat();
             k["bc0"] = drain.c0;
+            k["blo"] = drain.lo;
         }
         return k;
     }
@@ -509,13 +511,18 @@ class Tracker {
         t.moveT = k.num("moveT");
         t.startClock = k.float("clock");
         t.pending = k.maybeFloat("pending");
-        var bt = k.maybeFloat("bt0"), bc = k.maybeFloat("bc0");
-        // Dropped when out of range (a charge outside 0 to 100, or a time after the last reading): the
-        // count then starts again at the next reading.
-        if (bt != null && bc != null && bc >= 0.0 && bc <= 100.0 && bt.toNumber() <= t.lastT) {
+        // The battery's first reading counted and the lowest since (Drain), so a watch charged while the
+        // app was stopped starts the count again at the next reading (Codex on #204). Dropped, all
+        // three, when out of range (a charge outside 0 to 100, the lowest above the first, or a time
+        // after the last reading): the count then starts again at the next reading. A climb kept by an
+        // older build has no lowest: the first reading's.
+        var bt = k.maybeFloat("bt0"), bc = k.maybeFloat("bc0"), bl = k.maybeFloat("blo");
+        if (bl == null) { bl = bc; }
+        if (bt != null && bc != null && bl != null && bc >= 0.0 && bc <= 100.0 && bl >= 0.0 && bl <= bc
+                && bt.toNumber() <= t.lastT) {
             t.drain.t0 = bt.toNumber();
             t.drain.c0 = bc;
-            t.drain.lo = bc;
+            t.drain.lo = bl;
         }
         t.pendingGuess = k.bool("guess");
         t.fromKnown = k.bool("known");

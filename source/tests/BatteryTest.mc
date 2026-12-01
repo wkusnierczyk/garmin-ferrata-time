@@ -396,6 +396,38 @@ module BatteryTest {
         return true;
     }
 
+    // Codex on #204: the lowest reading is kept for a resume, so a watch charged while the app was
+    // stopped (90 % at the first reading, 20 % at the last, 70 % at the resume) starts the count again
+    // at the starting rate rather than reading as a slow discharge (20 points in 3.5 hours: 5.6 % an
+    // hour). The lowest is dropped with the pair when out of range (above the first, below 0); a climb
+    // kept without it (an older build) takes the first reading's.
+    (:test)
+    function aChargeWhileStoppedCountsAgain(logger as Logger) as Boolean {
+        var t = TrackerTest.climbing(0);
+        t.update(new Reading(1290.0, null, null, 120));
+        // The readings as they were when the app stopped (the simulator's own battery set aside).
+        t.drain.t0 = 60;
+        t.drain.c0 = 90.0;
+        t.drain.lo = 20.0;
+        var k = t.toDict();
+        Test.assertMessage(near(k["blo"] as Float, 20.0), "the lowest kept");
+        var u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(near(u.drain.lo, 20.0), "and restored");
+        u.drain.add(120 + 3 * 3600, 70.0);
+        Test.assertEqualMessage(u.drain.t0 as Number, 120 + 3 * 3600, "charged while stopped: counted again");
+        Test.assertMessage(near(u.drain.blend(), Drain.START), "at the starting rate, not " + u.drain.blend());
+        k["blo"] = 95.0;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(u.drain.t0 == null, "a lowest above the first: all three dropped");
+        k["blo"] = -1.0;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(u.drain.t0 == null, "a lowest below 0: all three dropped");
+        k.remove("blo");
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(u.drain.t0 != null && near(u.drain.lo, 90.0), "kept without it: the first reading's");
+        return true;
+    }
+
     // The tracker adds the watch's charge at every reading, whatever screen is shown, while paused and
     // on the approach too; a resume keeps the first reading counted, so the rate goes on from the
     // climb's readings, unless what was kept is out of range (a charge outside 0 to 100, a time after
