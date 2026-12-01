@@ -242,10 +242,33 @@ module AutoPauseTest {
         }
     }
 
-    // The activity follows (its timer stopped and started, no pause menu counted), no menu opens and
-    // the pages keep the screen under AUTO PAUSED; Start resumes; Back makes the pause the climber's,
-    // with the pause menu. The setting, from the pause menu: AUTO PAUSE, On or Off.
+    // The flow alone, in every build (Ferrata Demo's and the replay build's record nothing): no menu
+    // opens at an auto pause, the pages keep the screen; Start resumes; Back makes the pause the
+    // climber's, with the pause menu.
     (:test)
+    function theFlow(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        var f = flow();
+        f.feed.start(:head);
+        ticks(f, 13, 1290.0);
+        Test.assertMessage(f.feed.autoPaused() && f.menu == null && !f.onScreen(), "auto-paused, no menu: the pages");
+        f.press(:start);
+        Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null, "Start resumes, no menu");
+        ticks(f, 16, 1300.0);
+        Test.assertMessage(f.feed.autoPaused(), "a new stop: auto-paused again");
+        f.press(:back);
+        Test.assertMessage(f.feed.paused() && !f.feed.autoPaused(), "Back: the climber's pause");
+        Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "the pause menu");
+        Flow.autoPause = was;
+        return true;
+    }
+
+    // With the activity, in Ferrata only, where the climb records (as RecorderTest's): it follows (its
+    // timer stopped and started, no pause menu counted), no menu opens and the pages keep the screen
+    // under AUTO PAUSED; Start resumes; Back makes the pause the climber's, with the pause menu. The
+    // setting, from the pause menu: AUTO PAUSE, On or Off.
+    (:test, :noreplay, :nodemo)
     function theFlowAndTheActivity(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;
