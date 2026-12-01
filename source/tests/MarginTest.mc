@@ -382,11 +382,11 @@ module MarginTest {
         Test.assertMessage(x != null, "the demo's destination");
         Numbers.useDemoDestination();
         var dst = Numbers.destination;
-        Test.assertMessage(dst != null && dst[0] == 20.0 && dst[1] == 735.0, "20 minutes' walk, the last car at 12:15");
+        Test.assertMessage(dst != null && dst[0] == 20.0 && dst[1] == 810.0, "20 minutes' walk, the last car at 13:30");
         Test.assertMessage(Numbers.sos != null && (Numbers.sos as String).equals("112"), "its emergency number");
         Climb.use(RouteTest.demo(), :ferrata);
         var st = Climb.State.placed(0.0, 0.0, 0.0, Climb.PACE, Climb.START_CLOCK.toFloat(), 25);
-        Test.assertEqualMessage(cells(st, false), "clock 8:22, car 11:28, summit 11:08, car 12:15, -, walker 0:47", "the demo from the head");
+        Test.assertEqualMessage(cells(st, false), "clock 8:22, car 11:28, summit 11:08, car 13:30, -, - 2:02", "the demo from the head");
         none();
         return true;
     }

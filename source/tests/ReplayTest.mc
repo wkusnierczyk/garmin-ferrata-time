@@ -12,6 +12,16 @@ module ReplayTest {
         return x <= e && x >= -e;
     }
 
+    // The guidebook minute at which the demo's clock has run e minutes: Climb.demoElapsed solved for
+    // the minute, on the ferrata in use: e / PACE up to Tracker.PACE_AFTER, then the root of
+    // a m^2 + (PACE - a A) m - e.
+    function minuteAt(e as Float) as Float {
+        var A = Tracker.PACE_AFTER.toFloat();
+        if (e <= A * Climb.PACE) { return e / Climb.PACE; }
+        var a = Climb.TIRING / Climb.totalM(), b = Climb.PACE - a * A;
+        return ((Math.sqrt(b * b + 4 * a * e) - b) / (2 * a)).toFloat();
+    }
+
     // The demo's climb as a replay: its readings, read as the view reads it (every 250 ms of the demo
     // clock), then put on a 10 s grid as tools/fit2replay.py does with a recording: [t, alt, null,
     // null], the altitude interpolated and in whole metres (the demo route has no positions).
@@ -37,7 +47,7 @@ module ReplayTest {
     }
 
     // A replay made from the demo's readings drives a tracker to within 15 m of the demo's own place
-    // (the plan's bar, as for the demo through the tracker; within a metre on the steep descent) at
+    // (the plan's bar, as for the demo through the tracker; within two metres on the steep descent) at
     // every reading that falls on a climbing or descending section, and to the top at the end. Read as the view reads the sensors, once a second, at the
     // replay's speed: a minute of the climb a reading, so places between readings are not checked.
     (:test)
@@ -56,7 +66,7 @@ module ReplayTest {
             var rd = input.read(ms);
             lastT = rd.t;
             t.update(rd);
-            var st = new Climb.State((rd.t / 60.0 - Climb.START_CLOCK) / Climb.PACE);
+            var st = new Climb.State(minuteAt(rd.t / 60.0 - Climb.START_CLOCK));
             if (Climb.UP[st.cur] != 0) {
                 var e = (t.d - st.d).abs();
                 if (Climb.UP[st.cur] > 0) {
@@ -75,8 +85,11 @@ module ReplayTest {
         Test.assertMessage(checked > 50, "climbing readings checked: " + checked);
         Test.assertMessage(down > 10, "descending readings checked: " + down);
         // The Dihedral falls 4.4 m a metre along: a whole-metre reading, interpolated on the 10 s grid,
-        // places the climber to a fraction of a metre there, so a metre is room enough.
-        Test.assertMessage(worstDown <= 1.0, "on the descent, worst " + worstDown + " m");
+        // places the climber to a fraction of a metre there; two metres since the demo's climber tires
+        // (#196): at the Dihedral's foot time moves the place on at the pace so far, a little faster
+        // than the pace of the moment, and the turn allowance (Climb.turnAhead, CREST) lets it pass the
+        // foot by a metre or two before the height holds it (as InputsTest's, at a reading a second).
+        Test.assertMessage(worstDown <= 2.0, "on the descent, worst " + worstDown + " m");
         Test.assertMessage(near(t.d, Climb.totalD().toFloat(), 0.01), "at the top, d " + t.d);
         return true;
     }

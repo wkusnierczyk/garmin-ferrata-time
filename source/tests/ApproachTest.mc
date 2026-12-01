@@ -451,7 +451,7 @@ module ApproachTest {
             var frames = [] as Array<Array>;
             for (var f = 0; f < 2; f++) {
                 if (f == 1) { t.startAscent(TrackerTest.at(31, 1290.0)); }
-                Numbers.fromTracker(t);
+                Numbers.fromTracker(t, t.basePace);
                 var st = t.state(), rows = [] as Array<String>, sizes = [] as Array<Float>;
                 for (var page = 15; page <= 18; page++) {
                     d.reset();

@@ -6,8 +6,8 @@ import Toybox.Lang;
 
 // The input the app is built for, feeding the tracker: what the view does each tick, and what the
 // climb flow's menus (FlowMenus, #51) do to the climb, kept out of the view so the tests can drive it.
-// A climb waits on the ready screen until the climber starts it where they are; the demo, at 0.1.0's
-// pace, plays the part started from its start (its watch 12 m low, so the calibration shows as the
+// A climb waits on the ready screen until the climber starts it where they are; the demo, its climber
+// tiring (#196, DemoInput), plays the part started from its start (its watch 12 m low, so the calibration shows as the
 // offset) and holds at the top until the climber ends it. Ferrata reads the sensors and Ferrata Demo
 // plays the demo, each built for it (#140: ferrata.jungle, demo.jungle). A replay build (make run
 // REPLAY=1, replay.jungle) is the app's, and plays its recording in the sensors' place.
@@ -102,6 +102,14 @@ class Feed {
     // test's feed never leaves a climb in the simulator's storage; the app's (AppFeed) keeps it in the
     // watch's.
     function store(d as Dictionary?) as Void { kept = d; }
+
+    // The pace the ferrata starts with, at which the approach shows the ferrata's time (owner, PR #198,
+    // Q47): the tracker's basePace, or in the demo on the approach the pace its climber would carry to
+    // the head were the approach to end now (#196, Q50), so the ferrata's time does not jump there.
+    function startPace() as Float {
+        if (demo && !Climb.FERRATA && input instanceof DemoInput) { return (input as DemoInput).nextBase(); }
+        return tracker.basePace;
+    }
 
     // The clock the input reads: the demo's own, or the system's.
     function now() as Number { return demo ? demoMs : System.getTimer(); }
@@ -210,7 +218,12 @@ class Feed {
     // From the approach onto the ferrata, calibrated at the head: a calibration at a landmark, its error
     // the approach's metres the estimate had left (a new lap, #53).
     function startAscent() as Void {
-        if (demo) { demoPart(true); }
+        if (demo) {
+            demoPart(true);
+            // The demo's climber reaches the head as tired as the approach left them (owner, Q50, #196):
+            // the tracker's pace until it measures the ferrata's is the approach's last, as the clock's.
+            if (input instanceof DemoInput) { tracker.basePace = (input as DemoInput).base; }
+        }
         var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
         changed = true;
         tracker.startAscent(rd);
