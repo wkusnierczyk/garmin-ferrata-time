@@ -22,38 +22,66 @@ A fixed rate at the start, then adapted from the battery readings taken during t
 
 ### The starting rate: 8 % an hour
 
-Garmin's published battery figures in GPS modes for the watches the app supports, from Garmin's owner's manuals (the *Battery Information* pages, which carry the products' Specs tables; read 2026-12-01). Hours with the default display (gesture), the always-on display after the slash:
+Garmin's published battery figures in GPS modes for the watches the app supports, from Garmin's owner's manuals (the *Battery Information* pages, which carry the products' Specs tables; read 2026-12-01). Hours with the default display (wrist gesture); where Garmin also gives the always-on display's, it follows as "AOD". One row per model or size; "Auto Select" is the Forerunners' all-systems setting:
 
-| Watch | GPS only | All Systems | All Systems + multi-band |
+| Watch (manifest products) | GPS only | All Systems (or Auto Select) | All Systems + multi-band |
 |---|---|---|---|
-| Venu 4 41 / 45 mm | 15 / 20 | 13 / 19 | 12 / 17 |
-| Forerunner 265 / 265S | 20 / 24 | 16 / 18 (Auto Select) | 14 / 15 |
-| Forerunner 570 42 / 47 mm | 18 / 18 | 14 / 16 (Auto Select) | 13 / 14 |
-| Forerunner 165, 170 | 19, 20 | 17, 14 | – |
-| Venu 2 / 2S, 2 Plus, 3 / 3S | 22 / 19, 24, 26 / 21 | –, –, 20 / 15 | – |
-| epix Pro (Gen 2) 42 mm | 28/20 | 21/16 | 13/10 |
-| epix (Gen 2), epix Pro 47 mm, fēnix E | 42/30 | 32/24 | 20/15 |
-| Instinct Crossover AMOLED | 29/24 | 18/16 | 15/13 |
-| fēnix 8 AMOLED 43 / 47 mm | 28/22, 47/37 | 23/18, 38/30 | 21/16, 35/28 |
-| Descent G2; Descent Mk3 43 mm | 20; 28/22 | 15; 20/16 | –; 17/14 |
-| fēnix 7X, enduro 3, the 51 mm models | 78 to 120 | 60 to 80 | 36 to 60 |
+| Venu 4 41 mm | 15 | 13 | 12 |
+| Venu 4 45 mm | 20 | 19 | 17 |
+| Venu 3 | 26 | 20 | – |
+| Venu 3S | 21 | 15 | – |
+| Venu 2 | 22 | – | – |
+| Venu 2S | 19 | – | – |
+| Venu 2 Plus | 24 | – | – |
+| Forerunner 165, 165 Music | 19 | 17 | – |
+| Forerunner 170, 170 Music | 20 | 14 | – |
+| Forerunner 265 | 20 | 16 | 14 |
+| Forerunner 265S | 24 | 18 | 15 |
+| Forerunner 570 42 mm | 18 | 14 | 13 |
+| Forerunner 570 47 mm | 18 | 16 | 14 |
+| Forerunner 965 | 31 | 22 | 19 |
+| Forerunner 970 | 26 | 23 | 21 |
+| Instinct Crossover AMOLED | 29 (AOD 24) | 18 (AOD 16) | 15 (AOD 13) |
+| Instinct 3 AMOLED 45 mm | 32 | 25 | 23 |
+| Instinct 3 AMOLED 50 mm | 40 | 32 | 30 |
+| epix Pro (Gen 2) 42 mm | 28 (AOD 20) | 21 (AOD 16) | 13 (AOD 10) |
+| epix (Gen 2), epix Pro (Gen 2) 47 mm, fēnix E | 42 (AOD 30) | 32 (AOD 24) | 20 (AOD 15) |
+| epix Pro (Gen 2) 51 mm | 82 (AOD 58) | 62 (AOD 48) | 38 (AOD 30) |
+| fēnix 8 AMOLED 43 mm | 28 (AOD 22) | 23 (AOD 18) | 21 (AOD 16) |
+| fēnix 8 AMOLED 47 mm | 47 (AOD 37) | 38 (AOD 30) | 35 (AOD 28) |
+| fēnix 8 Pro 47 mm | 44 (AOD 33) | 34 (AOD 26) | 30 (AOD 23) |
+| fēnix 8 Solar 51 mm | 95 | 68 | 52 |
+| fēnix 7X, 7X Pro (both products) | 89 | 63 | 36 |
+| enduro 3 | 120 | 80 | 60 |
+| MARQ (Gen 2), MARQ Aviator (Gen 2) | 42 (AOD 30) | 32 (AOD 24) | 28 (AOD 22) |
+| D2 Mach 1 | 42 (AOD 30) | 32 (AOD 24) | 20 (AOD 15) |
+| D2 Mach 2 (47 mm) | 47 (AOD 37) | 38 (AOD 30) | 35 (AOD 28) |
+| D2 Mach 2 Pro | 78 (AOD 56) | 60 (AOD 47) | 53 (AOD 41) |
+| D2 Air X10 | 24 | – | – |
+| Descent G2 | 20 | 15 | – |
+| Descent Mk3 43 mm | 28 (AOD 22) | 20 (AOD 16) | 17 (AOD 14) |
+| Descent Mk3 51 mm | 76 (AOD 56) | 55 (AOD 43) | 48 (AOD 38) |
+| Approach S70 42 mm | – | 15 | – |
+| Approach S70 47 mm | – | 20 | – |
 
-The shortest figures are the small AMOLED watches': 12 to 13 hours in all systems with multi-band (the Venu 4 41 mm, the Forerunner 570 42 mm, the epix Pro 42 mm), 10 with the always-on display (the epix Pro 42 mm); GPS only with the default display, 15 hours (the Venu 4 41 mm). The median in all systems with the default display is about 28 hours (3.5 % an hour).
+The Venu 2 and 2S figures are from the Asia-Pacific edition of the manual, which gives each model its own figure; the US edition gives the series one figure, 24 hours. Not in the table: the fēnix 9 and 9 Pro (six products) and the enduro 4, whose manuals give power modes, not satellite modes (the fēnix 9 at 18 hours and up in its normal mode); the Approach S72 (two products), whose figure was not read on a Garmin page; and the MARQ (Gen 3), not looked up.
 
-**8 % an hour** (12.5 hours from full) is the small watches' worst default-display figure, about twice the median watch's. It is conservative on purpose: the ratings are lab figures with the screen mostly off, and a climber looks at the watch, and turns the backlight on, far more often than in a lab's GPS activity, so a watch drains faster on a ferrata than its rating. Too high a rate turns a sign orange early, for a few minutes until the readings correct it; too low a rate shows green where the watch will not last. On a large fēnix the readings bring it down within the first hours.
+The shortest figures are the small AMOLED watches': 12 to 13 hours in all systems with multi-band (the Venu 4 41 mm, the Forerunner 570 42 mm, the epix Pro 42 mm), 10 with the always-on display (the epix Pro 42 mm); GPS only with the default display, 15 hours (the Venu 4 41 mm). **The median in all systems (or Auto Select) with the default display is 23 hours (4.3 % an hour)**, over the 40 manifest products that have that figure: every product above but the Venu 2, 2S and 2 Plus and the D2 Air X10, which have only a GPS-mode figure.
 
-Sources: [Venu 4](https://www8.garmin.com/manuals/webhelp/GUID-2CF5620C-E585-4E0A-9CC3-9565533EEE4D/EN-US/GUID-5B48351E-A637-46DE-A737-9A470C5D1B63.html), [Forerunner 265](https://www8.garmin.com/manuals/webhelp/GUID-F41EAFB3-6CC9-42DE-9C6C-9E358DBB0671/EN-US/GUID-1BE364B2-ADAB-4A92-A444-5C13277B4A44.html), [Forerunner 570](https://www8.garmin.com/manuals/webhelp/GUID-25E3235D-44D2-4384-A591-DD1D71BEBCB1/EN-US/GUID-6E1935AD-17DC-48E6-8C54-B2FC79917B0B.html), [Forerunner 165](https://www8.garmin.com/manuals/webhelp/GUID-607F08F6-33FC-40BF-9727-84E54043D82D/EN-US/GUID-14A987C8-260E-4D95-828B-E4B9A40896FA.html), [Forerunner 170](https://www8.garmin.com/manuals/webhelp/GUID-4A2FC8FE-7025-4AEC-946E-097B31131B45/EN-US/GUID-3426BC21-1907-4CC6-BB99-CE06893FD9F0.html), [Venu 3](https://www8.garmin.com/manuals/webhelp/GUID-9CC4A873-E034-4A06-B2E0-636DCFE760EE/EN-US/GUID-4A987D5E-C976-4AB3-BD56-77D37ABDB269.html), [epix (Gen 2) and epix Pro](https://www8.garmin.com/manuals/webhelp/GUID-E5C62F3F-DCE3-4197-8CA5-E419B2A55D12/EN-US/GUID-FD5353A4-BB73-412B-890D-A68917F11A90.html), [Instinct Crossover AMOLED](https://www8.garmin.com/manuals/webhelp/GUID-B613EA0B-EFB7-451C-BA10-DB9EE5A990BF/EN-US/GUID-FDD9F24C-5802-488D-943E-2A646350ADA9.html), [fēnix 8](https://www8.garmin.com/manuals/webhelp/GUID-EECCAC99-90D6-4AB1-9A3A-EC433D3365E2/EN-US/GUID-40B16F18-75A1-4B3E-8F1A-AB4919BC9E51.html), [fēnix 7X](https://www8.garmin.com/manuals/webhelp/GUID-C001C335-A8EC-4A41-AB0E-BAC434259F92/EN-US/GUID-694C4E14-D875-479F-AFB1-2A6A582FF506.html), [enduro 3](https://www8.garmin.com/manuals/webhelp/GUID-7AD1A592-9044-4D84-9688-7B5209F85BFF/EN-US/GUID-31A5D9B6-F81F-4BD8-A401-66E333CE1414.html), [Descent Mk3](https://www8.garmin.com/manuals/webhelp/GUID-9183E86B-2399-4CFC-AB50-EAFC6D6ED326/EN-US/GUID-1D06C8ED-1134-4AB1-8270-F816F3E9608B.html). The fēnix 9 and enduro 4 manuals give power modes, not satellite modes (the fēnix 9 at 18 hours and up in its normal mode), and do not change the choice; the Approach S72's figure was not read on a Garmin page.
+**8 % an hour** (12.5 hours from full) is the small watches' worst default-display figure, nearly twice the median product's. It is conservative on purpose: the ratings are lab figures with the screen mostly off, and a climber looks at the watch, and turns the backlight on, far more often than in a lab's GPS activity, so a watch drains faster on a ferrata than its rating. Too high a rate turns a sign orange early, for a few minutes until the readings correct it; too low a rate shows green where the watch will not last. On a large fēnix the readings bring it down within the first hours.
+
+Sources: [Venu 4](https://www8.garmin.com/manuals/webhelp/GUID-2CF5620C-E585-4E0A-9CC3-9565533EEE4D/EN-US/GUID-5B48351E-A637-46DE-A737-9A470C5D1B63.html), [Venu 3](https://www8.garmin.com/manuals/webhelp/GUID-9CC4A873-E034-4A06-B2E0-636DCFE760EE/EN-US/GUID-4A987D5E-C976-4AB3-BD56-77D37ABDB269.html), [Venu 2 and 2S (Asia-Pacific)](https://www8.garmin.com/manuals-apac/webhelp/venu22s/EN-SG/GUID-B365EC4F-9308-4218-B362-8141D5FA0962-8624.html), [Venu 2 series (US)](https://www8.garmin.com/manuals/webhelp/GUID-D93137A9-B374-4A24-8A4D-A66C9AC91265/EN-US/GUID-56AC5DD5-D660-4A77-B67D-3F3076180AFE.html), [Venu 2 Plus](https://www8.garmin.com/manuals/webhelp/GUID-A17FE8AC-DA32-4494-ABD1-AD1A388CC0C0/EN-US/GUID-56AC5DD5-D660-4A77-B67D-3F3076180AFE.html), [Forerunner 165](https://www8.garmin.com/manuals/webhelp/GUID-607F08F6-33FC-40BF-9727-84E54043D82D/EN-US/GUID-14A987C8-260E-4D95-828B-E4B9A40896FA.html), [Forerunner 170](https://www8.garmin.com/manuals/webhelp/GUID-4A2FC8FE-7025-4AEC-946E-097B31131B45/EN-US/GUID-3426BC21-1907-4CC6-BB99-CE06893FD9F0.html), [Forerunner 265](https://www8.garmin.com/manuals/webhelp/GUID-F41EAFB3-6CC9-42DE-9C6C-9E358DBB0671/EN-US/GUID-1BE364B2-ADAB-4A92-A444-5C13277B4A44.html), [Forerunner 570](https://www8.garmin.com/manuals/webhelp/GUID-25E3235D-44D2-4384-A591-DD1D71BEBCB1/EN-US/GUID-6E1935AD-17DC-48E6-8C54-B2FC79917B0B.html), [Forerunner 965](https://www8.garmin.com/manuals/webhelp/GUID-0221611A-992D-495E-8DED-1DD448F7A066/EN-US/GUID-73101B42-D91C-4A0A-A7E3-37E04553473B.html), [Forerunner 970](https://www8.garmin.com/manuals/webhelp/GUID-025D75CF-3445-49E1-8D81-1AA74AB4E00F/EN-US/GUID-1933DAC3-8171-4995-A1F0-CD298E1F5A33.html), [Instinct Crossover AMOLED](https://www8.garmin.com/manuals/webhelp/GUID-B613EA0B-EFB7-451C-BA10-DB9EE5A990BF/EN-US/GUID-FDD9F24C-5802-488D-943E-2A646350ADA9.html), [Instinct 3](https://www8.garmin.com/manuals/webhelp/GUID-2DA54DF8-8084-40ED-954F-EDA09C13B47F/EN-US/GUID-7BB65BBD-E34E-4C59-A573-F91F599FD835.html), [epix (Gen 2) and epix Pro](https://www8.garmin.com/manuals/webhelp/GUID-E5C62F3F-DCE3-4197-8CA5-E419B2A55D12/EN-US/GUID-FD5353A4-BB73-412B-890D-A68917F11A90.html), [fēnix 8](https://www8.garmin.com/manuals/webhelp/GUID-EECCAC99-90D6-4AB1-9A3A-EC433D3365E2/EN-US/GUID-40B16F18-75A1-4B3E-8F1A-AB4919BC9E51.html), [fēnix 7X](https://www8.garmin.com/manuals/webhelp/GUID-C001C335-A8EC-4A41-AB0E-BAC434259F92/EN-US/GUID-694C4E14-D875-479F-AFB1-2A6A582FF506.html), [fēnix E](https://www8.garmin.com/manuals/webhelp/GUID-A315BE5B-E191-4238-9712-D9C368997ADB/EN-US/GUID-A45D457B-6173-4190-9754-6EB18BF89E1C.html), [enduro 3](https://www8.garmin.com/manuals/webhelp/GUID-7AD1A592-9044-4D84-9688-7B5209F85BFF/EN-US/GUID-31A5D9B6-F81F-4BD8-A401-66E333CE1414.html), [MARQ (Gen 2)](https://www8.garmin.com/manuals/webhelp/GUID-69467D38-DE67-4A49-A78A-F7C809EFF8B5/EN-US/GUID-FD5353A4-BB73-412B-890D-A68917F11A90.html), [MARQ Aviator (Gen 2)](https://www8.garmin.com/manuals/webhelp/GUID-1E5740B3-60A1-4890-B39A-7587060D785A/EN-US/GUID-FD5353A4-BB73-412B-890D-A68917F11A90.html), [D2 Mach 1](https://www8.garmin.com/manuals/webhelp/GUID-85E8D94D-E009-4EDD-A980-C9EE59C1F323/EN-US/GUID-AECA6536-93C9-4B44-BF0F-B3BEB984DF2F.html), [D2 Mach 2](https://www8.garmin.com/manuals/webhelp/GUID-EA112C95-8563-4EED-AADF-2AADFBB95646/EN-US/GUID-394169EA-8932-48CC-B235-FCE61A58BB32.html), [D2 Air X10](https://www8.garmin.com/manuals/webhelp/GUID-08EC56EE-E275-4D3C-B02A-08407D5633DB/EN-US/GUID-56AC5DD5-D660-4A77-B67D-3F3076180AFE.html), [Descent G2](https://www8.garmin.com/manuals/webhelp/GUID-EA4C028F-6CC0-4957-9BB2-20B2E5DAE9CD/EN-US/GUID-80CE9921-B51E-4D76-ABC0-8202910A178B.html), [Descent Mk3](https://www8.garmin.com/manuals/webhelp/GUID-9183E86B-2399-4CFC-AB50-EAFC6D6ED326/EN-US/GUID-1D06C8ED-1134-4AB1-8270-F816F3E9608B.html), [Approach S70](https://www8.garmin.com/manuals/webhelp/GUID-0F89E6A5-EC1C-4382-964E-27DC4B5FC932/EN-US/GUID-EF6FE444-6C42-47D9-BF25-903C57A0AFCD.html).
 
 ### The blending
 
-The starting rate counts as an hour of readings (`Drain.PRIOR_H`): the rate is (8 × 1 + the fall since the first reading) ÷ (1 + the hours since), in % an hour.
+The starting rate counts as `Drain.PRIOR_H` hours of readings, an hour: the rate is (8 × 1 + the fall since the first reading counted) ÷ (1 + the hours since), in % an hour.
 
-- At the first reading it is the starting rate; after an hour, half the starting rate and half the climb's own; after three hours a quarter and three quarters. A watch that drains at 4 or 12 % an hour is followed within the first hours.
+- At the first reading it is the starting rate; an hour on, the starting rate and the climb's own weigh equally; three hours on, a quarter and three quarters. A watch that drains at 4 or 12 % an hour is followed within the first hours.
 - The battery reads in whole percents on most watches: a single step down just after the first reading moves the rate by a point, not to a wild figure, as dividing by a few minutes would.
-- It needs only the first reading and the last: nothing grows over a long climb.
-- A charge above the first reading (a power bank on the way), or a clock gone back, starts the count again from there, so the rate is never below 0.
-- A resume (#54) keeps the first reading counted (`Tracker.toDict`), so the rate goes on from the climb's readings rather than the starting rate again. A new climb, a new tracker, counts from its own first reading.
-- The replay build's readings run 60 times faster than the battery falls, so there the rate tends to 0; only the app on the watch reads it right.
+- It needs only the first reading counted, the lowest since and the last: nothing grows over a long climb.
+- A rise of a full percent (`Drain.RISE`) above the lowest reading so far, a power bank on the way whether or not it brings the charge back above the first reading, starts the count again from there; so does a clock gone back. A smaller rise, the readings' jitter, does not, and as it is less than the starting rate's weight the rate is never below 0. (The review of #204: counting again only above the first reading, a power bank from 50 to 70 % after 90 % at the start made the watch read as draining at about 4.7 % an hour instead of 9.7.)
+- A resume (#54) keeps the first reading counted (`Tracker.toDict`), so the rate goes on from the climb's readings rather than the starting rate again; what was kept is dropped when its charge is outside 0 to 100 or its time after the last reading, and a climb kept by an older build has none: the count then starts at the next reading. The lowest since is not kept: after a resume it is the first reading's. A new climb, a new tracker, counts from its own first reading.
+- The replay build's readings run 60 times faster than the battery falls, so there the rate holds at the starting rate (`Drain.rate`; `Drain.blend` is the adaptive one), and a sideloaded replay shows realistic colours.
 
 ## Layout
 
@@ -72,7 +100,7 @@ As pages 22 to 25 (#90; owner, 2026-11-25): now reads before the head, and every
 `source/tests/BatteryTest.mc` checks:
 
 - the pages' place in the cycle;
-- the rate: the starting rate before and at the first reading, the blend after one and three hours, and the count started again on a charge and on a clock gone back;
+- the rate: the starting rate before and at the first reading, the blend after one and three hours, the count started again on a charge (above the first reading and below it) and on a clock gone back but not on a jitter, and the replay build's held at the starting rate;
 - the colours at their thresholds, on MIP and off;
 - the projection;
 - the app's charges: the tracker's last reading at its rate, the phone none, and the watch's own at the starting rate without a tracker;
@@ -81,4 +109,4 @@ As pages 22 to 25 (#90; owner, 2026-11-25): now reads before the head, and every
 - the size, 52 on both pages on every bundled part and past ten hours;
 - what `Numbers.batteryPage` draws, recorded (a `Draw` that records every text and shape), on the demo's ferrata and the Daubenhorn's approach, with and without a destination: everything 6 % of the width clear of the edge, every time right-aligned at its column and in its colour, every sign before its time and in its colour, the watch and the phone each within its box on its column and in its colour, and nothing moving through the part;
 - a fixed evening drawn, its colours written out (the watch green, orange and red; the phone dim; page 27 with the destination's row dim);
-- the tracker's reading of the battery at every reading, kept for a resume.
+- the tracker's reading of the battery at every reading, paused and on the approach too, within a percent of the watch's own; kept for a resume, dropped when out of range, and a climb kept without it resuming.
