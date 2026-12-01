@@ -66,15 +66,25 @@ module NumbersTest {
 
     function text(r as Array<String>) as String { return r[0] + " of " + r[1] + " " + r[2]; }
 
-    // Pages 16 to 19 follow page 15 in the cycle, page 20 after them (GradesTest); the tap zone stays
-    // page 15's.
+    // Pages 16 to 19 follow page 15 in the cycle, pages 16L to 19L after them (#202), page 20 after
+    // those (GradesTest); the tap zone stays page 15's.
     (:test)
     function progressPagesFollowPageFifteen(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.pageAt(Pages.SECTION_PAGE), 14, "page 15 at the tap zone's place");
         for (var k = 0; k < 4; k++) {
             Test.assertEqualMessage(Pages.pageAt(Pages.SECTION_PAGE + 1 + k), 15 + k, "page " + (16 + k) + " after page " + (15 + k));
+            Test.assertEqualMessage(Pages.pageAt(Pages.LEFT_PAGE + k), Pages.LEFT + k, "page " + (16 + k) + "L at its place");
         }
-        Test.assertEqualMessage(Pages.pageAt(Pages.SECTION_PAGE + 5), 19, "page 20 after page 19");
+        Test.assertEqualMessage(Pages.LEFT_PAGE, Pages.SECTION_PAGE + 5, "page 16L after page 19");
+        Test.assertEqualMessage(Pages.pageAt(Pages.LEFT_PAGE + 4), 19, "page 20 after page 19L");
+        Test.assertEqualMessage(Pages.GRADES_PAGE, Pages.LEFT_PAGE + 4, "page 20's place");
+        // Every page in the cycle once.
+        var seen = [] as Array<Number>;
+        for (var p = 0; p < Pages.COUNT; p++) {
+            var page = Pages.pageAt(p);
+            Test.assertMessage(seen.indexOf(page) < 0, "page " + (page + 1) + " twice");
+            seen.add(page);
+        }
         return true;
     }
 
@@ -158,17 +168,130 @@ module NumbersTest {
         return true;
     }
 
-    // Pages 16 to 19 draw at every place, on every part checked and the route that dips below its head
-    // (a throw fails the test).
-    (:test, :noreplay)
-    function progressPagesDrawEverywhere(logger as Logger) as Boolean {
-        var ps = parts(), d = PagesTest.draw();
-        DescentTest.drawsEverywhere(DescentTest.dipRoute(), 15, 18);
+    // Pages 16L to 19L (#202): the wall of rowsReadTheRoute, halfway, 75 minutes in: 250 of 500 m, 200
+    // of 400 m and 0:05 of 1:20 left; at the head the whole totals, at the top 0, 0 and 0:00.
+    (:test)
+    function leftRowsReadTheRoute(logger as Logger) as Boolean {
+        Climb.use(RouteTest.made([[300, 400]] as Array<Array<Number> >), :ferrata);
+        var st = at(150.0, 75.0, 1.0);
+        Test.assertEqualMessage(text(Numbers.leftIn(st, 0, false)), "250 of 500 m", "distance");
+        Test.assertEqualMessage(text(Numbers.leftIn(st, 1, false)), "200 of 400 m", "ascent");
+        Test.assertEqualMessage(text(Numbers.leftIn(st, 2, false)), "0:05 of 1:20 ", "time");
+        Test.assertEqualMessage(text(Numbers.leftIn(st, 0, true)), "820 of 1640 ft", "distance in feet");
+        Test.assertEqualMessage(Numbers.leftIn(at(150.0, 75.0, 2.0), 2, false)[0], "0:10", "at twice the guidebook");
+        Test.assertEqualMessage(text(Numbers.leftIn(at(0.0, 0.0, 1.0), 0, false)), "500 of 500 m", "the whole at the head");
+        Test.assertEqualMessage(text(Numbers.leftIn(at(0.0, 0.0, 1.0), 2, false)), "0:10 of 0:10 ", "the whole time at the head");
+        var top = at(300.0, 20.0, 1.0);
+        for (var k = 0; k < 3; k++) {
+            Test.assertEqualMessage(Numbers.leftIn(top, k, false)[0], k == 2 ? "0:00" : "0", "nothing left at the top, row " + k);
+        }
+        return true;
+    }
+
+    function minutes(s as String) as Number {
+        var c = s.find(":") as Number;
+        var h = (s.substring(0, c) as String).toNumber() as Number, m = (s.substring(c + 1, s.length()) as String).toNumber() as Number;
+        return h * 60 + m;
+    }
+
+    // Left and done add up to the total as drawn (owner, 2026-12-01: each rounded as drawn), at every
+    // place of every part, in metres and in feet, the estimate past ten hours too; the totals the DONE
+    // pages', and the time left within a minute's rounding of page 31's (the time to the top).
+    (:test)
+    function leftAndDoneMakeTheTotal(logger as Logger) as Boolean {
+        var ps = parts();
         for (var p = 0; p < ps.size(); p++) {
             Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
             var sts = states();
             for (var s = 0; s < sts.size(); s++) {
-                for (var page = 15; page <= 18; page++) { Pages.drawPage(page, d, shown(sts[s])); }
+                var st = shown(sts[s]);
+                for (var u = 0; u < 2; u++) {
+                    for (var k = 0; k < 3; k++) {
+                        var done = Numbers.rowIn(st, k, u == 1), left = Numbers.leftIn(st, k, u == 1);
+                        var where = "part " + p + ", state " + s + ", row " + k + (u == 1 ? " in feet" : "") + ": " + left + " and " + done;
+                        Test.assertEqualMessage(left[1], done[1], where + ": the same total");
+                        Test.assertEqualMessage(left[2], done[2], where + ": the same unit");
+                        var sum = k == 2 ? minutes(left[0]) + minutes(done[0]) : (left[0].toNumber() as Number) + (done[0].toNumber() as Number);
+                        var total = k == 2 ? minutes(done[1]) : done[1].toNumber() as Number;
+                        Test.assertEqualMessage(sum, total, where + ": left and done make the total");
+                    }
+                }
+                var top = Numbers.nextIn(st, Numbers.NEXT_TOP, false)[3], left = minutes(Numbers.leftIn(st, 2, false)[0]);
+                Test.assertMessage((left - top).abs() <= 1.0, "part " + p + ", state " + s + ": " + left + " left, page 31's " + top);
+            }
+        }
+        return true;
+    }
+
+    // The titles (#202, owner 2026-12-01, Q60): DONE on pages 16 to 19, LEFT on pages 16L to 19L, page
+    // 37's AHEAD style, its baseline at one height on all eight (Numbers.TITLE_BASE) on every part
+    // checked, page 16 at 52 and stepped down; the title 6 % of the width clear of the edge, as drawn
+    // here and, from its width here, on every screen the app builds for (280 to 466 px, a pixel's
+    // leeway); and above everything else on the page: every other text's top below its baseline, and
+    // page 16's first symbol's top too. Logged: where the title and page 16's first digits stand on
+    // the 280, 416 and 454 px screens.
+    (:test)
+    function titlesAtOneHeight(logger as Logger) as Boolean {
+        var ps = parts(), d = NextTest.recorder();
+        for (var p = 0; p < ps.size(); p++) {
+            Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
+            Numbers.forget();
+            var st = shown(states()[0]), fs = Numbers.progressSize(d, st);
+            for (var i = 0; i < 8; i++) {
+                var left = i >= 4, page = left ? Pages.LEFT + i - 4 : 15 + i, word = left ? "LEFT" : "DONE";
+                var where = "part " + p + ", page " + (16 + i % 4) + (left ? "L" : "");
+                d.reset();
+                Pages.drawPage(page, d, st);
+                var t = d.strs.indexOf(word);
+                Test.assertMessage(t >= 0 && d.strs.indexOf(left ? "DONE" : "LEFT") < 0, where + ": " + word + " in " + d.strs);
+                var b = d.texts[t];
+                Test.assertMessage((b[3] - Numbers.TITLE_BASE).abs() < 0.0001, where + ": the baseline at " + b[3]);
+                Test.assertEqualMessage(d.cols[t], d.dimmed(Numbers.WHITE, 1.0, 0), where + ": white");
+                Test.assertMessage(boxClear(d, b, Numbers.FIT_R), where + ": 6 % clear, " + b);
+                var tw = b[2] - b[0], screens = [280, 360, 390, 416, 454, 466] as Array<Number>;
+                for (var w = 0; w < screens.size(); w++) {
+                    var px = 1.0 / screens[w];
+                    var box = [0.5 - tw / 2 - px, Numbers.TITLE_BASE - Numbers.CAP * Numbers.AHEAD_TITLE - px,
+                        0.5 + tw / 2 + px, Numbers.TITLE_BASE + px] as Array<Float>;
+                    Test.assertMessage(Numbers.fits(box, Numbers.FIT_R), where + ": 6 % clear at " + screens[w] + " px");
+                }
+                for (var o = 0; o < d.texts.size(); o++) {
+                    if (o == t) { continue; }
+                    Test.assertMessage(d.texts[o][1] > b[3], where + ": " + d.strs[o] + " under the title, " + d.texts[o]);
+                }
+                if (page == 15) {
+                    var y = 0.5 + Numbers.CAP * fs / 2 - d.whole(fs * 1.4);
+                    Test.assertMessage(y - 0.36 * fs - d.whole(fs * 0.87) / 2 > b[3], where + ": the first symbol under the title");
+                }
+            }
+        }
+        var screens = [280, 416, 454] as Array<Number>;
+        for (var w = 0; w < screens.size(); w++) {
+            var n = screens[w].toFloat(), f = Numbers.F52;
+            var pitch = Math.round(1.4 * f * n) / n, y = 0.5 + Numbers.CAP * f / 2 - pitch;
+            logger.debug("" + screens[w] + " px: the title's baseline " + (Numbers.TITLE_BASE * n) + " px, its capitals' top "
+                + ((Numbers.TITLE_BASE - Numbers.CAP * Numbers.AHEAD_TITLE) * n) + ", page 16's first digits' top at 52 "
+                + ((y - Numbers.CAP * f) * n));
+        }
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Pages 16 to 19 and 16L to 19L draw at every place, on every part checked and the route that dips
+    // below its head (a throw fails the test).
+    (:test, :noreplay)
+    function progressPagesDrawEverywhere(logger as Logger) as Boolean {
+        var ps = parts(), d = PagesTest.draw();
+        DescentTest.drawsEverywhere(DescentTest.dipRoute(), 15, 18);
+        DescentTest.drawsEverywhere(DescentTest.dipRoute(), Pages.LEFT, Pages.LEFT + 3);
+        for (var p = 0; p < ps.size(); p++) {
+            Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
+            var sts = states();
+            for (var s = 0; s < sts.size(); s++) {
+                for (var page = 15; page <= 18; page++) {
+                    Pages.drawPage(page, d, shown(sts[s]));
+                    Pages.drawPage(Pages.LEFT + page - 15, d, shown(sts[s]));
+                }
             }
         }
         return true;
@@ -326,11 +449,12 @@ module NumbersTest {
         Climb.use(PagesTest.daubenhorn(false), :ferrata);
         var d = PagesTest.draw(), total = Climb.totalD().toFloat(), peak = 0;
         var sts = [at(0.0, 0.0, 1.0), at(total / 2, 60.0, 1.0), at(total, 140.0, 1.0)] as Array<Climb.State>;
-        for (var page = 0; page <= 20; page++) {
+        for (var page = 0; page <= Pages.LEFT + 3; page++) {
+            if (page > 20 && page < Pages.LEFT) { continue; }
             for (var s = 0; s < sts.size(); s++) { Pages.drawPage(page, d, shown(sts[s])); }
             var used = System.getSystemStats().usedMemory;
             if (used > peak) { peak = used; }
-            logger.debug("page " + (page + 1) + ": " + used + " bytes in use");
+            logger.debug("page " + (page >= Pages.LEFT ? (page - Pages.LEFT + 16).toString() + "L" : (page + 1).toString()) + ": " + used + " bytes in use");
         }
         logger.debug("peak " + peak + " of " + System.getSystemStats().totalMemory + " bytes, at "
             + System.getDeviceSettings().screenWidth + " px");
