@@ -152,21 +152,23 @@ module FeedTest {
         return true;
     }
 
-    // The demo's pace and time left are 0.1.0's from the first minute, before the tracker trusts a pace
-    // of its own (10 guidebook minutes), and after.
+    // The demo's pace and time left are 0.1.0's in the first minutes, before the tracker trusts a pace
+    // of its own (Tracker.PACE_AFTER, 10 guidebook minutes); after, the tiring climber's pace so far (#196), the clock's
+    // minutes per guidebook minute (Climb.demoElapsed).
     (:test)
-    function demoTimeLeftMatches010(logger as Logger) as Boolean {
+    function demoTimeLeftFollowsTheDemoClock(logger as Logger) as Boolean {
         var f = new TestFeed(RouteTest.demo(), true, false);
         f.start(:head);
         var input = f.input as DemoInput;
         var marks = [2.0, 12.0] as Array<Float>;
         for (var i = 0; i < marks.size(); i++) {
             while (input.minute < marks[i]) { f.tick(); }
-            var st = f.tracker.state(), old = new Climb.State(input.minute);
-            Test.assertMessage(near(st.left(), old.left(), 0.1),
-                "minute " + input.minute + ": left " + st.left() + ", 0.1.0 " + old.left());
-            Test.assertMessage(near(st.clock(), old.clock(), 0.1),
-                "minute " + input.minute + ": clock " + st.clock() + ", 0.1.0 " + old.clock());
+            var st = f.tracker.state(), m = input.minute, e = Climb.demoElapsed(m, Climb.totalM().toFloat(), Climb.PACE);
+            var pace = m < Tracker.PACE_AFTER ? Climb.PACE : e / m, left = (Climb.totalM() - m) * pace;
+            Test.assertMessage(near(st.pace, pace, 0.005), "minute " + m + ": pace " + st.pace + ", the demo's " + pace);
+            Test.assertMessage(near(st.left(), left, 0.2), "minute " + m + ": left " + st.left() + ", the demo's " + left);
+            Test.assertMessage(near(st.clock(), Climb.START_CLOCK + e, 0.1),
+                "minute " + m + ": clock " + st.clock() + ", the demo's " + (Climb.START_CLOCK + e));
         }
         return true;
     }

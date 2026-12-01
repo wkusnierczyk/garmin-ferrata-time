@@ -16,8 +16,8 @@ module InputsTest {
     }
 
     // The demo through the tracker keeps to the demo's own place on every climbing and descending
-    // section (the plan's bar: 15 m; within a metre on the steep descent), and ends at the top. Driven
-    // as the view drives it, a reading every tick.
+    // section (the plan's bar: 15 m; within a metre and a half on the steep descent), and ends at the
+    // top. Driven as the view drives it, a reading every tick.
     (:test)
     function demoThroughTrackerFollowsDemoClock(logger as Logger) as Boolean {
         var r = RouteTest.demo();
@@ -43,8 +43,12 @@ module InputsTest {
         Test.assertMessage(checked > 100, "climbing readings checked: " + checked);
         Test.assertMessage(down > 50, "descending readings checked: " + down);
         // The Dihedral falls 4.4 m a metre along, so the height alone places the climber to a fraction of
-        // a metre there: a metre is room enough, and lag on the descent shows (the review of #101).
-        Test.assertMessage(worstDown <= 1.0, "on the descent, worst " + worstDown + " m");
+        // a metre there: a metre and a half is room enough, and lag on the descent shows (the review of
+        // #101). Not one metre since the demo's climber tires (#196): at the Dihedral's foot, where the
+        // descent turns into the Band, time moves the place on at the pace so far, a little faster than
+        // the pace of the moment, and the turn allowance (Climb.turnAhead, CREST) lets it pass the foot
+        // by about a metre before the height holds it.
+        Test.assertMessage(worstDown <= 1.5, "on the descent, worst " + worstDown + " m");
         Test.assertMessage(near(t.d, Climb.totalD().toFloat(), 0.01), "at the top, d " + t.d);
         return true;
     }
@@ -87,18 +91,94 @@ module InputsTest {
         return true;
     }
 
-    // The clock runs at the demo's pace: minute m of the guidebook at m x PACE minutes past 08:22.
-    // At the end it holds at the top.
+    // The clock runs at the demo's tiring pace (#196): minute m of the guidebook at Climb.demoElapsed(m)
+    // minutes past 08:22, PACE up to the tracker's first pace (Tracker.PACE_AFTER) and slower from
+    // there. At the end it holds at the top.
     (:test)
     function demoInputEndsAtTheTop(logger as Logger) as Boolean {
         var input = new DemoInput(RouteTest.demo());
         input.read(0);
         var rd = input.read(DemoInput.LOOP_MS);
         Test.assertMessage(near(rd.alt as Float, 1568.0, 0.01), "alt " + rd.alt);
-        var end = Math.round((Climb.START_CLOCK + Climb.totalM() * Climb.PACE) * 60).toNumber();
+        var tm = Climb.totalM().toFloat();
+        var a = Tracker.PACE_AFTER.toFloat();
+        Test.assertMessage(near(Climb.demoElapsed(a, tm, Climb.PACE), a * Climb.PACE, 0.001), "PACE until the tracker's first pace");
+        Test.assertMessage(near(Climb.demoElapsed(tm, tm, Climb.PACE), tm * Climb.PACE + Climb.TIRING * (tm - a), 0.01), "the top");
+        var end = Math.round((Climb.START_CLOCK + Climb.demoElapsed(tm, tm, Climb.PACE)) * 60).toNumber();
         Test.assertEqualMessage(rd.t, end, "t at the top");
         var later = input.read(DemoInput.LOOP_MS + 4000);
         Test.assertEqualMessage(later.t, end, "the clock holds at the top");
+        return true;
+    }
+
+    // Ferrata Demo's tiring climber (#196) against its example destination (Numbers.demoDestination),
+    // driven as the view drives it: page 22's margin falls through green, yellow with a walker, red with
+    // a runner, to missed with the call sign and 112 by the top, each colour first seen in that order,
+    // from the head and from the approach (then the ferrata from the head, the climber as tired as the
+    // approach left them, owner, Q50), and never back up by more than a few minutes of the tracker's
+    // rounding, the head included: no jump back there. The slowest pace is bounded:
+    // the tracker's pace at most PACE + TIRING (about 2), the time's estimate (pages 16 to 19) under ten
+    // hours (Numbers.longTime), and page 23's durations one hour digit (Numbers.marginHours). Ferrata
+    // Demo only, where the destination is.
+    (:test, :demo)
+    function demoMarginFallsThroughEveryColour(logger as Logger) as Boolean {
+        var starts = [:head, :approachPoint] as Array<Symbol>, names = ["from the head", "from the approach"] as Array<String>;
+        for (var k = 0; k < starts.size(); k++) {
+            MarginTest.none();
+            Numbers.useDemoDestination();
+            var f = new TestFeed(RouteTest.demo(), true, false);
+            f.start(starts[k]);
+            var input = f.input as DemoInput, first = [-1, -1, -1, -1] as Array<Number>, ticks = 0, t = null;
+            var last = null as Float?, rise = 0.0, riseAt = 0;
+            for (var part = Climb.FERRATA ? 1 : 0; part < 2; part++) {
+                if (part == 1 && !Climb.FERRATA) { f.startAscent(); }
+                for (var n = 0; n < DemoInput.LOOP_MS / Feed.DEMO_TICK_MS + 8; n++) {
+                    f.tick();
+                    ticks++;
+                    Numbers.activeMin = f.tracker.activeS / 60.0;
+                    Numbers.toHead = Climb.FERRATA ? null : f.tracker.toHead();
+                    var st = f.tracker.state();
+                    t = Numbers.times(st);
+                    var m = Numbers.margin(t, (Numbers.destination as [Float, Float])[1]) as Float;
+                    var c = m >= 60 ? 0 : (m >= 30 ? 1 : (m >= 0 ? 2 : 3));
+                    if (first[c] < 0) { first[c] = ticks; }
+                    if (last != null && m - last > rise) { rise = m - last; riseAt = ticks; }
+                    last = m;
+                    Test.assertMessage(st.pace <= Climb.PACE + Climb.TIRING + 0.01, names[k] + ": pace " + st.pace);
+                    Test.assertMessage(!Numbers.longTime(st), names[k] + ": the estimate " + Numbers.estimate(st));
+                    Test.assertEqualMessage(Numbers.marginHours(t, true), 1, names[k] + ": page 23's hours");
+                }
+                Test.assertMessage(input.atEnd(), names[k] + ": the part played to its end");
+            }
+            logger.debug(names[k] + ": green, yellow, red, missed first at ticks " + first + "; most back up " + rise + " at tick " + riseAt);
+            Test.assertMessage(rise <= 3.0, names[k] + ": the margin back up " + rise + " min at tick " + riseAt);
+            for (var c = 0; c < 4; c++) {
+                Test.assertMessage(first[c] >= 0 && (c == 0 || first[c] > first[c - 1]), names[k] + ": the colours in order " + first);
+            }
+            Test.assertEqualMessage(first[0], 1, names[k] + ": green at the start");
+            var cells = Numbers.marginCells(PagesTest.draw(), t as Array<Float?>, false);
+            var hint = cells[4][2] as String;
+            Test.assertMessage(hint.equals("112"), names[k] + ": the call sign at the top, " + hint);
+        }
+        MarginTest.none();
+        return true;
+    }
+
+    // A second demo climb, after Save or Discard (rewind), starts at 08:22 again, not where the first
+    // ended (the review of #199): its first reading's clock within the first tick's guidebook minute.
+    (:test)
+    function demoSecondClimbStartsAtEightTwentyTwo(logger as Logger) as Boolean {
+        var f = new TestFeed(RouteTest.demo(), true, false);
+        f.start(:head);
+        f.demoMs += DemoInput.LOOP_MS;
+        f.tick();
+        Test.assertMessage(f.tracker.lastT > Climb.START_CLOCK * 60 + 3600, "the first climb ran on: " + f.tracker.lastT);
+        f.end(-1);
+        f.discard();
+        f.start(:head);
+        f.tick();
+        Test.assertMessage(f.tracker.lastT - Climb.START_CLOCK * 60 < 60, "the second from 08:22: " + f.tracker.lastT);
+        Test.assertMessage(f.tracker.state().clock() < Climb.START_CLOCK + 1, "its clock " + f.tracker.state().clock());
         return true;
     }
 

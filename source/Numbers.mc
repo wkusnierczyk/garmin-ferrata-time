@@ -510,11 +510,12 @@ module Numbers {
     // Ferrata Demo's example destination (owner, 2026-11-30, Q42: the demo shows what a destination
     // adds; the app ships without one until #83): [the destination, the ride, the emergency number], or
     // null in the app. The mock's demo data: a cable car 20 minutes' walk from the top, 112. Its last
-    // departure, 12:15, gives a yellow margin with a walker: the demo's clock starts at 8:22 and runs at
-    // a steady pace (Climb.PACE), so the arrival, at 11:41 by the approach or 11:28 from the head, never
-    // moves and the margin keeps one colour (34 or 47 minutes) through the demo.
+    // departure, 13:30, is the mock's two hours after the arrival at the demo's first pace (11:28 from
+    // the head, Climb.PACE): as the demo's climber tires (Climb.TIRING, #196) the arrival moves later and
+    // the margin falls through green, yellow with a walker and red with a runner, to missed with the
+    // call sign near the top (from the head at about 87 % of the climb, from the approach at 77 %).
     (:demo)
-    function demoDestination() as Array? { return [[20.0, 735.0] as [Float, Float], :car, "112"] as Array; }
+    function demoDestination() as Array? { return [[20.0, 810.0] as [Float, Float], :car, "112"] as Array; }
 
     (:nodemo)
     function demoDestination() as Array? { return null; }
@@ -945,7 +946,8 @@ module Numbers {
     // in the unit the watch shows (Widgets.feet), again should it change: [the size, the distances'
     // digits, the digits of the hours in the times, 1 in feet]. The columns from the widest the part
     // can show: the distance to the top from the part's start, the time to the top at its first frame
-    // (the times only fall through a part at a steady pace). The size the mock's, 52, or, where the
+    // (the time to the top only falls through a part at a steady pace, and in the demo, whose climber
+    // tires, #196, too: its largest is at the start). The size the mock's, 52, or, where the
     // table would come nearer the edge than 6 % of the width (a distance of many digits), the largest
     // below it that keeps it clear (page 16's step-down), in the 416 widths; the smallest if none
     // does. Should a value later outgrow its column (slow going adds a digit to the hours, or on the
