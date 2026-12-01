@@ -510,9 +510,12 @@ class Tracker {
         t.startClock = k.float("clock");
         t.pending = k.maybeFloat("pending");
         var bt = k.maybeFloat("bt0"), bc = k.maybeFloat("bc0");
-        if (bt != null && bc != null) {
+        // Dropped when out of range (a charge outside 0 to 100, or a time after the last reading): the
+        // count then starts again at the next reading.
+        if (bt != null && bc != null && bc >= 0.0 && bc <= 100.0 && bt.toNumber() <= t.lastT) {
             t.drain.t0 = bt.toNumber();
             t.drain.c0 = bc;
+            t.drain.lo = bc;
         }
         t.pendingGuess = k.bool("guess");
         t.fromKnown = k.bool("known");

@@ -23,6 +23,13 @@ module BatteryTest {
 
     function near(a as Float?, b as Float) as Boolean { return a != null && (a - b).abs() < 0.0001; }
 
+    // Whether c is within a percent of the watch's charge read just before (b) and just after (a): the
+    // simulator's battery may move between the reads.
+    function within(c as Float, b as Float, a as Float) as Boolean {
+        var lo = b < a ? b : a, hi = b < a ? a : b;
+        return c >= lo - 1 && c <= hi + 1;
+    }
+
     // Pages 26 and 27 follow pages 24 and 25; pages 28 to 31 follow them (NextTest), page 37 the
     // cycle's last.
     (:test)
@@ -37,28 +44,55 @@ module BatteryTest {
 
     // The rate: the starting one before any reading and at the first; then the starting rate counted as
     // an hour of readings beside the climb's own: an hour at 12 % an hour gives 10, three hours at it
-    // 11; a charge above the first reading (a power bank) or a clock gone back starts the count again.
+    // 11; a rise of a percent or more above the lowest reading (a power bank, whether or not back above
+    // the first) or a clock gone back starts the count again; a smaller rise does not.
     (:test)
     function theRate(logger as Logger) as Boolean {
         var dr = new Drain();
-        Test.assertMessage(near(dr.rate(), Drain.START), "the starting rate before any reading");
+        Test.assertMessage(near(dr.blend(), Drain.START), "the starting rate before any reading");
         Test.assertMessage(dr.now() == null, "no charge before any reading");
         dr.add(0, null);
         Test.assertMessage(dr.now() == null, "a reading without a charge counts for nothing");
         dr.add(100, 80.0);
-        Test.assertMessage(near(dr.rate(), Drain.START), "the starting rate at the first reading");
+        Test.assertMessage(near(dr.blend(), Drain.START), "the starting rate at the first reading");
         dr.add(100 + 3600, 68.0);
-        Test.assertMessage(near(dr.rate(), (Drain.START + 12) / 2), "an hour at 12 % an hour: " + dr.rate());
+        Test.assertMessage(near(dr.blend(), (Drain.START + 12) / 2), "an hour at 12 % an hour: " + dr.blend());
         dr.add(100 + 3 * 3600, 44.0);
-        Test.assertMessage(near(dr.rate(), (Drain.START + 36) / 4), "three hours at it: " + dr.rate());
+        Test.assertMessage(near(dr.blend(), (Drain.START + 36) / 4), "three hours at it: " + dr.blend());
         Test.assertMessage(near(dr.now(), 44.0), "the charge now, the last reading's");
         dr.add(100 + 4 * 3600, 90.0);
-        Test.assertMessage(near(dr.rate(), Drain.START), "charged: counted again from there");
+        Test.assertMessage(near(dr.blend(), Drain.START), "charged: counted again from there");
         dr.add(100 + 5 * 3600, 84.0);
-        Test.assertMessage(near(dr.rate(), (Drain.START + 6) / 2), "an hour on from the charge: " + dr.rate());
+        Test.assertMessage(near(dr.blend(), (Drain.START + 6) / 2), "an hour on from the charge: " + dr.blend());
         dr.add(50, 83.0);
-        Test.assertMessage(near(dr.rate(), Drain.START), "the clock gone back: counted again");
+        Test.assertMessage(near(dr.blend(), Drain.START), "the clock gone back: counted again");
+        // A power bank that brings the charge up but not back to the first reading: 90 at the start, 50
+        // three hours on, charged to 70, 60 an hour later: counted from 70, (8 + 10) / 2, not from 90.
+        dr = new Drain();
+        dr.add(0, 90.0);
+        dr.add(3 * 3600, 50.0);
+        Test.assertMessage(near(dr.blend(), (Drain.START + 40) / 4), "three hours from 90 to 50: " + dr.blend());
+        dr.add(3 * 3600 + 60, 70.0);
+        dr.add(4 * 3600 + 60, 60.0);
+        Test.assertMessage(near(dr.blend(), (Drain.START + 10) / 2), "charged below the first reading: counted again, " + dr.blend());
+        // A rise of less than RISE (the readings' jitter) is no charge: the count goes on.
+        dr = new Drain();
+        dr.add(0, 80.0);
+        dr.add(1800, 75.0);
+        dr.add(1860, 75.5);
+        Test.assertEqualMessage(dr.t0 as Number, 0, "a jitter of half a percent: no new count");
+        Test.assertMessage(dr.blend() > 0, "and the rate above 0");
         Test.assertMessage(Drain.START >= 4.0 && Drain.START <= 12.0, "a starting rate within Garmin's GPS figures");
+        return true;
+    }
+
+    // The replay build's readings run 60 times faster than the battery falls: its rate holds at START.
+    (:test, :replay)
+    function theReplaysRate(logger as Logger) as Boolean {
+        var dr = new Drain();
+        dr.add(0, 80.0);
+        dr.add(3600, 40.0);
+        Test.assertMessage(near(dr.rate(), Drain.START), "the starting rate in the replay build");
         return true;
     }
 
@@ -104,7 +138,7 @@ module BatteryTest {
     // Ferrata: the watch's charge now, the tracker's last reading, at the drain's rate; the phone's
     // none, as no Connect IQ app can read it; with no drain (no tracker), the watch's own now at the
     // starting rate.
-    (:test, :nodemo)
+    (:test, :nodemo, :noreplay)
     function theAppsCharges(logger as Logger) as Boolean {
         MarginTest.none();
         Climb.use(DescentTest.dipRoute(), :ferrata);
@@ -117,10 +151,10 @@ module BatteryTest {
         Test.assertMessage(near(ch[0][2], 9.0), "the ride, 90 minutes on: 9");
         for (var i = 0; i < 3; i++) { Test.assertMessage(ch[1][i] == null, "row " + i + ": no phone"); }
         Numbers.drain = null;
+        var before = Drain.charge() as Float;
         ch = Numbers.charges(st, t);
-        // The simulator's battery moves on its own: the charge now checked as a charge, the rest from it.
-        var own = ch[0][0];
-        Test.assertMessage(own != null && own >= 0.0 && own <= 100.0, "no tracker: the watch's own now, " + own);
+        var after = Drain.charge() as Float, own = ch[0][0];
+        Test.assertMessage(own != null && within(own, before, after), "no tracker: the watch's own now, " + own);
         Test.assertMessage(own != null && near(ch[0][1], own - Drain.START * 50 / 60), "at the starting rate");
         MarginTest.none();
         return true;
@@ -307,7 +341,7 @@ module BatteryTest {
     // (17 % at the top, 9 % at the ride). Page 26: a green clock, a yellow summit, a blue cable car;
     // white times; the watch green, orange, red; the phone dim on every row. Page 27 without a
     // destination: its row #4a5050 and #7f8a8a, its watch dim too.
-    (:test, :nodemo)
+    (:test, :nodemo, :noreplay)
     function aFixedEvening(logger as Logger) as Boolean {
         MarginTest.none();
         Palette.use({} as Dictionary);
@@ -362,24 +396,48 @@ module BatteryTest {
         return true;
     }
 
-    // The tracker adds the watch's charge at every reading, whatever screen is shown (a charge, 0 to 100); a resume keeps the
-    // first reading counted, so the rate goes on from the climb's readings; a new climb, a new tracker,
-    // counts from its own first.
+    // The tracker adds the watch's charge at every reading, whatever screen is shown, while paused and
+    // on the approach too; a resume keeps the first reading counted, so the rate goes on from the
+    // climb's readings, unless what was kept is out of range (a charge outside 0 to 100, a time after
+    // the last reading) or missing (a climb kept by an older build), when the count starts at the next
+    // reading; a new climb, a new tracker, counts from its own first.
     (:test)
     function theTrackerReadsTheBattery(logger as Logger) as Boolean {
         var t = TrackerTest.climbing(0);
         Test.assertMessage(t.drain.now() == null, "none before a reading");
+        var before = Drain.charge() as Float;
         t.update(new Reading(1290.0, null, null, 60));
-        // The simulator's battery moves on its own, so the charge is checked as a charge, not as a value.
-        var c = t.drain.now();
-        Test.assertMessage(c != null && c >= 0.0 && c <= 100.0, "the watch's charge at the reading: " + c);
+        var after = Drain.charge() as Float, c = t.drain.now();
+        Test.assertMessage(c != null && within(c, before, after), "the watch's charge at the reading: " + c);
         Test.assertEqualMessage(t.drain.t0 as Number, 60, "counted from the first reading");
         t.update(new Reading(1290.0, null, null, 120));
         Test.assertEqualMessage(t.drain.t1, 120, "and the next");
+        t.pause(new Reading(1290.0, null, null, 180));
+        t.update(new Reading(1290.0, null, null, 240));
+        Test.assertEqualMessage(t.drain.t1, 240, "paused, the readings go on");
         t.drain.c0 = 95.0;
-        var u = Tracker.fromDict(t.route, new Kept(t.toDict())) as Tracker;
+        var k = t.toDict();
+        var u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
         Test.assertEqualMessage(u.drain.t0 as Number, 60, "the first reading kept for a resume");
         Test.assertMessage(near(u.drain.c0, 95.0), "and its charge");
+        k["bc0"] = 150.0;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(u.drain.t0 == null, "a charge above 100 dropped");
+        k["bc0"] = 95.0;
+        k["bt0"] = 99999.0;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(u.drain.t0 == null, "a time after the last reading dropped");
+        k.remove("bt0");
+        k.remove("bc0");
+        var v = Tracker.fromDict(t.route, new Kept(k));
+        Test.assertMessage(v != null && v.drain.t0 == null, "a climb kept without them resumes, no count");
+        if (v == null) { return false; }
+        v.update(new Reading(1290.0, null, null, 300));
+        Test.assertEqualMessage(v.drain.t0 as Number, 300, "counted from its next reading");
+        var a = new Tracker(RouteTest.demo());
+        a.start(:approachPoint, new Reading(1265.0, null, null, 0));
+        a.update(new Reading(1265.0, null, null, 60));
+        Test.assertMessage(a.drain.now() != null && a.drain.t1 == 60, "on the approach too");
         Test.assertMessage(new Tracker(RouteTest.demo()).drain.now() == null, "a new climb: none");
         return true;
     }
