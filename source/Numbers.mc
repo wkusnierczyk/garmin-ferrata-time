@@ -41,7 +41,8 @@ module Numbers {
 
     // Sizes worked out once per part, by page (0 for page 16, 1 to 3 for pages 17 to 19): [the size,
     // 1 if the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout);
-    // pages 22 and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout);
+    // pages 22 and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout,
+    // and DAYLIGHT_KEY + 2 the clock's offset from UTC, partOffset);
     // pages 28 to 31's (NEXT_KEY, nextLayout); page 37's (AHEAD_KEY, aheadLayout).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
@@ -774,9 +775,16 @@ module Numbers {
     const DAY_SIGNS = [:sun, :dusk, :moon] as Array<Symbol>;
     const DAY_COLOURS = [Widgets.WARNING, SOS, Widgets.REST] as Array<Number>;
 
-    // The last GPS fix, [lat, lon] (Tracker.fix), set by the view before each frame: where the sun is
-    // worked out for when the route's head has no position. Null without one.
+    // The last GPS fix of the climb, [lat, lon]: where the sun is worked out for when the route's head
+    // has no position. The view hands it the tracker's (Tracker.fix, the last reading's, null once the
+    // fix is 30 s old or poor) before each frame, and keepFix holds the last one through the gaps, so
+    // the daylight signs do not go dim and back as the GPS drops; a new climb starts with none
+    // (View.followPart). Null before the climb's first fix.
     var fix as [Float, Float]? = null;
+
+    function keepFix(f as [Float, Float]?) as Void {
+        if (f != null) { fix = f; }
+    }
 
     // The rows drawn (daylightGeometry), by page, worked out once per part and again when page 25's
     // column widens.
@@ -793,13 +801,24 @@ module Numbers {
 
     // Ferrata Demo's route has no position, and its clock runs in the morning: it puts the sun where it
     // sets an hour after the guidebook's arrival at the destination (demoSunset), so the destination,
-    // as the climber falls behind, passes from day to dusk to night, as in the mock. The watch then
+    // as the climber falls behind (the tiring climber, #196), passes from day to dusk to night, as in
+    // the mock; at a steady pace it stays in the day. The place is worked out once for each sunset,
+    // date and offset (demoPlace) and kept. The watch then
     // works it out as the app does (Sun), at a place on the Daubenhorn's latitude, so dusk lasts about
     // as long as in the Alps (34 to 39 minutes over the year), its longitude chosen for the date and
     // the watch's time zone (demoSunPlace).
     (:demo)
+    var demoPlace as Array<Float>? = null;
+
+    (:demo)
     function sunPlace(st as Climb.State, day as Number, off as Float) as [Float, Float]? {
-        return demoSunPlace(demoSunset(st), day, off);
+        var set = demoSunset(st), k = demoPlace;
+        if (k == null || k[0] != set || k[1] != day.toFloat() || k[2] != off) {
+            var p = demoSunPlace(set, day, off);
+            k = [set, day.toFloat(), off, p[0], p[1]] as Array<Float>;
+            demoPlace = k;
+        }
+        return [k[3], k[4]];
     }
 
     const DEMO_LAT = 46.39;
@@ -911,8 +930,27 @@ module Numbers {
     // Page 25 (intervals) the same with durations from now. On the approach as pages 22 and 23 (#90):
     // now before the head, every forecast after the rest of the approach.
     function daylightPage(d as Draw, st as Climb.State, intervals as Boolean) as Void {
-        var t = times(st), day = Sun.baseDay(t[T_NOW] as Float), off = Sun.offset();
-        var ph = daylightPhases(t, sunPlace(st, day, off), day, off);
+        var day = Sun.baseDay(st.clock()), off = partOffset();
+        daylightPageAt(d, st, intervals, sunPlace(st, day, off), day, off);
+    }
+
+    // The clock's offset from UTC at the part's first frame of page 24 or 25 (Sun.offset), kept for the
+    // part: the climb's clock counts on from its start and does not jump when daylight saving starts or
+    // ends during a climb, so neither does the sun on its count.
+    function partOffset() as Float {
+        var key = DAYLIGHT_KEY + 2, o = cache[key];
+        if (o == null) {
+            o = [Sun.offset()] as Array<Float>;
+            cache[key] = o;
+        }
+        return o[0];
+    }
+
+    // Page 24 or 25 with the sun at place on the date day, the clock off minutes from UTC (the tests
+    // draw a fixed evening with it).
+    function daylightPageAt(d as Draw, st as Climb.State, intervals as Boolean, place as [Float, Float]?, day as Number,
+            off as Float) as Void {
+        var t = times(st), ph = daylightPhases(t, place, day, off);
         var L = daylightLayout(t, intervals), G = daylightGeometry(d, L, intervals), rows = daylightCells(d, t, ph, intervals);
         var fs = G[0], font = d.semi(fs), sym = G[1];
         for (var i = 0; i < 3; i++) {

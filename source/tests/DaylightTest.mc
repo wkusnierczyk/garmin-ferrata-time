@@ -228,6 +228,94 @@ module DaylightTest {
         return true;
     }
 
+    // A fixed evening drawn, its colours written out (not taken from the page's own functions): from
+    // 20:40 on the dip at the Daubenhorn's head on 21 June 2026, CEST, the top at 21:30 (sunset 21:25),
+    // the ride at 22:10 (civil dusk ends 22:04). Page 24: a green clock, a yellow summit, a blue cable
+    // car; white times; a yellow filled sun (its disc 0.4 of the sign across), an orange outlined one
+    // (its ring 0.49), a blue moon (neither). Page 25 without a destination: its row #4a5050 and
+    // #7f8a8a, its daylight sign a #4a5050 outline.
+    (:test)
+    function aFixedEvening(logger as Logger) as Boolean {
+        MarginTest.none();
+        Palette.use({} as Dictionary);
+        Climb.use(DescentTest.dipRoute(), :ferrata);
+        Numbers.destination = [40.0, 1400.0];
+        var d = NextTest.recorder(), st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 1240.0, 25);
+        var ok = evening(d, st, false, ["20:40", "21:30", "22:10"] as Array<String>, [0xffffff, 0xffffff, 0xffffff] as Array<Number>,
+            [0x3fd77f, 0xffd60a, 0x3a86ff] as Array<Number>, [0xffd60a, 0xff8c1a, 0x3a86ff] as Array<Number>, [0.4, 0.49, 0.0] as Array<Float>);
+        Numbers.destination = null;
+        ok = ok && evening(d, st, true, ["0:00", "0:50", "–:––"] as Array<String>, [0xffffff, 0xffffff, 0x7f8a8a] as Array<Number>,
+            [0x3fd77f, 0xffd60a, 0x4a5050] as Array<Number>, [0xffd60a, 0xff8c1a, 0x4a5050] as Array<Number>, [0.4, 0.49, 0.49] as Array<Float>);
+        PaletteTest.restore();
+        MarginTest.none();
+        return ok;
+    }
+
+    // Draws page 24 (page 25, intervals) at st on that evening and checks each row: its text, in
+    // texts' colours, its sign's shapes in signs' colours (or black, the cut-outs), its daylight sign's
+    // in days' colours, with a shape disc of that share of the sign across (0: none).
+    function evening(d as NextTest.RecDraw, st as Climb.State, intervals as Boolean, texts as Array<String>,
+            textCols as Array<Number>, signCols as Array<Number>, dayCols as Array<Number>, disc as Array<Float>) as Boolean {
+        d.reset();
+        Numbers.daylightPageAt(d, st, intervals, [LAT, LON] as [Float, Float], june(), OFF);
+        var G = Numbers.daylightGeometry(d, Numbers.cache[Numbers.DAYLIGHT_KEY + (intervals ? 1 : 0)] as Array<Float>, intervals);
+        var rowsOf = [0.0, 0.0, 0.0, G[2], 0.0, 0.0, 0.0, 0.0, G[7]] as Array<Float>, where = "page " + (intervals ? 25 : 24);
+        var said = ["", "", ""] as Array<String>;
+        for (var i = 0; i < d.texts.size(); i++) {
+            var r = MarginTest.row(rowsOf, d.texts[i][3], 0.0);
+            Test.assertEqualMessage(d.cols[i], textCols[r], where + ", row " + r + ": " + d.strs[i] + "'s colour");
+            said[r] = said[r] + d.strs[i];
+        }
+        var found = [false, false, false] as Array<Boolean>;
+        for (var i = 0; i < d.shapes.size(); i++) {
+            var b = d.shapes[i], c = d.shapeCols[i], r = MarginTest.row(rowsOf, (b[1] + b[3]) / 2, Numbers.MARGIN_MID * G[0]);
+            if ((b[0] + b[2]) / 2 > G[4]) {
+                Test.assertEqualMessage(c, dayCols[r], where + ", row " + r + ": the daylight sign's colour");
+                var w = (b[2] - b[0]) / G[6];
+                if (disc[r] > 0 && (w - disc[r]).abs() < 0.03) { found[r] = true; }
+                Test.assertMessage(disc[r] > 0 || w < 0.35, where + ", row " + r + ": no disc on the moon");
+            } else {
+                Test.assertMessage(c == signCols[r] || c == Graphics.COLOR_BLACK, where + ", row " + r + ": the sign's colour " + c);
+            }
+        }
+        for (var r = 0; r < 3; r++) {
+            // The dashes are drawn a character at a time: the colon, then the dashes.
+            if (!texts[r].equals("–:––")) { Test.assertEqualMessage(said[r], texts[r], where + ", row " + r + "'s time"); }
+            Test.assertEqualMessage(found[r], disc[r] > 0, where + ", row " + r + ": the sun's disc or ring");
+        }
+        return true;
+    }
+
+    // The sun's place keeps the climb's last fix through the GPS's gaps (Tracker.fix goes null after
+    // 30 s), so the daylight signs do not go dim and back; a new climb starts with none (the view).
+    (:test)
+    function theLastFixIsKept(logger as Logger) as Boolean {
+        Numbers.fix = null;
+        Numbers.keepFix([47.0, 9.5] as [Float, Float]);
+        Numbers.keepFix(null);
+        var f = Numbers.fix;
+        Test.assertMessage(f != null && f[0] == 47.0 && f[1] == 9.5, "kept through a gap");
+        Numbers.keepFix([47.1, 9.6] as [Float, Float]);
+        f = Numbers.fix;
+        Test.assertMessage(f != null && f[0] == 47.1, "the next fix");
+        Numbers.fix = null;
+        return true;
+    }
+
+    // The clock's offset from UTC is taken at the part's first frame and kept for the part (a change of
+    // daylight saving mid-climb moves neither the climb's clock nor the sun on it); a new part takes it
+    // again.
+    (:test)
+    function theOffsetIsKeptForThePart(logger as Logger) as Boolean {
+        MarginTest.none();
+        Numbers.cache[Numbers.DAYLIGHT_KEY + 2] = [555.0] as Array<Float>;
+        Test.assertEqualMessage(Numbers.partOffset(), 555.0, "kept");
+        Numbers.forget();
+        Test.assertEqualMessage(Numbers.partOffset(), Sun.offset(), "taken again for a new part");
+        MarginTest.none();
+        return true;
+    }
+
     // Ferrata: the sun for the route's head, else the last GPS fix; with neither, none (the daylight
     // signs dim).
     (:test, :nodemo)
@@ -272,6 +360,12 @@ module DaylightTest {
                 Test.assertEqualMessage(Numbers.daylightPhases(Numbers.times(st), p, days[i], offs[j])[2], Sun.DAY, where + ": the demo's arrival in the day");
             }
         }
+        // Worked out once for a sunset, a date and an offset, and kept.
+        var k = Numbers.demoPlace;
+        Numbers.sunPlace(st, days[2], offs[3]);
+        Test.assertMessage(Numbers.demoPlace == k, "the demo's place kept");
+        Numbers.sunPlace(st, days[0], offs[3]);
+        Test.assertMessage(Numbers.demoPlace != k, "and worked out again for another date");
         MarginTest.none();
         return true;
     }
