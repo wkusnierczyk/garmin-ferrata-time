@@ -211,8 +211,8 @@ module Numbers {
     const TITLE_BASE = 0.212740;
     const TITLES = ["DONE", "LEFT"] as Array<String>;
 
-    function title(d as Draw, left as Boolean) as Void {
-        d.textBase(0.5, TITLE_BASE, d.semi(AHEAD_TITLE), TITLES[left ? 1 : 0], d.dimmed(WHITE, 1.0, 0), Graphics.TEXT_JUSTIFY_CENTER);
+    function title(d as Draw, isLeft as Boolean) as Void {
+        d.textBase(0.5, TITLE_BASE, d.semi(AHEAD_TITLE), TITLES[isLeft ? 1 : 0], d.dimmed(WHITE, 1.0, 0), Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // How near page 16's rows come to the edge at size f, as a share of the width (0.04: 4 % clear),
@@ -262,14 +262,14 @@ module Numbers {
     // Page 16: three rows, "{done} {symbol} {total} m", the symbol in place of "of", 0.87 of the size
     // across, the rows 1.4 of it apart and centred on the screen by their digits: the values done
     // right-aligned before the symbol, the totals left-aligned after it, so the rows align on the
-    // symbols; titled DONE. Page 16L (left): the same with what is left (leftRow), titled LEFT, at
+    // symbols; titled DONE. Page 16L (isLeft): the same with what is left (leftRow), titled LEFT, at
     // page 16's size.
-    function progress(d as Draw, st as Climb.State, left as Boolean) as Void {
+    function progress(d as Draw, st as Climb.State, isLeft as Boolean) as Void {
         var fs = progressSize(d, st), font = d.semi(fs), uf = d.semi(F32), ofW = d.whole(fs * 0.87), gap = 0.028846;
         var pitch = d.whole(fs * 1.4), top = 0.5 + CAP * fs / 2 - pitch;
-        title(d, left);
+        title(d, isLeft);
         for (var k = 0; k < 3; k++) {
-            var r = left ? leftRow(st, k) : row(st, k), y = top + k * pitch;
+            var r = isLeft ? leftRow(st, k) : row(st, k), y = top + k * pitch;
             right(d, 0.5 - ofW / 2 - gap, y, font, r[0], WHITE);
             Symbols.row(d, ROW_SYMBOL[k], 0.5, y - fs * 0.36, ofW);
             var x = 0.5 + ofW / 2 + gap;
@@ -324,11 +324,11 @@ module Numbers {
 
     // Pages 17, 18 and 19: the distance, the ascent or the time alone, large: the symbol and the value
     // done (104) above, "of" (40) and the total (84) below, right-aligned together, the units after both;
-    // titled DONE. Pages 17L to 19L (left): the same with what is left (leftRow), titled LEFT.
-    function progressOne(d as Draw, st as Climb.State, kind as Number, left as Boolean) as Void {
-        var r = left ? leftRow(st, kind) : row(st, kind), L = oneLayout(d, r, oneSize(d, st, kind));
+    // titled DONE. Pages 17L to 19L (isLeft): the same with what is left (leftRow), titled LEFT.
+    function progressOne(d as Draw, st as Climb.State, kind as Number, isLeft as Boolean) as Void {
+        var r = isLeft ? leftRow(st, kind) : row(st, kind), L = oneLayout(d, r, oneSize(d, st, kind));
         var f2 = d.semi(L[7]), uf = d.semi(F32), xr = L[0], y1 = L[2], y2 = L[3], uw = L[5];
-        title(d, left);
+        title(d, isLeft);
         Symbols.row(d, ROW_SYMBOL[kind], L[1], y1 - L[6] * CAP / 2, L[4]);
         right(d, xr - uw, y1, d.semi(L[6]), r[0], WHITE);
         right(d, xr - uw, y2, f2, r[1], TOTAL_GREY);
