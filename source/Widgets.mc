@@ -75,21 +75,34 @@ module Widgets {
     // The scale in use as part of a layout's key: 1 for K.
     function scaleKey() as Float { return kScale ? 1.0 : 0.0; }
 
-    // The Bold a grade's name is drawn in, in a box w wide, at the size nearest share. On A to F always
-    // that size, as the mocks. On the K scale, whose half steps are wider ("K3/4" with tabular digits),
-    // a name that would take more than LABEL_ROOM of the box's width is drawn at the largest Bold below
-    // that size at which it takes no more, the smallest Bold if none: the boxes keep their size.
+    // The Bold a grade's name is drawn in, centred in a box w wide at its top and h tall, at the size
+    // nearest share. On A to F always that size, as the mocks. On the K scale, whose half steps are
+    // wider ("K3/4" with tabular digits), a name too wide for its room (labelRoom) is drawn at the
+    // largest Bold below that size that fits it, the smallest Bold if none: the boxes keep their size.
     const LABEL_ROOM = 0.82;
+    // In a trapezium, the room kept clear either side of the name, inside its outline (2 px at 416).
+    const LABEL_GAP = 0.004808;
 
-    function labelFont(d as Draw, name as String, share as Float, w as Float) as Graphics.FontType {
+    function labelFont(d as Draw, name as String, share as Float, w as Float, h as Float, down as Boolean,
+            pen as Float) as Graphics.FontType {
         var f = d.bold(share);
         if (!kScale) { return f; }
         var i = Fonts.nearest(share, FontSizes.BOLD);
-        while (i > 0 && d.width(f, name) > LABEL_ROOM * w) {
+        while (i > 0 && d.width(f, name) > labelRoom(d, f, w, h, down, pen)) {
             i--;
             f = d.bold(FontSizes.BOLD[i]);
         }
         return f;
+    }
+
+    // The room a name in font f has, centred in the box: in a rectangle LABEL_ROOM of its width; in a
+    // trapezium (down), which narrows towards its foot, its width at the foot of the capitals less its
+    // outline (pen, 0 for a filled one) and LABEL_GAP either side, so a name never comes nearer the
+    // slanted edges than that (review of #211).
+    function labelRoom(d as Draw, f as Graphics.FontType, w as Float, h as Float, down as Boolean, pen as Float) as Float {
+        if (!down) { return LABEL_ROOM * w; }
+        var foot = h / 2 + d.capHeight(f) / 2;
+        return w * (1 - (1 - TRAP_FOOT) * foot / h) - 2 * (pen + LABEL_GAP);
     }
 
     // ---------------------------------------------------------------- profile
@@ -387,7 +400,8 @@ module Widgets {
         pathCum = null;
         zoomKey = -1.0;
         zoomFit = null;
-        stackSideWidest = null;
+        // A new array, not a cleared one, as the part keeps its own (Pages.Part).
+        stackSideWidest = [null, null] as Array<Float?>;
         groupPlaced = null;
         relativeWidest = null;
         columnFits = [null, null];
@@ -577,16 +591,14 @@ module Widgets {
 
     // ---------------------------------------------------------------- difficulty
 
-    // As wide as its letters: one 0.1106 of the width, two or three 0.1394, four (the K scale's half
-    // steps, "K3/4", #58) 0.1635 (46, 58 and 68 px at 416), so its letters keep their size within
-    // LABEL_ROOM of the box (labelFont) at the climber's size and the satellites' alike.
+    // As wide as its letters: one 0.1106 of the width, more 0.1394 (46 and 58 px at 416). The K
+    // scale's half steps ("K3/4", #58) take the wide box too, their letters smaller (labelFont), so the
+    // widget is as wide on either scale and keeps as clear of the edge.
     function boxWidth(code as Number, k as Float) as Float {
-        var n = code >= 0 ? gradeName(code).length() : 1;
-        return (n > 3 ? BOX_K : (n > 1 ? BOX_WIDE : 0.110577)) * k;
+        return (code >= 0 && gradeName(code).length() > 1 ? BOX_WIDE : 0.110577) * k;
     }
 
     const BOX_WIDE = 0.139423;
-    const BOX_K = 0.163462;
 
     // A section that loses height (Climb.descends) has its grade box drawn as a trapezium whose foot is
     // TRAP_FOOT of its top's width (#100; owner, 2026-11-23), so a descent is not taken for a climb: the
@@ -638,7 +650,7 @@ module Widgets {
             // The outline is the box in its colour with a black box 0.0072 of the width inside it.
             d.roundRect(x - w / 2 + 0.007212, top + 0.007212, w - 0.014423, h - 0.014423, 0.014423 * k, BLACK);
         }
-        d.textCapCentre(x, top + h / 2, labelFont(d, text, BOX_FS * k, w), text, filled ? BLACK : colour);
+        d.textCapCentre(x, top + h / 2, labelFont(d, text, BOX_FS * k, w, h, down, filled ? 0.0 : OUTLINE), text, filled ? BLACK : colour);
     }
 
     // The section the climber is estimated in, in a larger box centred on x; the nearest thing behind
@@ -881,7 +893,8 @@ module Widgets {
                 if (!big) { d.roundRect(cx - w / 2 + pen, top + pen, w - (sc == 1.0 ? 0.014423 : 2 * pen), h - (sc == 1.0 ? 0.014423 : 2 * pen), 0.014423 * f * sc, BLACK); }
             }
             var name = gradeName(g);
-            d.textCapCentre(cx, top + h / 2, labelFont(d, name, COL_FS * f * sc, w), name, big ? BLACK : colour);
+            var down = i >= 0 && Climb.descends(i);
+            d.textCapCentre(cx, top + h / 2, labelFont(d, name, COL_FS * f * sc, w, h, down, big ? 0.0 : pen), name, big ? BLACK : colour);
         }
     }
 
@@ -1189,21 +1202,20 @@ module Widgets {
         return w;
     }
 
-    // The widest letters the route's sections show at the climber's size, on either scale (#58), so a
-    // change of scale moves nothing: where the symbols start.
-    var stackSideWidest as Float? = null;
+    // The widest letters the route's sections show at the climber's size: where the symbols start.
+    // Measured once per scale (#58), A to F's and K's, so a change of scale moves the symbols to the
+    // K names' width and back, and A to F stays as the mock.
+    var stackSideWidest as Array<Float?> = [null, null] as Array<Float?>;
 
     function stackSideWidth(d as Draw) as Float {
-        var w = stackSideWidest;
+        var slot = kScale ? 1 : 0, w = stackSideWidest[slot];
         if (w == null) {
             w = 0.0;
-            var f = d.bold(SIDE_FS_NOW);
             for (var i = 0; i < Climb.count(); i++) {
-                var g = section(i, false), a = d.width(f, BOX_NAME[g]), b = d.width(f, K_NAME[g]);
-                if (a > w) { w = a; }
-                if (b > w) { w = b; }
+                var lw = letterWidth(d, section(i, false), true);
+                if (lw > w) { w = lw; }
             }
-            stackSideWidest = w;
+            stackSideWidest[slot] = w;
         }
         return w;
     }
@@ -1536,7 +1548,7 @@ module Widgets {
             d.roundRect(x - w / 2, y - h / 2, w, h, h / 6.5, d.grade(g, false));
         }
         var name = gradeName(g);
-        d.textCapCentre(x, y, labelFont(d, name, size, w), name, BLACK);
+        d.textCapCentre(x, y, labelFont(d, name, size, w, h, down, 0.0), name, BLACK);
     }
 
     // ---------------------------------------------------------------- selection gauge (page 15)

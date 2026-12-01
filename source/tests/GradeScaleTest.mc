@@ -1,5 +1,6 @@
 using Toybox.Application;
 using Toybox.Graphics;
+using Toybox.Math;
 using Toybox.System;
 
 import Toybox.Lang;
@@ -12,9 +13,11 @@ import Toybox.Test;
 // width, and every name in a line or a row keeps its page's margin from the edge.
 module GradeScaleTest {
 
-    // A recording Draw: the boxes drawn in a colour, [x0, y0, x1, y1] (an outlined box's black inside is
-    // not one; a trapezium's from its corners' rounding), and each text, [x0, the capitals' top, x1,
-    // the baseline], with its string.
+    // A recording Draw: the boxes drawn, each as its two side edges and its top and foot, [the left
+    // edge's x0, y0, x1, y1, the right edge's x0, y0, x1, y1, the top, the foot, 1 in a colour or 0 in
+    // black] (a rectangle's edges upright, a trapezium's slanted, from its corners' rounding; an
+    // outlined box's black inside is a box in black), and each text, [x0, the capitals' top, x1, the
+    // baseline], with its string.
     class BoxDraw extends Draw {
         var boxes as Array<Array<Float> > = [] as Array<Array<Float> >;
         var texts as Array<Array<Float> > = [] as Array<Array<Float> >;
@@ -29,22 +32,17 @@ module GradeScaleTest {
         }
 
         function roundRect(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, c as Number) as Void {
-            if (c != Graphics.COLOR_BLACK) {
-                boxes.add([x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>);
-            }
+            var x0 = x.toFloat(), y0 = y.toFloat(), x1 = (x + wd).toFloat(), y1 = (y + h).toFloat();
+            boxes.add([x0, y0, x0, y1, x1, y0, x1, y1, y0, y1, c != Graphics.COLOR_BLACK ? 1.0 : 0.0] as Array<Float>);
             Draw.roundRect(x, y, wd, h, r, c);
         }
 
+        // A trapezium (Widgets.trapeziumCorners): its corners' rounding clockwise from the top left.
         function roundPoly(pts as Array<Array<Float>>, r as Numeric, c as Number) as Void {
-            if (c != Graphics.COLOR_BLACK) {
-                var b = [pts[0][0], pts[0][1], pts[0][0], pts[0][1]] as Array<Float>, rf = r.toFloat();
-                for (var i = 1; i < pts.size(); i++) {
-                    if (pts[i][0] < b[0]) { b[0] = pts[i][0]; }
-                    if (pts[i][1] < b[1]) { b[1] = pts[i][1]; }
-                    if (pts[i][0] > b[2]) { b[2] = pts[i][0]; }
-                    if (pts[i][1] > b[3]) { b[3] = pts[i][1]; }
-                }
-                boxes.add([b[0] - rf, b[1] - rf, b[2] + rf, b[3] + rf] as Array<Float>);
+            if (pts.size() == 4) {
+                var rf = r.toFloat();
+                boxes.add([pts[0][0] - rf, pts[0][1], pts[3][0] - rf, pts[3][1], pts[1][0] + rf, pts[1][1], pts[2][0] + rf,
+                    pts[2][1], pts[0][1] - rf, pts[3][1] + rf, c != Graphics.COLOR_BLACK ? 1.0 : 0.0] as Array<Float>);
             }
             Draw.roundPoly(pts, r, c);
         }
@@ -58,21 +56,41 @@ module GradeScaleTest {
         }
     }
 
+    // A box's left edge (side 0) or right edge (side 4) at height y.
+    function edgeAt(b as Array<Float>, side as Number, y as Float) as Float {
+        var x0 = b[side], y0 = b[side + 1], x1 = b[side + 2], y1 = b[side + 3];
+        return y1 == y0 ? x0 : x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+    }
+
+    // A box's extent, [x0, y0, x1, y1].
+    function extent(b as Array<Float>) as Array<Float> {
+        var l = b[0] < b[2] ? b[0] : b[2], r = b[4] > b[6] ? b[4] : b[6];
+        return [l, b[8], r, b[9]] as Array<Float>;
+    }
+
     function draw() as BoxDraw {
         var w = System.getDeviceSettings().screenWidth;
         var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
         return new BoxDraw(bitmap.getDc());
     }
 
-    // A ferrata with every grade, walking to F/G, and a rest between C/D and D: sections 100 m long
-    // and 50 m up.
+    // A ferrata with every grade, walking to F/G, and a rest between C/D and D: sections 100 m long,
+    // 50 m up, every third 30 m down (a trapezium on the pages with boxes).
     function everyGrade() as Route {
-        var steps = [] as Array<Array<Number> >;
+        var sections = [] as Array<Dictionary>, len = 0, grades = [] as Array<Number>;
         for (var g = 0; g <= 12; g++) {
-            steps.add([g, 10] as Array<Number>);
-            if (g == 6) { steps.add([-1, 5] as Array<Number>); }
+            grades.add(g);
+            if (g == 6) { grades.add(-1); }
         }
-        return GradesTest.graded(steps);
+        for (var i = 0; i < grades.size(); i++) {
+            sections.add({"len" => 100, "up" => i % 3 == 2 ? -30 : 50, "grade" => grades[i], "min" => 10,
+                "name" => "S" + i, "side" => 0.0});
+            len += 100;
+        }
+        return Route.fromJson({"format" => 1, "units" => "m", "id" => "every", "name" => "Every grade", "short" => "Every",
+            "sections" => sections, "points" => [
+                {"kind" => "head", "at" => 0, "alt" => 1000, "name" => "Head"},
+                {"kind" => "top", "at" => len, "name" => "Top"}]}) as Route;
     }
 
     function inList(s as String, list as Array<String>) as Boolean {
@@ -90,14 +108,23 @@ module GradeScaleTest {
         return s.equals("R") || inList(s, Widgets.kScale ? Widgets.K_NAME : Widgets.BOX_NAME);
     }
 
-    // The smallest box drawn that holds the point (x, y), or null.
-    function boxAt(d as BoxDraw, x as Float, y as Float) as Array<Float>? {
+    // The smallest box drawn in a colour (colour 1) or in black (0) that holds the point (x, y), its
+    // extent within ext where ext is given, or null.
+    function boxAt(d as BoxDraw, x as Float, y as Float, colour as Float, ext as Array<Float>?) as Array<Float>? {
         var best = null, area = 2.0;
         for (var i = 0; i < d.boxes.size(); i++) {
-            var b = d.boxes[i], a = (b[2] - b[0]) * (b[3] - b[1]);
-            if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && a < area) { best = b; area = a; }
+            var b = d.boxes[i], e = extent(b), a = (e[2] - e[0]) * (e[3] - e[1]);
+            if (b[10] != colour || x < e[0] || x > e[2] || y < e[1] || y > e[3] || a >= area) { continue; }
+            if (ext != null && (e[0] < ext[0] || e[2] > ext[2] || e[1] < ext[1] || e[3] > ext[3])) { continue; }
+            best = b;
+            area = a;
         }
         return best;
+    }
+
+    // A whole grade's name on A to F (A to F, not W).
+    function afWhole(s as String) as Boolean {
+        return !s.equals("W") && s.find("/") == null && inList(s, Widgets.BOX_NAME);
     }
 
     function within(x as Float, y as Float, r as Float) as Boolean {
@@ -105,28 +132,43 @@ module GradeScaleTest {
     }
 
     // The names drawn, checked: none of the other scale's own; a name of the scale in use whose middle
-    // is in a box inside it, to the pixel, and on the K scale no wider than LABEL_ROOM of it; a name of
-    // two letters or more outside a box (a next line, a row) within r of the centre where r is above 0.
+    // is in a box inside it to the pixel, within its slanted edges and within an outlined box's black
+    // inside, from the capitals' top to the baseline, and on the K scale no wider than LABEL_ROOM of the
+    // box at its baseline (a trapezium narrows towards its foot); a name of two letters or more outside
+    // a box (a next line, a row) within r of the centre where r is above 0. On the K scale no A to F
+    // name in a box, nor on a page of rows (rows: pages 20, 21 and 37, which draw no spaced words).
     // Returns [the names drawn in boxes, the K scale's own names drawn].
     function check(d as BoxDraw, where as String, r as Float) as [Number, Number] {
+        return checkRows(d, where, r, false);
+    }
+
+    function checkRows(d as BoxDraw, where as String, r as Float, rows as Boolean) as [Number, Number] {
         var px = 1.0 / d.w, inBoxes = 0, kNames = 0;
         for (var i = 0; i < d.strs.size(); i++) {
             var s = d.strs[i], t = d.texts[i];
+            var outer = boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 1.0, null);
             if (Widgets.kScale) {
                 Test.assertMessage(!afOnly(s), where + ": " + s + " on the K scale");
+                Test.assertMessage(!afWhole(s) || outer == null && !rows, where + ": " + s + ", A to F's, on the K scale");
             } else {
                 Test.assertMessage(!kOnly(s), where + ": " + s + " on A to F");
             }
             if (!isName(s)) { continue; }
             if (kOnly(s)) { kNames++; }
-            var b = boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2);
-            if (b != null) {
+            if (outer != null) {
                 inBoxes++;
-                Test.assertMessage(t[0] >= b[0] - px && t[2] <= b[2] + px && t[1] >= b[1] - px && t[3] <= b[3] + px,
-                    where + ": " + s + " " + t + " inside its box " + b);
+                var inner = boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 0.0, extent(outer)), b = inner != null ? inner : outer;
+                var inside = t[1] >= b[8] - px && t[3] <= b[9] + px;
+                for (var k = 1; k <= 3; k += 2) {
+                    inside = inside && t[0] >= edgeAt(b, 0, t[k]) - px && t[2] <= edgeAt(b, 4, t[k]) + px;
+                }
+                Test.assertMessage(inside, where + ": " + s + " " + t + " inside its box " + b);
                 if (Widgets.kScale) {
-                    Test.assertMessage(t[2] - t[0] <= Widgets.LABEL_ROOM * (b[2] - b[0]) + px,
-                        where + ": " + s + " within its room, " + (t[2] - t[0]) + " of " + (b[2] - b[0]));
+                    // A rectangle's room LABEL_ROOM of its width; a trapezium's its width inside its
+                    // outline at the baseline less LABEL_GAP either side.
+                    var slanted = outer[0] != outer[2], room = edgeAt(outer, 4, t[3]) - edgeAt(outer, 0, t[3]);
+                    if (slanted) { room = edgeAt(b, 4, t[3]) - edgeAt(b, 0, t[3]) - 2 * Widgets.LABEL_GAP; } else { room *= Widgets.LABEL_ROOM; }
+                    Test.assertMessage(t[2] - t[0] <= room + px, where + ": " + s + " within its room, " + (t[2] - t[0]) + " of " + room);
                 }
             } else if (r > 0 && s.length() > 1) {
                 Test.assertMessage(within(t[0], t[1], r) && within(t[2], t[1], r) && within(t[0], t[3], r + px)
@@ -186,11 +228,12 @@ module GradeScaleTest {
     // Every box holds its name, R and W too, at every size it is drawn at: the difficulty widget's
     // (pages 1 and 2, its satellites), the column's (pages 5 to 7) and the large box (pages 12 to 15,
     // and the group's on pages 3, 4 and 14), climbing or descending. On A to F the names keep the
-    // mocks' size; on the K scale a half step takes a box of its own width in the difficulty widget
-    // (BOX_K) and a smaller Bold in the others.
+    // mocks' size; on the K scale a half step is drawn a Bold smaller where it would crowd its box. The
+    // widget at the sizes the pages draw it (pages 1 and 2: BOXES_BIG, its satellites that times
+    // SATELLITE) and at 1.
     (:test)
     function boxesHoldTheirNames(logger as Logger) as Boolean {
-        var d = draw(), ks = [1.0, Widgets.SATELLITE, Pages.BOXES_BIG, Pages.BOXES_BIG * Widgets.SATELLITE] as Array<Float>;
+        var d = draw(), ks = [1.0, Pages.BOXES_BIG, Pages.BOXES_BIG * Widgets.SATELLITE] as Array<Float>;
         try {
             for (var s = 0; s < 2; s++) {
                 Widgets.kScale = s == 1;
@@ -214,11 +257,13 @@ module GradeScaleTest {
                     // The large box, pages 12 to 15, and the group's, pages 3, 4 and 14 (k 1.5).
                     var big = [[Pages.SECTION_BW, Pages.SECTION_BH, 0.1683], [0.211538 * 1.5, 0.149038 * 1.5, 0.1106 * 1.5]] as Array<Array<Float> >;
                     for (var j = 0; j < big.size(); j++) {
-                        d.reset();
-                        Widgets.bigDifficultyOf(d, g, 0.5, 0.5, big[j][0], big[j][1], big[j][2], false);
-                        var where = scale + name + " in the large box " + j;
-                        Test.assertEqualMessage(d.strs[0], name, where);
-                        Test.assertEqualMessage(check(d, where, 0.0)[0], 1, where + ": in its box");
+                        for (var down = 0; down < 2; down++) {
+                            d.reset();
+                            Widgets.bigDifficultyOf(d, g, 0.5, 0.5, big[j][0], big[j][1], big[j][2], down == 1);
+                            var where = scale + name + " in the large box " + j + (down == 1 ? ", descending" : "");
+                            Test.assertEqualMessage(d.strs[0], name, where);
+                            Test.assertEqualMessage(check(d, where, 0.0)[0], 1, where + ": in its box");
+                        }
                     }
                 }
             }
@@ -256,7 +301,8 @@ module GradeScaleTest {
                                 var place = places[p], rad = place == 2 || place == 3 ? group : (place < 7 || place == 10 ? 0.0 : Numbers.FIT_R);
                                 d.reset();
                                 Pages.draw(place, d, st);
-                                var c = check(d, (s == 1 ? "K, " : "A to F, ") + "route " + r + (u == 1 ? " in feet" : "") + ", section " + i + ", place " + place, rad);
+                                var rows = place == Pages.GRADES_PAGE || place == Pages.ASCENT_GRADES_PAGE || place == Pages.AHEAD_PAGE;
+                                var c = checkRows(d, (s == 1 ? "K, " : "A to F, ") + "route " + r + (u == 1 ? " in feet" : "") + ", section " + i + ", place " + place, rad, rows);
                                 inBoxes += c[0];
                                 kNames += c[1];
                             }
@@ -312,6 +358,94 @@ module GradeScaleTest {
                 d.reset();
                 Pages.draw(places[p], d, st);
                 Test.assertEqualMessage(d.texts.toString() + d.strs.toString(), first, where + ": as before on A to F again");
+            }
+        } catch (e) {
+            Widgets.kScale = false;
+            throw e;
+        }
+        Widgets.kScale = false;
+        return true;
+    }
+
+    // Pages 1 and 2's difficulty widget keeps as clear of the edge on the K scale as on A to F: its K
+    // half steps take A to F's wide box, their letters smaller, so the widget is the same size. Its
+    // boxes' outer corners, over every section's middle of the bundled routes and a ferrata with every
+    // grade, come no nearer the edge on K than on A to F. A to F's widget is the mock's: with three
+    // half steps side by side its satellites' outer corners sit beyond 6 % of the width from the edge
+    // (logged), so the check is against A to F, not against 6 %.
+    (:test, :noreplay)
+    function theWidgetKeepsItsMargin(logger as Logger) as Boolean {
+        var d = draw(), routes = [everyGrade(), GradesTest.daubenhorn(), GradesTest.sulzfluh(), RouteTest.demo()] as Array<Route>;
+        var worst = [0.0, 0.0] as Array<Float>;
+        try {
+            for (var s = 0; s < 2; s++) {
+                Widgets.kScale = s == 1;
+                for (var r = 0; r < routes.size(); r++) {
+                    Climb.use(routes[r], :ferrata);
+                    for (var i = 0; i < Climb.count(); i++) {
+                        var st = GradesTest.at((Climb.dAt(i) + Climb.dAt(i + 1)) / 2.0, 1.0);
+                        for (var place = 0; place < 2; place++) {
+                            d.reset();
+                            Pages.draw(place, d, st);
+                            for (var b = 0; b < d.boxes.size(); b++) {
+                                var e = extent(d.boxes[b]);
+                                if (d.boxes[b][10] < 0.5 || e[1] < Pages.PROFILE_Y0) { continue; }
+                                for (var c = 0; c < 4; c++) {
+                                    var x = e[c % 2 == 0 ? 0 : 2] - 0.5, y = e[c < 2 ? 1 : 3] - 0.5, far = Math.sqrt(x * x + y * y);
+                                    if (far > worst[s]) { worst[s] = far.toFloat(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            Widgets.kScale = false;
+            throw e;
+        }
+        Widgets.kScale = false;
+        logger.debug("the widget's outer corners from the edge: A to F " + (0.5 - worst[0]) + ", K " + (0.5 - worst[1]) + " of the width");
+        Test.assertMessage(worst[0] > 0.3, "the widget's boxes measured");
+        Test.assertMessage(worst[1] <= worst[0] + 0.5 / d.w, "K no nearer the edge than A to F: " + worst[1] + " against " + worst[0]);
+        return true;
+    }
+
+    // The parked stacks, pages 8 to 11: their symbols start after the widest name of the route at the
+    // climber's size on the scale in use (Widgets.stackSideWidth), on A to F as before the K scale
+    // came, so the stacks draw the same symbols; on K after the widest K name, and on A to F again as
+    // before. Counted on the Daubenhorn and the Sulzfluh at every section's middle.
+    (:test, :noreplay)
+    function stacksKeepAToF(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), routes = [GradesTest.daubenhorn(), GradesTest.sulzfluh()] as Array<Route>;
+        try {
+            for (var r = 0; r < routes.size(); r++) {
+                Climb.use(routes[r], :ferrata);
+                var counts = [0, 0] as Array<Number>, widths = [0.0, 0.0, 0.0] as Array<Float>;
+                for (var pass = 0; pass < 3; pass++) {
+                    Widgets.kScale = pass == 1;
+                    var f = d.bold(Widgets.SIDE_FS_NOW), want = 0.0;
+                    for (var i = 0; i < Climb.count(); i++) {
+                        var w = d.width(f, Widgets.gradeName(Widgets.section(i, false)));
+                        if (w > want) { want = w; }
+                    }
+                    widths[pass] = Widgets.stackSideWidth(d);
+                    Test.assertMessage((widths[pass] - want).abs() < 0.0001, "route " + r + ", pass " + pass + ": the widest name on the scale in use");
+                    if (pass == 1) { continue; }
+                    var n = 0;
+                    for (var i = 0; i < Climb.count(); i++) {
+                        var st = GradesTest.at((Climb.dAt(i) + Climb.dAt(i + 1)) / 2.0, 1.0);
+                        for (var page = 7; page <= 10; page++) {
+                            d.reset();
+                            Pages.drawPage(page, d, st);
+                            n += d.shapes.size() + d.texts.size();
+                        }
+                    }
+                    counts[pass / 2] = n;
+                }
+                logger.debug("route " + r + ": " + counts[0] + " shapes and texts on pages 8 to 11, side " + widths[0] + " on A to F, " + widths[1] + " on K");
+                Test.assertEqualMessage(widths[2], widths[0], "route " + r + ": A to F's width again");
+                Test.assertEqualMessage(counts[1], counts[0], "route " + r + ": the same drawn on A to F again");
+                Test.assertMessage(widths[1] > widths[0], "route " + r + ": the K names wider");
             }
         } catch (e) {
             Widgets.kScale = false;

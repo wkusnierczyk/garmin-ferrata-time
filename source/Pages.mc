@@ -253,7 +253,7 @@ module Pages {
         var widest as Array<Float?> = [] as Array<Float?>, widestFeet as Array<Boolean> = [] as Array<Boolean>;
         var relativeWidest as Float?, relativeFeet as Boolean = false;
         var columnFits as Array<Array<Float>?> = [] as Array<Array<Float>?>;
-        var columnFitFeet as Array<Boolean> = [] as Array<Boolean>, stackSideWidest as Float?;
+        var columnFitFeet as Array<Boolean> = [] as Array<Boolean>, stackSideWidest as Array<Float?> = [] as Array<Float?>;
         var gaugeStarts as Array<Array<Float>?> = [] as Array<Array<Float>?>;
         var front as Array<Array<Float>>?, frontScreen as Array<Array<Float>>?;
         var frontZoomed as Array<Array<Float>>?, pathCum as Array<Float>?, groupPlaced as Array<Float>?;

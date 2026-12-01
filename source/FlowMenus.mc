@@ -25,7 +25,7 @@ class FlowItem {
 }
 
 // A menu: which one (:routes, :start, :paused, :calibrate, :landmarks, :end, :head, :summary, :confirm,
-// or pages 20 and 21's :zeroRows and :zeroAscent, pages 32 to 34's :speedColours), which also says its title (FlowDraw), its rows, the one selected, and the
+// or pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and :gradeScale, pages 32 to 34's :speedColours), which also says its title (FlowDraw), its rows, the one selected, and the
 // menu Back returns to.
 class FlowMenu {
 
@@ -517,10 +517,10 @@ class FlowMenus {
         }
     }
 
-    // A page's menu (#68): holding Up on page 20 (its place in the cycle, Pages.GRADES_PAGE) opens ROWS
-    // at 0:00, Show or Hide, on the one in use, while the climb goes on; Start on a row sets it, Back
-    // leaves it as it was. On page 21 (#69) the same menu and choice, one for both pages, titled ROWS
-    // at 0 m (or ft). On pages 32 to 34 (#74) VALUES, Coloured or White, one choice for the three. Not
+    // A page's menu (#68): holding Up on page 20 (its place in the cycle, Pages.GRADES_PAGE) opens
+    // GRADES (#58, gradesMenu) while the climb goes on, whose rows open ROWS at 0:00, Show or Hide, and
+    // SCALE, A to F or K1 to K6, each on the one in use; Start on a row sets it, Back leaves it as it
+    // was. On page 21 (#69) the same menu and choices, one for both pages, its rows' item at 0 m (or ft). On pages 32 to 34 (#74) VALUES, Coloured or White, one choice for the three. Not
     // while the flow has the screen. False when none opens.
     function openPageMenu(place as Number) as Boolean {
         var ascent = place == Pages.ASCENT_GRADES_PAGE;
@@ -543,7 +543,7 @@ class FlowMenus {
     // page 21 at 0 m, or ft), whose choice is the ROWS menu above, and Scale; Start on one opens its
     // choice, Back there returns to GRADES. The grade scale is one
     // choice for every page that names a grade; the grade pages, 20 and 21, hold it as they hold the
-    // rows', so it is never more than a hold of Up and three presses away during a climb.
+    // rows', so it is never more than a hold of Up and four presses away during a climb.
     function gradesMenu(ascent as Boolean) as FlowMenu {
         return new FlowMenu(ascent ? :gradesAscent : :grades, [new FlowItem(:zeroChoice,
             ascent ? "Rows at 0 " + Flow.unit(feet()) : "Rows at 0:00", Flow.WHITE),
