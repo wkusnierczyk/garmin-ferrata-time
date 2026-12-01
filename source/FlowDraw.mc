@@ -128,8 +128,6 @@ module FlowDraw {
             titleParts(d, [["ROWS", Flow.WHITE, true], [" at 0:00", Flow.GREY, false]]);
         } else if (id == :zeroAscent) {
             titleParts(d, [["ROWS", Flow.WHITE, true], [" at 0 " + Flow.unit(Widgets.feet()), Flow.GREY, false]]);
-        } else if (id == :speedColours) {
-            title(d, "VALUES", Flow.WHITE);
         } else {
             titleParts(d, [[id == :start ? "START" : (id == :end ? "END" : "CALIBRATE"), Flow.WHITE, true],
                 [" at", Flow.GREY, false]]);

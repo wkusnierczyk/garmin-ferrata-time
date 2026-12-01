@@ -24,7 +24,7 @@ module NextTest {
         return s + ": " + t[0] + unit + ", " + t[1] + unit + ", " + t[2];
     }
 
-    // Pages 28 to 31 follow page 27 (pages 26 and 27, #72), pages 32 to 34 after them (#74), page 37
+    // Pages 28 to 31 follow page 27 (pages 26 and 27, #72), page 32P after them (#209), page 37
     // the cycle's last.
     (:test)
     function pagesFollowPageTwentyThree(logger as Logger) as Boolean {
@@ -32,7 +32,7 @@ module NextTest {
         for (var k = 0; k < 4; k++) {
             Test.assertEqualMessage(Pages.pageAt(Pages.NEXT_PAGE + k), 27 + k, "page " + (28 + k) + " at its place");
         }
-        Test.assertEqualMessage(Pages.SPEED_PAGE, Pages.NEXT_PAGE + 4, "page 32 after page 31");
+        Test.assertEqualMessage(Pages.PLAIN_PAGE, Pages.NEXT_PAGE + 4, "page 32P after page 31");
         Test.assertEqualMessage(Pages.pageAt(Pages.AHEAD_PAGE), Pages.AHEAD, "page 37 at its place");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.COUNT - 1, "the cycle's last");
         return true;

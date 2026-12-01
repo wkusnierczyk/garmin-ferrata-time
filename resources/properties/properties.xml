@@ -1,13 +1,11 @@
 <!-- At least one property, always: Properties.getValue on an app with none throws
      an uncatchable error (playbook, reference/settings.md). A setting is a property here, a setting
      on the phone (resources/settings/settings.xml) and an item on the watch: page 20 or 21's menu for
-     showZeroRows (#68), page 32, 33 or 34's for speedColours (#74). -->
+     showZeroRows (#68). -->
 <properties>
     <!-- The property table's marker, kept from before the app had settings. Not a setting: no
          settings.xml entry shows it. -->
     <property id="settingsSchema" type="number">1</property>
     <!-- Pages 20 and 21 show the grades still at 0:00 or 0 m (Show), or leave them out (Hide). -->
     <property id="showZeroRows" type="boolean">true</property>
-    <!-- Pages 32 to 34 colour the vertical speeds against their reference (Coloured), or draw them white. -->
-    <property id="speedColours" type="boolean">true</property>
 </properties>

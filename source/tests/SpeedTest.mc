@@ -5,10 +5,11 @@ import Toybox.Test;
 
 // Pages 32 to 34 (#74, design/page-32.md): the vertical speed now and on average, against the
 // guidebook (32), the climber's previous climb of the route (33) and a partner (34, none until a
-// companion app relays one). Current is the height gained over the last 3 minutes of active time (a
-// ring of samples in the tracker), average the height gained over the ferrata's active time; the
-// values coloured against the reference, or white (the speedColours setting); the previous climb is
-// the last saved one's active time at each section boundary, kept per route.
+// companion app relays one); page 32P (#209) the same plain, white, with no reference. Current is
+// the height gained over the last 3 minutes of active time (a ring of samples in the tracker),
+// average the height gained over the ferrata's active time; the values always coloured against the
+// reference (the setting for white values is gone, #209); the previous climb is the last saved
+// one's active time at each section boundary, kept per route.
 module SpeedTest {
 
     // Two sections of 100 m, 10 guidebook minutes each: the first climbs 100 m (600 m/h), the second
@@ -47,7 +48,6 @@ module SpeedTest {
         Numbers.climbRate = null;
         Numbers.previous = null;
         Numbers.previousDemo = false;
-        Numbers.speedColours = true;
         Numbers.startD = 0.0;
         Numbers.forget();
         return true;
@@ -57,11 +57,16 @@ module SpeedTest {
         Test.assertMessage(a != null && (a - b).abs() < 0.01, what + ": " + a + ", not " + b);
     }
 
-    // Pages 32 to 34 follow page 31 (pages 28 to 31, #73), page 37 after them, the cycle's last; each
-    // page once, and each its own screen-time slot (Recorder.SLOTS: page n in slot n).
+    // Page 32P follows page 31 (pages 28 to 31, #73; #209), pages 32 to 34 after it, page 37 after
+    // them, the cycle's last; each page once, and each its own screen-time slot (Recorder.SLOTS: page
+    // n in slot n, page 32P in slot 42, after pages 16L to 19L's).
     (:test)
     function pagesFollowPageThirtyOne(logger as Logger) as Boolean {
-        Test.assertEqualMessage(Pages.SPEED_PAGE, Pages.NEXT_PAGE + 4, "page 32 after page 31");
+        Test.assertEqualMessage(Pages.PLAIN_PAGE, Pages.NEXT_PAGE + 4, "page 32P after page 31");
+        Test.assertEqualMessage(Pages.pageAt(Pages.PLAIN_PAGE), Pages.PLAIN, "page 32P at its place");
+        Test.assertEqualMessage(Pages.PLAIN, Pages.LEFT + 4, "drawn after pages 16L to 19L");
+        Test.assertEqualMessage(Pages.PLAIN + 1, Recorder.SLOTS - 1, "its slot, the last");
+        Test.assertEqualMessage(Pages.SPEED_PAGE, Pages.PLAIN_PAGE + 1, "page 32 after page 32P");
         for (var k = 0; k < 3; k++) {
             Test.assertEqualMessage(Pages.pageAt(Pages.SPEED_PAGE + k), 31 + k, "page " + (32 + k) + " at its place");
             Test.assertMessage(Pages.pageAt(Pages.SPEED_PAGE + k) + 1 < Recorder.SLOTS, "its slot");
@@ -325,10 +330,9 @@ module SpeedTest {
 
     // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to 25 % slower, red
     // slower still, grey where the reference is under 1 m/h (a flat stretch); white without a
-    // reference or with the colours off.
+    // reference.
     (:test)
     function coloursAgainstTheReference(logger as Logger) as Boolean {
-        Numbers.speedColours = true;
         Test.assertEqualMessage(Numbers.speedColour(106.0, 100.0), Widgets.GREEN, "faster");
         Test.assertEqualMessage(Numbers.speedColour(105.0, 100.0), Widgets.REST, "5 % faster: on pace");
         Test.assertEqualMessage(Numbers.speedColour(95.0, 100.0), Widgets.REST, "5 % slower: on pace");
@@ -339,9 +343,6 @@ module SpeedTest {
         Test.assertEqualMessage(Numbers.speedColour(74.0, 100.0), Widgets.RED, "slower still");
         Test.assertEqualMessage(Numbers.speedColour(300.0, 0.0), Numbers.FLAT, "a flat stretch");
         Test.assertEqualMessage(Numbers.speedColour(300.0, null), Numbers.WHITE, "no reference");
-        Numbers.speedColours = false;
-        Test.assertEqualMessage(Numbers.speedColour(74.0, 100.0), Numbers.WHITE, "colours off");
-        Numbers.speedColours = true;
         return true;
     }
 
@@ -427,14 +428,13 @@ module SpeedTest {
     }
 
     // Page 32 on the wall at 50 m: VERTICAL white, the unit grey; current 500 against 600, yellow;
-    // average 250 against 600, red; the names dim; "guidebook" in a white box. White values with the
-    // colours off.
+    // average 250 against 600, red; the names dim; "guidebook" in a white box. Always coloured: no
+    // setting turns them white (#209).
     (:test)
     function pageThirtyTwoDrawsTheMock(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
         Numbers.climbRate = 500.0;
-        Numbers.speedColours = true;
         var d = drawn(Numbers.REF_GUIDE, false), ft = Widgets.feet();
         Test.assertEqualMessage(colourOf(d, "VERTICAL"), Numbers.WHITE, "the title");
         Test.assertEqualMessage(colourOf(d, ft ? "ft/h" : "m/h"), Numbers.GREY, "its unit");
@@ -449,10 +449,6 @@ module SpeedTest {
         Test.assertMessage((c[2] - (0.5 - Numbers.SPEED_GAP)).abs() < 0.003, "current right-aligned at the gap");
         Test.assertMessage((a[0] - (0.5 + Numbers.SPEED_GAP)).abs() < 0.003, "average left-aligned at it");
         Test.assertMessage((c[3] - a[3]).abs() < 0.001, "on one line");
-        Numbers.speedColours = false;
-        d = drawn(Numbers.REF_GUIDE, false);
-        Test.assertEqualMessage(colourOf(d, ft ? "1640" : "500"), Numbers.WHITE, "white, from the menu");
-        Numbers.speedColours = true;
         return clean();
     }
 
@@ -522,38 +518,120 @@ module SpeedTest {
         return clean();
     }
 
-    // ---------------------------------------------------------------- the menu
+    // ---------------------------------------------------------------- page 32P: plain (#209)
 
-    // Holding Up on page 32, 33 or 34 opens VALUES: Coloured or White, one choice for the three, the
-    // climb going on; not on page 37, nor before the start.
+    // Page 32P on the wall at 50 m: VERTICAL and the unit as on page 32, the values white where page
+    // 32 colours them, the names dim, no reference's word and no box; at page 32's sizes, the stack
+    // centred on the screen without the box, every text within 6 % of the bezel.
     (:test)
-    function menuOnTheSpeedPages(logger as Logger) as Boolean {
-        try {
-            Numbers.speedColours = true;
-            var f = new UnitsFlow(new FlowFeed(wall()), false);
-            Test.assertMessage(!f.openPageMenu(Pages.SPEED_PAGE), "not before the start");
-            f.feed.start(:head);
-            Test.assertMessage(!f.openPageMenu(Pages.AHEAD_PAGE), "not on page 37");
-            for (var k = 0; k < 3; k++) {
-                Test.assertMessage(f.openPageMenu(Pages.SPEED_PAGE + k), "on page " + (32 + k));
-                var m = f.menu as FlowMenu;
-                Test.assertEqualMessage(m.id, :speedColours, "the pages' menu");
-                Test.assertMessage(FlowTest.rows(m, [:coloured, :white] as Array<Symbol>), "Coloured, White");
-                Test.assertEqualMessage(m.sel, Numbers.speedColours ? 0 : 1, "on the one in use");
-                Test.assertMessage(!f.feed.paused(), "the climb goes on");
-                FlowTest.choose(f, k == 1 ? :coloured : :white);
-                Test.assertEqualMessage(Numbers.speedColours, k == 1, "chosen");
-                Test.assertMessage(f.menu == null, "closed");
-            }
-            f.openPageMenu(Pages.SPEED_PAGE);
-            f.press(:up);
-            f.press(:back);
-            Test.assertMessage(!Numbers.speedColours && f.menu == null, "Back changes nothing");
-        } catch (e) {
-            Numbers.speedColours = true;
-            throw e;
+    function plainPageDrawsNoComparison(logger as Logger) as Boolean {
+        Climb.use(wall(), :ferrata);
+        Numbers.activeMin = 12.0;
+        Numbers.climbRate = 500.0;
+        var ft = Widgets.feet(), cur = ft ? "1640" : "500", avg = ft ? "820" : "250";
+        var g = drawn(Numbers.REF_GUIDE, false), d = drawn(Numbers.REF_NONE, false);
+        Test.assertEqualMessage(colourOf(d, "VERTICAL"), Numbers.WHITE, "the title");
+        Test.assertEqualMessage(colourOf(d, ft ? "ft/h" : "m/h"), Numbers.GREY, "its unit");
+        Test.assertEqualMessage(colourOf(g, cur), Widgets.WARNING, "page 32 colours current");
+        Test.assertEqualMessage(colourOf(d, cur), Numbers.WHITE, "current white");
+        Test.assertEqualMessage(colourOf(d, avg), Numbers.WHITE, "average white");
+        Test.assertEqualMessage(colourOf(d, "Current"), Pages.DIM, "dim");
+        Test.assertEqualMessage(colourOf(d, "Average"), Pages.DIM, "dim");
+        for (var r = 0; r < Numbers.REF_NAME.size(); r++) {
+            Test.assertMessage(d.strs.indexOf(Numbers.REF_NAME[r]) < 0, "no \"" + Numbers.REF_NAME[r] + "\"");
         }
-        Numbers.speedColours = true;
+        Test.assertEqualMessage(d.shapes.size(), 0, "no box");
+        Test.assertEqualMessage(d.strs.size(), 6, "the title, its unit, the values and their names");
+        // Page 32's sizes: the values and the names as high and as wide.
+        var strs = [cur, avg, "VERTICAL", "Current"] as Array<String>;
+        for (var k = 0; k < strs.size(); k++) {
+            var a = d.texts[d.strs.indexOf(strs[k])], b = g.texts[g.strs.indexOf(strs[k])];
+            Test.assertMessage(((a[3] - a[1]) - (b[3] - b[1])).abs() < 0.001 && ((a[2] - a[0]) - (b[2] - b[0])).abs() < 0.001,
+                "\"" + strs[k] + "\" at page 32's size");
+        }
+        // Centred without the box: from the title's capitals to the names' descent, lower than page 32's.
+        var top = d.texts[d.strs.indexOf("VERTICAL")][1], bottom = d.texts[d.strs.indexOf("Average")][3] + 0.2 * Numbers.F32;
+        Test.assertMessage(((top + bottom) / 2 - 0.5).abs() < 0.01, "centred: " + top + " to " + bottom);
+        Test.assertMessage(top > g.texts[g.strs.indexOf("VERTICAL")][1], "lower than on page 32, which has the box");
+        for (var i = 0; i < d.texts.size(); i++) {
+            Test.assertMessage(Numbers.fits(d.texts[i], Numbers.FIT_R), "\"" + d.strs[i] + "\" within 6 % of the bezel");
+        }
+        return clean();
+    }
+
+    // At its widest, in either unit (the values clipped at 9999 m/h, the widest laid out), page 32P's
+    // values keep 6 % of the width clear of the edge as page 32's do.
+    (:test)
+    function plainPageFits(logger as Logger) as Boolean {
+        Climb.use(wall(), :ferrata);
+        var d = NextTest.recorder();
+        Numbers.forget();
+        for (var u = 0; u < 2; u++) {
+            var ft = u == 1, f = Numbers.speedSize(d, ft), w = d.width(d.semi(f), Numbers.SPEED_WIDEST[u]);
+            var y = Numbers.speedLayout(f, false)[1];
+            Test.assertMessage(Numbers.fits([0.5 - Numbers.SPEED_GAP - w, y - Numbers.CAP * f, 0.5 + Numbers.SPEED_GAP + w, y] as Array<Float>,
+                Numbers.FIT_R), Numbers.SPEED_WIDEST[u] + " fits without the box");
+        }
+        return clean();
+    }
+
+    // On the approach and in the ferrata's first minute: en dashes in the flat stretch's grey, as on
+    // page 32.
+    (:test)
+    function plainPageDashes(logger as Logger) as Boolean {
+        Climb.use(wall(), :ferrata);
+        Numbers.activeMin = 12.0;
+        var d = drawn(Numbers.REF_NONE, true), n = 0;
+        for (var i = 0; i < d.strs.size(); i++) {
+            if (d.strs[i].equals(Numbers.EN_DASH)) {
+                Test.assertEqualMessage(d.cols[i], Numbers.FLAT, "grey");
+                n++;
+            }
+        }
+        Test.assertEqualMessage(n, 2, "current and average on the approach");
+        Numbers.climbRate = null;
+        Numbers.activeMin = 0.5;
+        d = drawn(Numbers.REF_NONE, false);
+        n = 0;
+        for (var i = 0; i < d.strs.size(); i++) {
+            if (d.strs[i].equals(Numbers.EN_DASH)) {
+                Test.assertEqualMessage(d.cols[i], Numbers.FLAT, "grey");
+                n++;
+            }
+        }
+        Test.assertEqualMessage(n, 2, "current and average in the first minute");
+        return clean();
+    }
+
+    // Page 32P through Pages.draw at its place: the plain page, no box.
+    (:test)
+    function plainPageAtItsPlace(logger as Logger) as Boolean {
+        Climb.use(wall(), :ferrata);
+        Numbers.activeMin = 12.0;
+        Numbers.climbRate = 500.0;
+        var d = NextTest.recorder();
+        Numbers.forget();
+        Pages.draw(Pages.PLAIN_PAGE, d, at(50.0));
+        // The speed page drawn there: colourOf asserts the title is drawn.
+        colourOf(d, "VERTICAL");
+        Test.assertEqualMessage(colourOf(d, Widgets.feet() ? "1640" : "500"), Numbers.WHITE, "white");
+        Test.assertEqualMessage(d.shapes.size(), 0, "no box");
+        return clean();
+    }
+
+    // ---------------------------------------------------------------- no menu (#209)
+
+    // Holding Up on page 32P, 32, 33 or 34 opens no page menu (the VALUES menu is gone): Ask, as on
+    // the pages without one; the climb goes on.
+    (:test)
+    function noMenuOnTheSpeedPages(logger as Logger) as Boolean {
+        var f = new UnitsFlow(new FlowFeed(wall()), false);
+        f.feed.start(:head);
+        for (var k = 0; k < 4; k++) {
+            Test.assertMessage(!f.openPageMenu(Pages.PLAIN_PAGE + k), "none at place " + (Pages.PLAIN_PAGE + k));
+            Test.assertMessage(f.menu == null, "nothing open");
+            Test.assertMessage(!f.feed.paused(), "the climb goes on");
+        }
         return true;
     }
 }
