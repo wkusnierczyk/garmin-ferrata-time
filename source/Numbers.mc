@@ -1503,38 +1503,56 @@ module Numbers {
     function rested(st as Climb.State) as [Float, Number] { return demoRested(st); }
 
     // Ferrata Demo's stops (the scratch demo's and the mock's demo data), on the ferrata: each rest
-    // stretch passed or begun, its guidebook minutes so far at the climber's pace; and a stop every 40
-    // guidebook minutes (k = 1, 2, ... while 40 k is behind), of 9, 13 and 5 minutes in turn (5 + 4 (k
-    // mod 3)). They are part of the demo's clock, the tiring climber's (Climb.demoElapsed), which runs
-    // ever slower than the guidebook's: the total stays the stopwatch's, and the stops come out of it,
-    // not on top of it (the scratch demo added them to the total). None on the approach: the demo's
-    // stops are the ferrata's.
+    // stretch passed or begun, a stop each, and a stop past every 40 guidebook minutes (k = 1, 2, ...
+    // while 40 k is behind), of 9, 13 and 5 minutes in turn (5 + 4 (k mod 3)). They are the demo's
+    // clock's, the tiring climber's (Climb.demoElapsed, from the pace the ferrata started at,
+    // startPace), which runs ever slower than the guidebook's: a rest stretch counts the clock's
+    // minutes spent in it, and a 40-minute stop the clock's minutes since its mark outside the rest
+    // stretches, up to its length; so the total stays the stopwatch's (the scratch demo added the stops
+    // to it), resting never grows faster than the clock and moving never goes back (the review of PR
+    // #207). None on the approach: the demo's stops are the ferrata's.
     function demoRested(st as Climb.State) as [Float, Number] {
         if (!Climb.FERRATA) { return [0.0, 0] as [Float, Number]; }
-        var rest = 0.0, n = 0;
+        var m = st.m, rest = 0.0, n = 0;
         for (var i = 0; i < Climb.count(); i++) {
-            var m0 = Climb.mAt(i);
-            if (Climb.GRADE[i] < 0 && m0 < st.m) {
-                var m1 = Climb.mAt(i + 1);
-                rest += (st.m < m1 ? st.m : m1) - m0;
-                n++;
-            }
+            if (Climb.GRADE[i] < 0 && Climb.mAt(i) < m) { n++; }
         }
-        rest *= st.pace;
-        for (var k = 1; k * 40 < st.m; k++) {
-            rest += 5 + 4 * (k % 3);
+        rest += demoRestClock(0.0, m);
+        for (var k = 1; k * 40 < m; k++) {
+            var len = 5 + 4 * (k % 3), out = demoClock(k * 40.0, m) - demoRestClock(k * 40.0, m);
+            rest += out < len ? out : len;
             n++;
         }
         return [rest, n] as [Float, Number];
     }
 
-    // [moving, total, resting] in whole minutes and the stops: the total the activity's, the resting
-    // time no more than it, moving the rest, so the two always add up to the total shown.
+    // The demo's clock, in minutes, from guidebook minute a to b on the ferrata (0 when b is not past a).
+    function demoClock(a as Float, b as Float) as Float {
+        if (b <= a) { return 0.0; }
+        var total = Climb.totalM().toFloat();
+        return Climb.demoElapsed(b, total, startPace) - Climb.demoElapsed(a, total, startPace);
+    }
+
+    // The demo's clock spent in rest stretches between guidebook minutes a and b.
+    function demoRestClock(a as Float, b as Float) as Float {
+        var c = 0.0;
+        for (var i = 0; i < Climb.count(); i++) {
+            if (Climb.GRADE[i] >= 0) { continue; }
+            var m0 = Climb.mAt(i).toFloat(), m1 = Climb.mAt(i + 1).toFloat();
+            c += demoClock(m0 > a ? m0 : a, m1 < b ? m1 : b);
+        }
+        return c;
+    }
+
+    // [moving, total, resting] in whole minutes and the stops: the total the activity's; moving the
+    // total less resting, rounded on its own, so it holds while the climber stands (resting grows with
+    // the total then) and never flickers a minute either way; resting the rest, so the two always add
+    // up to the total shown.
     function activityTimes(st as Climb.State) as Array<Numeric> {
-        var r = rested(st), total = Math.round(totalMin).toFloat(), rest = Math.round(r[0]).toFloat();
-        if (rest > total) { rest = total; }
-        if (rest < 0) { rest = 0.0; }
-        return [total - rest, total, rest, r[1]] as Array<Numeric>;
+        var r = rested(st), total = Math.round(totalMin).toFloat(), moving = Math.round(totalMin - r[0]).toFloat();
+        if (moving > total) { moving = total; }
+        if (moving < 0) { moving = 0.0; }
+        return [moving, total, total - moving, r[1]] as Array<Numeric>;
     }
 
     // The lines' baselines at the values' size fs and the last line's lf: [the title, the values, their

@@ -145,7 +145,7 @@ module ActivityTest {
         feed(t, 2010, 2120, 1290.0, 0.0, 0.0, 0.0);
         feed(t, 2130, 2400, 1291.0, 0.5, 0.0, 0.0);
         Test.assertEqualMessage(t.stops, 1, "one stop across the pause");
-        Test.assertMessage(between(t.resting(), 290, 310), "resting without the pause: " + t.resting());
+        Test.assertMessage(between(t.resting(), 290, 320), "resting without the pause: " + t.resting());
         Test.assertMessage(t.resting() <= t.activeS, "within the activity");
         return true;
     }
@@ -211,6 +211,63 @@ module ActivityTest {
         return true;
     }
 
+    // Patchy GPS (the review of PR #207): a flat walk at half a metre a second with every other fix
+    // missing is no stop; the first and last samples with a fix are compared, the altitude alone only
+    // with fewer than two fixes in the window.
+    (:test)
+    function aWalkWithGapsInTheFix(logger as Logger) as Boolean {
+        var t = started();
+        for (var s = 10; s <= 900; s += 10) {
+            var lon = LON + 0.5 * (s - 10) / (111320.0 * Math.cos(Math.toRadians(LAT)));
+            var gap = (s / 10) % 2 == 0;
+            t.update(new Reading(1290.0, gap ? null : LAT, gap ? null : lon.toFloat(), s));
+        }
+        Test.assertEqualMessage(t.stops, 0, "every other fix missing: no stop");
+        t = started();
+        for (var s = 10; s <= 900; s += 10) {
+            var one = s == 500;
+            t.update(new Reading(1290.0, one ? LAT : null, one ? LON : null, s));
+        }
+        Test.assertEqualMessage(t.stops, 1, "one fix in a window: the altitude alone, a stop");
+        return true;
+    }
+
+    // A stop going on when the climb is kept (a crash, #54) and standing on after the resume is the
+    // same stop (the review of PR #207): its time goes on from what was kept, one stop.
+    (:test)
+    function aStopGoesOnThroughAResume(logger as Logger) as Boolean {
+        var t = started();
+        feed(t, 10, 400, 1290.0, 0.0, 0.0, 0.0);
+        var k = t.toDict();
+        Test.assertMessage(k["still"] as Boolean, "kept going on");
+        var u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        u.resume(new Reading(1290.0, LAT, LON, 1000));
+        feed(u, 1010, 1300, 1290.0, 0.0, 0.0, 0.0);
+        Test.assertEqualMessage(u.stops, 1, "the same stop");
+        Test.assertMessage(between(u.resting(), 670, 690), "its time from the start: " + u.resting());
+        k["still"] = false;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        u.resume(new Reading(1290.0, LAT, LON, 1000));
+        feed(u, 1010, 1300, 1290.0, 0.0, 0.0, 0.0);
+        Test.assertEqualMessage(u.stops, 2, "none going on: a new one");
+        return true;
+    }
+
+    // A calibration in a stop (to an altitude entered, or at a known point) moves the offset, not the
+    // watch's altitude the samples hold: the stop goes on, one stop.
+    (:test)
+    function aStopThroughACalibration(logger as Logger) as Boolean {
+        var t = started();
+        feed(t, 10, 300, 1290.0, 0.0, 0.0, 0.0);
+        t.calibrateTo(1350.0, new Reading(1290.0, LAT, LON, 305));
+        feed(t, 310, 450, 1290.0, 0.0, 0.0, 0.0);
+        t.syncAt(TrackerTest.BENCH, new Reading(1290.0, LAT, LON, 455));
+        feed(t, 460, 600, 1290.0, 0.0, 0.0, 0.0);
+        Test.assertEqualMessage(t.stops, 1, "one stop");
+        Test.assertEqualMessage(t.resting(), 590, "standing all along: " + t.resting());
+        return true;
+    }
+
     // A new climb counts from 0.
     (:test)
     function aNewClimbStartsAtZero(logger as Logger) as Boolean {
@@ -224,7 +281,7 @@ module ActivityTest {
 
     // The replay build only (make test REPLAY=1): the recording through the tracker at a reading every
     // 10 s of it (the samples' step): the counts within the activity, every stop at least the window.
-    // On the owner's Daubenhorn recording (8 h 28) the rule was tuned to 24 stops and 2 h 16 resting
+    // On the owner's Daubenhorn recording (8 h 28) the rule was tuned to 24 stops and 2 h 20 resting
     // (design/page-35.md); in CI the recording is a stand-in of two entries, so nothing is asserted of
     // the figures there.
     (:test, :replay)
@@ -255,9 +312,9 @@ module ActivityTest {
         var st = new Climb.State(30.0);
         set(125.4, 20.6, 3);
         var v = Numbers.activityTimes(st);
-        Test.assertEqualMessage(v[0], 104.0, "moving");
+        Test.assertEqualMessage(v[0], 105.0, "moving");
         Test.assertEqualMessage(v[1], 125.0, "total");
-        Test.assertEqualMessage(v[2], 21.0, "resting");
+        Test.assertEqualMessage(v[2], 20.0, "resting");
         Test.assertEqualMessage(v[3], 3, "stops");
         set(10.0, 12.0, 1);
         v = Numbers.activityTimes(st);
@@ -289,29 +346,56 @@ module ActivityTest {
         return true;
     }
 
-    // Ferrata Demo's stops (demo data, the scratch demo's): the rest stretches passed or begun (the
-    // demo route's Ledge, minutes 20 to 30, and Bench, 79 to 89) at the climber's pace, and one past
-    // every 40 guidebook minutes of 9, 13 and 5 minutes in turn; none on the approach.
+    // Ferrata Demo's stops (demo data, the scratch demo's), on the demo's clock from the head at
+    // Climb.PACE: the rest stretches (the demo route's Ledge, minutes 20 to 30, and Bench, 79 to 89)
+    // the clock's minutes in them; the 40-minute stops of 9, 13 and 5 minutes the clock's since their
+    // marks outside the stretches, up to their length (the second's mark, 80, is on the Bench, so it
+    // grows from 89); none on the approach.
     (:test)
     function theDemosStops(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
-        var ms = [0.0, 25.0, 40.0, 41.0, 85.0, 154.0] as Array<Float>;
-        var rest = [0.0, 5.0, 10.0, 19.0, 38.0, 47.0] as Array<Float>;
-        var n = [0, 1, 1, 2, 4, 5] as Array<Number>;
+        Numbers.startPace = Climb.PACE;
+        var T = Climb.totalM().toFloat();
+        var ms = [0.0, 25.0, 40.0, 41.0, 60.0, 85.0, 95.0, 154.0] as Array<Float>;
+        var n = [0, 1, 1, 2, 2, 4, 4, 5] as Array<Number>;
         for (var i = 0; i < ms.size(); i++) {
-            var st = new Climb.State(ms[i]);
-            st.pace = 1.0;
-            var r = Numbers.demoRested(st);
-            Test.assertMessage((r[0] - rest[i]).abs() < 0.001, "minute " + ms[i] + ": resting " + r[0]);
-            Test.assertEqualMessage(r[1], n[i], "minute " + ms[i] + ": stops");
+            var m = ms[i], st = new Climb.State(m), r = Numbers.demoRested(st);
+            var want = clock(20.0, m < 30.0 ? m : 30.0, T) + clock(79.0, m < 89.0 ? m : 89.0, T);
+            var s1 = clock(40.0, m, T) - (m > 79.0 ? clock(79.0, m < 89.0 ? m : 89.0, T) : 0.0);
+            var s2 = clock(89.0, m, T), s3 = clock(120.0, m, T);
+            want += (s1 < 9 ? s1 : 9) + (s2 < 13 ? s2 : 13) + (s3 < 5 ? s3 : 5);
+            Test.assertMessage((r[0] - want).abs() < 0.01, "minute " + m + ": resting " + r[0] + ", want " + want);
+            Test.assertEqualMessage(r[1], n[i], "minute " + m + ": stops");
         }
-        var st = new Climb.State(85.0);
-        st.pace = 2.0;
-        Test.assertMessage((Numbers.demoRested(st)[0] - 54.0).abs() < 0.001, "the stretches at the pace, the stops not");
         Climb.use(RouteTest.demo(), :approach);
         var a = Numbers.demoRested(new Climb.State(5.0));
         Test.assertMessage(a[0] == 0.0 && a[1] == 0, "none on the approach");
         Climb.use(RouteTest.demo(), :ferrata);
+        Numbers.startPace = 1.0;
+        return true;
+    }
+
+    // The demo's clock from guidebook minute a to b (0 when b is not past a), at Climb.PACE.
+    function clock(a as Float, b as Float, total as Float) as Float {
+        if (b <= a) { return 0.0; }
+        return Climb.demoElapsed(b, total, Climb.PACE) - Climb.demoElapsed(a, total, Climb.PACE);
+    }
+
+    // In the demo, moving (the clock less the demo's resting) never goes back, a guidebook minute at a
+    // time over the ferrata, nor at a tenth of one around the 40-minute marks; and resting grows.
+    (:test)
+    function theDemosMovingNeverGoesBack(logger as Logger) as Boolean {
+        Climb.use(RouteTest.demo(), :ferrata);
+        Numbers.startPace = Climb.PACE;
+        var T = Climb.totalM().toFloat(), last = -1.0, lastRest = -1.0;
+        for (var m = 0.0; m <= T; m += 0.1) {
+            var rest = Numbers.demoRested(new Climb.State(m))[0], moving = clock(0.0, m, T) - rest;
+            Test.assertMessage(moving >= last - 0.001, "minute " + m + ": moving " + moving + " after " + last);
+            Test.assertMessage(rest >= lastRest - 0.001, "minute " + m + ": resting " + rest + " after " + lastRest);
+            last = moving;
+            lastRest = rest;
+        }
+        Numbers.startPace = 1.0;
         return true;
     }
 
@@ -319,12 +403,35 @@ module ActivityTest {
     (:test, :demo)
     function theDemoShowsItsStops(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
+        Numbers.startPace = Climb.PACE;
         var st = new Climb.State(85.0);
         set(200.0, 0.0, 0);
         var v = Numbers.activityTimes(st), r = Numbers.demoRested(st);
-        Test.assertEqualMessage(v[2], Math.round(r[0]).toFloat(), "the demo's resting");
+        Test.assertEqualMessage(v[0], Math.round(200.0 - r[0]).toFloat(), "moving: the total less the demo's resting");
         Test.assertEqualMessage(v[3], r[1], "the demo's stops");
         Test.assertEqualMessage(v[1], 200.0, "the total the stopwatch's, the stops within it");
+        set(0.0, 0.0, 0);
+        Numbers.startPace = 1.0;
+        return true;
+    }
+
+    // Standing, moving holds to the minute while the total and resting grow (no flicker, the review of
+    // PR #207): the tracker's figures at every second of a stop.
+    (:test, :nodemo)
+    function movingHoldsWhileStanding(logger as Logger) as Boolean {
+        Climb.use(RouteTest.demo(), :ferrata);
+        var t = started();
+        feed(t, 10, 300, 1290.3, 0.3, 0.0, 0.0);
+        feed(t, 310, 450, 1378.0, 0.0, 0.0, 0.0);
+        var st = new Climb.State(30.0), first = null as Numeric?;
+        for (var s = 451; s <= 1200; s++) {
+            t.update(new Reading(1378.0, LAT, LON, s));
+            Numbers.fromTracker(t, 1.0);
+            var v = Numbers.activityTimes(st);
+            if (first == null) { first = v[0]; }
+            Test.assertEqualMessage(v[0], first, "second " + s + ": moving held");
+            Test.assertEqualMessage((v[0] as Float) + (v[2] as Float), v[1], "second " + s + ": they add up");
+        }
         set(0.0, 0.0, 0);
         return true;
     }
@@ -400,7 +507,7 @@ module ActivityTest {
         var d = NextTest.recorder();
         Numbers.forget();
         var figures = [[125.4, 20.6, 3], [61.0, 2.0, 1], [599.0, 0.0, 0], [5.0, 5.0, 2]] as Array<Array>;
-        var want = [["1:44", "2:05", "0:21", "3", " stops"], ["0:59", "1:01", "0:02", "1", " stop"],
+        var want = [["1:45", "2:05", "0:20", "3", " stops"], ["0:59", "1:01", "0:02", "1", " stop"],
             ["9:59", "9:59", "0:00", "0", " stops"], ["0:00", "0:05", "0:05", "2", " stops"]] as Array<Array<String> >;
         for (var p = 0; p < 2; p++) {
             var first = null as Array<Float>?;

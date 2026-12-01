@@ -109,14 +109,14 @@ class Tracker {
     // approach too, as the activity's time) and pauses left out, as the activity's: samples of the
     // watch's altitude and the GPS fix every STILL_STEP of the activity's time (activeS), the oldest one
     // at or before STILL_WINDOW kept; the closed stops' seconds and how many stops (the open one
-    // counted); the open stop's first and last still seconds, and the last closed one's end.
+    // counted); the open stop's start, and the last closed one's end (a resume sets it to the moment
+    // kept when a stop was going on, so a stop standing on through the resume is the same one).
     var stillT as Array<Number> = [] as Array<Number>;
     var stillA as Array<Float> = [] as Array<Float>;
     var stillP as Array<[Float, Float]?> = [] as Array<[Float, Float]?>;
     var restS as Number = 0;
     var stops as Number = 0;
     var stillFrom as Number? = null;
-    var stillTo as Number = 0;
     var stillEnd as Number? = null;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
@@ -135,7 +135,7 @@ class Tracker {
     // resting. A stop that starts again within STILL_MERGE of the last one's end is that stop going on
     // (a shuffle on a ledge), the moment between counted as resting. Tuned on the owner's Daubenhorn
     // recording (2025-08-07, 8 h 28 without a pause) through the replay input at a reading a second: 24
-    // stops of 2 to 24 minutes, 2 h 16 resting (design/page-35.md).
+    // stops of 2 to 24 minutes, 2 h 20 resting (design/page-35.md).
     static const STILL_WINDOW = 120;
     static const STILL_STEP = 10;
     static const STILL_ALT = 2.0;
@@ -331,7 +331,10 @@ class Tracker {
     // A reading on the approach or the ferrata, not paused, with an altitude: a sample once STILL_STEP
     // of the activity's time has passed since the last, then whether the climber stood still over the
     // window that ends at it. A pause adds no time, so a stop goes on across one, if the climber is
-    // still where the pause began.
+    // still where the pause began. A stop runs to the activity's time now (resting) and ends at the
+    // first sample that does not stand still: the movement came within the last STILL_STEP. Readings
+    // without an altitude add no sample, so a long stretch of them (the barometer gone) is one gap in
+    // the window, judged by the samples either side of it.
     function sampleStill(rd as Reading) as Void {
         var a = rd.alt;
         if ((phase != APPROACH && phase != ASCENT) || a == null) { return; }
@@ -356,19 +359,21 @@ class Tracker {
                 }
                 stillFrom = from;
             }
-            stillTo = t;
         } else {
             var f = stillFrom;
             if (f != null) {
-                restS += stillTo - f;
-                stillEnd = stillTo;
+                restS += t - f;
+                stillEnd = t;
                 stillFrom = null;
             }
         }
     }
 
-    // Whether the samples stand still: the altitude within STILL_ALT, and the first and last fixes
-    // within STILL_MOVE of each other, or either without one.
+    // Whether the samples stand still: the altitude within STILL_ALT, and the first and the last
+    // samples that have a fix within STILL_MOVE of each other; the altitude alone with fewer than two
+    // fixes in the window (on the wall, where the GPS has none). The first to the last fix misses a
+    // walk out and back within the window, and a traverse slower than STILL_MOVE in it (a quarter of a
+    // metre a second): both read as standing still (design/page-35.md).
     function still() as Boolean {
         var lo = stillA[0], hi = lo;
         for (var i = 1; i < stillA.size(); i++) {
@@ -377,14 +382,19 @@ class Tracker {
             if (a > hi) { hi = a; }
         }
         if (hi - lo >= STILL_ALT) { return false; }
-        var p = stillP[0], q = stillP[stillP.size() - 1];
-        return p == null || q == null || Geo.distance(p[0], p[1], q[0], q[1]) < STILL_MOVE;
+        var n = stillP.size(), i = 0, j = n - 1;
+        while (i < n && stillP[i] == null) { i++; }
+        while (j > i && stillP[j] == null) { j--; }
+        if (j <= i) { return true; }
+        var p = stillP[i] as [Float, Float], q = stillP[j] as [Float, Float];
+        return Geo.distance(p[0], p[1], q[0], q[1]) < STILL_MOVE;
     }
 
-    // The activity's resting time, in seconds: the stops closed and the one going on.
+    // The activity's resting time, in seconds: the stops closed and the one going on, to now, so it
+    // grows with the total while the climber stands.
     function resting() as Number {
         var f = stillFrom;
-        return restS + (f != null ? stillTo - f : 0);
+        return restS + (f != null ? activeS - f : 0);
     }
 
     // On the approach, a reading with a position (the input gives one only for a fix at most 30 s old,
@@ -557,14 +567,14 @@ class Tracker {
     // not kept). Null values left out (pausedFrom, offset, pending). The battery's first reading counted
     // and the lowest since (drain), so its rate goes on from the climb's readings, not the starting rate
     // again, and a charge while the app was stopped starts it again. The resting time, the stop going on
-    // closed, and the stops (#75); not the samples.
+    // closed, whether one was going on, and the stops (#75); not the samples.
     function toDict() as Dictionary<String, Object> {
         var k = {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
             "base" => basePace, "partT" => partT, "syncT" => syncT, "lastT" => lastT, "moveT" => moveT,
             "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
             "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed,
-            "rest" => resting(), "stops" => stops
+            "rest" => resting(), "stops" => stops, "still" => stillFrom != null
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
@@ -629,6 +639,9 @@ class Tracker {
             if (rs >= 0 && n >= 0 && rs <= t.activeS && n * STILL_WINDOW <= rs) {
                 t.restS = rs;
                 t.stops = n;
+                // A stop going on when kept: one standing on after the resume merges with it (its
+                // samples are not kept, so it is seen again STILL_WINDOW later).
+                if (k.d.hasKey("still") && k.bool("still") && n > 0) { t.stillEnd = t.activeS; }
             }
         }
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
