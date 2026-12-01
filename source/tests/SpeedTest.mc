@@ -41,6 +41,17 @@ module SpeedTest {
         }
     }
 
+    // What the tests set in Numbers put back to the app's start, for the tests after.
+    function clean() as Boolean {
+        Numbers.activeMin = 0.0;
+        Numbers.climbRate = null;
+        Numbers.previous = null;
+        Numbers.previousDemo = false;
+        Numbers.speedColours = true;
+        Numbers.forget();
+        return true;
+    }
+
     function near(a as Float?, b as Float, what as String) as Void {
         Test.assertMessage(a != null && (a - b).abs() < 0.01, what + ": " + a + ", not " + b);
     }
@@ -269,7 +280,7 @@ module SpeedTest {
         Test.assertMessage(!Numbers.hasReference(Numbers.REF_PARTNER), "no partner");
         Numbers.activeMin = 0.5;
         near(Numbers.speedIn(at(5.0), Numbers.REF_GUIDE)[1], 0.0, "no average in the first minute");
-        return true;
+        return clean();
     }
 
     // Against the previous climb: its times between the section's boundaries, the place's in
@@ -292,7 +303,7 @@ module SpeedTest {
         v = Numbers.speedIn(at(50.0), Numbers.REF_PREVIOUS);
         near(v[2], 100 * 60 / 11.5, "the demo's: 1.15 of the guidebook's");
         Numbers.previousDemo = false;
-        return true;
+        return clean();
     }
 
     // In the watch's unit, never past 9999 (the widest laid out).
@@ -347,7 +358,7 @@ module SpeedTest {
         d = drawn(Numbers.REF_GUIDE, false);
         Test.assertEqualMessage(colourOf(d, ft ? "1640" : "500"), Numbers.WHITE, "white, from the menu");
         Numbers.speedColours = true;
-        return true;
+        return clean();
     }
 
     // Page 33 without a previous climb (the route's first): white values, "previous" in a dim box;
@@ -372,7 +383,7 @@ module SpeedTest {
         Test.assertEqualMessage(colourOf(p, ft ? "1640" : "500"), Widgets.REST, "33: on the previous pace");
         Test.assertEqualMessage(p.shapeCols[p.shapeCols.size() - 1], Numbers.WHITE, "a white box");
         Numbers.previous = null;
-        return true;
+        return clean();
     }
 
     // On the approach (#90) and in the ferrata's first minute: en dashes in the flat stretch's grey.
@@ -392,7 +403,7 @@ module SpeedTest {
         Numbers.climbRate = null;
         d = drawn(Numbers.REF_GUIDE, false);
         Test.assertEqualMessage(colourOf(d, Numbers.EN_DASH), Numbers.FLAT, "no current yet");
-        return true;
+        return clean();
     }
 
     // The values at the mock's 84 on its 416 screen; on any screen at a size where "8888" either side
@@ -411,7 +422,7 @@ module SpeedTest {
         for (var i = 0; i < d.texts.size(); i++) {
             Test.assertMessage(Numbers.fits(d.texts[i], 0.5), "\"" + d.strs[i] + "\" on the screen");
         }
-        return true;
+        return clean();
     }
 
     // ---------------------------------------------------------------- the menu
