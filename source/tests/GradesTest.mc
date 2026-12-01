@@ -80,7 +80,7 @@ module GradesTest {
     (:test)
     function timePageFollowsPageNineteen(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.pageAt(Pages.GRADES_PAGE), 19, "page 20 at its place");
-        Test.assertEqualMessage(Pages.pageAt(Pages.GRADES_PAGE - 1), 18, "page 19 before it");
+        Test.assertEqualMessage(Pages.pageAt(Pages.GRADES_PAGE - 1), Pages.LEFT + 3, "page 19L before it");
         return true;
     }
 
@@ -250,7 +250,7 @@ module GradesTest {
             var f = FlowTest.flow();
             Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE), "not before the start: the flow has the screen");
             f.feed.start(:head);
-            Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE - 1), "not on page 19");
+            Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE - 1), "not on page 19L");
             Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "on page 20");
             var m = f.menu as FlowMenu;
             Test.assertEqualMessage(m.id, :zeroRows, "the page's menu");
@@ -285,7 +285,7 @@ module GradesTest {
         var fl = v.flow as FlowMenus;
         fl.feed.start(:head);
         v.page = Pages.GRADES_PAGE - 1;
-        Test.assertMessage(!v.openPageMenu(), "none on page 19");
+        Test.assertMessage(!v.openPageMenu(), "none on page 19L");
         v.page = Pages.GRADES_PAGE;
         Test.assertMessage(del.onMenu(), "taken on page 20");
         var m = fl.menu;

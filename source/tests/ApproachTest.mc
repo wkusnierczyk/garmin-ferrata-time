@@ -419,6 +419,21 @@ module ApproachTest {
                     Test.assertMessage(d.strs.indexOf("0:50") < 0, where + ": not the activity's time");
                     Test.assertMessage(!Climb.FERRATA && Climb.LEN == len, where + ": the approach back in use");
                 }
+                // Pages 16L to 19L (#202): nothing done, so the whole of each total left.
+                for (var page = Pages.LEFT; page <= Pages.LEFT + 3; page++) {
+                    d.reset();
+                    Pages.drawPage(page, d, st);
+                    var where = "page " + (page - Pages.LEFT + 16) + "L in " + unit;
+                    Test.assertMessage(d.strs.indexOf("LEFT") >= 0, where + ": the title");
+                    for (var k = 0; k < 3; k++) {
+                        if (page > Pages.LEFT && k != page - Pages.LEFT - 1) { continue; }
+                        var n = 0;
+                        for (var t = 0; t < d.strs.size(); t++) { if (d.strs[t].equals(totals[k])) { n++; } }
+                        Test.assertMessage(n >= 2, where + ": the ferrata's " + totals[k] + " left of " + totals[k] + " in " + d.strs);
+                    }
+                    Test.assertMessage(!mentions(words(d), "HEAD"), where + ": no head");
+                    Test.assertMessage(!Climb.FERRATA && Climb.LEN == len, where + ": the approach back in use");
+                }
             }
         } catch (e) {
             Widgets.feetSet = null;
@@ -435,7 +450,7 @@ module ApproachTest {
     }
 
     // Across the head (owner, PR #198, Q47 and Q48): the approach's last frame and the ferrata's first
-    // show pages 16 to 19 alike. The approach walked at 2.5 times the guidebook's pace, then the
+    // show pages 16 to 19 alike, and pages 16L to 19L (#202): the whole totals left on both. The approach walked at 2.5 times the guidebook's pace, then the
     // ferrata started from the tracker (Tracker.startAscent): the time done 0:00 on both (the ferrata's
     // own active time, not the activity's), the totals the same (the ferrata's at its starting pace,
     // not the approach's), and pages 16 to 19's sizes the same.
@@ -456,6 +471,8 @@ module ApproachTest {
                 for (var page = 15; page <= 18; page++) {
                     d.reset();
                     Pages.drawPage(page, d, st);
+                    d.reset();
+                    Pages.drawPage(Pages.LEFT + page - 15, d, st);
                 }
                 // The sizes the pages chose: the ferrata's, kept in its part on the approach.
                 var cache = f == 0 ? (Pages.ferrataPart as Pages.Part).numbers : Numbers.cache;
@@ -473,12 +490,14 @@ module ApproachTest {
                     rows.add(r[0]);
                     rows.add(r[1]);
                 }
+                for (var k = 0; k < 3; k++) { rows.add(Numbers.leftRow(shown, k)[0]); }
                 if (mine != null) { Pages.ferrataOut(mine); }
                 frames.add([rows, sizes] as Array);
             }
             var a = frames[0][0] as Array<String>, b = frames[1][0] as Array<String>;
             Test.assertEqualMessage(a[4], "0:00", "0:00 done on the approach");
-            for (var i = 0; i < 6; i++) { Test.assertEqualMessage(b[i], a[i], "row value " + i + ": " + a + " then " + b); }
+            for (var i = 0; i < 9; i++) { Test.assertEqualMessage(b[i], a[i], "row value " + i + ": " + a + " then " + b); }
+            for (var k = 0; k < 3; k++) { Test.assertEqualMessage(a[6 + k], a[2 * k + 1], "the whole " + a[2 * k + 1] + " left at the head"); }
             var sa = frames[0][1] as Array<Float>, sb = frames[1][1] as Array<Float>;
             for (var k = 0; k < 4; k++) { Test.assertEqualMessage(sb[k], sa[k], "page " + (16 + k) + "'s size"); }
         } catch (e) {
@@ -566,6 +585,7 @@ module ApproachTest {
         var before = [] as Array<Array<Float>?>, grades = Numbers.partGrades();
         for (var k = 0; k < keys.size(); k++) { before.add(Numbers.cache[keys[k]]); }
         for (var page = 15; page <= 20; page++) { Pages.drawPage(page, d, st); }
+        for (var page = Pages.LEFT; page <= Pages.LEFT + 3; page++) { Pages.drawPage(page, d, st); }
         for (var k = 0; k < keys.size(); k++) {
             Test.assertMessage(before[k] != null && Numbers.cache[keys[k]] == before[k], "layout " + keys[k] + " kept");
         }

@@ -274,12 +274,12 @@ module DescentTest {
         return true;
     }
 
-    // Every page, the parked stacks too (#128), on the route that dips below its head; pages 3 and 4
-    // also on the one with no sideways travel, whose fit divided by 0 (the other pages draw nothing
-    // there the dip does not).
+    // Every page, the parked stacks too (#128), and pages 16L to 19L (#202), on the route that dips
+    // below its head; pages 3 and 4 also on the one with no sideways travel, whose fit divided by 0 (the
+    // other pages draw nothing there the dip does not).
     (:test, :noreplay)
     function pagesDrawOnADip(logger as Logger) as Boolean {
-        return drawsEverywhere(dipRoute(), 0, Pages.pageAt(Pages.COUNT - 1));
+        return drawsEverywhere(dipRoute(), 0, Pages.LEFT + 3);
     }
 
     (:test, :noreplay)
