@@ -102,13 +102,13 @@ class Tracker {
     // old or poor): where pages 24 and 25 work the sun out on a route whose head has no position (#71).
     // Every reading updates it, whatever screen is shown; a new climb has a new tracker, with none.
     var lastFix as [Float, Float]? = null;
-    // Pages 32 to 34 (#74). Whether the part is the ferrata (begin). The ferrata's active seconds
+    // Pages 32P and 32 to 34 (#209, #74). Whether the part is the ferrata (begin). The ferrata's active seconds
     // (activeS less partActiveS: pauses left out) at each section boundary the place has passed, from
     // the head's 0 on: what a saved climb keeps as the route's previous climb (Feed.save, page 33);
     // empty on the approach. How many there were before the end, for Resume on the summary.
     // A climb started partway up the ferrata (At altitude on a route without an approach, startAt)
     // passed no boundary below its start in time: it takes none (bounds empty), so it is never kept
-    // as a previous climb. Where the part started, metres along it: page 32 to 34's average counts
+    // as a previous climb. Where the part started, metres along it: page 32P and 32 to 34's average counts
     // from there (Numbers.startD).
     var onFerrata as Boolean = false;
     var bounds as Array<Number> = [] as Array<Number>;
@@ -148,7 +148,7 @@ class Tracker {
     const BAND_MAX = 50;
     // Metres from the approach's track beyond which a fix is off it, not snapped (owner, #143).
     const OFF_TRACK = 200.0;
-    // "Current" on pages 32 to 34 (owner, 2026-11-30, #74): the height gained over the last 3 minutes
+    // "Current" on pages 32P and 32 to 34 (owner, 2026-11-30, #74): the height gained over the last 3 minutes
     // of active time (Garmin's own is a 30 s average, within the barometer's noise and the belay stops
     // at a ferrata's rates); a sample every 10 s of it, and a rate only once a minute of it is there.
     static const RATE_WINDOW = 180;
@@ -361,7 +361,7 @@ class Tracker {
         sampleRate(rd);
     }
 
-    // ---------------------------------------------------------------- pages 32 to 34 (#74)
+    // ---------------------------------------------------------------- pages 32P and 32 to 34 (#209, #74)
 
     // The boundaries the place has reached since the last: each takes the ferrata's active seconds
     // now (a jump over several, at a landmark, gives them all the same). Never on the approach; a

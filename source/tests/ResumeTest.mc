@@ -274,17 +274,20 @@ module ResumeTest {
         return true;
     }
 
-    // A climb kept before pages 16L to 19L (#202), its screens' time 38 slots long, resumes into the
-    // 42 slots: every screen's time as kept, the four new ones at 0.
+    // A climb kept before pages 16L to 19L (#202), its screens' time 38 slots long, or before page 32P
+    // (#209), 42 long, resumes into the 43 slots: every screen's time as kept, the new ones at 0.
     (:test)
     function olderScreensPadded(logger as Logger) as Boolean {
-        var f = walked(), d = f.kept() as Dictionary, old = [] as Array<Number>;
-        for (var i = 0; i < 38; i++) { old.add(i * 1000); }
-        part(d, "r")["screen"] = old;
-        var g = resumedFrom(d, input(f).t + 3600), s = g.feed.recorder as Recorder;
-        Test.assertEqualMessage(s.screenMs.size(), Recorder.SLOTS, "a slot a screen");
-        for (var i = 0; i < Recorder.SLOTS; i++) {
-            Test.assertEqualMessage(s.screenMs[i], i < 38 ? i * 1000 : 0, "slot " + i);
+        var lens = [38, 42] as Array<Number>;
+        for (var k = 0; k < lens.size(); k++) {
+            var f = walked(), d = f.kept() as Dictionary, old = [] as Array<Number>, n = lens[k];
+            for (var i = 0; i < n; i++) { old.add(i * 1000); }
+            part(d, "r")["screen"] = old;
+            var g = resumedFrom(d, input(f).t + 3600), s = g.feed.recorder as Recorder;
+            Test.assertEqualMessage(s.screenMs.size(), Recorder.SLOTS, "a slot a screen");
+            for (var i = 0; i < Recorder.SLOTS; i++) {
+                Test.assertEqualMessage(s.screenMs[i], i < n ? i * 1000 : 0, n + " kept: slot " + i);
+            }
         }
         return true;
     }

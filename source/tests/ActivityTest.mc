@@ -21,9 +21,9 @@ module ActivityTest {
         Test.assertEqualMessage(Pages.pageAt(Pages.ACTIVITY_PAGE + 1), 35, "page 36 after it");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.ACTIVITY_PAGE + 2, "page 37 after page 36");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.COUNT - 1, "page 37 the cycle's last");
-        Test.assertEqualMessage(Pages.COUNT, 37, "37 pages in the cycle");
+        Test.assertEqualMessage(Pages.COUNT, 38, "38 pages in the cycle");
         Test.assertMessage(Pages.pageAt(Pages.ACTIVITY_PAGE + 1) + 1 < Pages.LEFT + 1, "slots 35 and 36 below 16L's");
-        Test.assertMessage(Pages.LEFT + 4 < Recorder.SLOTS, "every slot within the activity's");
+        Test.assertMessage(Pages.PLAIN + 1 < Recorder.SLOTS, "every slot within the activity's");
         var keys = [0, 1, 2, 3, Numbers.GRADES_KEY, Numbers.AHEAD_KEY, Numbers.NEXT_KEY, Numbers.MARGIN_KEY,
             Numbers.MARGIN_KEY + 1, Numbers.DAYLIGHT_KEY, Numbers.DAYLIGHT_KEY + 1, Numbers.BATTERY_KEY,
             Numbers.BATTERY_KEY + 1, Numbers.SPEED_KEY, Numbers.SPEED_KEY + 1] as Array<Number>;

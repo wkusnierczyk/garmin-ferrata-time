@@ -8,6 +8,4 @@
     <string id="GradeScaleK">K1 to K6</string>
     <!-- The phone's setting for pages 20 and 21's menu (#68, #69). -->
     <string id="ShowZeroRowsTitle">Time and ascent per grade: show the grades still at 0</string>
-    <!-- The phone's setting for pages 32 to 34's menu (#74). -->
-    <string id="SpeedColoursTitle">Vertical speed: colour the values against the guidebook or the previous climb</string>
 </resources>

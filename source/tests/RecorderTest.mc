@@ -448,7 +448,25 @@ module RecorderTest {
             v.tick();
             Test.assertEqualMessage(r.screenMs[38 + k], ms, "page " + (16 + k) + "L in slot " + (38 + k));
         }
-        Test.assertEqualMessage(Recorder.SLOTS, 42, "four slots more");
+        Test.assertEqualMessage(Recorder.SLOTS, 43, "four slots more, and page 32P's");
+        f.discard();
+        f.stop();
+        return true;
+    }
+
+    // Page 32P (#209): its time in slot 42, after pages 16L to 19L's.
+    (:test)
+    function plainPageTimeInItsSlot(logger as Logger) as Boolean {
+        var v = recView();
+        var f = v.feed as RecFeed;
+        v.tick();
+        f.start(:approachPoint);
+        var r = f.recorder as Recorder, ms = v.tickMs();
+        v.nextPage(1);
+        v.page = Pages.PLAIN_PAGE;
+        v.tick();
+        Test.assertEqualMessage(r.screenMs[42], ms, "page 32P in slot 42");
+        Test.assertEqualMessage(Pages.PLAIN + 1, 42, "Pages.PLAIN, plus 1");
         f.discard();
         f.stop();
         return true;
