@@ -173,6 +173,8 @@ summary ─▶ Save, Resume or Discard
 ### Grades on the watch
 
 - The watch shows grades on the topos' scale, A to F with half steps ("C/D"), by default; walking, the approach, is W. A setting, changeable on the watch, switches to the K scale (A K1, B K2, C K3, D K4, E K5, F K6, half steps as "K3/4"); the owner is indifferent, so A to F is the default.
+- On the K scale E/F is K5/6 and F/G K6+ (owner, 2026-11-30). A stretch known to be a walk, which neither scale covers, is W; a rest is R (owner, 2026-11-22). Every page that names a section reads a rest R, in a rest's blue (owner, 2026-12-01: the ported pages had followed the mocks' default, W): pages 1 and 2's widget, the large box (pages 3, 4, 12 to 15), the column (pages 5 to 7) and the next lines. The profile draws a rest as walking ground, and what next means counts a rest as walking (a walk into a rest is no change); pages 20, 21 and 37 have no row for a rest, whose time and height count in no row. The K scale only renames the half steps: the colours, the sums per grade and "hard" are the same on both (#58).
+- The setting is in the page menu of the grade pages, 20 and 21 (hold Up there: GRADES, then Scale), and on the phone (*Grade scale*), as page 20's rows at 0:00 are (owner, 2026-11-30). The layouts sized from the names are laid out again when it changes, as on a change of units; boxes of a fixed size draw a K name that would crowd them a Bold size or more smaller (`design/widgets.md`).
 - The pages' colours follow the half steps: each half step sits between its two neighbours on the existing scale.
 - "Hard" (the pages' next hard section, the hardest ahead) is D and above, as K4 and above was in the demo (my call).
 

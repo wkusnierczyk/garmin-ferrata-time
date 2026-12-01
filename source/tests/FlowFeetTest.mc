@@ -16,6 +16,9 @@ class UnitsFlow extends FlowMenus {
 
     function feet() as Boolean { return ft; }
 
+    // The grade scale (#58), not kept in the watch's storage.
+    function keepGradeScale(k as Boolean) as Void { Widgets.kScale = k; }
+
     // Page 20's choice, not kept in the watch's storage.
     function keepShowZero(show as Boolean) as Void { Numbers.showZero = show; }
 }

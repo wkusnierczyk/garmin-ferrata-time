@@ -204,8 +204,8 @@ module AscentGradesTest {
         return true;
     }
 
-    // Holding Up on page 21 opens page 20's menu, titled for metres (:zeroAscent), on the same choice:
-    // Hide set here is Hide on page 20.
+    // Holding Up on page 21 opens page 20's menu, GRADES (#58), whose rows' choice is titled for metres
+    // (:zeroAscent), on the same choice: Hide set here is Hide on page 20.
     (:test)
     function pageMenuIsPageTwentys(logger as Logger) as Boolean {
         try {
@@ -214,6 +214,8 @@ module AscentGradesTest {
             Test.assertMessage(!f.openPageMenu(Pages.ASCENT_GRADES_PAGE), "not before the start: the flow has the screen");
             f.feed.start(:head);
             Test.assertMessage(f.openPageMenu(Pages.ASCENT_GRADES_PAGE), "on page 21");
+            Test.assertEqualMessage((f.menu as FlowMenu).id, :gradesAscent, "page 21's menu");
+            f.press(:start);
             var m = f.menu as FlowMenu;
             Test.assertEqualMessage(m.id, :zeroAscent, "page 21's title");
             Test.assertMessage(FlowTest.rows(m, [:showZero, :hideZero] as Array<Symbol>), "Show, Hide");
@@ -222,6 +224,7 @@ module AscentGradesTest {
             f.press(:start);
             Test.assertMessage(!Numbers.showZero && f.menu == null, "Hide, closed");
             Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "page 20's");
+            f.press(:start);
             Test.assertEqualMessage((f.menu as FlowMenu).sel, 1, "on Hide there too");
             f.press(:up);
             f.press(:start);
@@ -242,7 +245,7 @@ module AscentGradesTest {
         v.page = Pages.ASCENT_GRADES_PAGE;
         Test.assertMessage(del.onMenu(), "taken on page 21");
         var m = fl.menu;
-        Test.assertMessage(m != null && m.id == :zeroAscent, "page 21's menu");
+        Test.assertMessage(m != null && m.id == :gradesAscent, "page 21's menu");
         fl.press(:back);
         Test.assertMessage(fl.menu == null, "Back closes it");
         (v.feed as Feed).stop();

@@ -37,7 +37,8 @@ CIQ_SHAPES = {'round', 'semiround', 'rectangle', 'semioctagon'}
 # "Bridge, summit wall"), the question mark of a call sign with no emergency number and the en dash
 # of a time not known yet (#109); route names are folded to these by the route tool (#84). Numbers:
 # what the large figures show, counts and h:mm, and the en dash. Grades: the letters and digits of
-# the difficulty boxes (A to F with half steps such as C/D, K1 to K6 and K3/4, R, W and E).
+# the difficulty boxes (A to F with half steps such as C/D, K1 to K6 with K3/4 and K6+, R, W and E;
+# #58).
 FACES = {'SemiBold': 'BarlowSemiCondensedTabular-SemiBold', 'Bold': 'BarlowSemiCondensedTabular-Bold'}
 _spec = importlib.util.spec_from_file_location('font_config', os.path.join(os.path.dirname(__file__), 'font-config.py'))
 font_config = importlib.util.module_from_spec(_spec)
@@ -51,7 +52,7 @@ NUMBERS = ' -–:0123456789'
 # The flow's rows of figures share the pages' 52 px numbers (owner, 2026-11-26), and need a decimal
 # point and the letters of "here" there: four glyphs more than numbers.
 VALUES = ' -–.:0123456789ehr'
-GRADES = '/0123456789ABCDEFGKRW'
+GRADES = '+/0123456789ABCDEFGKRW'
 
 # Barlow Semi Condensed, in font units (Barlow Condensed's too): ascender and descender (hhea) and cap height (OS/2). ttf2bmp's
 # size is the em, as a browser's font-size: lineHeight = ceil(size x 1.2 em), base = size (the
@@ -387,7 +388,7 @@ print(f"        named in source, px at {rw}: " + '; '.join(
     for w in asked) + (f"; not evaluated: {', '.join(sorted(unknown))}" if unknown else ''))
 
 # The restricted fonts (numbers, grades) draw only what their charset holds: every string literal
-# drawn in one, by a call that names its size, and BOX_NAME, which the grade fonts draw.
+# drawn in one, by a call that names its size, and BOX_NAME and K_NAME, which the grade fonts draw.
 restricted = {i for i in want_ids if CHARSETS[i] != TEXT}
 bad = []
 for line in source.splitlines():
@@ -402,9 +403,11 @@ for line in source.splitlines():
     fid = IDS[weight][nearest(v * rw, [refsize[i][1] for i in IDS[weight]])]
     if fid in restricted:
         bad += [(fid, t) for t in literals(line[m.end():]) if not set(t) <= set(CHARSETS[fid])]
-box = re.search(r'const BOX_NAME = \[([^\]]*)\]', source)
-box_glyphs = set(''.join(re.findall(r'"([^"]*)"', box.group(1)))) if box else set()
-ok(bool(box) and box_glyphs <= set(GRADES), f"BOX_NAME, which the grade fonts draw, is grade glyphs ({''.join(sorted(box_glyphs))})")
+# BOX_NAME the A to F scale's, K_NAME the K scale's (#58).
+for const in ('BOX_NAME', 'K_NAME'):
+    box = re.search(r'const ' + const + r' = \[([^\]]*)\]', source)
+    box_glyphs = set(''.join(re.findall(r'"([^"]*)"', box.group(1)))) if box else set()
+    ok(bool(box) and box_glyphs <= set(GRADES), f"{const}, which the grade fonts draw, is grade glyphs ({''.join(sorted(box_glyphs))})")
 ok(not bad, "every string literal drawn in a number or grade font is in its charset" + (f" (not {bad[:3]})" if bad else ""))
 
 # ---------------------------------------------------------------------- README
