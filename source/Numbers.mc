@@ -91,19 +91,35 @@ module Numbers {
 
     // ---------------------------------------------------------------- pages 16 to 19: done of total
 
-    // The activity's active time in minutes, the approach and the ferrata, pauses left out (the tracker's
-    // activeS, as the summary shows it): what the stopwatch always means (owner, 2026-11-27). Set by the
-    // view before each frame; Climb.State carries only the part's clock.
+    // The part's active time in minutes, pauses left out (the tracker's activeS less partActiveS): on
+    // the ferrata its own, from 0:00 at the head, not the whole activity's, which counts the approach
+    // too (owner, PR #198, Q48: that is for pages 35 and 36). What the stopwatch always means: active
+    // time (owner, 2026-11-27). Set by the view before each frame (fromTracker); Climb.State carries
+    // only the part's clock.
     var activeMin as Float = 0.0;
+    // The pace the ferrata starts with (the tracker's basePace: the guidebook's on the watch, the demo's
+    // in Ferrata Demo), at which the approach shows the ferrata's time (owner, PR #198, Q47).
+    var startPace as Float = 1.0;
+
+    // What the number pages read from the tracker, set by the view before each frame: the part's
+    // active time, the ferrata's starting pace, and on the approach the rest of it (toHead).
+    function fromTracker(t as Tracker) as Void {
+        activeMin = (t.activeS - t.partActiveS) / 60.0;
+        startPace = t.basePace;
+        toHead = Climb.FERRATA ? null : t.toHead();
+    }
 
     // The active time the pages count: on the approach (#90) none, the ferrata not started (owner,
-    // 2026-11-25: page 16 reads 0 of the ferrata's distance, ascent and time, page 19 "0:00 of"), though
-    // the activity covers the approach.
+    // 2026-11-25: page 16 reads 0 of the ferrata's distance, ascent and time, page 19 "0:00 of").
     function active(st as Climb.State) as Float { return st.toHead != null ? 0.0 : activeMin; }
 
     // The time's estimate: the active time and what is left of the guidebook's at the pace so far; on
-    // the approach the ferrata's whole, at the climber's pace.
-    function estimate(st as Climb.State) as Float { return active(st) + st.left(); }
+    // the approach the ferrata's whole at the pace it starts with (startPace), not the approach's, so
+    // the total holds at the head, where the ferrata's pace starts there (Tracker.begin; owner, PR #198,
+    // Q47).
+    function estimate(st as Climb.State) as Float {
+        return st.toHead != null ? (Climb.totalM() - st.m) * startPace : activeMin + st.left();
+    }
 
     // The rows' symbols, Symbols.row's (the flow's figures stand after the same): the path (blue), the
     // ascent (orange) and the stopwatch (green).
@@ -117,7 +133,7 @@ module Numbers {
 
     // A row in metres or feet (ft): 0 the distance along the path (each section's length and height
     // combined), 1 the height gained of the part's (0 on a part that gains none), each to the metre or
-    // foot; 2 the active time (activeMin, pauses left out) of the estimate: the active time and what is
+    // foot; 2 the part's active time (activeMin, pauses left out) of the estimate: the active time and what is
     // left of the guidebook's at the pace so far, the same in either unit. Done never passes the total.
     // On the approach (#90) the pages draw the ferrata at its head (Pages.approachState): 0 of each of
     // the ferrata's totals.
