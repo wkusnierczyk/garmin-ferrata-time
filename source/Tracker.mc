@@ -98,6 +98,10 @@ class Tracker {
     // The last reading's GPS fix, [lat, lon], null without one (#52): the prompts and Calibrate's
     // suggestion measure from it. Kept through a pause, as the readings go on.
     var fix as [Float, Float]? = null;
+    // The climb's last GPS fix, kept through the readings without one (fix goes null once a fix is 30 s
+    // old or poor): where pages 24 and 25 work the sun out on a route whose head has no position (#71).
+    // Every reading updates it, whatever screen is shown; a new climb has a new tracker, with none.
+    var lastFix as [Float, Float]? = null;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     const PACE_AFTER = 10;
@@ -262,6 +266,7 @@ class Tracker {
         alt = rd.alt;
         var la = rd.lat, lo = rd.lon;
         fix = la != null && lo != null ? [la, lo] as [Float, Float] : null;
+        if (fix != null) { lastFix = fix; }
         var known = pending;
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }

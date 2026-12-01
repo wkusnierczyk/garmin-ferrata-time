@@ -129,7 +129,8 @@ class View extends WatchUi.View {
         Pages.selected = sel;
         Numbers.activeMin = f.tracker.activeS / 60.0;
         Numbers.toHead = Climb.FERRATA ? null : f.tracker.toHead();
-        Numbers.keepFix(f.tracker.fix);
+        Numbers.fix = f.tracker.lastFix;
+        Numbers.clockOffset = f.input.offset;
         Pages.draw(page, d, f.tracker.state());
         if (dotsMs > 0) { pageDots(d); }
         if (f.paused()) { FlowDraw.band(d); }
@@ -179,8 +180,6 @@ class View extends WatchUi.View {
         if (f != null && f.tracker != climbShown) {
             climbShown = f.tracker;
             sel = -1;
-            // A new climb: the last climb's GPS fix is no place for its sun (pages 24 and 25).
-            Numbers.fix = null;
         }
     }
 

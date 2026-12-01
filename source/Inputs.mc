@@ -12,6 +12,11 @@ import Toybox.Lang;
 // midnight of the day the input started; stop() lets go of anything the input holds.
 class Input {
 
+    // The clock's offset from UTC, in minutes, when the input's clock was anchored (its first reading),
+    // null before: the readings' times count on from then and never jump at a change of daylight
+    // saving, so pages 24 and 25 work the sun out on this offset for the whole climb (#71).
+    var offset as Float? = null;
+
     function initialize() {
     }
 
@@ -67,6 +72,7 @@ class SensorInput extends Input {
         if (s == null) {
             var c = System.getClockTime();
             startT = c.hour * 3600 + c.min * 60 + c.sec;
+            offset = (c.timeZoneOffset / 60).toFloat();
             startMs = now;
             s = now;
         }
@@ -123,6 +129,8 @@ class DemoInput extends Input {
     function read(now as Number) as Reading {
         var s = startMs;
         if (s == null) { startMs = now; s = now; }
+        // The demo's clock goes on through its parts (restart): anchored once.
+        if (offset == null) { offset = Sun.offset(); }
         minute = Climb.demoMinute((now - s).toFloat() / LOOP_MS);
         var d = Climb.distanceAtMinute(minute);
         var alt = Climb.START_ALT + Climb.netAtDistance(d) - LOW;

@@ -286,32 +286,47 @@ module DaylightTest {
         return true;
     }
 
-    // The sun's place keeps the climb's last fix through the GPS's gaps (Tracker.fix goes null after
-    // 30 s), so the daylight signs do not go dim and back; a new climb starts with none (the view).
+    // The climb's last fix is kept by the tracker, at every reading whatever screen is shown (Codex on
+    // #200): a reading without one (the GPS lost, or its fix 30 s old) clears fix, not lastFix; the next
+    // fix replaces it; a new climb, a new tracker, has none.
     (:test)
     function theLastFixIsKept(logger as Logger) as Boolean {
-        Numbers.fix = null;
-        Numbers.keepFix([47.0, 9.5] as [Float, Float]);
-        Numbers.keepFix(null);
-        var f = Numbers.fix;
-        Test.assertMessage(f != null && f[0] == 47.0 && f[1] == 9.5, "kept through a gap");
-        Numbers.keepFix([47.1, 9.6] as [Float, Float]);
-        f = Numbers.fix;
-        Test.assertMessage(f != null && f[0] == 47.1, "the next fix");
-        Numbers.fix = null;
+        var t = TrackerTest.climbing(0);
+        Test.assertMessage(t.lastFix == null, "none before a fix");
+        t.update(new Reading(1290.0, 46.0, 7.5, 60));
+        t.update(new Reading(1290.0, null, null, 120));
+        var f = t.lastFix;
+        Test.assertMessage(t.fix == null, "the reading's fix gone");
+        Test.assertMessage(f != null && f[0] == 46.0 && f[1] == 7.5, "the last one kept");
+        t.update(new Reading(1290.0, 46.1, 7.6, 180));
+        f = t.lastFix;
+        Test.assertMessage(f != null && f[0] == 46.1 && f[1] == 7.6, "the next fix");
+        Test.assertMessage(new Tracker(RouteTest.demo()).lastFix == null, "a new climb: none");
+        MarginTest.none();
         return true;
     }
 
-    // The clock's offset from UTC is taken at the part's first frame and kept for the part (a change of
-    // daylight saving mid-climb moves neither the climb's clock nor the sun on it); a new part takes it
-    // again.
+    // The sun's offset from UTC is the input's, taken as its clock is anchored at the first reading and
+    // kept through the readings and the parts (Codex on #200: a change of daylight saving between the
+    // climb's start and the first look at the pages moves neither the climb's clock nor the sun on it);
+    // without an input's, the clock's now.
     (:test)
-    function theOffsetIsKeptForThePart(logger as Logger) as Boolean {
-        MarginTest.none();
-        Numbers.cache[Numbers.DAYLIGHT_KEY + 2] = [555.0] as Array<Float>;
-        Test.assertEqualMessage(Numbers.partOffset(), 555.0, "kept");
+    function theOffsetIsTheInputs(logger as Logger) as Boolean {
+        var input = new DemoInput(RouteTest.demo());
+        Test.assertMessage(input.offset == null, "none before the first reading");
+        input.read(0);
+        Test.assertEqualMessage(input.offset as Float, Sun.offset(), "the clock's at the first reading");
+        // As though the clock had changed since: the anchor's is kept.
+        input.offset = 555.0;
+        input.read(60000);
+        input.restart();
+        input.read(61000);
+        Test.assertEqualMessage(input.offset as Float, 555.0, "kept through the readings and the next part");
+        Numbers.clockOffset = 555.0;
         Numbers.forget();
-        Test.assertEqualMessage(Numbers.partOffset(), Sun.offset(), "taken again for a new part");
+        Test.assertEqualMessage(Numbers.climbOffset(), 555.0, "the pages' offset, through a part change");
+        Numbers.clockOffset = null;
+        Test.assertEqualMessage(Numbers.climbOffset(), Sun.offset(), "without an input's, the clock's");
         MarginTest.none();
         return true;
     }

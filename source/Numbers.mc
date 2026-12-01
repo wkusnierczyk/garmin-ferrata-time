@@ -41,8 +41,7 @@ module Numbers {
 
     // Sizes worked out once per part, by page (0 for page 16, 1 to 3 for pages 17 to 19): [the size,
     // 1 if the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout);
-    // pages 22 and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout,
-    // and DAYLIGHT_KEY + 2 the clock's offset from UTC, partOffset);
+    // pages 22 and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout);
     // pages 28 to 31's (NEXT_KEY, nextLayout); page 37's (AHEAD_KEY, aheadLayout).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
@@ -775,16 +774,15 @@ module Numbers {
     const DAY_SIGNS = [:sun, :dusk, :moon] as Array<Symbol>;
     const DAY_COLOURS = [Widgets.WARNING, SOS, Widgets.REST] as Array<Number>;
 
-    // The last GPS fix of the climb, [lat, lon]: where the sun is worked out for when the route's head
-    // has no position. The view hands it the tracker's (Tracker.fix, the last reading's, null once the
-    // fix is 30 s old or poor) before each frame, and keepFix holds the last one through the gaps, so
-    // the daylight signs do not go dim and back as the GPS drops; a new climb starts with none
-    // (View.followPart). Null before the climb's first fix.
+    // The climb's last GPS fix, [lat, lon] (Tracker.lastFix, kept by every reading through the GPS's
+    // gaps, whatever screen is shown, so the daylight signs do not go dim and back as it drops), set by
+    // the view before each frame: where the sun is worked out for when the route's head has no
+    // position. Null before the climb's first fix.
     var fix as [Float, Float]? = null;
 
-    function keepFix(f as [Float, Float]?) as Void {
-        if (f != null) { fix = f; }
-    }
+    // The clock's offset from UTC when the input's clock was anchored (Input.offset), set by the view
+    // before each frame; null where no input gives one (the tests), when it is the clock's now.
+    var clockOffset as Float? = null;
 
     // The rows drawn (daylightGeometry), by page, worked out once per part and again when page 25's
     // column widens.
@@ -930,20 +928,16 @@ module Numbers {
     // Page 25 (intervals) the same with durations from now. On the approach as pages 22 and 23 (#90):
     // now before the head, every forecast after the rest of the approach.
     function daylightPage(d as Draw, st as Climb.State, intervals as Boolean) as Void {
-        var day = Sun.baseDay(st.clock()), off = partOffset();
+        var day = Sun.baseDay(st.clock()), off = climbOffset();
         daylightPageAt(d, st, intervals, sunPlace(st, day, off), day, off);
     }
 
-    // The clock's offset from UTC at the part's first frame of page 24 or 25 (Sun.offset), kept for the
-    // part: the climb's clock counts on from its start and does not jump when daylight saving starts or
-    // ends during a climb, so neither does the sun on its count.
-    function partOffset() as Float {
-        var key = DAYLIGHT_KEY + 2, o = cache[key];
-        if (o == null) {
-            o = [Sun.offset()] as Array<Float>;
-            cache[key] = o;
-        }
-        return o[0];
+    // The offset the sun is worked out on: the input's, taken as its clock was anchored and kept
+    // through the parts (the climb's clock counts on from then and does not jump when daylight saving
+    // starts or ends, so neither does the sun on its count; Codex on #200); the clock's now without one.
+    function climbOffset() as Float {
+        var o = clockOffset;
+        return o != null ? o : Sun.offset();
     }
 
     // Page 24 or 25 with the sun at place on the date day, the clock off minutes from UTC (the tests
