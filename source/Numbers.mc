@@ -1985,10 +1985,11 @@ module Numbers {
     }
 
     // The stack at value size fs, centred on the screen by the capitals' heights: [the title's
-    // baseline, the values', the names', the box's top], as the mock. Page 32P uses it as it is,
-    // drawing no box (owner, 2026-12-01, #209).
-    function speedLayout(fs as Float) as Array<Float> {
-        var stack = CAP * F40 + SPEED_G1 + CAP * fs + SPEED_G2 + CAP * F32 + 0.2 * F32 + SPEED_G3 + SPEED_BOX_H;
+    // baseline, the values', the names', the box's top], as the mock. Without the box (page 32P,
+    // #209) the stack ends at the names' descent and is centred on its own; the box's top is then
+    // where it would start.
+    function speedLayout(fs as Float, box as Boolean) as Array<Float> {
+        var stack = CAP * F40 + SPEED_G1 + CAP * fs + SPEED_G2 + CAP * F32 + 0.2 * F32 + (box ? SPEED_G3 + SPEED_BOX_H : 0.0);
         var yt = 0.5 - stack / 2 + CAP * F40, y1 = yt + SPEED_G1 + CAP * fs, y2 = y1 + SPEED_G2 + CAP * F32;
         return [yt, y1, y2, y2 + 0.2 * F32 + SPEED_G3] as Array<Float>;
     }
@@ -1998,7 +1999,8 @@ module Numbers {
     // SPEED_WIDEST: three digits in metres an hour (a climb of 1000 m an hour is a vertical-kilometre
     // runner's, not a via ferrata's; one would be drawn, only nearer the edge), four in feet an hour.
     // "8888" at 84 comes within about 3 % of the edge, so in feet the values are smaller. Page 32P
-    // shares the size and the layout (#209).
+    // shares the size (#209): laid out with the box, whose values sit higher, further from the
+    // middle; its own stack, without the box, has them nearer it, so they fit there too.
     const SPEED_WIDEST = ["888", "8888"] as Array<String>;
 
     function speedSize(d as Draw, ft as Boolean) as Float {
@@ -2014,7 +2016,7 @@ module Numbers {
     }
 
     function speedFits(d as Draw, f as Float, ft as Boolean) as Boolean {
-        var w = d.width(d.semi(f), SPEED_WIDEST[ft ? 1 : 0]), y = speedLayout(f)[1];
+        var w = d.width(d.semi(f), SPEED_WIDEST[ft ? 1 : 0]), y = speedLayout(f, true)[1];
         return fits([0.5 - SPEED_GAP - w, y - CAP * f, 0.5 + SPEED_GAP + w, y] as Array<Float>, FIT_R);
     }
 
@@ -2024,10 +2026,10 @@ module Numbers {
     // large, coloured against the reference (or white), "Current" and "Average" small and dim below;
     // under it the reference's word, black in a box filled white when the page has its reference, dim
     // when not. On the approach (#90) not started: en dashes in the flat stretch's grey, as before the
-    // climb's first minute; the box as on the ferrata. Page 32P (ref REF_NONE, #209): the same, at the
-    // same places and sizes, the values white and no box (owner, 2026-12-01: not moved down).
+    // climb's first minute; the box as on the ferrata. Page 32P (ref REF_NONE, #209): the same at the
+    // same sizes, the values white, no box, the stack centred without it.
     function speed(d as Draw, st as Climb.State, ref as Number, approach as Boolean) as Void {
-        var box = ref != REF_NONE, ft = Widgets.feet(), fs = speedSize(d, ft), L = speedLayout(fs);
+        var box = ref != REF_NONE, ft = Widgets.feet(), fs = speedSize(d, ft), L = speedLayout(fs, box);
         var tf = d.semi(F40), unit = ft ? "ft/h" : "m/h", wa = d.width(tf, "VERTICAL");
         var x = 0.5 - d.half(wa + SPEED_TITLE_GAP + d.width(tf, unit));
         left(d, x, L[0], tf, "VERTICAL", WHITE);
