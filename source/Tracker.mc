@@ -191,7 +191,6 @@ class Tracker {
         if (phase == IDLE || phase == ENDED) { return; }
         var p = route.points[point];
         takeTime(rd);
-        drain.add(rd.t, Drain.charge());
         alt = rd.alt;
         var known = p["alt"];
         if (known != null) { sync((known as Number).toFloat(), rd); }
@@ -268,6 +267,7 @@ class Tracker {
     function update(rd as Reading) as Void {
         if (phase == IDLE || phase == ENDED) { return; }
         takeTime(rd);
+        drain.add(rd.t, Drain.charge());
         alt = rd.alt;
         var la = rd.lat, lo = rd.lon;
         fix = la != null && lo != null ? [la, lo] as [Float, Float] : null;
