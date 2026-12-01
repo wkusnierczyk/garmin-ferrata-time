@@ -513,7 +513,7 @@ module Numbers {
     // departure, 13:30, is the mock's two hours after the arrival at the demo's first pace (11:28 from
     // the head, Climb.PACE): as the demo's climber tires (Climb.TIRING, #196) the arrival moves later and
     // the margin falls through green, yellow with a walker and red with a runner, to missed with the
-    // call sign near the top (from the head at about 87 % of the climb, from the approach at 78 %).
+    // call sign near the top (from the head at about 87 % of the climb, from the approach at 77 %).
     (:demo)
     function demoDestination() as Array? { return [[20.0, 810.0] as [Float, Float], :car, "112"] as Array; }
 

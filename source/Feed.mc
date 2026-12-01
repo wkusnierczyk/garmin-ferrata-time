@@ -210,7 +210,12 @@ class Feed {
     // From the approach onto the ferrata, calibrated at the head: a calibration at a landmark, its error
     // the approach's metres the estimate had left (a new lap, #53).
     function startAscent() as Void {
-        if (demo) { demoPart(true); }
+        if (demo) {
+            demoPart(true);
+            // The demo's climber reaches the head as tired as the approach left them (owner, Q50, #196):
+            // the tracker's pace until it measures the ferrata's is the approach's last, as the clock's.
+            if (input instanceof DemoInput) { tracker.basePace = (input as DemoInput).base; }
+        }
         var rd = reading(), from = tracker.phase, at = place(), o = tracker.offset;
         changed = true;
         tracker.startAscent(rd);

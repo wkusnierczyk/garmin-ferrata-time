@@ -102,9 +102,9 @@ module InputsTest {
         Test.assertMessage(near(rd.alt as Float, 1568.0, 0.01), "alt " + rd.alt);
         var tm = Climb.totalM().toFloat();
         var a = Tracker.PACE_AFTER.toFloat();
-        Test.assertMessage(near(Climb.demoElapsed(a, tm), a * Climb.PACE, 0.001), "PACE until the tracker's first pace");
-        Test.assertMessage(near(Climb.demoElapsed(tm, tm), tm * Climb.PACE + Climb.TIRING * (tm - a), 0.01), "the top");
-        var end = Math.round((Climb.START_CLOCK + Climb.demoElapsed(tm, tm)) * 60).toNumber();
+        Test.assertMessage(near(Climb.demoElapsed(a, tm, Climb.PACE), a * Climb.PACE, 0.001), "PACE until the tracker's first pace");
+        Test.assertMessage(near(Climb.demoElapsed(tm, tm, Climb.PACE), tm * Climb.PACE + Climb.TIRING * (tm - a), 0.01), "the top");
+        var end = Math.round((Climb.START_CLOCK + Climb.demoElapsed(tm, tm, Climb.PACE)) * 60).toNumber();
         Test.assertEqualMessage(rd.t, end, "t at the top");
         var later = input.read(DemoInput.LOOP_MS + 4000);
         Test.assertEqualMessage(later.t, end, "the clock holds at the top");
@@ -114,7 +114,9 @@ module InputsTest {
     // Ferrata Demo's tiring climber (#196) against its example destination (Numbers.demoDestination),
     // driven as the view drives it: page 22's margin falls through green, yellow with a walker, red with
     // a runner, to missed with the call sign and 112 by the top, each colour first seen in that order,
-    // from the head and from the approach (then the ferrata from the head). The slowest pace is bounded:
+    // from the head and from the approach (then the ferrata from the head, the climber as tired as the
+    // approach left them, owner, Q50), and never back up by more than a few minutes of the tracker's
+    // rounding, the head included: no jump back there. The slowest pace is bounded:
     // the tracker's pace at most PACE + TIRING (about 2), the time's estimate (pages 16 to 19) under ten
     // hours (Numbers.longTime), and page 23's durations one hour digit (Numbers.marginHours). Ferrata
     // Demo only, where the destination is.
@@ -127,6 +129,7 @@ module InputsTest {
             var f = new TestFeed(RouteTest.demo(), true, false);
             f.start(starts[k]);
             var input = f.input as DemoInput, first = [-1, -1, -1, -1] as Array<Number>, ticks = 0, t = null;
+            var last = null as Float?, rise = 0.0, riseAt = 0;
             for (var part = Climb.FERRATA ? 1 : 0; part < 2; part++) {
                 if (part == 1 && !Climb.FERRATA) { f.startAscent(); }
                 for (var n = 0; n < DemoInput.LOOP_MS / Feed.DEMO_TICK_MS + 8; n++) {
@@ -139,13 +142,16 @@ module InputsTest {
                     var m = Numbers.margin(t, (Numbers.destination as [Float, Float])[1]) as Float;
                     var c = m >= 60 ? 0 : (m >= 30 ? 1 : (m >= 0 ? 2 : 3));
                     if (first[c] < 0) { first[c] = ticks; }
+                    if (last != null && m - last > rise) { rise = m - last; riseAt = ticks; }
+                    last = m;
                     Test.assertMessage(st.pace <= Climb.PACE + Climb.TIRING + 0.01, names[k] + ": pace " + st.pace);
                     Test.assertMessage(!Numbers.longTime(st), names[k] + ": the estimate " + Numbers.estimate(st));
                     Test.assertEqualMessage(Numbers.marginHours(t, true), 1, names[k] + ": page 23's hours");
                 }
                 Test.assertMessage(input.atEnd(), names[k] + ": the part played to its end");
             }
-            logger.debug(names[k] + ": green, yellow, red, missed first at ticks " + first);
+            logger.debug(names[k] + ": green, yellow, red, missed first at ticks " + first + "; most back up " + rise + " at tick " + riseAt);
+            Test.assertMessage(rise <= 3.0, names[k] + ": the margin back up " + rise + " min at tick " + riseAt);
             for (var c = 0; c < 4; c++) {
                 Test.assertMessage(first[c] >= 0 && (c == 0 || first[c] > first[c - 1]), names[k] + ": the colours in order " + first);
             }

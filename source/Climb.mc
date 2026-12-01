@@ -57,9 +57,11 @@ module Climb {
     const PACE = 1.08;
     // Ferrata Demo's climber tires (#196; the mocks' tiring climber), from the guidebook minute the
     // tracker first measures a pace at (Tracker.PACE_AFTER, A), so the forecasts never step there: at
-    // guidebook minute m of a part, with T the ferrata's guidebook minutes, the part's clock has run
-    // m (PACE + TIRING (m - A) / T) (demoElapsed; m PACE up to A), so its pace so far, which the tracker
-    // measures (Tracker.repace), is PACE + TIRING (m - A) / T, up from PACE at A to about 2 at the top.
+    // guidebook minute m of a part, with T the ferrata's guidebook minutes and B the pace the part
+    // starts at (PACE, or on the ferrata after the approach the approach's last, as tiredness carries
+    // over: owner, Q50), the part's clock has run m (B + TIRING (m - A) / T) (demoElapsed; m B up to
+    // A), so its pace so far, which the tracker measures (Tracker.repace), is B + TIRING (m - A) / T,
+    // up from B at A to about 2 at the top.
     // Every forecast at that pace then grows as a real tired climber's would, and the margin to the
     // demo's last car (Numbers.demoDestination) falls by TIRING a guidebook minute from A: the mock's,
     // two hours at the head and none at 85 % of the climb, 120 / (0.85 x 154 - 10) for the demo
@@ -332,10 +334,10 @@ module Climb {
     }
 
     // The demo's clock at guidebook minute m of a part, in minutes from its start, for a ferrata of
-    // total guidebook minutes (TIRING).
-    function demoElapsed(m as Float, total as Float) as Float {
+    // total guidebook minutes and a part started at pace base (TIRING).
+    function demoElapsed(m as Float, total as Float, base as Float) as Float {
         var tired = m - Tracker.PACE_AFTER;
-        return m * (PACE + (tired > 0 ? TIRING * tired / total : 0.0));
+        return m * (base + (tired > 0 ? TIRING * tired / total : 0.0));
     }
 
     // Height climbed (gained) at a distance along the route.
