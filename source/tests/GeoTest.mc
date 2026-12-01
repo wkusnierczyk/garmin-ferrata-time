@@ -212,7 +212,9 @@ module GeoTest {
         // On from 800 m (minute 16), not from time's 500 m; the 3 minutes a rest: no further.
         Test.assertMessage(near(t.d, 800.0, 5.0), "on from the fix: " + t.d);
         Test.assertMessage(near(h[0], 1200.0, 5.0), "to the head: " + h[0]);
-        Test.assertMessage(t.resting() == 180 && t.pace < 1.0, "a rest out of the pace: " + t.resting() + ", pace " + t.pace);
+        // 13 minutes active, 3 of them resting, for 10 guidebook minutes done since the fix moved the
+        // start (minute 6): pace 1.0 on moving time; on active time it would be 1.3.
+        Test.assertMessage(t.resting() == 180 && near(t.pace, 1.0, 0.001), "a rest out of the pace: " + t.resting() + ", pace " + t.pace);
         Test.assertMessage(near(h[1], (Climb.totalM() - Climb.minuteAtDistance(t.d)) * t.pace, 0.5), "time: " + h[1]);
         return true;
     }
