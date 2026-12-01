@@ -68,10 +68,11 @@ module Pages {
     }
 
     // Draws a page by its number less 1, the parked ones too (the tests draw every page). On the
-    // approach pages 1 to 7 and 12 to 15 draw the ferrata not started (approachState).
+    // approach pages 1 to 7 and 12 to 21 draw the ferrata not started (approachState): pages 16 to 21
+    // as at its head, 0 of each total and every grade at 0, with no head (Numbers, #90).
     function drawPage(page as Number, d as Draw, st as Climb.State) as Void {
         // Not the parked stacks, pages 8 to 11, which have no approach state.
-        if (page <= 14 && (page < 7 || page > 10) && onApproach()) {
+        if (page <= 20 && (page < 7 || page > 10) && onApproach()) {
             var h = Numbers.approachLeft(st), mine = ferrataIn();
             drawOn(page, d, approachState(st, h));
             ferrataOut(mine);
@@ -140,10 +141,12 @@ module Pages {
     // On the approach (design/real-functionality.md, "On the approach"; the pages mock's approach state)
     // pages 1 to 7 and 12 to 15 show the ferrata not started: 0 climbed, the whole route ahead, the
     // ferrata's own heights; the current grade W and the ferrata's first section next; no climber
-    // outline; the head as the next point, its distance and the time to it at the climber's pace. The
-    // ferrata's route variables, Climb's and what the widgets work out from them, are put in use for the
-    // drawing (ferrataIn) and the approach's put back after (ferrataOut): a few references a frame, the
-    // ferrata's worked out once per approach and kept here, with what the widgets measured on them.
+    // outline; the head as the next point, its distance and the time to it at the climber's pace.
+    // Pages 16 to 21 show it as at its head too, with no head (owner, 2026-11-25). The ferrata's route
+    // variables, Climb's and what the widgets and the number pages work out from them, are put in use
+    // for the drawing (ferrataIn) and the approach's put back after (ferrataOut): a few references a
+    // frame, the ferrata's worked out once per approach and kept here, with what the pages measured on
+    // them.
     var ferrataPart as Part? = null;
     // The approach's, kept while the ferrata's is in use; both saved in place, so a frame makes none.
     var approachPart as Part? = null;
@@ -216,6 +219,10 @@ module Pages {
         var frontZoomed as Array<Array<Float>>?, pathCum as Array<Float>?, groupPlaced as Array<Float>?;
         var groupFeet as Boolean = false, groupAt as Array<Float> = [] as Array<Float>;
         var headRule as Dictionary<String, Array<Float> >?;
+        // Pages 16 to 21's sizes and rows (Numbers.cache, Numbers.grades): on the approach the
+        // ferrata's, and the approach's own (pages 28 to 31, 37) kept apart.
+        var numbers as Dictionary<Number, Array<Float> > = {} as Dictionary<Number, Array<Float> >;
+        var grades as Array<Number>?;
 
         function initialize() { save(); }
 
@@ -234,7 +241,7 @@ module Pages {
             stackSideWidest = Widgets.stackSideWidest; gaugeStarts = Widgets.gaugeStarts; front = Widgets.front;
             frontScreen = Widgets.frontScreen; frontZoomed = Widgets.frontZoomed; pathCum = Widgets.pathCum;
             groupPlaced = Widgets.groupPlaced; groupFeet = Widgets.groupFeet; groupAt = Widgets.groupAt;
-            headRule = Widgets.headRule;
+            headRule = Widgets.headRule; numbers = Numbers.cache; grades = Numbers.grades;
         }
 
         function load() as Void {
@@ -251,7 +258,7 @@ module Pages {
             Widgets.stackSideWidest = stackSideWidest; Widgets.gaugeStarts = gaugeStarts; Widgets.front = front;
             Widgets.frontScreen = frontScreen; Widgets.frontZoomed = frontZoomed; Widgets.pathCum = pathCum;
             Widgets.groupPlaced = groupPlaced; Widgets.groupFeet = groupFeet; Widgets.groupAt = groupAt;
-            Widgets.headRule = headRule;
+            Widgets.headRule = headRule; Numbers.cache = numbers; Numbers.grades = grades;
         }
     }
 

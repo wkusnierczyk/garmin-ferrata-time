@@ -402,17 +402,17 @@ module TrackerTest {
         return true;
     }
 
-    // An approach with no gained height (flat or down) leaves the pages something to divide by
-    // (the issue's comment, from the review of #88).
+    // An approach with no gained height (flat or down) gains 0, not a stand-in 1 (#90: the guard is
+    // gone; ApproachTest.noHeightToDivideBy draws the pages on it), and nothing is climbed.
     (:test)
-    function flatApproachHasHeightToDivideBy(logger as Logger) as Boolean {
+    function flatApproachGainsNoHeight(logger as Logger) as Boolean {
         var data = RouteTest.source();
         var approach = data["approach"] as Array<Dictionary>;
         approach[0]["up"] = -10;
         approach[1]["up"] = 0;
         var t = new Tracker(Route.fromJson(data) as Route);
         t.start(:approachPoint, at(0, 1000.0));
-        Test.assertMessage(Climb.totalU() > 0, "totalU " + Climb.totalU());
+        Test.assertEqualMessage(Climb.totalU(), 0, "gained");
         Test.assertEqualMessage(t.state().climbed(), 0, "nothing climbed");
         return true;
     }

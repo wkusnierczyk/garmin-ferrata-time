@@ -93,13 +93,35 @@ module Numbers {
 
     // ---------------------------------------------------------------- pages 16 to 19: done of total
 
-    // The activity's active time in minutes, the approach and the ferrata, pauses left out (the tracker's
-    // activeS, as the summary shows it): what the stopwatch always means (owner, 2026-11-27). Set by the
-    // view before each frame; Climb.State carries only the part's clock.
+    // The part's active time in minutes, pauses left out (the tracker's activeS less partActiveS): on
+    // the ferrata its own, from 0:00 at the head, not the whole activity's, which counts the approach
+    // too (owner, PR #198, Q48: that is for pages 35 and 36). What the stopwatch always means: active
+    // time (owner, 2026-11-27). Set by the view before each frame (fromTracker); Climb.State carries
+    // only the part's clock.
     var activeMin as Float = 0.0;
+    // The pace the ferrata starts with (Feed.startPace: the guidebook's on the watch, in Ferrata Demo
+    // the pace its tiring climber would carry to the head), at which the approach shows the ferrata's time (owner, PR #198, Q47).
+    var startPace as Float = 1.0;
 
-    // The time's estimate: the active time and what is left of the guidebook's at the pace so far.
-    function estimate(st as Climb.State) as Float { return activeMin + st.left(); }
+    // What the number pages read from the tracker, set by the view before each frame: the part's
+    // active time, and on the approach the rest of it (toHead); and the ferrata's starting pace.
+    function fromTracker(t as Tracker, pace as Float) as Void {
+        activeMin = (t.activeS - t.partActiveS) / 60.0;
+        startPace = pace;
+        toHead = Climb.FERRATA ? null : t.toHead();
+    }
+
+    // The active time the pages count: on the approach (#90) none, the ferrata not started (owner,
+    // 2026-11-25: page 16 reads 0 of the ferrata's distance, ascent and time, page 19 "0:00 of").
+    function active(st as Climb.State) as Float { return st.toHead != null ? 0.0 : activeMin; }
+
+    // The time's estimate: the active time and what is left of the guidebook's at the pace so far; on
+    // the approach the ferrata's whole at the pace it starts with (startPace), not the approach's, so
+    // the total holds at the head, where the ferrata's pace starts there (Tracker.begin; owner, PR #198,
+    // Q47).
+    function estimate(st as Climb.State) as Float {
+        return st.toHead != null ? (Climb.totalM() - st.m) * startPace : activeMin + st.left();
+    }
 
     // The rows' symbols, Symbols.row's (the flow's figures stand after the same): the path (blue), the
     // ascent (orange) and the stopwatch (green).
@@ -113,15 +135,17 @@ module Numbers {
 
     // A row in metres or feet (ft): 0 the distance along the path (each section's length and height
     // combined), 1 the height gained of the part's (0 on a part that gains none), each to the metre or
-    // foot; 2 the active time (activeMin, pauses left out) of the estimate: the active time and what is
+    // foot; 2 the part's active time (activeMin, pauses left out) of the estimate: the active time and what is
     // left of the guidebook's at the pace so far, the same in either unit. Done never passes the total.
+    // On the approach (#90) the pages draw the ferrata at its head (Pages.approachState): 0 of each of
+    // the ferrata's totals.
     function rowIn(st as Climb.State, kind as Number, ft as Boolean) as Array<String> {
         var k = ft ? FEET : 1.0, unit = ft ? "ft" : "m";
         if (kind == 0) {
             return [int(Widgets.pathAtDistance(st.d) * k), int(Widgets.pathAt(Climb.count()) * k), unit] as Array<String>;
         }
         if (kind == 1) { return [int(st.u * k), int(Climb.uAt(Climb.count()) * k), unit] as Array<String>; }
-        return [hmm(activeMin), hmm(estimate(st)), ""] as Array<String>;
+        return [hmm(active(st)), hmm(estimate(st)), ""] as Array<String>;
     }
 
     const FEET = 3.28084;
@@ -174,7 +198,7 @@ module Numbers {
 
     // Page 16's size: 52, as the demo and the later pages' rows of figures (owner, 2026-11-28), or,
     // only where a row would come closer than 4 % of the width to the edge (a five-digit total, such as
-    // a 12 km approach's path), the largest below it in the table at which none does, in metres and in
+    // a path of more than 3048 m in feet), the largest below it in the table at which none does, in metres and in
     // feet, so nothing moves through the climb; the smallest if none does.
     function progressSize(d as Draw, st as Climb.State) as Float {
         var f = cached(0, st);
@@ -335,26 +359,29 @@ module Numbers {
         return t;
     }
 
-    // The current section's grade, -1 on a rest (no row is current then).
+    // The current section's grade, -1 on a rest or on the approach (no row is current then: the
+    // ferrata not started, its grades are drawn as at the head, and the approach's walk is none of them,
+    // #90; owner, 2026-11-25).
     function currentGrade(st as Climb.State) as Number {
+        if (st.toHead != null) { return -1; }
         var g = Climb.GRADE[st.cur];
         return g >= 0 && g <= 12 ? g : -1;
     }
 
     // The rows shown, top to bottom, the same on pages 20 and 21, so paging between them moves no row:
     // every grade of the part, or with Hide the grades reached, those with time (at least the half
-    // minute 0:01 rounds from) or height (the half metre or foot 1 rounds from; on the ferrata, as the
-    // approach shows no height, #90) and the current one; every grade when none is (on a rest before
-    // any grade has either), so the page is never blank. A walk with time and no height shows on page
-    // 21 too, at 0 m, dimmed as a zero (gradeTone).
+    // minute 0:01 rounds from) or height (the half metre or foot 1 rounds from) and the current one;
+    // every grade when none is (on a rest before any grade has either, or on the approach, #90), so the
+    // page is never blank. A walk with time and no height shows on page 21 too, at 0 m, dimmed as a
+    // zero (gradeTone).
     function shownGrades(st as Climb.State) as Array<Number> {
         var all = partGrades();
         if (showZero) { return all; }
-        var t = spent(st), h = Climb.FERRATA ? gained(st, Widgets.feet()) : null;
+        var t = spent(st), h = gained(st, Widgets.feet());
         var cur = currentGrade(st), out = [] as Array<Number>;
         for (var k = 0; k < all.size(); k++) {
             var g = all[k];
-            if (t[g] >= 0.5 || (h != null && h[g] >= 0.5) || g == cur) { out.add(g); }
+            if (t[g] >= 0.5 || h[g] >= 0.5 || g == cur) { out.add(g); }
         }
         return out.size() > 0 ? out : all;
     }
@@ -445,7 +472,8 @@ module Numbers {
     // right-aligned before it, "in" grey, the grades Bold in their colours after it, hardest at the top.
     // Page 21 (ascent): the height gained in each, "{m} in {grade}" in page 20's layout, the unit (m or
     // ft) grey at "in"'s size, UNIT_GAP after the digits, the two right-aligned together where the
-    // times end; on the approach, which shows no height figures (#90), a dash in place of the height.
+    // times end. On the approach (#90) the ferrata's grades, every one at 0:00 or 0 m and none current,
+    // with no row for the head or the approach (owner, 2026-11-25).
     // A grade at 0:00 or 0 m that is not the current one is dimmed to 0.4, the current one at full brightness,
     // the others at 0.85 (the mock). On a MIP screen's four levels a channel (#39), 0.85 would draw as
     // full and 0.4 as one level down: there the others are one level down and the rows at 0:00 two
@@ -456,13 +484,13 @@ module Numbers {
     // 0:00 are left out and the rest centred.
     function perGrade(d as Draw, st as Climb.State, ascent as Boolean) as Void {
         var L = gradesLayout(d, st), ft = L[4] > 0.5, t = ascent ? gained(st, ft) : spent(st);
-        var tv = toneValues(st, ascent, t), rows = shownGrades(st), n = rows.size();
+        var rows = shownGrades(st), n = rows.size();
         if (n == 0) { return; }
         var fs = L[0], font = d.semi(fs), gfont = d.bold(L[1]), inF = d.semi(F32);
         var inW = d.width(inF, "in"), cx = L[2], pitch = d.whole(fs * GRADES_PITCH), cur = currentGrade(st);
         var y0 = 0.5 - (n - 1) * pitch / 2 + CAP * fs / 2, xr = cx - inW / 2 - IN_GAP;
         for (var k = 0; k < n; k++) {
-            var g = rows[k], y = y0 + k * pitch, tone = gradeTone(g == cur, tv[g]), op = GRADE_TONE[tone];
+            var g = rows[k], y = y0 + k * pitch, tone = gradeTone(g == cur, t[g]), op = GRADE_TONE[tone];
             var r = gradeText(t[g], ascent, ft), uw = r[1].length() > 0 ? UNIT_GAP + d.width(inF, r[1]) : 0.0;
             right(d, xr - uw, y, font, r[0], d.dimmed(WHITE, op, tone));
             if (uw > 0) { right(d, xr, y, inF, r[1], d.dimmed(GREY, op, tone)); }
@@ -472,18 +500,9 @@ module Numbers {
     }
 
     // A row's value as [the figure, its unit]: page 20's time (h:mm, no unit); page 21's height to
-    // the metre or foot (ft), "m" or "ft"; on the approach, whose pages show no height figures (#90),
-    // a dash and no unit: an approach's grade is a walk's, and its height says nothing of the ferrata.
+    // the metre or foot (ft), "m" or "ft".
     function gradeText(v as Float, ascent as Boolean, ft as Boolean) as Array<String> {
-        if (!ascent) { return [hmm(v), ""] as Array<String>; }
-        return (Climb.FERRATA ? [int(v), ft ? "ft" : "m"] : ["–", ""]) as Array<String>;
-    }
-
-    // The values a row's tone is judged by, for the page's values t: its own (page 20's times, page
-    // 21's heights on the ferrata), but on the approach, where page 21 shows a dash for the height
-    // (#90), page 20's times, so the dash row dims as page 20's row does.
-    function toneValues(st as Climb.State, ascent as Boolean, t as Array<Float>) as Array<Float> {
-        return ascent && !Climb.FERRATA ? spent(st) : t;
+        return (ascent ? [int(v), ft ? "ft" : "m"] : [hmm(v), ""]) as Array<String>;
     }
 
     // Pages 20 and 21's row brightness by tone: the current grade, another, one still at 0:00 or 0 m

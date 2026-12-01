@@ -164,6 +164,23 @@ module InputsTest {
         return true;
     }
 
+    // On the demo's approach the ferrata's time (pages 16 to 19) is at the pace its tiring climber would
+    // carry to the head (Feed.startPace; PR #198, Q47, with #196, Q50): played to the head, that pace is
+    // the one the ferrata starts with, so its time does not jump there.
+    (:test)
+    function demoApproachShowsTheHeadPace(logger as Logger) as Boolean {
+        var f = new TestFeed(RouteTest.demo(), true, false);
+        f.start(:approachPoint);
+        Test.assertEqualMessage(f.startPace(), Climb.PACE, "the demo's pace before it starts");
+        for (var n = 0; n < DemoInput.LOOP_MS / Feed.DEMO_TICK_MS + 8; n++) { f.tick(); }
+        var p = f.startPace();
+        Test.assertMessage(!Climb.FERRATA && p > Climb.PACE, "tired by the head: " + p);
+        f.startAscent();
+        Test.assertEqualMessage(f.tracker.basePace, p, "the ferrata starts at the pace shown");
+        Test.assertEqualMessage(f.startPace(), p, "and the pages keep it");
+        return true;
+    }
+
     // A second demo climb, after Save or Discard (rewind), starts at 08:22 again, not where the first
     // ended (the review of #199): its first reading's clock within the first tick's guidebook minute.
     (:test)
