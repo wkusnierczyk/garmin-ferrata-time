@@ -217,6 +217,16 @@ class Route {
         return m;
     }
 
+    // Whether the guidebook gives the ferrata's times: every section its own min (page 32, #74, compares
+    // the climber's vertical speed with them; a time worked out by minutes' hiker's rule is no
+    // guidebook's).
+    function hasTimes() as Boolean {
+        for (var i = 0; i < sections.size(); i++) {
+            if (sections[i]["min"] == null) { return false; }
+        }
+        return sections.size() > 0;
+    }
+
     function hardest() as Number {
         var g = -1;
         for (var i = 0; i < sections.size(); i++) {

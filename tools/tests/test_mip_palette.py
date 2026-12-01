@@ -19,6 +19,7 @@ OWNERS_GRADES = ["AAAAAA", "AAFFFF", "AAFFAA", "FFFF00", "FFAA55", "FFAA00", "FF
                  "FF0000", "FF0000", "FF0000", "FF0000"]
 OWNERS_COLOURS = {
     "c8d0d0": "AAAAAA", "99aaaa": "AAAAAA", "9aa0a3": "AAAAAA",                  # greys
+    "9aa3ad": "AAAAAA",                                                          # flat stretch (pages 32 to 34)
     "7f8a8a": "555555", "777777": "555555", "666666": "555555", "4a5050": "555555",
     "444444": "555555", "333333": "555555",                                      # dims, rules
     "ff6f3c": "FF5500",                                                          # climber
