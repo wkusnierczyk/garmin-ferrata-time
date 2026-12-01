@@ -5,7 +5,7 @@ import Toybox.Lang;
 
 // The climb flow's symbols as the flow mock draws them (#121), with Dc primitives in proportion: the
 // rows' symbols (page 16's path, ascent and stopwatch, the peak and the drift's arrow), the pause
-// symbol, pages 22 to 27's signs (sign, the daylight's too), and the marks beside the buttons on the right (play, check,
+// symbol, pages 22 to 27's signs (sign, the daylight's too; device, the battery's), and the marks beside the buttons on the right (play, check,
 // cross) on their half-transparent squares. A row symbol is drawn in a unit box of size k centred on
 // (cx, cy), its strokes 0.1 of k wide with round ends and joints. The curves' points are worked out
 // once.
@@ -243,6 +243,28 @@ module Symbols {
             d.dot(u(cx, k, 0.7), u(cy, k, 0.64), 0.06 * k, black);
             unitRect(d, cx, cy, k, 0.18, 0.8, 0.16, 0.14, 0.04, c);
             unitRect(d, cx, cy, k, 0.66, 0.8, 0.16, 0.14, 0.04, c);
+        }
+    }
+
+    // Pages 26 and 27's device signs (the pages mock's deviceSign, as the demo port drew them on the
+    // watch), in a unit box of size k centred on (cx, cy), in the colour c: the watch (phone false), a
+    // round face with two straps, its hands at three o'clock and the crown; the phone, an old mobile
+    // with its aerial, a black screen and a keypad of nine black keys. Strokes 0.1 of the box.
+    function device(d as Draw, phone as Boolean, cx as Float, cy as Float, k as Float, c as Number) as Void {
+        if (!phone) {
+            unitRect(d, cx, cy, k, 0.34, 0.02, 0.32, 0.2, 0.04, c);
+            unitRect(d, cx, cy, k, 0.34, 0.78, 0.32, 0.2, 0.04, c);
+            d.ring(cx, cy, 0.33 * k, c, STROKE * k);
+            stroke(d, cx, cy, k, [0.5, 0.3, 0.5, 0.5, 0.66, 0.5] as Array<Float>, STROKE, c);
+            stroke(d, cx, cy, k, [0.86, 0.5, 0.9, 0.5] as Array<Float>, STROKE, c);
+            return;
+        }
+        var black = Graphics.COLOR_BLACK;
+        unitRect(d, cx, cy, k, 0.33, 0.02, 0.08, 0.2, 0.0, c);
+        unitRect(d, cx, cy, k, 0.27, 0.18, 0.46, 0.8, 0.08, c);
+        unitRect(d, cx, cy, k, 0.33, 0.26, 0.34, 0.18, 0.0, black);
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) { unitRect(d, cx, cy, k, 0.33 + j * 0.13, 0.52 + i * 0.13, 0.09, 0.09, 0.0, black); }
         }
     }
 
