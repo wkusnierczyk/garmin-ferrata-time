@@ -15,7 +15,7 @@ module GradeScaleTest {
 
     // A recording Draw: the boxes drawn, each as its two side edges and its top and foot, [the left
     // edge's x0, y0, x1, y1, the right edge's x0, y0, x1, y1, the top, the foot, 1 in a colour or 0 in
-    // black] (a rectangle's edges upright, a trapezium's slanted, from its corners' rounding; an
+    // black, the colour] (a rectangle's edges upright, a trapezium's slanted, from its corners' rounding; an
     // outlined box's black inside is a box in black), and each text, [x0, the capitals' top, x1, the
     // baseline], with its string.
     class BoxDraw extends Draw {
@@ -33,7 +33,7 @@ module GradeScaleTest {
 
         function roundRect(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, c as Number) as Void {
             var x0 = x.toFloat(), y0 = y.toFloat(), x1 = (x + wd).toFloat(), y1 = (y + h).toFloat();
-            boxes.add([x0, y0, x0, y1, x1, y0, x1, y1, y0, y1, c != Graphics.COLOR_BLACK ? 1.0 : 0.0] as Array<Float>);
+            boxes.add([x0, y0, x0, y1, x1, y0, x1, y1, y0, y1, c != Graphics.COLOR_BLACK ? 1.0 : 0.0, c.toFloat()] as Array<Float>);
             Draw.roundRect(x, y, wd, h, r, c);
         }
 
@@ -42,7 +42,7 @@ module GradeScaleTest {
             if (pts.size() == 4) {
                 var rf = r.toFloat();
                 boxes.add([pts[0][0] - rf, pts[0][1], pts[3][0] - rf, pts[3][1], pts[1][0] + rf, pts[1][1], pts[2][0] + rf,
-                    pts[2][1], pts[0][1] - rf, pts[3][1] + rf, c != Graphics.COLOR_BLACK ? 1.0 : 0.0] as Array<Float>);
+                    pts[2][1], pts[0][1] - rf, pts[3][1] + rf, c != Graphics.COLOR_BLACK ? 1.0 : 0.0, c.toFloat()] as Array<Float>);
             }
             Draw.roundPoly(pts, r, c);
         }
@@ -358,6 +358,55 @@ module GradeScaleTest {
                 d.reset();
                 Pages.draw(places[p], d, st);
                 Test.assertEqualMessage(d.texts.toString() + d.strs.toString(), first, where + ": as before on A to F again");
+            }
+        } catch (e) {
+            Widgets.kScale = false;
+            throw e;
+        }
+        Widgets.kScale = false;
+        return true;
+    }
+
+    // A rest reads R, in a rest's blue (Widgets.REST), on every page that names a section (the owner's
+    // pick on #58, 2026-11-22, applied 2026-12-01), on either scale: on the rest, the widget (pages 1
+    // and 2), the large box (pages 3, 4 and 12 to 15) and the column (pages 5 to 7) draw R in a box of
+    // that blue; just before it, page 12's next line names it R. What "next" means is unchanged: a rest
+    // still counts as walking there.
+    (:test, :noreplay)
+    function restsReadR(logger as Logger) as Boolean {
+        var d = draw();
+        try {
+            Climb.use(everyGrade(), :ferrata);
+            var rest = 7;
+            Test.assertMessage(Climb.GRADE[rest] < 0, "the rest");
+            var on = GradesTest.at((Climb.dAt(rest) + Climb.dAt(rest + 1)) / 2.0, 1.0);
+            var before = GradesTest.at((Climb.dAt(rest - 1) + Climb.dAt(rest)) / 2.0, 1.0);
+            for (var s = 0; s < 2; s++) {
+                Widgets.kScale = s == 1;
+                for (var place = 0; place <= 10; place++) {
+                    d.reset();
+                    Pages.draw(place, d, on);
+                    var where = (s == 1 ? "K" : "A to F") + ", on the rest, place " + place, found = false;
+                    for (var i = 0; i < d.strs.size(); i++) {
+                        if (!d.strs[i].equals("R")) { continue; }
+                        var t = d.texts[i], b = boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 1.0, null);
+                        if (b != null && b[11].toNumber() == Widgets.REST) { found = true; }
+                    }
+                    Test.assertMessage(found, where + ": R in a rest's blue box");
+                    check(d, where, 0.0);
+                }
+                d.reset();
+                Pages.draw(7, d, before);
+                var named = false;
+                for (var i = 0; i < d.strs.size(); i++) {
+                    var t = d.texts[i];
+                    if (d.strs[i].equals("R") && boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 1.0, null) == null) { named = true; }
+                }
+                Test.assertMessage(named, (s == 1 ? "K" : "A to F") + ": page 12's next line names the rest R");
+                var n = Widgets.nextSection(before, false);
+                Test.assertEqualMessage(n[0], rest, "next: the rest after C/D");
+                n = Widgets.nextSection(on, false);
+                Test.assertEqualMessage(n[0], rest + 1, "next from the rest: D, a rest counting as walking");
             }
         } catch (e) {
             Widgets.kScale = false;

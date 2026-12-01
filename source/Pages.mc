@@ -448,7 +448,7 @@ module Pages {
             Widgets.ascentGap(d, st);
             return;
         }
-        Widgets.bigDifficultyOf(d, Widgets.section(st.cur, false), 0.5, by, bw, bh, 0.1683, Climb.descends(st.cur));
+        Widgets.bigDifficultyOf(d, Widgets.named(st.cur), 0.5, by, bw, bh, 0.1683, Climb.descends(st.cur));
         // The altitude SemiBold 40 px at 416, what comes next Bold 36, GROUP_GAP from the box (owner, 2026-11-23).
         var lines = Widgets.groupLines(by, bh, 0.0962, 0.0865, Widgets.nextAbove(st));
         altitudeLine(d, lines[0], Widgets.altitudeNow(st, Widgets.feet()));
@@ -513,7 +513,7 @@ module Pages {
         var i = selected >= 0 ? selected : st.cur, n = Climb.count();
         var bw = SECTION_BW, bh = SECTION_BH, by = SECTION_BY;
         Widgets.selectionGauge(d, i);
-        Widgets.bigDifficultyOf(d, Widgets.section(i, false), 0.5, by, bw, bh, 0.1683, Climb.descends(i));
+        Widgets.bigDifficultyOf(d, Widgets.named(i), 0.5, by, bw, bh, 0.1683, Climb.descends(i));
         Widgets.chevron(d, 0.5 - bw / 2 - 0.096154, by, -1, i > 0);
         Widgets.chevron(d, 0.5 + bw / 2 + 0.096154, by, 1, i < n - 1);
         var alts = sectionLines(i, Widgets.feet());

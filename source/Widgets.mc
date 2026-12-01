@@ -656,12 +656,12 @@ module Widgets {
     // The section the climber is estimated in, in a larger box centred on x; the nearest thing behind
     // and ahead within the uncertainty stretch in smaller boxes beside it, all at size k. All share the
     // top yt (owner, 2026-11-23: they shared the bottom; under the profile the round screen narrows
-    // below them). Without points, only sections count, and a rest shows as walking ground (W).
+    // below them). Without points, only sections count; a rest is its own box, R, either way.
     function difficulty(d as Draw, st as Climb.State, x as Float, yt as Float, points as Boolean, k as Float) as Void {
         if (st.toHead != null) {
             // On the approach (#90): walking in the middle, the ferrata's first section beside it, next
             // at the head; nothing behind.
-            var first = section(0, points), ks = SATELLITE * k;
+            var first = named(0), ks = SATELLITE * k;
             badge(d, x, yt + d.whole(BOX_H * k), k, 0, false);
             badge(d, x + boxWidth(0, k) / 2 + BOX_GAP + boxWidth(first, ks) / 2, yt + d.whole(BOX_H * ks), ks, first,
                 Climb.descends(0));
@@ -674,10 +674,10 @@ module Widgets {
         var leftDown = false, rightDown = false;
         // The neighbouring sections; a point at the same distance wins over them.
         if (cur > 0 && Climb.dAt(cur) >= lo) {
-            left = section(cur - 1, points); leftDist = st.d - Climb.dAt(cur) + 0.01; leftDown = Climb.descends(cur - 1);
+            left = named(cur - 1); leftDist = st.d - Climb.dAt(cur) + 0.01; leftDown = Climb.descends(cur - 1);
         }
         if (cur < Climb.count() - 1 && Climb.dAt(cur + 1) <= hi) {
-            right = section(cur + 1, points); rightDist = Climb.dAt(cur + 1) - st.d + 0.01; rightDown = Climb.descends(cur + 1);
+            right = named(cur + 1); rightDist = Climb.dAt(cur + 1) - st.d + 0.01; rightDown = Climb.descends(cur + 1);
         }
         var n = points ? Climb.EXIT_AT.size() + Climb.DANGER_AT.size() : 0;
         for (var j = 0; j < n; j++) {
@@ -690,18 +690,27 @@ module Widgets {
             if (p >= lo && p <= st.d && st.d - p < leftDist) { left = code; leftDist = st.d - p; leftDown = false; }
             if (p > st.d && p <= hi && p - st.d < rightDist) { right = code; rightDist = p - st.d; rightDown = false; }
         }
-        var mid = section(cur, points), half = boxWidth(mid, k) / 2, ks = SATELLITE * k;
+        var mid = named(cur), half = boxWidth(mid, k) / 2, ks = SATELLITE * k;
         badge(d, x, yt + d.whole(BOX_H * k), k, mid, Climb.descends(cur));
         var yb = yt + d.whole(BOX_H * ks);
         if (left != NONE) { badge(d, x - half - BOX_GAP - boxWidth(left, ks) / 2, yb, ks, left, leftDown); }
         if (right != NONE) { badge(d, x + half + BOX_GAP + boxWidth(right, ks) / 2, yb, ks, right, rightDown); }
     }
 
-    // A section's box code; a rest is walking ground when points are left out.
+    // A section's box code; a rest is walking ground when points are left out. The drawings of the
+    // route (the profile, the gauges, the stacks) and what "next" means (nextSection) take a rest so.
     function section(i as Number, points as Boolean) as Number {
         var g = Climb.GRADE[i];
         return g < 0 && !points ? 0 : g;
     }
+
+    // The code a section's box or name shows: its grade, a rest -1, named R in REST's blue (the owner's
+    // pick on #58, 2026-11-22, applied to the pages on 2026-12-01): the widget, the column, the large box
+    // and the next lines.
+    function named(i as Number) as Number { return Climb.GRADE[i] < 0 ? -1 : Climb.GRADE[i]; }
+
+    // A box's or a name's colour by its code: the grade's, a rest's REST.
+    function codeColour(d as Draw, g as Number) as Number { return g < 0 ? REST : d.grade(g, false); }
 
     // ---------------------------------------------------------------- altitude, poi
 
@@ -879,12 +888,12 @@ module Widgets {
         for (var k = -COL_BELOW; k <= COL_ABOVE; k++) {
             var i = cur + k;
             if (!inColumn(i, cur)) { continue; }
-            var g = i < 0 ? 0 : section(i, false);
+            var g = i < 0 ? 0 : named(i);
             var big = k == 0, f = big ? COL_BIG : 1.0;
             var w = d.whole(COL_W * f * sc), h = d.whole(COL_H * f * sc);
             var y = slotY(k, cc, sc), top = d.whole(y - h / 2);
             // At sc 1 as ever (page 7); larger, a whole-pixel pen, so opposite outlines match.
-            var colour = d.grade(g, false), pen = sc == 1.0 ? OUTLINE : d.whole(OUTLINE * sc);
+            var colour = codeColour(d, g), pen = sc == 1.0 ? OUTLINE : d.whole(OUTLINE * sc);
             if (k < 0) { colour = d.darken(colour, COL_DIM); }
             if (i >= 0 && Climb.descends(i)) {
                 trapeziumPen(d, cx, top, w, h, 0.019231 * f * sc, colour, big, pen);
@@ -1543,9 +1552,9 @@ module Widgets {
     function bigDifficultyOf(d as Draw, g as Number, x as Float, y as Float, w as Float, h as Float, size as Float,
             down as Boolean) as Void {
         if (down) {
-            trapezium(d, x, y - h / 2, w, h, h / 6.5, d.grade(g, false), true);
+            trapezium(d, x, y - h / 2, w, h, h / 6.5, codeColour(d, g), true);
         } else {
-            d.roundRect(x - w / 2, y - h / 2, w, h, h / 6.5, d.grade(g, false));
+            d.roundRect(x - w / 2, y - h / 2, w, h, h / 6.5, codeColour(d, g));
         }
         var name = gradeName(g);
         d.textCapCentre(x, y, labelFont(d, name, size, w, h, down, 0.0), name, BLACK);
@@ -1643,8 +1652,8 @@ module Widgets {
     // x, its baseline at base, Bold at size (a share of the screen's width).
     function nextUp(d as Draw, st as Climb.State, x as Float, base as Float, size as Float) as Void {
         var ft = feet(), next = nextSection(st, ft), i = next[0];
-        var what = i >= 0 ? gradeName(section(i, false)) : "Top";
-        var c = i >= 0 ? d.grade(section(i, false), false) : WHITE;
+        var what = i >= 0 ? gradeName(named(i)) : "Top";
+        var c = i >= 0 ? codeColour(d, named(i)) : WHITE;
         var rest = nextText(next[1], ft);
         var font = d.bold(size);
         var w1 = d.width(font, what), w = w1 + d.width(font, rest);
@@ -1653,7 +1662,9 @@ module Widgets {
     }
 
     // The next section of a different difficulty (-1 for the top) and the distance to its start along
-    // the route, in the unit shown.
+    // the route, in the unit shown. A rest counts as walking here (section), so a walk into a rest or
+    // a rest into a walk is no change; the line names the section found by its own code (named), R
+    // where the run it starts is a rest.
     function nextSection(st as Climb.State, ft as Boolean) as [Number, Number] {
         var here = section(st.cur, false), i = st.cur + 1;
         while (i < Climb.count() && section(i, false) == here) { i++; }
@@ -2100,7 +2111,7 @@ module Widgets {
             approachGroup(d, st, cx, by, k, points);
             return;
         }
-        bigDifficultyOf(d, section(st.cur, false), cx, by, bw, bh, 0.1106 * k, Climb.descends(st.cur));
+        bigDifficultyOf(d, named(st.cur), cx, by, bw, bh, 0.1106 * k, Climb.descends(st.cur));
         // The altitude's size as drawn: 26 px at 416 times k on page 14, 40 whatever k on pages 3 and 4.
         var altSize = points ? 0.0625 * k : 0.0962;
         var lines = groupLines(by, bh, altSize, 0.0577 * k, flips && nextAbove(st)), alt = altitudeNow(st, feet());
@@ -2278,10 +2289,10 @@ module Widgets {
     // and the distance to the head after it ("C 2.4 km"), Bold at size, centred on x, its baseline at
     // base.
     function headNext(d as Draw, st as Climb.State, x as Float, base as Float, size as Float) as Void {
-        var g = section(0, false), what = gradeName(g), dist = Flow.toHead((st.toHead as [Float, Float])[0], feet());
+        var g = named(0), what = gradeName(g), dist = Flow.toHead((st.toHead as [Float, Float])[0], feet());
         var font = d.bold(size), rest = " " + dist[0] + " " + dist[1];
         var w1 = d.width(font, what), w = w1 + d.width(font, rest);
-        d.textBase(x - d.half(w), base, font, what, d.grade(g, false), Graphics.TEXT_JUSTIFY_LEFT);
+        d.textBase(x - d.half(w), base, font, what, codeColour(d, g), Graphics.TEXT_JUSTIFY_LEFT);
         d.textBase(x - d.half(w) + w1, base, font, rest, WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
@@ -2346,7 +2357,7 @@ module Widgets {
         var nextHalf = longestNext(d, nextFont, ft) / 2;
         if (head != null) {
             var wd = headFit(d, 0.0577 * k, 0.0577 * k, true, ft, head);
-            nextHalf = (d.width(nextFont, gradeName(section(0, false)) + " ") + wd[0] + d.width(nextFont, " ") + wd[1]) / 2;
+            nextHalf = (d.width(nextFont, gradeName(named(0)) + " ") + wd[0] + d.width(nextFont, " ") + wd[1]) / 2;
             altHalf = (d.spacedWidth(d.bold(HEAD_LABEL), "HEAD") + HEAD_GAP + headFit(d, 0.0962, 0.0962, false, ft, head)[2]) / 2;
             var a = groupAltitudeHalf(d, ft);
             if (a > altHalf) { altHalf = a; }
@@ -2391,7 +2402,7 @@ module Widgets {
             var j = i + 1;
             while (j < n && section(j, false) == section(i, false)) { j++; }
             var dist = ((j < n ? Climb.dAt(j) : Climb.totalD()) - Climb.dAt(i)).toFloat();
-            var what = j < n ? gradeName(section(j, false)) : "Top";
+            var what = j < n ? gradeName(named(j)) : "Top";
             var w = d.width(font, what + nextText(nextDistance(dist, ft), ft));
             if (w > widest) { widest = w; }
         }
