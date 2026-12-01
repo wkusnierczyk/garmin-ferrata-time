@@ -91,6 +91,12 @@ module Pages {
         return place >= PARKED_FROM ? place + PARKED : place;
     }
 
+    // The page dots' spacing in degrees for n pages: 5, or closer where 5 would spread them past 180
+    // (n - 1 over 36, as 38 pages are, #209), so they stay within 12 to 6 o'clock on the left edge.
+    function dotStep(n as Number) as Float {
+        return n - 1 > 36 ? 180.0 / (n - 1) : 5.0;
+    }
+
     // Draws the page at a place in the cycle.
     function draw(place as Number, d as Draw, st as Climb.State) as Void {
         drawPage(pageAt(place), d, st);
@@ -169,7 +175,8 @@ module Pages {
             case 29:
             case 30: { Numbers.nextPoint(d, st, page - NEXT); break; }
             // Pages 32 to 34: the vertical speed against the guidebook, the previous climb and a
-            // partner (design/page-32.md); on the approach not started, from the state as it is.
+            // partner (design/page-32.md), page 32P below without one; on the approach not started,
+            // from the state as it is.
             case SPEED:
             case SPEED + 1:
             case SPEED + 2: { Numbers.speed(d, st, page - SPEED, onApproach()); break; }

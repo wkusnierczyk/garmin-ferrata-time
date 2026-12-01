@@ -24,7 +24,7 @@ module NextTest {
         return s + ": " + t[0] + unit + ", " + t[1] + unit + ", " + t[2];
     }
 
-    // Pages 28 to 31 follow page 27 (pages 26 and 27, #72), pages 32 to 34 after them (#74), page 37
+    // Pages 28 to 31 follow page 27 (pages 26 and 27, #72), page 32P after them (#209), page 37
     // the cycle's last.
     (:test)
     function pagesFollowPageTwentyThree(logger as Logger) as Boolean {

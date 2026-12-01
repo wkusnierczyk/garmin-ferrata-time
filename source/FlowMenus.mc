@@ -510,8 +510,7 @@ class FlowMenus {
     // A page's menu (#68): holding Up on page 20 (its place in the cycle, Pages.GRADES_PAGE) opens ROWS
     // at 0:00, Show or Hide, on the one in use, while the climb goes on; Start on a row sets it, Back
     // leaves it as it was. On page 21 (#69) the same menu and choice, one for both pages, titled ROWS
-    // at 0 m (or ft). Not while the flow has the screen. False when none opens (pages 32 to 34's
-    // VALUES menu is gone, #209: their values are always coloured).
+    // at 0 m (or ft). Not while the flow has the screen. False when none opens.
     function openPageMenu(place as Number) as Boolean {
         var ascent = place == Pages.ASCENT_GRADES_PAGE;
         if (onScreen()) { return false; }

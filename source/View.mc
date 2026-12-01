@@ -138,11 +138,11 @@ class View extends WatchUi.View {
         if (f.paused()) { FlowDraw.band(d); }
     }
 
-    // Where this page sits among the others, as dots along the left edge.
+    // Where this page sits among the others, as dots along the left edge (Pages.dotStep apart).
     function pageDots(d as Draw) as Void {
-        var n = Pages.COUNT;
+        var n = Pages.COUNT, step = Pages.dotStep(n);
         for (var i = 0; i < n; i++) {
-            var a = Math.toRadians(180 + (i - (n - 1) / 2.0) * 5.0);
+            var a = Math.toRadians(180 + (i - (n - 1) / 2.0) * step);
             var x = 0.5 + 0.475962 * Math.cos(a), y = 0.5 - 0.475962 * Math.sin(a);
             if (i == page) { d.dot(x, y, 0.009615, Graphics.COLOR_WHITE); } else { d.dot(x, y, 0.00601, 0x666666); }
         }

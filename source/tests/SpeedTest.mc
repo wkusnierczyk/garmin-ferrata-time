@@ -612,6 +612,7 @@ module SpeedTest {
         var d = NextTest.recorder();
         Numbers.forget();
         Pages.draw(Pages.PLAIN_PAGE, d, at(50.0));
+        // The speed page drawn there: colourOf asserts the title is drawn.
         colourOf(d, "VERTICAL");
         Test.assertEqualMessage(colourOf(d, Widgets.feet() ? "1640" : "500"), Numbers.WHITE, "white");
         Test.assertEqualMessage(d.shapes.size(), 0, "no box");

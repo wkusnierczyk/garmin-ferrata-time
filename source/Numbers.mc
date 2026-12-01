@@ -13,8 +13,8 @@ import Toybox.Lang;
 // (#71), daylight at the top and at the destination (design/page-24.md), pages 26 and 27 (#72), the
 // battery at the top and at the destination (design/page-26.md), pages 28 to 31 (#73), what
 // is left to the next exit, rest and danger and to
-// the top (design/page-28.md), pages 32 to 34 (#74), the vertical speed against the guidebook, the
-// previous climb and a partner (design/page-32.md), pages 35 and 36 (#75), moving and resting time
+// the top (design/page-28.md), pages 32P and 32 to 34 (#209, #74), the vertical speed plain and
+// against the guidebook, the previous climb and a partner (design/page-32.md), pages 35 and 36 (#75), moving and resting time
 // (design/page-35.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
 // shares of the screen's width, the mocks' px at 416 divided by 416. A size that depends on the route is
 // chosen once per part: the page's own, or the largest below it in the size table (FontSizes.SEMI) at
@@ -48,8 +48,8 @@ module Numbers {
     // the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout); pages 22
     // and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout); pages 26
     // and 27's (BATTERY_KEY, batteryLayout); pages 28 to 31's (NEXT_KEY, nextLayout); page 37's
-    // (AHEAD_KEY, aheadLayout); pages 32 to 34's size in metres and in feet (SPEED_KEY and SPEED_KEY +
-    // 1, speedSize); pages 35 and 36's values' size (ACTIVITY_KEY and ACTIVITY_KEY + 1, activitySize).
+    // (AHEAD_KEY, aheadLayout); pages 32P and 32 to 34's size in metres and in feet (SPEED_KEY and
+    // SPEED_KEY + 1, speedSize); pages 35 and 36's values' size (ACTIVITY_KEY and ACTIVITY_KEY + 1, activitySize).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
@@ -1906,7 +1906,7 @@ module Numbers {
     const SPEED_MAX = 9999.0;
     const EN_DASH = "–";
 
-    // Pages 32 to 34's values, metres an hour: [current, average, the current's reference, the
+    // Pages 32P and 32 to 34's values, metres an hour: [current, average, the current's reference, the
     // average's]. Current the tracker's rate (null before a minute of it); average the height gained
     // from where the part started (startD: the head, or partway up after an At altitude start) over
     // the ferrata's active time (pauses left out, owner, 2026-11-30), null before its first minute. A

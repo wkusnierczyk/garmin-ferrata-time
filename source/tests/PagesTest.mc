@@ -19,6 +19,23 @@ module PagesTest {
         return Climb.State.placed(d, Climb.heightAtDistance(d), 30.0, 1.0, 480.0, 25);
     }
 
+    // The page dots (View.pageDots, #209): 5 degrees apart up to 37 pages, closer past them, so the
+    // first and the last stay within 12 to 6 o'clock (a spread of at most 180 degrees); the cycle's
+    // 38 pages spread over exactly 180.
+    (:test)
+    function pageDotsStayOnTheLeftHalf(logger as Logger) as Boolean {
+        Test.assertEqualMessage(Pages.dotStep(37), 5.0, "37 pages: 5 degrees apart");
+        Test.assertEqualMessage(Pages.dotStep(10), 5.0, "fewer: 5 degrees apart");
+        var ns = [38, Pages.COUNT, 50] as Array<Number>;
+        for (var k = 0; k < ns.size(); k++) {
+            var n = ns[k], spread = (n - 1) * Pages.dotStep(n);
+            Test.assertMessage(spread <= 180.001, n + " pages within 180 degrees: " + spread);
+            Test.assertMessage(Pages.dotStep(n) < 5.0, n + " pages: closer than 5");
+        }
+        Test.assertMessage(((Pages.COUNT - 1) * Pages.dotStep(Pages.COUNT) - 180).abs() < 0.001, "the cycle's spread 180");
+        return true;
+    }
+
     // The cycle leaves out the parked stacks, pages 8 to 11 (#128): after page 7 comes page 12, and the
     // tap zone's page is the section preview's, page 15 (pages 16 to 19 after it: NumbersTest).
     (:test)
