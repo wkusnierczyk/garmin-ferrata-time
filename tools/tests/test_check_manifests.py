@@ -1,5 +1,6 @@
 """Tests for tools/check-manifests.py: the two apps' manifests agree but for the id and name (#140)."""
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -27,7 +28,7 @@ def test_the_repository_manifests_agree():
     (lambda t: t.replace('<iq:product id="venu3"/>', ""), "products only in the app: ['venu3']"),
     (lambda t: t.replace("<iq:permissions/>", '<iq:permissions><iq:uses-permission id="Positioning"/></iq:permissions>'),
      "permissions"),
-    (lambda t: t.replace('version="0.1.0"', 'version="0.1.1"'), "version"),
+    (lambda t: re.sub(r'(<iq:application [^>]*version=")[^"]*"', r'\g<1>9.9.9"', t), "version"),
     (lambda t: t.replace("63bb9612-97e7-4341-bce5-d32228087caa", "d05650dc-a1c7-46a5-9055-4e98ac0e00d1"), "the same id"),
     (lambda t: t.replace("@Strings.DemoAppName", "@Strings.AppName"), "the same name"),
 ])
