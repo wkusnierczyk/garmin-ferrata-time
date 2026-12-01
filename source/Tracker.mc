@@ -350,8 +350,9 @@ class Tracker {
             stillA = stillA.slice(1, null);
             stillP = stillP.slice(1, null);
         }
-        if ((stillT[0] <= t - STILL_WINDOW || stillFrom != null) && still()) {
-            if (stillFrom == null) {
+        var open = stillFrom;
+        if ((stillT[0] <= t - STILL_WINDOW || open != null) && still()) {
+            if (open == null) {
                 var from = stillT[0], e = stillEnd;
                 if (e != null && from - e <= STILL_MERGE) {
                     if (from > e) { restS += from - e; }
@@ -361,13 +362,10 @@ class Tracker {
                 }
                 stillFrom = from;
             }
-        } else {
-            var f = stillFrom;
-            if (f != null) {
-                restS += t - f;
-                stillEnd = t;
-                stillFrom = null;
-            }
+        } else if (open != null) {
+            restS += t - (open as Number);
+            stillEnd = t;
+            stillFrom = null;
         }
     }
 
