@@ -46,7 +46,7 @@ module Numbers {
     // the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout); pages 22
     // and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout); pages 28
     // to 31's (NEXT_KEY, nextLayout); page 37's (AHEAD_KEY, aheadLayout); pages 32 to 34's size
-    // (SPEED_KEY, speedSize).
+    // in metres and in feet (SPEED_KEY and SPEED_KEY + 1, speedSize).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
@@ -1578,8 +1578,8 @@ module Numbers {
     // slower, red slower still, grey on a flat stretch (the reference under 1 m/h), as the mock and
     // the demo's scratch port.
     const FLAT = 0x9aa3ad;
-    // The mock's sizes at 416 as shares: the values 84 (or the largest below at which the widest,
-    // "8888", keeps 6 % of the width clear), the title and the box's word 40, the names 32; the gap
+    // The mock's sizes at 416 as shares: the values 84 (or the largest below at which the widest
+    // keeps 6 % of the width clear, speedSize), the title and the box's word 40, the names 32; the gap
     // either side of the middle 16, the title's two words 10 apart; the stack's gaps 32, 14 and 22
     // and the box 54 high, its word padded 17 either side, its corners 12; the largest value drawn.
     const SPEED_KEY = 13;
@@ -1662,22 +1662,27 @@ module Numbers {
         return [yt, y1, y2, y2 + 0.2 * F32 + SPEED_G3] as Array<Float>;
     }
 
-    // The values' size: 84, or the largest below it at which the widest value either side, "8888"
-    // (ft/h), keeps 6 % of the width clear of the edge; worked out once per part.
-    function speedSize(d as Draw) as Float {
-        var L = cache[SPEED_KEY];
+    // The values' size in the unit shown (ft): 84, or the largest below it at which the widest value
+    // either side keeps 6 % of the width clear of the edge; worked out once per part. The widest is
+    // SPEED_WIDEST: three digits in metres an hour (a climb of 1000 m an hour is a vertical-kilometre
+    // runner's, not a via ferrata's; one would be drawn, only nearer the edge), four in feet an hour.
+    // "8888" at 84 comes within about 3 % of the edge, so in feet the values are smaller.
+    const SPEED_WIDEST = ["888", "8888"] as Array<String>;
+
+    function speedSize(d as Draw, ft as Boolean) as Float {
+        var key = SPEED_KEY + (ft ? 1 : 0), L = cache[key];
         if (L != null) { return L[0]; }
         var f = F84;
         for (var i = 0; sizeBelow(F84, i) > 0; i++) {
             f = sizeBelow(F84, i);
-            if (speedFits(d, f)) { break; }
+            if (speedFits(d, f, ft)) { break; }
         }
-        cache[SPEED_KEY] = [f] as Array<Float>;
+        cache[key] = [f] as Array<Float>;
         return f;
     }
 
-    function speedFits(d as Draw, f as Float) as Boolean {
-        var w = d.width(d.semi(f), "8888"), y = speedLayout(f)[1];
+    function speedFits(d as Draw, f as Float, ft as Boolean) as Boolean {
+        var w = d.width(d.semi(f), SPEED_WIDEST[ft ? 1 : 0]), y = speedLayout(f)[1];
         return fits([0.5 - SPEED_GAP - w, y - CAP * f, 0.5 + SPEED_GAP + w, y] as Array<Float>, FIT_R);
     }
 
@@ -1689,7 +1694,7 @@ module Numbers {
     // when not. On the approach (#90) not started: en dashes in the flat stretch's grey, as before the
     // climb's first minute; the box as on the ferrata.
     function speed(d as Draw, st as Climb.State, ref as Number, approach as Boolean) as Void {
-        var ft = Widgets.feet(), fs = speedSize(d), L = speedLayout(fs);
+        var ft = Widgets.feet(), fs = speedSize(d, ft), L = speedLayout(fs);
         var tf = d.semi(F40), unit = ft ? "ft/h" : "m/h", wa = d.width(tf, "VERTICAL");
         var x = 0.5 - d.half(wa + SPEED_TITLE_GAP + d.width(tf, unit));
         left(d, x, L[0], tf, "VERTICAL", WHITE);

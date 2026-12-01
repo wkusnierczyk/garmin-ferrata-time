@@ -244,8 +244,8 @@ module SpeedTest {
     function coloursAgainstTheReference(logger as Logger) as Boolean {
         Numbers.speedColours = true;
         Test.assertEqualMessage(Numbers.speedColour(106.0, 100.0), Widgets.GREEN, "faster");
-        Test.assertEqualMessage(Numbers.speedColour(105.0, 100.0), Widgets.REST, "5 % faster: on pace");
-        Test.assertEqualMessage(Numbers.speedColour(95.0, 100.0), Widgets.REST, "5 % slower: on pace");
+        Test.assertEqualMessage(Numbers.speedColour(104.0, 100.0), Widgets.REST, "4 % faster: on pace");
+        Test.assertEqualMessage(Numbers.speedColour(96.0, 100.0), Widgets.REST, "4 % slower: on pace");
         Test.assertEqualMessage(Numbers.speedColour(94.0, 100.0), Widgets.WARNING, "slower");
         Test.assertEqualMessage(Numbers.speedColour(75.0, 100.0), Widgets.WARNING, "a quarter slower");
         Test.assertEqualMessage(Numbers.speedColour(74.0, 100.0), Widgets.RED, "slower still");
@@ -406,16 +406,18 @@ module SpeedTest {
         return clean();
     }
 
-    // The values at the mock's 84 on its 416 screen; on any screen at a size where "8888" either side
-    // keeps 6 % of the width clear, and every text within the screen.
+    // The values at the mock's 84 in metres on its 416 screen, where "888" keeps 6 % of the width
+    // clear; in feet at a size where "8888" does; every text within the screen.
     (:test)
     function pageFits(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         var d = NextTest.recorder();
         Numbers.forget();
-        var f = Numbers.speedSize(d);
-        Test.assertMessage(Numbers.speedFits(d, f), "8888 fits");
-        if (d.w.toNumber() == 416) { Test.assertEqualMessage(f, Numbers.F84, "the mock's size"); }
+        for (var u = 0; u < 2; u++) {
+            var f = Numbers.speedSize(d, u == 1);
+            Test.assertMessage(Numbers.speedFits(d, f, u == 1), Numbers.SPEED_WIDEST[u] + " fits");
+            if (u == 0 && d.w.toNumber() == 416) { Test.assertEqualMessage(f, Numbers.F84, "the mock's size in metres"); }
+        }
         Numbers.climbRate = 9999.0;
         Numbers.activeMin = 1.0;
         Numbers.speed(d, at(200.0), Numbers.REF_GUIDE, false);

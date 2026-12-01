@@ -646,6 +646,8 @@ class Tracker {
         bounds = ferrata ? [0] as Array<Number> : [] as Array<Number>;
         rateT = [] as Array<Number>;
         rateA = [] as Array<Float>;
+        // The part's first reading starts the rate's window, at 0 s.
+        sampleRate(rd);
     }
 
     // The offset becomes known less the watch's; a change from an earlier one is a drift. Without a
