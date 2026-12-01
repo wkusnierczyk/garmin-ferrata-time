@@ -433,6 +433,27 @@ module RecorderTest {
         return true;
     }
 
+    // Pages 16L to 19L (#202): their time in slots 38 to 41, after page 37's.
+    (:test)
+    function leftPagesTimeInTheirSlots(logger as Logger) as Boolean {
+        var v = recView();
+        var f = v.feed as RecFeed;
+        v.tick();
+        f.start(:approachPoint);
+        var r = f.recorder as Recorder, ms = v.tickMs();
+        // From the approach's own screen to the pages, as the climber pages.
+        v.nextPage(1);
+        for (var k = 0; k < 4; k++) {
+            v.page = Pages.LEFT_PAGE + k;
+            v.tick();
+            Test.assertEqualMessage(r.screenMs[38 + k], ms, "page " + (16 + k) + "L in slot " + (38 + k));
+        }
+        Test.assertEqualMessage(Recorder.SLOTS, 42, "four slots more");
+        f.discard();
+        f.stop();
+        return true;
+    }
+
     // The head's offer counts as a prompt (FlowMenus.offerHead), taken by Start from head; holding Up
     // off page 20 opens Ask, a menu opened (Delegate.onMenu).
     (:test)

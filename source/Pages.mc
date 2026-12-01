@@ -5,18 +5,19 @@ import Toybox.Lang;
 
 // The pages, as the mocks draw them (the Daubenhorn grid: pages 1 to 15, in the owner's order and
 // numbers, 2026-11-23, #112), laid out in shares of the screen's width. Pages 16 to 37 follow, one
-// issue each (#67 on), in Numbers: so far pages 16 to 31 and 37.
+// issue each (#67 on), in Numbers: so far pages 16 to 31 and 37, and pages 16L to 19L (#202).
 module Pages {
 
     // The pages in the cycle: pages 8 to 11, the stacks, are parked (too noisy, #110) and left out of the
     // app (owner, 2026-11-26, #128): the cycle goes from page 7 to page 12. Their code stays. Pages 16 to
-    // 19, the progress in numbers (Numbers, #67), follow page 15, then page 20, the time per grade (#68),
-    // page 21, the ascent per grade (#69), pages 22 and 23, the margin to the last cable car or bus
-    // (#70), pages 24 and 25, daylight at the top and at the destination (#71), pages 26 and 27, the
-    // battery at the top and at the destination (#72), pages 28 to 31, what is left to the next exit,
-    // rest and danger and to the top (#73), and page 37, the hard climbing ahead (#76), the cycle's
-    // last; pages 32 to 36 come in between as they are built.
-    const COUNT = 28;
+    // 19, the progress in numbers done (Numbers, #67), follow page 15, then pages 16L to 19L, the same
+    // with what is left (#202; owner, 2026-12-01, Q58: numbered after their twins, renumbering later),
+    // then page 20, the time per grade (#68), page 21, the ascent per grade (#69), pages 22 and 23, the
+    // margin to the last cable car or bus (#70), pages 24 and 25, daylight at the top and at the
+    // destination (#71), pages 26 and 27, the battery at the top and at the destination (#72), pages 28
+    // to 31, what is left to the next exit, rest and danger and to the top (#73), and page 37, the hard
+    // climbing ahead (#76), the cycle's last; pages 32 to 36 come in between as they are built.
+    const COUNT = 32;
     const PARKED_FROM = 7;
     const PARKED = 4;
     // Page 15, the section preview (its place in the cycle), and the section it shows (-1: the climber's).
@@ -25,20 +26,25 @@ module Pages {
     const SECTION_BY = 0.5;
     const SECTION_BW = 0.317308;
     const SECTION_BH = 0.221154;
+    // Page 16L's place in the cycle, pages 17L to 19L after it, and the page drawn there (drawPage's
+    // case, after page 37's: their slots in the activity's time per screen, Recorder.SLOTS, follow
+    // page 37's too).
+    const LEFT_PAGE = 15;
+    const LEFT = 37;
     // Pages 20 and 21's places in the cycle: holding Up on either opens their menu (FlowMenus.openPageMenu).
-    const GRADES_PAGE = 15;
-    const ASCENT_GRADES_PAGE = 16;
-    // Page 22's place in the cycle, page 23 after it (pageAt's parked shift draws them there).
-    const MARGIN_PAGE = 17;
-    // Page 24's place in the cycle, page 25 after it (pageAt's parked shift draws them there).
-    const DAYLIGHT_PAGE = 19;
-    // Page 26's place in the cycle, page 27 after it (pageAt's parked shift draws them there).
-    const BATTERY_PAGE = 21;
+    const GRADES_PAGE = 19;
+    const ASCENT_GRADES_PAGE = 20;
+    // Page 22's place in the cycle, page 23 after it (pageAt's shift draws them there).
+    const MARGIN_PAGE = 21;
+    // Page 24's place in the cycle, page 25 after it (pageAt's shift draws them there).
+    const DAYLIGHT_PAGE = 23;
+    // Page 26's place in the cycle, page 27 after it (pageAt's shift draws them there).
+    const BATTERY_PAGE = 25;
     // Page 28's place in the cycle, pages 29 to 31 after it, and the page drawn there (Pages.draw's case).
-    const NEXT_PAGE = 23;
+    const NEXT_PAGE = 27;
     const NEXT = 27;
     // Page 37's place in the cycle, and the page drawn there.
-    const AHEAD_PAGE = 27;
+    const AHEAD_PAGE = 31;
     const AHEAD = 36;
     var selected as Number = -1;
 
@@ -58,10 +64,13 @@ module Pages {
     const DIM = 0x7f8a8a;
 
     // The page drawn at a place in the cycle (from 0), counted as Pages.draw's cases: the parked skipped,
-    // pages 22 to 27 after page 21, pages 28 to 31 after them, and page 37 after those.
+    // pages 16L to 19L after page 19, pages 20 to 27 after them, pages 28 to 31 after those, and page
+    // 37 last.
     function pageAt(place as Number) as Number {
         if (place == AHEAD_PAGE) { return AHEAD; }
         if (place >= NEXT_PAGE && place < NEXT_PAGE + 4) { return NEXT + place - NEXT_PAGE; }
+        if (place >= LEFT_PAGE && place < LEFT_PAGE + 4) { return LEFT + place - LEFT_PAGE; }
+        if (place >= LEFT_PAGE + 4) { return place + PARKED - 4; }
         return place >= PARKED_FROM ? place + PARKED : place;
     }
 
@@ -70,12 +79,14 @@ module Pages {
         drawPage(pageAt(place), d, st);
     }
 
-    // Draws a page by its number less 1, the parked ones too (the tests draw every page). On the
-    // approach pages 1 to 7 and 12 to 21 draw the ferrata not started (approachState): pages 16 to 21
-    // as at its head, 0 of each total and every grade at 0, with no head (Numbers, #90).
+    // Draws a page by its number less 1, the parked ones too (the tests draw every page), pages 16L to
+    // 19L as LEFT to LEFT + 3. On the approach pages 1 to 7, 12 to 21 and 16L to 19L draw the ferrata
+    // not started (approachState): pages 16 to 21 as at its head, 0 of each total and every grade at 0,
+    // with no head (Numbers, #90), pages 16L to 19L its whole totals left.
     function drawPage(page as Number, d as Draw, st as Climb.State) as Void {
         // Not the parked stacks, pages 8 to 11, which have no approach state.
-        if (page <= 20 && (page < 7 || page > 10) && onApproach()) {
+        var left = page >= LEFT && page < LEFT + 4;
+        if ((left || (page <= 20 && (page < 7 || page > 10))) && onApproach()) {
             var h = Numbers.approachLeft(st), mine = ferrataIn();
             drawOn(page, d, approachState(st, h));
             ferrataOut(mine);
@@ -109,11 +120,15 @@ module Pages {
             case 13: { centrePage(d, st); break; }
             case 14: { sectionPage(d, st); break; }
             // Page 16: the distance, the ascent and the time, done of total (design/page-16.md); pages 17
-            // to 19: each alone, large.
-            case 15: { Numbers.progress(d, st); break; }
+            // to 19: each alone, large; pages 16L to 19L the same, what is left of total (#202).
+            case 15: { Numbers.progress(d, st, false); break; }
             case 16:
             case 17:
-            case 18: { Numbers.progressOne(d, st, page - 16); break; }
+            case 18: { Numbers.progressOne(d, st, page - 16, false); break; }
+            case LEFT: { Numbers.progress(d, st, true); break; }
+            case LEFT + 1:
+            case LEFT + 2:
+            case LEFT + 3: { Numbers.progressOne(d, st, page - LEFT - 1, true); break; }
             // Page 20: the time per grade (design/page-20.md); page 21: the ascent per grade, in its
             // layout (design/page-21.md).
             case 19: { Numbers.perGrade(d, st, false); break; }
@@ -226,7 +241,8 @@ module Pages {
         var frontZoomed as Array<Array<Float>>?, pathCum as Array<Float>?, groupPlaced as Array<Float>?;
         var groupFeet as Boolean = false, groupAt as Array<Float> = [] as Array<Float>;
         var headRule as Dictionary<String, Array<Float> >?;
-        // Pages 16 to 21's sizes and rows (Numbers.cache, Numbers.grades): on the approach the
+        // Pages 16 to 21's sizes and rows (Numbers.cache, Numbers.grades; pages 16L to 19L share their
+        // twins' sizes): on the approach the
         // ferrata's, and the approach's own (pages 28 to 31, 37) kept apart.
         var numbers as Dictionary<Number, Array<Float> > = {} as Dictionary<Number, Array<Float> >;
         var grades as Array<Number>?;
