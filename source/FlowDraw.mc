@@ -124,6 +124,10 @@ module FlowDraw {
             titleParts(d, [["at ", Flow.GREY, false], ["LANDMARK", Flow.WHITE, true]]);
         } else if (id == :routes) {
             title(d, "ROUTES", Flow.WHITE);
+        } else if (id == :grades || id == :gradesAscent) {
+            title(d, "GRADES", Flow.WHITE);
+        } else if (id == :gradeScale) {
+            title(d, "SCALE", Flow.WHITE);
         } else if (id == :zeroRows) {
             titleParts(d, [["ROWS", Flow.WHITE, true], [" at 0:00", Flow.GREY, false]]);
         } else if (id == :zeroAscent) {

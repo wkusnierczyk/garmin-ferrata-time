@@ -19,7 +19,7 @@ Shared colours:
 | Top | red `#ff4b4b` |
 | Passed or climbed | the colour at a third of its brightness; on MIP one level down a channel, never to black (#39), except page 1's climbed parts, pages 12 and 13's passed arcs and page 15's unselected sections, one grey `555555` whatever their grade (#181) |
 
-Difficulty colours: heat with amber, no purple, for walking and A to E (grey, light blue, yellow, amber, orange, red), F taking E's. The route's grades are half steps (1 A, 2 A/B ... 12 F/G), and the pages draw them as such (#95): each half step its letters (`C/D`) and its own colour, the rounded mean of its two neighbours' channel by channel, as the mocks' `halfSteps`. The K scale is a setting to come (#58).
+Difficulty colours: heat with amber, no purple, for walking and A to E (grey, light blue, yellow, amber, orange, red), F taking E's. The route's grades are half steps (1 A, 2 A/B ... 12 F/G), and the pages draw them as such (#95): each half step its letters (`C/D`) and its own colour, the rounded mean of its two neighbours' channel by channel, as the mocks' `halfSteps`. The K scale is a setting (#58; `design/real-functionality.md`, section 5): the same half steps named A K1 to F K6, a half step `K3/4`, F/G `K6+`, in the same colours (`Widgets.gradeName`). Its half steps are wider: the difficulty widget's box for one is 0.1635 of the width (`BOX_K`, 68 px at 416) where A to F's are 0.1106 and 0.1394; the column's and the large box keep their size, and a K name that would take more than 82 % of its box's width is drawn at the largest smaller Bold that does not (`Widgets.labelFont`): `K3/4` in Bold 24 for 26 in the column, 34 for 36 in its current box, 52 for 70 in the large box. A to F always draws at the mocks' sizes.
 
 ## profile
 

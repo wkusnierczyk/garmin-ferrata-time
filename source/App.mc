@@ -24,6 +24,7 @@ class App extends Application.AppBase {
     // (its screen first, then the pages, #121).
     function onStart(state as Dictionary?) as Void {
         Log.say("app", "start");
+        Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Numbers.loadSpeedColours();
         Numbers.useDemoDestination();
@@ -65,9 +66,10 @@ class App extends Application.AppBase {
     function keptClimb() as Void {
     }
 
-    // A setting changed on the phone: page 20's rows at 0:00 (#68), pages 32 to 34's colours (#74), as
-    // their menus on the watch set them.
+    // A setting changed on the phone: the grade scale (#58) and page 20's rows at 0:00 (#68), pages 32
+    // to 34's colours (#74), as their menus on the watch set them.
     function onSettingsChanged() as Void {
+        Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Numbers.loadSpeedColours();
         WatchUi.requestUpdate();

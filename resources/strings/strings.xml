@@ -2,6 +2,10 @@
     <!-- The two apps' names (#140): Ferrata's (manifest.xml) and Ferrata Demo's (manifest-demo.xml). -->
     <string id="AppName">Ferrata</string>
     <string id="DemoAppName">Ferrata Demo</string>
+    <!-- The phone's setting for the grade scale (#58), also in pages 20 and 21's menu. -->
+    <string id="GradeScaleTitle">Grades: the scale the pages name them in</string>
+    <string id="GradeScaleAf">A to F</string>
+    <string id="GradeScaleK">K1 to K6</string>
     <!-- The phone's setting for pages 20 and 21's menu (#68, #69). -->
     <string id="ShowZeroRowsTitle">Time and ascent per grade: show the grades still at 0</string>
     <!-- The phone's setting for pages 32 to 34's menu (#74). -->

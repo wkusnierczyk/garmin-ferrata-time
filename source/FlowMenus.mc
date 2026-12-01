@@ -433,6 +433,13 @@ class FlowMenus {
             resumeClimb();
         } else if (id == :dropClimb) {
             dropClimb();
+        } else if (id == :zeroChoice) {
+            open(zeroMenu(m.id == :gradesAscent), m);
+        } else if (id == :scaleChoice) {
+            open(scaleMenu(), m);
+        } else if (id == :scaleAf || id == :scaleK) {
+            menu = null;
+            keepGradeScale(id == :scaleK);
         } else if (id == :showZero || id == :hideZero) {
             menu = null;
             keepShowZero(id == :showZero);
@@ -527,13 +534,41 @@ class FlowMenus {
             return true;
         }
         if (place != Pages.GRADES_PAGE && !ascent) { return false; }
-        var m = new FlowMenu(ascent ? :zeroAscent : :zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
-            new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
-        m.sel = Numbers.showZero ? 0 : 1;
-        open(m, null);
+        open(gradesMenu(ascent), null);
         feed.recorder.menuOpened(false);
         return true;
     }
+
+    // Pages 20 and 21's menu (#58), what holding Up there opens: GRADES, two rows, Rows at 0:00 (on
+    // page 21 at 0 m, or ft), whose choice is the ROWS menu above, and Scale; Start on one opens its
+    // choice, Back there returns to GRADES. The grade scale is one
+    // choice for every page that names a grade; the grade pages, 20 and 21, hold it as they hold the
+    // rows', so it is never more than a hold of Up and three presses away during a climb.
+    function gradesMenu(ascent as Boolean) as FlowMenu {
+        return new FlowMenu(ascent ? :gradesAscent : :grades, [new FlowItem(:zeroChoice,
+            ascent ? "Rows at 0 " + Flow.unit(feet()) : "Rows at 0:00", Flow.WHITE),
+            new FlowItem(:scaleChoice, "Scale", Flow.WHITE)] as Array<FlowItem>);
+    }
+
+    // ROWS at 0:00 (or at 0 m): Show or Hide, on the one in use (#68, #69).
+    function zeroMenu(ascent as Boolean) as FlowMenu {
+        var m = new FlowMenu(ascent ? :zeroAscent : :zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
+            new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
+        m.sel = Numbers.showZero ? 0 : 1;
+        return m;
+    }
+
+    // SCALE (#58): A to F or K1 to K6, on the one in use; Start on a row sets it for every page.
+    function scaleMenu() as FlowMenu {
+        var m = new FlowMenu(:gradeScale, [new FlowItem(:scaleAf, "A to F", Flow.WHITE),
+            new FlowItem(:scaleK, "K1 to K6", Flow.WHITE)] as Array<FlowItem>);
+        m.sel = Widgets.kScale ? 1 : 0;
+        return m;
+    }
+
+    // Written to the gradeScale property, the phone's setting too, for every page (Widgets); a test's
+    // flow keeps it itself.
+    function keepGradeScale(k as Boolean) as Void { Widgets.keepGradeScale(k); }
 
     // Written to the showZeroRows property, the phone's setting too, for pages 20 and 21 (Numbers); a test's flow keeps it
     // itself.

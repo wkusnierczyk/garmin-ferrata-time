@@ -5,7 +5,7 @@
     "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 '()+,-./:>?~°·–…",
     "numbers": " -–:0123456789",
     "values": " -–.:0123456789ehr",
-    "grades": "/0123456789ABCDEFGKRW"
+    "grades": "+/0123456789ABCDEFGKRW"
   },
   "fonts": [
     {"weight": "SemiBold", "share": 0.0385, "px": 16, "glyphs": "text"},

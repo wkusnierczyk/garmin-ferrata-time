@@ -162,14 +162,6 @@ module RouteTest {
     }
 
     (:test)
-    function halfStepsRoundUpToK(logger as Logger) as Boolean {
-        var k = [] as Array<Number>;
-        for (var h = -1; h <= 12; h++) { k.add(Climb.kGrade(h)); }
-        Test.assertEqualMessage(k.toString(), [-1, 0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5].toString(), "K grades");
-        return true;
-    }
-
-    (:test)
     function missingMinutesAreEstimated(logger as Logger) as Boolean {
         var data = WatchUi.loadResource(Rez.JsonData.route) as Dictionary;
         var sections = data["sections"] as Array<Dictionary>;

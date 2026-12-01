@@ -1,6 +1,13 @@
 <!-- The phone's settings; the watch has each too (showZeroRows: page 20 or 21's menu, hold Up there, #68, #69;
      speedColours: page 32, 33 or 34's menu, #74). -->
 <settings>
+    <!-- gradeScale (#58): page 20 or 21's menu too, hold Up there. -->
+    <setting propertyKey="@Properties.gradeScale" title="@Strings.GradeScaleTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.GradeScaleAf</listEntry>
+            <listEntry value="1">@Strings.GradeScaleK</listEntry>
+        </settingConfig>
+    </setting>
     <setting propertyKey="@Properties.showZeroRows" title="@Strings.ShowZeroRowsTitle">
         <settingConfig type="boolean"/>
     </setting>
