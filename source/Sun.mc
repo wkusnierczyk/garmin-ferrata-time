@@ -1,4 +1,5 @@
 using Toybox.Math;
+using Toybox.System;
 using Toybox.Time;
 using Toybox.Time.Gregorian;
 
@@ -21,8 +22,6 @@ module Sun {
     // The sun's centre at sunrise and sunset, and at civil dawn and dusk, from the zenith in degrees.
     const RISE = 90.833;
     const CIVIL = 96.0;
-    // A span the sun never leaves (polar day): wider than any three days.
-    const ALL = 100000.0;
 
     // The Julian day number of a date (at its noon): 2451545 for 2000-01-01.
     function jdn(y as Number, m as Number, d as Number) as Number {
@@ -53,8 +52,9 @@ module Sun {
 
     // When the sun is higher than zen degrees from the zenith on the local date day: [from, to], minutes
     // from its midnight, of the solar day whose noon falls in that date (so they may fall before 0 or
-    // after 1440 where the clock is far from the sun's time); [-ALL, ALL] when it never sets that day
-    // (polar day), [0, 0], empty, when it never rises.
+    // after 1440 where the clock is far from the sun's time); that solar day's whole window, 12 hours
+    // either side of its noon, when it never sets (polar day), so the days around keep their own
+    // nights; [0, 0], empty, when it never rises.
     function span(day as Number, lat as Float, lon as Float, off as Float, zen as Float) as [Float, Float] {
         // At the poles the hour angle has no meaning: a hair off them.
         var phi = Math.toRadians(lat > 89.99 ? 89.99 : (lat < -89.99 ? -89.99 : lat)), cz = Math.cos(Math.toRadians(zen));
@@ -66,7 +66,7 @@ module Sun {
             for (var i = 0; i < 3; i++) {
                 var o = orbit(day, t), dec = o[0];
                 var c = (cz - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
-                if (c < -1) { return [-ALL, ALL]; }
+                if (c < -1) { return [noon + off - 720, noon + off + 720]; }
                 if (c > 1) { return [0.0, 0.0]; }
                 t = (noon - o[1] + (s == 0 ? -4 : 4) * Math.toDegrees(Math.acos(c))).toFloat();
             }
@@ -76,11 +76,15 @@ module Sun {
     }
 
     // The spans worked out, by day: [sunrise, sunset, civil dawn, civil dusk], at the place in place.
+    // The place is taken to a hundredth of a degree (about a kilometre, a few seconds of the sun's
+    // times), so a GPS fix that wanders by metres keeps the days worked out.
     var place as Array<Float>? = null;
     var spans as Dictionary<Number, Array<Float> > = {} as Dictionary<Number, Array<Float> >;
 
-    function spansOf(day as Number, lat as Float, lon as Float, off as Float) as Array<Float> {
-        var p = place;
+    function hundredth(v as Float) as Float { return (Math.round(v * 100) / 100.0).toFloat(); }
+
+    function spansOf(day as Number, la as Float, lo as Float, off as Float) as Array<Float> {
+        var lat = hundredth(la), lon = hundredth(lo), p = place;
         if (p == null || p[0] != lat || p[1] != lon || p[2] != off) {
             place = [lat, lon, off] as Array<Float>;
             spans = {} as Dictionary<Number, Array<Float> >;
@@ -107,14 +111,13 @@ module Sun {
         return out;
     }
 
-    // The local time's offset from UTC now, in minutes (daylight saving included): the local clock less
-    // UTC's, from -12 to +14 hours.
+    // The local time's offset from UTC now, in minutes: the clock's (System.ClockTime.timeZoneOffset).
+    // The SDK's docs call it "the time offset from UTC" and list the daylight saving offset (dst)
+    // beside it without saying whether it is included; it is (SunTest.theOffsetIsTheClocks holds it to
+    // the local time less UTC's). The local clock less UTC's alone would be a day off where the two
+    // fall on different dates far from Greenwich (Kiribati's +14, Samoa's +13).
     function offset() as Float {
-        var now = Time.now(), l = Gregorian.info(now, Time.FORMAT_SHORT), u = Gregorian.utcInfo(now, Time.FORMAT_SHORT);
-        var d = (l.hour * 60 + l.min) - (u.hour * 60 + u.min);
-        if (d < -720) { d += 1440; }
-        if (d > 840) { d -= 1440; }
-        return d.toFloat();
+        return (System.getClockTime().timeZoneOffset / 60).toFloat();
     }
 
     // The local date of times' base (Numbers.times: minutes from the midnight of the day the climb's

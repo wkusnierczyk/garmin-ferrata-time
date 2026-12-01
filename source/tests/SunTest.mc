@@ -1,10 +1,15 @@
+using Toybox.System;
+using Toybox.Time;
+using Toybox.Time.Gregorian;
+
 import Toybox.Lang;
 import Toybox.Test;
 
 // Daylight worked out on the watch (Sun, #71, design/page-24.md): sunrise, sunset and civil twilight
 // against NOAA's solar calculator (and London's published 4:43 and 21:21 on 2024-06-21), to two
-// minutes; polar day and night; and the daylight of a time past midnight, before it, and where the
-// clock is far from the sun's time.
+// minutes; polar day and night, and the nights beside a polar day; the daylight of a time past
+// midnight, before it, and where the clock is far from the sun's time; the clock's offset from UTC and
+// the date of times' base.
 module SunTest {
 
     // Each span within two minutes of the reference: [sunrise, sunset, civil dawn, civil dusk].
@@ -79,6 +84,60 @@ module SunTest {
             var m = want[i][0];
             Test.assertEqualMessage(Sun.phase(m.toFloat(), day, lat, lon, 60.0), want[i][1], "at " + m);
         }
+        return true;
+    }
+
+    // Tromsø as the midnight sun begins: on 18 May 2026 the sun no longer sets, but the night of the 16th
+    // to the 17th still has the sun down from 0:03 to 1:17 (CEST), in civil twilight. A polar day is its
+    // own solar day's window, so it does not light the night before it.
+    (:test)
+    function theNightBeforeAPolarDay(logger as Logger) as Boolean {
+        var may17 = Sun.jdn(2026, 5, 17), lat = 69.6492, lon = 18.9553;
+        var w = Sun.span(may17 + 1, lat, lon, 120.0, Sun.RISE);
+        Test.assertMessage((w[1] - w[0] - 1440).abs() < 0.01, "the 18th: one day's window, " + w[0] + " to " + w[1]);
+        Test.assertMessage(w[0] < 764 && w[1] > 764, "around its noon");
+        Test.assertEqualMessage(Sun.phase(30.0, may17, lat, lon, 120.0), Sun.DUSK, "0:30 on the 17th: the sun down");
+        Test.assertEqualMessage(Sun.phase(120.0, may17, lat, lon, 120.0), Sun.DAY, "2:00: up");
+        Test.assertEqualMessage(Sun.phase(1440.0 + 60.0, may17, lat, lon, 120.0), Sun.DAY, "1:00 on the 18th: up");
+        return true;
+    }
+
+    // The offset is the clock's, and agrees with the local time less UTC's (to a whole day: the two
+    // may fall on different dates), so it carries daylight saving where the clock has it.
+    (:test)
+    function theOffsetIsTheClocks(logger as Logger) as Boolean {
+        var off = Sun.offset().toNumber(), now = Time.now();
+        var l = Gregorian.info(now, Time.FORMAT_SHORT), u = Gregorian.utcInfo(now, Time.FORMAT_SHORT);
+        Test.assertEqualMessage(off, System.getClockTime().timeZoneOffset / 60, "the clock's");
+        Test.assertMessage(off >= -720 && off <= 840, "from -12 to +14 hours: " + off);
+        var d = ((l.hour * 60 + l.min) - (u.hour * 60 + u.min) - off) % 1440;
+        Test.assertEqualMessage((d + 1440) % 1440, 0, "the local time less UTC's");
+        return true;
+    }
+
+    // Times' base is today while the climb's clock is before midnight, a day back for each midnight it
+    // has passed (the clock above 1440, above 2880).
+    (:test)
+    function theBaseDay(logger as Logger) as Boolean {
+        var l = Gregorian.info(Time.now(), Time.FORMAT_SHORT), today = Sun.jdn(l.year, l.month as Number, l.day);
+        Test.assertEqualMessage(Sun.baseDay(500.0), today, "before midnight");
+        Test.assertEqualMessage(Sun.baseDay(1439.5), today, "a minute before");
+        Test.assertEqualMessage(Sun.baseDay(1500.0), today - 1, "past one midnight");
+        Test.assertEqualMessage(Sun.baseDay(3000.0), today - 2, "past two");
+        return true;
+    }
+
+    // A fix that wanders by metres keeps the days worked out: the place is taken to a hundredth of a
+    // degree.
+    (:test)
+    function aWanderingFixKeepsTheDays(logger as Logger) as Boolean {
+        var day = Sun.jdn(2026, 6, 21);
+        Sun.phase(720.0, day, 46.39042, 7.61123, 120.0);
+        var kept = Sun.spans;
+        Sun.phase(720.0, day, 46.39044, 7.61121, 120.0);
+        Test.assertMessage(Sun.spans == kept, "the same days");
+        Sun.phase(720.0, day, 46.5, 7.61121, 120.0);
+        Test.assertMessage(Sun.spans != kept, "another place, worked out again");
         return true;
     }
 }
