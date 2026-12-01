@@ -240,9 +240,9 @@ module GradesTest {
         return true;
     }
 
-    // The page's menu (hold Up on page 20): ROWS at 0:00, Show or Hide, on the one in use; Start on the
-    // other changes it and closes the menu, Back closes it as it was. Not on another page, nor while the
-    // flow has the screen.
+    // The page's menu (hold Up on page 20): GRADES (#58), whose first row opens ROWS at 0:00, Show or
+    // Hide, on the one in use; Start on the other changes it and closes the menu, Back returns to
+    // GRADES, and Back there closes it as it was. Not on another page, nor while the flow has the screen.
     (:test)
     function pageMenuShowsOrHidesTheZeros(logger as Logger) as Boolean {
         try {
@@ -252,8 +252,14 @@ module GradesTest {
             f.feed.start(:head);
             Test.assertMessage(!f.openPageMenu(Pages.GRADES_PAGE - 1), "not on page 19L");
             Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "on page 20");
+            var g = f.menu as FlowMenu;
+            Test.assertEqualMessage(g.id, :grades, "the page's menu");
+            Test.assertMessage(FlowTest.rows(g, [:zeroChoice, :scaleChoice] as Array<Symbol>), "Rows at 0:00, Scale");
+            Test.assertEqualMessage(g.items[0].label, "Rows at 0:00", "the rows' label");
+            Test.assertEqualMessage(g.sel, 0, "on the rows");
+            f.press(:start);
             var m = f.menu as FlowMenu;
-            Test.assertEqualMessage(m.id, :zeroRows, "the page's menu");
+            Test.assertEqualMessage(m.id, :zeroRows, "the rows' choice");
             Test.assertMessage(FlowTest.rows(m, [:showZero, :hideZero] as Array<Symbol>), "Show, Hide");
             Test.assertEqualMessage(m.sel, 0, "on Show, in use");
             Test.assertMessage(!f.feed.paused(), "the climb goes on");
@@ -262,16 +268,63 @@ module GradesTest {
             Test.assertMessage(!Numbers.showZero, "Hide");
             Test.assertMessage(f.menu == null, "closed");
             Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "again");
+            f.press(:start);
             Test.assertEqualMessage((f.menu as FlowMenu).sel, 1, "on Hide, in use");
             f.press(:up);
             f.press(:back);
-            Test.assertMessage(!Numbers.showZero && f.menu == null, "Back changes nothing");
+            Test.assertMessage(!Numbers.showZero, "Back changes nothing");
+            Test.assertEqualMessage((f.menu as FlowMenu).id, :grades, "Back returns to GRADES");
+            f.press(:back);
+            Test.assertMessage(f.menu == null, "and Back there closes it");
             f.openPageMenu(Pages.GRADES_PAGE);
+            f.press(:start);
             f.press(:up);
             f.press(:start);
             Test.assertMessage(Numbers.showZero, "Show again");
         } catch (e) {
             Numbers.showZero = true;
+            throw e;
+        }
+        return true;
+    }
+
+    // The grade scale in the same menu (#58): Scale opens SCALE, A to F or K1 to K6, on the one in use;
+    // Start on the other sets it for every page and closes the menu, Back changes nothing. Page 21's
+    // menu is the same, its rows' label at 0 m.
+    (:test)
+    function pageMenuSwitchesTheScale(logger as Logger) as Boolean {
+        try {
+            Widgets.kScale = false;
+            var f = FlowTest.flow();
+            f.feed.start(:head);
+            Test.assertMessage(f.openPageMenu(Pages.ASCENT_GRADES_PAGE), "on page 21");
+            var g = f.menu as FlowMenu;
+            Test.assertEqualMessage(g.id, :gradesAscent, "page 21's menu");
+            Test.assertEqualMessage(g.items[0].label, "Rows at 0 m", "the rows' label at 0 m");
+            f.press(:down);
+            f.press(:start);
+            var m = f.menu as FlowMenu;
+            Test.assertEqualMessage(m.id, :gradeScale, "the scale's choice");
+            Test.assertMessage(FlowTest.rows(m, [:scaleAf, :scaleK] as Array<Symbol>), "A to F, K1 to K6");
+            Test.assertEqualMessage(m.sel, 0, "on A to F, in use");
+            f.press(:down);
+            f.press(:back);
+            Test.assertMessage(!Widgets.kScale, "Back changes nothing");
+            f.press(:start);
+            f.press(:down);
+            f.press(:start);
+            Test.assertMessage(Widgets.kScale, "K");
+            Test.assertMessage(f.menu == null, "closed");
+            Test.assertEqualMessage(Widgets.gradeName(6), "K3/4", "the pages name C/D K3/4");
+            f.openPageMenu(Pages.GRADES_PAGE);
+            f.press(:down);
+            f.press(:start);
+            Test.assertEqualMessage((f.menu as FlowMenu).sel, 1, "on K, in use, from page 20 too");
+            f.press(:up);
+            f.press(:start);
+            Test.assertMessage(!Widgets.kScale, "A to F again");
+        } catch (e) {
+            Widgets.kScale = false;
             throw e;
         }
         return true;
@@ -289,7 +342,7 @@ module GradesTest {
         v.page = Pages.GRADES_PAGE;
         Test.assertMessage(del.onMenu(), "taken on page 20");
         var m = fl.menu;
-        Test.assertMessage(m != null && m.id == :zeroRows, "page 20's menu");
+        Test.assertMessage(m != null && m.id == :grades, "page 20's menu");
         Test.assertMessage(v.flowOnScreen(), "on the screen");
         fl.press(:back);
         Test.assertMessage(fl.menu == null, "Back closes it");

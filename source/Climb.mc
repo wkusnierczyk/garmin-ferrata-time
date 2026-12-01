@@ -220,18 +220,10 @@ module Climb {
         }
     }
 
-    // The grade the pages key by (GRADE) for a half step h of the route file: h itself until the K
-    // setting (#58), which changes it here, for GRADE and the ferrata's sums together.
+    // The grade the pages key by (GRADE) for a half step h of the route file: h itself, on either
+    // scale. The K scale (#58) names the same half steps (A K1 to F K6, C/D K3/4, F/G K6+:
+    // Widgets.gradeName), so GRADE and the ferrata's sums are the same on both.
     function gradeOf(h as Number) as Number { return h; }
-
-    // A grade in the route file's half steps (1 A, 2 A/B ... 11 F, 12 F/G; 0 walking, -1 rest) on
-    // the K scale: A is K1 to E K5, a half step rounds up to the harder grade, and F and above are K5.
-    // For the K setting (#58); the pages draw the half steps meanwhile.
-    function kGrade(h as Number) as Number {
-        if (h <= 0) { return h; }
-        var k = h / 2 + 1;
-        return k < 5 ? k : 5;
-    }
 
     function cumulative(steps as Array<Number>) as Array<Number> {
         var out = new [steps.size() + 1] as Array<Number>;

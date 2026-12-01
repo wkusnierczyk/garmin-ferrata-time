@@ -490,7 +490,7 @@ module Numbers {
         if (aw > lw) { lw = aw; }
         var rw = 0.0;
         for (var k = 0; k < all.size(); k++) {
-            var w = d.width(gfont, Widgets.BOX_NAME[all[k]]);
+            var w = d.width(gfont, Widgets.gradeName(all[k]));
             if (w > rw) { rw = w; }
         }
         return [lw, rw] as Array<Float>;
@@ -511,21 +511,21 @@ module Numbers {
 
     // Page 20's layout, once per part (again once when a grade passes ten hours, then kept for the part,
     // so a pace that brings the time back under does not switch it back): [the size, the grades'
-    // size, the "in" column's centre across, 1 past ten hours, 1 in feet]. The size the largest from 64 down the
+    // size, the "in" column's centre across, 1 past ten hours, 1 in feet, 1 on the K scale]. The size the largest from 64 down the
     // table (64, 58, 52 ... 32, the mock's STEPS) at which a row for every grade of the part keeps 6 % of
     // the width clear of the edge, each row's own box (from the widest time to the widest grade name,
     // from the digits' top to the baseline), the middle rows having more room than the top and bottom
     // ones on the round screen; 32 if none does. The rows are centred as a block, the "in" column off
     // the middle by half the difference of the columns' widths. Hidden rows do not change it, so the
-    // columns stay put as rows come in. In the unit the watch shows (Widgets.feet), again should it
-    // change.
+    // columns stay put as rows come in. In the unit the watch shows (Widgets.feet) and the grade scale
+    // in use (Widgets.kScale, #58: the K names are wider), again should either change.
     function gradesLayout(d as Draw, st as Climb.State) as Array<Float> {
         return gradesLayoutIn(d, st, Widgets.feet());
     }
 
     function gradesLayoutIn(d as Draw, st as Climb.State, ft as Boolean) as Array<Float> {
         var L = cache[GRADES_KEY];
-        if (L != null && (L[4] > 0.5) != ft) { L = null; }
+        if (L != null && ((L[4] > 0.5) != ft || L[5] != Widgets.scaleKey())) { L = null; }
         if (L != null && L[3] > 0.5) { return L; }
         var long = longGrade(spent(st));
         if (L != null && !long) { return L; }
@@ -541,7 +541,7 @@ module Numbers {
             cx = x;
             if (ok) { break; }
         }
-        L = [size, boldAtMost(size), cx, long ? 1.0 : 0.0, ft ? 1.0 : 0.0] as Array<Float>;
+        L = [size, boldAtMost(size), cx, long ? 1.0 : 0.0, ft ? 1.0 : 0.0, Widgets.scaleKey()] as Array<Float>;
         cache[GRADES_KEY] = L;
         return L;
     }
@@ -573,7 +573,7 @@ module Numbers {
             right(d, xr - uw, y, font, r[0], d.dimmed(WHITE, op, tone));
             if (uw > 0) { right(d, xr, y, inF, r[1], d.dimmed(GREY, op, tone)); }
             d.textBase(cx, y, inF, "in", d.dimmed(GREY, op, tone), Graphics.TEXT_JUSTIFY_CENTER);
-            left(d, cx + inW / 2 + IN_GAP, y, gfont, Widgets.BOX_NAME[g], d.dimmed(d.grade(g, false), op, tone));
+            left(d, cx + inW / 2 + IN_GAP, y, gfont, Widgets.gradeName(g), d.dimmed(d.grade(g, false), op, tone));
         }
     }
 
@@ -1661,6 +1661,12 @@ module Numbers {
             0.180288, 0.060096, 0.182692] as Array<Float>,
         [0.067308, 0.050481, 0.137019, 0.048077, 0.132212, 0.045673, 0.132212, 0.048077, 0.129808, 0.043269,
             0.125, 0.043269, 0.127404] as Array<Float>] as Array<Array<Float> >;
+    // The same on the K scale (#58), W to K6+, in the same fonts.
+    const REF_GRADE_K = [
+        [0.098558, 0.134615, 0.254808, 0.134615, 0.254808, 0.134615, 0.254808, 0.134615, 0.254808, 0.134615,
+            0.254808, 0.134615, 0.192308] as Array<Float>,
+        [0.067308, 0.09375, 0.177885, 0.09375, 0.177885, 0.09375, 0.177885, 0.09375, 0.177885, 0.09375,
+            0.177885, 0.09375, 0.134615] as Array<Float>] as Array<Array<Float> >;
 
     // The rows, worked out once per part: the three hardest grades the ferrata has, hardest first
     // (owner, 2026-11-22: no fixed cutoff, the third hardest is the cutoff), fewer on a ferrata with
@@ -1745,7 +1751,7 @@ module Numbers {
         var c1 = int(aheadMostUp(ft)).length() * REF_DIGIT[i] * kd + AHEAD_UNIT_GAP + unit;
         var c2 = (long ? 4 : 3) * REF_DIGIT[i] * kd + REF_COLON[i] * kc, c4 = 0.0;
         for (var k = 0; k < rows.size(); k++) {
-            var nw = REF_GRADE[i][rows[k]] * kb;
+            var nw = (Widgets.kScale ? REF_GRADE_K : REF_GRADE)[i][rows[k]] * kb;
             if (nw > c4) { c4 = nw; }
         }
         var w = c1 + gap + c2 + gap + REF_IN + gap + c4, p = Math.round(f * AHEAD_PITCH * 416) / 416.0;
@@ -1764,15 +1770,16 @@ module Numbers {
     }
 
     // Page 37's layout, chosen once per part (from the times at its first frame, the largest the part's
-    // times are as they only fall) and kept for the part, in the unit the watch shows (Widgets.feet),
-    // again should it change: [the size, the gaps, 1 if the times had hh:mm then, 1 in feet]. A pace
+    // times are as they only fall) and kept for the part, in the unit the watch shows (Widgets.feet) and
+    // the grade scale in use (Widgets.kScale, #58), again should either change: [the size, the gaps, 1
+    // if the times had hh:mm then, 1 in feet, 1 on the K scale]. A pace
     // that later puts a row past ten hours widens the time column by a digit (aheadGeometry), the size
     // and the gaps kept.
     function aheadLayout(ft as Boolean, long as Boolean) as Array<Float> {
         var L = cache[AHEAD_KEY];
-        if (L != null && (L[3] > 0.5) == ft) { return L; }
+        if (L != null && (L[3] > 0.5) == ft && L[4] == Widgets.scaleKey()) { return L; }
         var c = aheadChoice(ft, long);
-        L = [c[0], c[1], long ? 1.0 : 0.0, ft ? 1.0 : 0.0] as Array<Float>;
+        L = [c[0], c[1], long ? 1.0 : 0.0, ft ? 1.0 : 0.0, Widgets.scaleKey()] as Array<Float>;
         cache[AHEAD_KEY] = L;
         aheadDrawn = [null, null] as Array<Array<Float>?>;
         return L;
@@ -1790,7 +1797,7 @@ module Numbers {
         var c1 = d.width(font, zeros(int(aheadMostUp(ft)).length())) + AHEAD_UNIT_GAP + d.width(uf, ft ? "ft" : "m");
         var c2 = d.width(font, long ? "00:00" : "0:00"), c4 = 0.0;
         for (var k = 0; k < rows.size(); k++) {
-            var nw = d.width(gfont, Widgets.BOX_NAME[rows[k]]);
+            var nw = d.width(gfont, Widgets.gradeName(rows[k]));
             if (nw > c4) { c4 = nw; }
         }
         var w = c1 + gap + c2 + gap + inW + gap + c4, p = d.whole(fs * AHEAD_PITCH);
@@ -1820,7 +1827,7 @@ module Numbers {
             right(d, G[3] - uw - AHEAD_UNIT_GAP, y, font, int(up), d.dimmed(WHITE, op, steps));
             right(d, G[4], y, font, hmm(min), d.dimmed(WHITE, op, steps));
             d.textBase(G[5], y, uf, "in", d.dimmed(Pages.DIM, op, steps), Graphics.TEXT_JUSTIFY_CENTER);
-            left(d, G[6], y, gfont, Widgets.BOX_NAME[g], d.dimmed(d.grade(g, false), op, steps));
+            left(d, G[6], y, gfont, Widgets.gradeName(g), d.dimmed(d.grade(g, false), op, steps));
         }
     }
 

@@ -100,11 +100,11 @@
         "fontId": "Bold36"
     },
     {
-        "fontCharset": "/0123456789ABCDEFGKRW",
+        "fontCharset": "+/0123456789ABCDEFGKRW",
         "fontId": "Bold52"
     },
     {
-        "fontCharset": "/0123456789ABCDEFGKRW",
+        "fontCharset": "+/0123456789ABCDEFGKRW",
         "fontId": "Bold70"
     }
 ]
