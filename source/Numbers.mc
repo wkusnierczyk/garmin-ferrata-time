@@ -8,8 +8,10 @@ import Toybox.Lang;
 // Sulzfluh grids), one issue each (#67 on), ported from the demo the owner checked on the watch
 // (2026-11-27): so far pages 16 to 19 (#67), progress as done and total (design/page-16.md), and
 // pages 16L to 19L (#202), what is left of the total, page 20 (#68), the time per grade
-// (design/page-20.md), page 21 (#69), the ascent per grade, in page 20's layout (design/page-21.md), pages 22 and 23 (#70), the margin to the last cable car or bus
-// (design/page-22.md), pages 28 to 31 (#73), what is left to the next exit, rest and danger and to
+// (design/page-20.md), page 21 (#69), the ascent per grade, in page 20's layout (design/page-21.md),
+// pages 22 and 23 (#70), the margin to the last cable car or bus (design/page-22.md), pages 24 and 25
+// (#71), daylight at the top and at the destination (design/page-24.md), pages 28 to 31 (#73), what
+// is left to the next exit, rest and danger and to
 // the top (design/page-28.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
 // shares of the screen's width, the mocks' px at 416 divided by 416. A size that depends on the route is
 // chosen once per part: the page's own, or the largest below it in the size table (FontSizes.SEMI) at
@@ -40,9 +42,9 @@ module Numbers {
 
     // Sizes worked out once per part, by page (0 for page 16, 1 to 3 for pages 17 to 19; pages 16L to
     // 19L share them: the same totals, and what is left never wider than its total): [the size, 1 if
-    // the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout);
-    // pages 22 and 23's (MARGIN_KEY, marginLayout); pages 28 to 31's (NEXT_KEY, nextLayout); page 37's
-    // (AHEAD_KEY, aheadLayout).
+    // the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout); pages 22
+    // and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout); pages 28
+    // to 31's (NEXT_KEY, nextLayout); page 37's (AHEAD_KEY, aheadLayout).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
@@ -53,6 +55,7 @@ module Numbers {
         aheadDrawn = [null, null] as Array<Array<Float>?>;
         nextDrawn = null;
         marginDrawn = [null, null] as Array<Array<Float>?>;
+        daylightDrawn = [null, null] as Array<Array<Float>?>;
     }
 
     // Whether the box [x0, y0, x1, y1] keeps clear of the edge: every corner within r of the centre.
@@ -826,6 +829,216 @@ module Numbers {
         }
         var ly = G[8] + p + (p - RULE_AT * fs) / 2;
         d.rect(G[4], ly - RULE_W / 2, G[7] - G[4], RULE_W, d.dimmed(RULE, 1.0, 0));
+    }
+
+    // ---------------------------------------------------------------- pages 24 and 25: daylight
+
+    // Pages 24 and 25 (design/page-24.md): now, the top and the destination in three rows (times), each
+    // with whether it falls in daylight, worked out on the watch (Sun): a yellow filled sun in the day,
+    // an orange outlined sun from sunset to the end of civil twilight and from civil dawn to sunrise, a
+    // blue moon at night (owner, 2026-11-21 and 2026-11-30). Their places in the cache (DAYLIGHT_KEY + 1
+    // for page 25), the size, the same on both pages and every screen, and in proportion to it the
+    // mock's (36, 12, 40 and a pitch of 64 at 44): the row signs 0.82 of it across, 0.27 from a sign to
+    // its time, 1.5 of that from the time to the daylight sign, the daylight sign 0.91 across, the rows
+    // 1.45 apart; the signs' centres MARGIN_MID above the baseline, as on pages 22 and 23.
+    const DAYLIGHT_KEY = 9;
+    const DAYLIGHT_SIZE = F52;
+    const DAY_SYM = 0.82;
+    const DAY_GAP = 0.27;
+    const DAY_SIGN_GAP = 1.5;
+    const DAY_SIGN = 0.91;
+    const DAY_PITCH = 1.45;
+    // The daylight signs and their colours by Sun's phase (DAY, DUSK, NIGHT).
+    const DAY_SIGNS = [:sun, :dusk, :moon] as Array<Symbol>;
+    const DAY_COLOURS = [Widgets.WARNING, SOS, Widgets.REST] as Array<Number>;
+
+    // The climb's last GPS fix, [lat, lon] (Tracker.lastFix, kept by every reading through the GPS's
+    // gaps, whatever screen is shown, so the daylight signs do not go dim and back as it drops), set by
+    // the view before each frame: where the sun is worked out for when the route's head has no
+    // position. Null before the climb's first fix.
+    var fix as [Float, Float]? = null;
+
+    // The clock's offset from UTC when the input's clock was anchored (Input.offset), set by the view
+    // before each frame; null where no input gives one (the tests), when it is the clock's now.
+    var clockOffset as Float? = null;
+
+    // The rows drawn (daylightGeometry), by page, worked out once per part and again when page 25's
+    // column widens.
+    var daylightDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
+
+    // Where the sun is worked out for (owner, 2026-11-30): the route's head, else the last GPS fix; null
+    // with neither, when the daylight signs are drawn dim. day and off are the date of times' base and
+    // the clock's offset from UTC (Sun.baseDay, Sun.offset); the app needs neither.
+    (:nodemo)
+    function sunPlace(st as Climb.State, day as Number, off as Float) as [Float, Float]? {
+        var r = Climb.route, h = r != null ? r.headPosition() : null;
+        return h != null ? h : fix;
+    }
+
+    // Ferrata Demo's route has no position, and its clock runs in the morning: it puts the sun where it
+    // sets an hour after the guidebook's arrival at the destination (demoSunset), so the destination,
+    // as the climber falls behind (the tiring climber, #196), passes from day to dusk to night, as in
+    // the mock; at a steady pace it stays in the day. The place is worked out once for each sunset,
+    // date and offset (demoPlace) and kept. The watch then
+    // works it out as the app does (Sun), at a place on the Daubenhorn's latitude, so dusk lasts about
+    // as long as in the Alps (34 to 39 minutes over the year), its longitude chosen for the date and
+    // the watch's time zone (demoSunPlace).
+    (:demo)
+    var demoPlace as Array<Float>? = null;
+
+    (:demo)
+    function sunPlace(st as Climb.State, day as Number, off as Float) as [Float, Float]? {
+        var set = demoSunset(st), k = demoPlace;
+        if (k == null || k[0] != set || k[1] != day.toFloat() || k[2] != off) {
+            var p = demoSunPlace(set, day, off);
+            k = [set, day.toFloat(), off, p[0], p[1]] as Array<Float>;
+            demoPlace = k;
+        }
+        return [k[3], k[4]];
+    }
+
+    const DEMO_LAT = 46.39;
+    const DEMO_SUNSET_AFTER = 60.0;
+
+    // The demo's sunset, on times' base: the part's start, the guidebook's minutes from it to the top
+    // (on the approach the approach's and the ferrata's), the walk to the destination, and an hour.
+    (:demo)
+    function demoSunset(st as Climb.State) as Float {
+        var r = Climb.route, dst = destination, ferrata = r != null ? r.guideMinutes() : Climb.totalM();
+        return st.startClock + (Climb.FERRATA ? 0 : Climb.totalM()) + ferrata + (dst != null ? dst[0] : 0.0) + DEMO_SUNSET_AFTER;
+    }
+
+    // A place on DEMO_LAT where the sun sets at sunset (minutes on the local date day, the clock off
+    // minutes from UTC): its longitude moves the sunset 4 minutes a degree from where it sets at 0
+    // degrees, taken within 12 hours so it stays between -180 and 180 (the day before's or after's
+    // sunset then falls there: Sun.phase looks at all three). Once more from there, as that day's
+    // sunset is a minute or two from this one's.
+    (:demo)
+    function demoSunPlace(sunset as Float, day as Number, off as Float) as [Float, Float] {
+        var d = Sun.span(day, DEMO_LAT, 0.0, off, Sun.RISE)[1] - sunset;
+        var lon = ((d - 1440 * Math.round(d / 1440.0)) / 4).toFloat();
+        for (var j = -1; j <= 1; j++) {
+            var s = Sun.span(day + j, DEMO_LAT, lon, off, Sun.RISE)[1] + 1440 * j - sunset;
+            if (s.abs() < 720) { return [DEMO_LAT, lon + s / 4]; }
+        }
+        return [DEMO_LAT, lon];
+    }
+
+    // The daylight of each row's time t (times: now, the top, the destination), Sun's phase, at the
+    // place on the date day0 with the clock off minutes from UTC; -1 where it is not known: the
+    // destination without one (#83), every row without a place.
+    function daylightPhases(t as Array<Float?>, place as [Float, Float]?, day0 as Number, off as Float) as Array<Number> {
+        var out = [-1, -1, -1] as Array<Number>;
+        if (place == null) { return out; }
+        for (var i = 0; i < 3; i++) {
+            var m = t[i];
+            if (m != null) { out[i] = Sun.phase(m, day0, place[0], place[1], off); }
+        }
+        return out;
+    }
+
+    // The rows of page 24 (page 25, intervals: durations from now) at times t with the daylight ph
+    // (daylightPhases): [the sign, its colour, the text (DASHES not known), its colour, the daylight
+    // sign, its colour]. Now a green clock (page 25 a green stopwatch at 0:00), the top a yellow summit,
+    // the destination the ride in blue, the times white; the daylight sign by its phase. Without a
+    // destination (#83) its row dim, as on pages 22 and 23: the ride's sign and an outlined sun #4a5050,
+    // dashes #7f8a8a (on MIP both 555555, Draw.dimmed); a daylight not known (no place) the dim
+    // outlined sun too.
+    function daylightCells(d as Draw, t as Array<Float?>, ph as Array<Number>, intervals as Boolean) as Array<Array> {
+        var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
+        var dest = t[T_DEST], rows = new Array<Array>[3];
+        rows[0] = [intervals ? :watch : :clock, Widgets.GREEN, timeAt(now, now, intervals), white] as Array;
+        rows[1] = [:summit, Widgets.WARNING, timeAt(t[T_TOP] as Float, now, intervals), white] as Array;
+        rows[2] = (dest != null ? [ride, Widgets.REST, timeAt(dest, now, intervals), white]
+            : [ride, dimSign, DASHES, d.dimmed(Pages.DIM, 1.0, 0)]) as Array;
+        for (var i = 0; i < 3; i++) {
+            var p = ph[i];
+            rows[i].addAll((p >= 0 ? [DAY_SIGNS[p], DAY_COLOURS[p]] : [:dusk, dimSign]) as Array);
+        }
+        return rows;
+    }
+
+    // The digits of the hours page 25's durations need (h:mm 1, hh:mm 2): the longer of the top and the
+    // destination from now. Page 24's times of day are laid out as hh:mm.
+    function daylightHours(t as Array<Float?>, intervals as Boolean) as Number {
+        if (!intervals) { return 2; }
+        var now = minute(t[T_NOW] as Float), most = minute(t[T_TOP] as Float) - now, dest = t[T_DEST];
+        if (dest != null && minute(dest) - now > most) { most = minute(dest) - now; }
+        return (Math.round(most > 0 ? most : 0.0).toNumber() / 60).format("%d").length();
+    }
+
+    // Page 24's or 25's layout (intervals), chosen once per part and kept: [the size, DAYLIGHT_SIZE on
+    // both pages (the owner's rule for pages that pair up, from #194), the hours' digits]. A duration
+    // that later needs another hours digit (page 25, a long pause) widens the time's column by it for
+    // the rest of the part; it never narrows.
+    function daylightLayout(t as Array<Float?>, intervals as Boolean) as Array<Float> {
+        var key = DAYLIGHT_KEY + (intervals ? 1 : 0), L = cache[key], hd = daylightHours(t, intervals);
+        if (L == null) {
+            L = [DAYLIGHT_SIZE, hd.toFloat()] as Array<Float>;
+            cache[key] = L;
+            daylightDrawn[intervals ? 1 : 0] = null;
+        } else if (hd > L[1]) {
+            L[1] = hd.toFloat();
+            daylightDrawn[intervals ? 1 : 0] = null;
+        }
+        return L;
+    }
+
+    // The rows as drawn at layout L, in the screen's fonts: [the size, the row signs' size, the pitch,
+    // the rows' left, the times' right edge, the daylight signs' centre across, their size, the first
+    // baseline, a digit's width and the colon's]. The time's column as wide as the widest time (L's
+    // hours digits and ":00"); the rows centred across the screen, the middle row's digits on its
+    // centre.
+    function daylightGeometry(d as Draw, L as Array<Float>, intervals as Boolean) as Array<Float> {
+        var G = daylightDrawn[intervals ? 1 : 0];
+        if (G != null) { return G; }
+        var fs = L[0], font = d.semi(fs), sym = d.whole(fs * DAY_SYM), gap = DAY_GAP * fs, sign = d.whole(fs * DAY_SIGN);
+        var p = d.whole(fs * DAY_PITCH), time = d.width(font, zeros(L[1].toNumber()) + ":00");
+        var x0 = 0.5 - d.half(sym + gap + time + DAY_SIGN_GAP * gap + sign), xr = x0 + sym + gap + time;
+        G = [fs, sym, p, x0, xr, xr + DAY_SIGN_GAP * gap + sign / 2, sign, 0.5 - p + CAP * fs / 2,
+            d.width(font, "0"), d.width(font, ":")] as Array<Float>;
+        daylightDrawn[intervals ? 1 : 0] = G;
+        return G;
+    }
+
+    // Pages 24 and 25 (design/page-24.md): three rows (daylightCells), each the sign at the rows' left,
+    // the time right-aligned at the time's column, SemiBold, and the daylight sign centred after it.
+    // Page 25 (intervals) the same with durations from now. On the approach as pages 22 and 23 (#90):
+    // now before the head, every forecast after the rest of the approach.
+    function daylightPage(d as Draw, st as Climb.State, intervals as Boolean) as Void {
+        var day = Sun.baseDay(st.clock()), off = climbOffset();
+        daylightPageAt(d, st, intervals, sunPlace(st, day, off), day, off);
+    }
+
+    // The offset the sun is worked out on: the input's, taken as its clock was anchored and kept
+    // through the parts (the climb's clock counts on from then and does not jump when daylight saving
+    // starts or ends, so neither does the sun on its count; Codex on #200); the clock's now without one.
+    function climbOffset() as Float {
+        var o = clockOffset;
+        return o != null ? o : Sun.offset();
+    }
+
+    // Page 24 or 25 with the sun at place on the date day, the clock off minutes from UTC (the tests
+    // draw a fixed evening with it).
+    function daylightPageAt(d as Draw, st as Climb.State, intervals as Boolean, place as [Float, Float]?, day as Number,
+            off as Float) as Void {
+        var t = times(st), ph = daylightPhases(t, place, day, off);
+        var L = daylightLayout(t, intervals), G = daylightGeometry(d, L, intervals), rows = daylightCells(d, t, ph, intervals);
+        var fs = G[0], font = d.semi(fs), sym = G[1];
+        for (var i = 0; i < 3; i++) {
+            var row = rows[i], y = G[7] + i * G[2], mid = y - MARGIN_MID * fs, kind = row[0] as Symbol, s = row[2] as String;
+            if (kind == :watch) {
+                Symbols.row(d, :watch, G[3] + sym / 2, mid, sym);
+            } else {
+                Symbols.sign(d, kind, G[3] + sym / 2, mid, sym, row[1] as Number);
+            }
+            if (s.equals(DASHES)) {
+                dashTime(d, G[4], y, font, row[3] as Number, G[8], G[9]);
+            } else {
+                right(d, G[4], y, font, s, row[3] as Number);
+            }
+            Symbols.sign(d, row[4] as Symbol, G[5], mid, G[6], row[5] as Number);
+        }
     }
 
     // ---------------------------------------------------------------- pages 28 to 31: to the next point

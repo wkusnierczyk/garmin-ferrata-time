@@ -128,6 +128,8 @@ class View extends WatchUi.View {
         followPart();
         Pages.selected = sel;
         Numbers.fromTracker(f.tracker, f.startPace());
+        Numbers.fix = f.tracker.lastFix;
+        Numbers.clockOffset = f.input.offset;
         Pages.draw(page, d, f.tracker.state());
         if (dotsMs > 0) { pageDots(d); }
         if (f.paused()) { FlowDraw.band(d); }

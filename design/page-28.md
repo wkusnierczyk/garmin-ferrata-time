@@ -4,7 +4,7 @@ Status: built from the mock and the demo's scratch port (2026-11-30, #73); the o
 Reference mock: `design/demo/page-28.html` (the pages mock; pages 28 to 31 were 16, 16a, 16b and 16c before #112)  
 Code: `source/Numbers.mc` (`nextPoint`, `nextIn`, `nextLayout`, `nextGeometry`), the ferrata's points `source/Climb.mc` (`ferrataPoints`), the symbols `source/Symbols.mc`
 
-What is left to the next way off, rest or danger, or to the top: the point of no return. The four pages share one layout and differ only in what they count down to. They follow page 23 (`design/page-22.md`); page 37 (`design/page-37.md`) follows them.
+What is left to the next way off, rest or danger, or to the top: the point of no return. The four pages share one layout and differ only in what they count down to. They follow page 25 (`design/page-24.md`); page 37 (`design/page-37.md`) follows them.
 
 ## Values
 
