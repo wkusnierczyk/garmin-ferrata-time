@@ -193,9 +193,10 @@ class Recorder extends NullRecorder {
     static const F_LAP_DRIFT = 16;
 
     // The screens' slots: the approach's own screen (F4), then the pages by number (1 to 37), then
-    // pages 16L to 19L (38 to 41, #202: Pages.pageAt's LEFT to LEFT + 3, plus 1).
+    // pages 16L to 19L (38 to 41, #202: Pages.pageAt's LEFT to LEFT + 3, plus 1), then page 32P (42,
+    // #209: Pages.PLAIN, plus 1).
     static const SLOT_APPROACH = 0;
-    static const SLOTS = 42;
+    static const SLOTS = 43;
     // The most a UINT16 holds, less FIT's invalid value.
     static const MAX16 = 65534;
 
@@ -495,8 +496,8 @@ class Recorder extends NullRecorder {
         // #185). Missing in a climb kept before it was kept: none due.
         var due = k.d.hasKey("due") ? k.bool("due") : false;
         if (!k.ok || ms.size() > SLOTS || (p != Tracker.APPROACH && p != Tracker.ASCENT)) { return false; }
-        // A climb kept with fewer screens (38, before pages 16L to 19L) has none of the time on the
-        // screens added since: 0 on each.
+        // A climb kept with fewer screens (38, before pages 16L to 19L; 42, before page 32P) has none
+        // of the time on the screens added since: 0 on each.
         while (ms.size() < SLOTS) { ms.add(0); }
         if (atLandmark < 0 || atAltitude < 0 || pauseMenus < 0 || otherMenus < 0 || taken < 0 || prompts < taken) { return false; }
         screenMs = ms;

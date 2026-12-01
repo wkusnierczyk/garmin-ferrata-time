@@ -25,7 +25,6 @@ class App extends Application.AppBase {
     function onStart(state as Dictionary?) as Void {
         Log.say("app", "start");
         Numbers.loadShowZero();
-        Numbers.loadSpeedColours();
         Numbers.useDemoDestination();
         routes = Routes.load();
         last = Routes.last(routes);
@@ -65,11 +64,9 @@ class App extends Application.AppBase {
     function keptClimb() as Void {
     }
 
-    // A setting changed on the phone: page 20's rows at 0:00 (#68), pages 32 to 34's colours (#74), as
-    // their menus on the watch set them.
+    // A setting changed on the phone: page 20's rows at 0:00 (#68), as its menu on the watch sets it.
     function onSettingsChanged() as Void {
         Numbers.loadShowZero();
-        Numbers.loadSpeedColours();
         WatchUi.requestUpdate();
     }
 

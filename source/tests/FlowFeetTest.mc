@@ -18,9 +18,6 @@ class UnitsFlow extends FlowMenus {
 
     // Page 20's choice, not kept in the watch's storage.
     function keepShowZero(show as Boolean) as Void { Numbers.showZero = show; }
-
-    // Pages 32 to 34's choice, not kept in the watch's storage either.
-    function keepSpeedColours(on as Boolean) as Void { Numbers.speedColours = on; }
 }
 
 // The climb flow follows the watch's units (#144): in feet every value it shows is converted, never

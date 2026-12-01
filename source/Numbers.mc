@@ -1861,26 +1861,11 @@ module Numbers {
         }
     }
 
-    // ---------------------------------------------------------------- pages 32 to 34: vertical speed
+    // ---------------------------------------------------------------- pages 32P, 32 to 34: vertical speed
 
-    // Whether pages 32 to 34 colour their values against the reference: the speedColours property, a
-    // setting on the phone (resources/settings/settings.xml) and on the watch in their menu (hold Up
-    // on any of the three, FlowMenus.openPageMenu), one choice for the three (owner, 2026-11-30, #74);
-    // coloured by default, as the mock. Off, the values are white.
-    var speedColours as Boolean = true;
-    const SPEED_COLOURS = "speedColours";
-
-    // Read as the app starts and when the settings change; a value of another type leaves colours on.
-    function loadSpeedColours() as Void {
-        var v = Application.Properties.getValue(SPEED_COLOURS);
-        speedColours = v instanceof Boolean ? v : true;
-    }
-
-    // The menu's choice, written to the property, so the phone shows it too.
-    function keepSpeedColours(on as Boolean) as Void {
-        speedColours = on;
-        Application.Properties.setValue(SPEED_COLOURS, on);
-    }
+    // Pages 32 and 33 always colour their values against the reference (owner, 2026-12-01, #209: the
+    // speedColours setting of #74 is gone, a value kept from a build that had it is ignored); page 32P
+    // is the plain one, white values and no reference.
 
     // The climb rate now, metres an hour (Tracker.rate: the height gained over the last 3 minutes of
     // active time), null without one yet or on the approach; set by fromTracker.
@@ -1894,10 +1879,12 @@ module Numbers {
     const PREVIOUS_DEMO = 1.15;
 
     // The references, what the box under the table names: the guidebook (page 32), the previous climb
-    // (33), a partner (34: none until a companion app relays one, #80, #82).
+    // (33), a partner (34: none until a companion app relays one, #80, #82); none on page 32P, which
+    // has no box (#209).
     const REF_GUIDE = 0;
     const REF_PREVIOUS = 1;
     const REF_PARTNER = 2;
+    const REF_NONE = 3;
     const REF_NAME = ["guidebook", "previous", "partner"] as Array<String>;
     // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to a quarter
     // slower, red slower still, grey on a flat stretch (the reference under 1 m/h), as the mock and
@@ -1980,9 +1967,9 @@ module Numbers {
         return p != null && i < p.size() ? p[i] / 60.0 : null;
     }
 
-    // A value's colour against its reference g: white when colours are off or there is none.
+    // A value's colour against its reference g: white when there is none.
     function speedColour(v as Float, g as Float?) as Number {
-        if (!speedColours || g == null) { return WHITE; }
+        if (g == null) { return WHITE; }
         if (g < 1) { return FLAT; }
         // In whole per cents, so the bounds compare exactly (1.05 is no float).
         if (v * 100 > g * 105) { return Widgets.GREEN; }
@@ -1998,9 +1985,11 @@ module Numbers {
     }
 
     // The stack at value size fs, centred on the screen by the capitals' heights: [the title's
-    // baseline, the values', the names', the box's top], as the mock.
-    function speedLayout(fs as Float) as Array<Float> {
-        var stack = CAP * F40 + SPEED_G1 + CAP * fs + SPEED_G2 + CAP * F32 + 0.2 * F32 + SPEED_G3 + SPEED_BOX_H;
+    // baseline, the values', the names', the box's top], as the mock. Without the box (page 32P,
+    // #209) the stack ends at the names' descent and is centred on its own; the box's top is then
+    // where it would start.
+    function speedLayout(fs as Float, box as Boolean) as Array<Float> {
+        var stack = CAP * F40 + SPEED_G1 + CAP * fs + SPEED_G2 + CAP * F32 + 0.2 * F32 + (box ? SPEED_G3 + SPEED_BOX_H : 0.0);
         var yt = 0.5 - stack / 2 + CAP * F40, y1 = yt + SPEED_G1 + CAP * fs, y2 = y1 + SPEED_G2 + CAP * F32;
         return [yt, y1, y2, y2 + 0.2 * F32 + SPEED_G3] as Array<Float>;
     }
@@ -2009,7 +1998,9 @@ module Numbers {
     // either side keeps 6 % of the width clear of the edge; worked out once per part. The widest is
     // SPEED_WIDEST: three digits in metres an hour (a climb of 1000 m an hour is a vertical-kilometre
     // runner's, not a via ferrata's; one would be drawn, only nearer the edge), four in feet an hour.
-    // "8888" at 84 comes within about 3 % of the edge, so in feet the values are smaller.
+    // "8888" at 84 comes within about 3 % of the edge, so in feet the values are smaller. Page 32P
+    // shares the size (#209): laid out with the box, whose values sit higher, further from the
+    // middle; its own stack, without the box, has them nearer it, so they fit there too.
     const SPEED_WIDEST = ["888", "8888"] as Array<String>;
 
     function speedSize(d as Draw, ft as Boolean) as Float {
@@ -2025,7 +2016,7 @@ module Numbers {
     }
 
     function speedFits(d as Draw, f as Float, ft as Boolean) as Boolean {
-        var w = d.width(d.semi(f), SPEED_WIDEST[ft ? 1 : 0]), y = speedLayout(f)[1];
+        var w = d.width(d.semi(f), SPEED_WIDEST[ft ? 1 : 0]), y = speedLayout(f, true)[1];
         return fits([0.5 - SPEED_GAP - w, y - CAP * f, 0.5 + SPEED_GAP + w, y] as Array<Float>, FIT_R);
     }
 
@@ -2035,9 +2026,10 @@ module Numbers {
     // large, coloured against the reference (or white), "Current" and "Average" small and dim below;
     // under it the reference's word, black in a box filled white when the page has its reference, dim
     // when not. On the approach (#90) not started: en dashes in the flat stretch's grey, as before the
-    // climb's first minute; the box as on the ferrata.
+    // climb's first minute; the box as on the ferrata. Page 32P (ref REF_NONE, #209): the same at the
+    // same sizes, the values white, no box, the stack centred without it.
     function speed(d as Draw, st as Climb.State, ref as Number, approach as Boolean) as Void {
-        var ft = Widgets.feet(), fs = speedSize(d, ft), L = speedLayout(fs);
+        var box = ref != REF_NONE, ft = Widgets.feet(), fs = speedSize(d, ft), L = speedLayout(fs, box);
         var tf = d.semi(F40), unit = ft ? "ft/h" : "m/h", wa = d.width(tf, "VERTICAL");
         var x = 0.5 - d.half(wa + SPEED_TITLE_GAP + d.width(tf, unit));
         left(d, x, L[0], tf, "VERTICAL", WHITE);
@@ -2052,6 +2044,7 @@ module Numbers {
         var small = d.semi(F32);
         right(d, xl, L[2], small, "Current", Pages.DIM);
         left(d, xr, L[2], small, "Average", Pages.DIM);
+        if (!box) { return; }
         var bw = d.width(tf, REF_NAME[ref]) + 2 * SPEED_BOX_PAD;
         d.roundRect(0.5 - d.half(bw), L[3], bw, SPEED_BOX_H, SPEED_BOX_R, hasReference(ref) ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
         d.textCapCentre(0.5, L[3] + SPEED_BOX_H / 2, tf, REF_NAME[ref], Graphics.COLOR_BLACK);

@@ -78,13 +78,14 @@ module NumbersTest {
         Test.assertEqualMessage(Pages.LEFT_PAGE, Pages.SECTION_PAGE + 5, "page 16L after page 19");
         Test.assertEqualMessage(Pages.pageAt(Pages.LEFT_PAGE + 4), 19, "page 20 after page 19L");
         Test.assertEqualMessage(Pages.GRADES_PAGE, Pages.LEFT_PAGE + 4, "page 20's place");
-        // Every page in the cycle once.
+        // Every page in the cycle once, page 32P (#209) among them.
         var seen = [] as Array<Number>;
         for (var p = 0; p < Pages.COUNT; p++) {
             var page = Pages.pageAt(p);
             Test.assertMessage(seen.indexOf(page) < 0, "page " + (page + 1) + " twice");
             seen.add(page);
         }
+        Test.assertMessage(seen.indexOf(Pages.PLAIN) >= 0, "page 32P in the cycle");
         return true;
     }
 
