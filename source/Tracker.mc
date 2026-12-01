@@ -104,7 +104,7 @@ class Tracker {
     var lastFix as [Float, Float]? = null;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
-    const PACE_AFTER = 10;
+    static const PACE_AFTER = 10;
     // The band: 10 m at a sync, 5 m more every 30 minutes since, at most 50 (my call, the plan; to be
     // set by the ground-truth data).
     const BAND = 10;
