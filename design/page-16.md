@@ -1,8 +1,7 @@
 # Ferrata. Pages 16 to 19 and 16L to 19L: progress, done and left of total
 
 Status: ported from the demo the owner checked on the epix and the fēnix 7X (2026-11-27, #67)  
-Reference mock: `design/demo/page-16.html` (the pages mock, https://claude.ai/artifact/25DgbSs6bbNuALdcyw3X5A; page 16 was 10, 10c, 10d and 10e before #112)  
-Pages 16L to 19L and the titles: #202, the owner's pick of 2026-12-01 (Q56 to Q60), mock `private/garmin-ferrata-time/.dev/mocks/pages-1-9/page-16-left.html` in the workspace (https://claude.ai/artifact/DEVafmNHkWfa24TTZ9Ed7b, version 2)  
+Reference mock: `design/demo/page-16.html` for the layouts (the pages mock, https://claude.ai/artifact/25DgbSs6bbNuALdcyw3X5A; page 16 was 10, 10c, 10d and 10e before #112); `design/demo/page-16-left.html` for the titles and pages 16L to 19L (#202, the owner's pick of 2026-12-01, Q56 to Q60: https://claude.ai/artifact/DEVafmNHkWfa24TTZ9Ed7b, version 2)  
 Code: `source/Numbers.mc` (the number pages, 16 to 37, as they are ported), the symbols `source/Symbols.mc`
 
 The climb in numbers: how far, how high and how long, each as done of the total (pages 16 to 19, titled DONE), and as left of the total (pages 16L to 19L, titled LEFT), so the climber picks which to show.

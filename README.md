@@ -497,7 +497,8 @@ A separate, feature-rich watch app (several screens) handles route choice, an ov
 | `design/page-15.md` | Page 15, version 1: a preview of a section the user picks |
 | `design/demo/page-15.html` | Interactive mock of page 15, with its chevrons |
 | `design/page-16.md` | Pages 16 to 19 and 16L to 19L: progress as done and total, and as left of total, with symbols and titles |
-| `design/demo/page-16.html` | Interactive mock of pages 16 to 19: the numbers, the distance, the ascent and the time |
+| `design/demo/page-16.html` | Interactive mock of pages 16 to 19: the numbers, the distance, the ascent and the time (the layouts) |
+| `design/demo/page-16-left.html` | Interactive mock of pages 16 to 19 titled DONE and pages 16L to 19L titled LEFT (the titles and what is left) |
 | `design/page-20.md` | Page 20: the time per grade, and its menu |
 | `design/demo/page-20.html` | Interactive mock of page 20: the time per difficulty |
 | `design/page-21.md` | Page 21: the ascent per grade, in page 20's layout and with its menu |
