@@ -14,7 +14,7 @@ Tracked in this repository, and in the family's umbrella as
 
 CI (`.github/workflows/build.yml`) runs on every push to `main` or a `dev-*` branch and on every pull request from this repository. In our private tester image, with a throwaway signing key, it builds Ferrata and Ferrata Demo for one product per device family, the set read from `manifest.xml` and the image's device definitions by `tools/ci-devices.py` (which fails on a product the image has no definition for), builds the replay build for the epix Pro (Gen 2) 47 mm, checks the MIP palette mapping against the image's device definitions (`make check-mip`), and runs the unit tests in all three builds on the epix Pro (Gen 2) 47 mm in the simulator, under a virtual display. On the runner it runs the tools' tests (below), checks that `make routes` leaves the route files unchanged, runs `make check-manifests` and runs `make check-icons`. The store bundle follows.
 
-## Prototype 0.1.0
+## Prototype 0.2.0
 
 Ferrata follows a climb on the pages from the design sketch by the watch's altitude and GPS position; Ferrata Demo plays a made-up climb on the same pages, to judge them on the wrist. Ferrata saves each climb as a Garmin activity (#53, [Recording](#recording)); Ferrata Demo never records anything. Ferrata's routes are real, the Daubenhorn and the Sulzfluh, from the owner's own recordings; Ferrata Demo's route is invented, and its times and position too. Both build for the watches under [Devices](#devices).
 

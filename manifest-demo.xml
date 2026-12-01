@@ -4,7 +4,7 @@
      FitContributor), as it records nothing (#53). make check-manifests holds
      everything else to manifest.xml's: the products, the other permissions, the version. -->
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="63bb9612-97e7-4341-bce5-d32228087caa" type="watch-app" name="@Strings.DemoAppName" entry="App" version="0.1.0" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0">
+    <iq:application id="63bb9612-97e7-4341-bce5-d32228087caa" type="watch-app" name="@Strings.DemoAppName" entry="App" version="0.2.0" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0">
         <iq:products>
             <iq:product id="approachs7042mm"/>
             <iq:product id="approachs7047mm"/>
