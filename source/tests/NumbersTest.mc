@@ -227,16 +227,22 @@ module NumbersTest {
     // 37's AHEAD style, its baseline at one height on all eight (Numbers.TITLE_BASE) on every part
     // checked, page 16 at 52 and stepped down; the title 6 % of the width clear of the edge, as drawn
     // here and, from its width here, on every screen the app builds for (280 to 466 px, a pixel's
-    // leeway); and above everything else on the page: every other text's top below its baseline, and
-    // page 16's first symbol's top too. Logged: where the title and page 16's first digits stand on
-    // the 280, 416 and 454 px screens.
+    // leeway); below the pause band (FlowDraw.band, drawn over the pages while paused); and above
+    // everything else on the page: every other text's top and every symbol's below its baseline, as
+    // drawn. Logged: where the title and page 16's first digits stand on the 280, 416 and 454 px
+    // screens.
     (:test)
     function titlesAtOneHeight(logger as Logger) as Boolean {
         var ps = parts(), d = NextTest.recorder();
+        d.reset();
+        FlowDraw.band(d);
+        var band = 0.0;
+        for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > band) { band = d.shapes[i][3]; } }
+        Test.assertMessage(band > 0.1, "the band drawn: " + band);
         for (var p = 0; p < ps.size(); p++) {
             Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
             Numbers.forget();
-            var st = shown(states()[0]), fs = Numbers.progressSize(d, st);
+            var st = shown(states()[0]);
             for (var i = 0; i < 8; i++) {
                 var left = i >= 4, page = left ? Pages.LEFT + i - 4 : 15 + i, word = left ? "LEFT" : "DONE";
                 var where = "part " + p + ", page " + (16 + i % 4) + (left ? "L" : "");
@@ -255,13 +261,19 @@ module NumbersTest {
                         0.5 + tw / 2 + px, Numbers.TITLE_BASE + px] as Array<Float>;
                     Test.assertMessage(Numbers.fits(box, Numbers.FIT_R), where + ": 6 % clear at " + screens[w] + " px");
                 }
+                Test.assertMessage(b[1] > band, where + ": the title's top " + b[1] + " under the pause band's bottom " + band);
                 for (var o = 0; o < d.texts.size(); o++) {
                     if (o == t) { continue; }
                     Test.assertMessage(d.texts[o][1] > b[3], where + ": " + d.strs[o] + " under the title, " + d.texts[o]);
                 }
-                if (page == 15) {
-                    var y = 0.5 + Numbers.CAP * fs / 2 - d.whole(fs * 1.4);
-                    Test.assertMessage(y - 0.36 * fs - d.whole(fs * 0.87) / 2 > b[3], where + ": the first symbol under the title");
+                // The symbols, as drawn (the pages draw no other shape): each under the title.
+                Test.assertMessage(d.shapes.size() > 0, where + ": a symbol drawn");
+                var top = 1.0;
+                for (var o = 0; o < d.shapes.size(); o++) { if (d.shapes[o][1] < top) { top = d.shapes[o][1]; } }
+                Test.assertMessage(top > b[3], where + ": the highest symbol's top " + top + " under the title's baseline " + b[3]);
+                if (p == 0 && (page == 15 || page == 16)) {
+                    logger.debug(where + " at " + d.w + " px: the title's top " + (b[1] * d.w) + " px, the band's bottom "
+                        + (band * d.w) + ", the highest symbol's top " + (top * d.w));
                 }
             }
         }
