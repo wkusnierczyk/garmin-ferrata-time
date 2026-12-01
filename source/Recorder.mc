@@ -494,7 +494,10 @@ class Recorder extends NullRecorder {
         // head's correction, with no lap added (the approach's is in the first activity; Codex on
         // #185). Missing in a climb kept before it was kept: none due.
         var due = k.d.hasKey("due") ? k.bool("due") : false;
-        if (!k.ok || ms.size() != SLOTS || (p != Tracker.APPROACH && p != Tracker.ASCENT)) { return false; }
+        if (!k.ok || ms.size() > SLOTS || (p != Tracker.APPROACH && p != Tracker.ASCENT)) { return false; }
+        // A climb kept with fewer screens (38, before pages 16L to 19L) has none of the time on the
+        // screens added since: 0 on each.
+        while (ms.size() < SLOTS) { ms.add(0); }
         if (atLandmark < 0 || atAltitude < 0 || pauseMenus < 0 || otherMenus < 0 || taken < 0 || prompts < taken) { return false; }
         screenMs = ms;
         part = p as Tracker.Phase;

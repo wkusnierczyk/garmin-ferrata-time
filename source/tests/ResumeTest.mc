@@ -274,6 +274,21 @@ module ResumeTest {
         return true;
     }
 
+    // A climb kept before pages 16L to 19L (#202), its screens' time 38 slots long, resumes into the
+    // 42 slots: every screen's time as kept, the four new ones at 0.
+    (:test)
+    function olderScreensPadded(logger as Logger) as Boolean {
+        var f = walked(), d = f.kept() as Dictionary, old = [] as Array<Number>;
+        for (var i = 0; i < 38; i++) { old.add(i * 1000); }
+        part(d, "r")["screen"] = old;
+        var g = resumedFrom(d, input(f).t + 3600), s = g.feed.recorder as Recorder;
+        Test.assertEqualMessage(s.screenMs.size(), Recorder.SLOTS, "a slot a screen");
+        for (var i = 0; i < Recorder.SLOTS; i++) {
+            Test.assertEqualMessage(s.screenMs[i], i < 38 ? i * 1000 : 0, "slot " + i);
+        }
+        return true;
+    }
+
     (:test)
     function corruptDropped(logger as Logger) as Boolean {
         var f = walked();
@@ -303,8 +318,13 @@ module ResumeTest {
         d.remove("r");
         Test.assertMessage(dropped(d), "no activity counts");
         d = f.kept() as Dictionary;
+        var many = [] as Array<Number>;
+        for (var i = 0; i <= Recorder.SLOTS; i++) { many.add(0); }
+        part(d, "r")["screen"] = many;
+        Test.assertMessage(dropped(d), "too many screens");
+        d = f.kept() as Dictionary;
         part(d, "r")["screen"] = [1, 2, 3];
-        Test.assertMessage(dropped(d), "too few screens");
+        Test.assertMessage(!dropped(d), "too few screens: the rest at 0, kept");
         d = f.kept() as Dictionary;
         part(d, "f")["prompted"] = [99];
         Test.assertMessage(dropped(d), "a point not on the route");
