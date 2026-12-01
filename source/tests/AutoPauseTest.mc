@@ -1,0 +1,311 @@
+using Toybox.Math;
+
+import Toybox.Lang;
+import Toybox.Test;
+
+// Rests out of the pace and Auto Pause (#208): the pace counts moving time, the part's active time
+// less the resting the standing still of pages 35 and 36 detects (owner, Q72), whatever the setting;
+// Auto Pause, on, pauses the climb at a stop seen and resumes it at the first sample that moves, or
+// at Start, the time auto-paused resting. On the demo route, from the head at 1290 m (ActivityTest's
+// readings: every 10 s, no fix unless said).
+module AutoPauseTest {
+
+    function started() as Tracker { return ActivityTest.started(); }
+
+    function feed(t as Tracker, t0 as Number, t1 as Number, alt as Float, rate as Float) as Void {
+        ActivityTest.feed(t, t0, t1, alt, rate, 0.0, -1.0);
+    }
+
+    function near(a as Float, b as Float, e as Float) as Boolean { return (a - b).abs() <= e; }
+
+    // The part's guidebook minutes done, as the pace counts them.
+    function done(t as Tracker) as Float { return Climb.minuteAtDistance(t.d) - t.m0; }
+
+    // ---------------------------------------------------------------- the pace
+
+    // Five minutes up the first wall, then ten standing on the Ledge: the stopwatch keeps the rest
+    // (active time), the pace leaves it out, the part's moving minutes per guidebook minute.
+    (:test)
+    function restsOutOfThePace(logger as Logger) as Boolean {
+        var t = started();
+        feed(t, 10, 300, 1290.3, 0.3);
+        feed(t, 310, 900, 1378.0, 0.0);
+        Test.assertEqualMessage(t.activeS, 900, "the stopwatch keeps the rest");
+        Test.assertMessage(t.resting() > 550, "resting seen: " + t.resting());
+        Test.assertEqualMessage(t.movingS(), t.activeS - t.resting(), "moving: active less resting");
+        var m = done(t);
+        Test.assertMessage(m >= Tracker.PACE_AFTER, "a pace of its own, " + m + " guidebook minutes done");
+        Test.assertMessage(near(t.pace, t.movingS() / 60.0 / m, 0.001), "the pace on moving time: " + t.pace);
+        Test.assertMessage(t.pace < t.activeS / 60.0 / m - 0.1, "below the active time's " + (t.activeS / 60.0 / m));
+        Numbers.fromTracker(t, 1.0);
+        Test.assertEqualMessage(Numbers.activeMin, 15.0, "page 16's stopwatch: 15 minutes");
+        Test.assertEqualMessage(Numbers.totalMin, 15.0, "page 35's total: 15 minutes");
+        ActivityTest.set(0.0, 0.0, 0);
+        return true;
+    }
+
+    // The ferrata's pace counts the ferrata's rests only: a stop on the approach stays the approach's;
+    // one standing across the head, seen on the ferrata and counted back to the window's start on the
+    // approach, counts on the ferrata only from the head.
+    (:test)
+    function theApproachsRestsStayThere(logger as Logger) as Boolean {
+        var t = new Tracker(RouteTest.demo());
+        t.start(:approachPoint, new Reading(1230.0, null, null, 0));
+        feed(t, 10, 300, 1230.0, 0.0);
+        feed(t, 310, 400, 1231.0, 0.5);
+        t.startAscent(new Reading(1290.0, null, null, 410));
+        Test.assertMessage(t.resting() > 250 && t.partRestS == t.resting(), "the approach's stop: " + t.resting());
+        feed(t, 420, 710, 1290.3, 0.3);
+        Test.assertEqualMessage(t.movingS(), t.activeS - t.partActiveS, "the ferrata's pace: none of it");
+
+        t = new Tracker(RouteTest.demo());
+        t.start(:approachPoint, new Reading(1230.0, null, null, 0));
+        feed(t, 10, 300, 1230.0, 0.5);
+        feed(t, 310, 360, 1375.0, 0.0);
+        t.startAscent(new Reading(1375.0, null, null, 370));
+        feed(t, 380, 500, 1375.0, 0.0);
+        Test.assertEqualMessage(t.stops, 1, "a stop across the head");
+        Test.assertMessage(t.resting() > t.activeS - t.partActiveS, "counted from before the head: " + t.resting());
+        Test.assertEqualMessage(t.resting() - t.partRestS, t.activeS - t.partActiveS, "the ferrata's part: from the head");
+        Test.assertEqualMessage(t.movingS(), 0, "nothing moving on the ferrata yet");
+        return true;
+    }
+
+    // Ferrata Demo's pace follows the same rule on its demo stops (Climb.demoRested), which its clock
+    // has besides its tiring climber's moving clock (DemoInput.clockAt): the pace the tracker measures
+    // is the tiring climber's, stops or not, and the clock is later by the stops.
+    (:test)
+    function theDemosPaceLeavesItsStopsOut(logger as Logger) as Boolean {
+        var f = new TestFeed(RouteTest.demo(), true, false);
+        f.start(:head);
+        var input = f.input as DemoInput, T = Climb.totalM().toFloat();
+        Test.assertMessage(f.tracker.demoRests && !f.autoPauseOn(), "the demo's stops; no Auto Pause");
+        var marks = [50.0, 100.0, 135.0] as Array<Float>;
+        for (var i = 0; i < marks.size(); i++) {
+            while (input.minute < marks[i]) { f.tick(); }
+            var m = input.minute, rest = Climb.demoRested(m, Climb.PACE)[0], moving = Climb.demoElapsed(m, T, Climb.PACE);
+            Test.assertMessage(rest > 0, "minute " + m + ": stops behind, " + rest);
+            Test.assertMessage(near(f.tracker.pace, moving / m, 0.02), "minute " + m + ": pace " + f.tracker.pace + ", the tiring climber's " + (moving / m));
+            Test.assertMessage(near(f.tracker.state().clock(), Climb.START_CLOCK + moving + rest, 0.1), "minute " + m + ": the clock with the stops");
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- Auto Pause, the tracker
+
+    // On: two minutes standing pause the climb at the sample that sees it (the timer then excludes the
+    // rest, the place held); the first sample that moves resumes it. The time auto-paused is resting,
+    // in the activity's clock (pages 35 and 36), out of the active time and the pace; one stop.
+    (:test)
+    function aStopPausesAndMovingResumes(logger as Logger) as Boolean {
+        var t = started();
+        t.autoPause = true;
+        feed(t, 10, 300, 1290.3, 0.3);
+        feed(t, 310, 410, 1378.0, 0.0);
+        Test.assertEqualMessage(t.phase, Tracker.ASCENT, "not yet: under two minutes");
+        feed(t, 420, 420, 1378.0, 0.0);
+        Test.assertMessage(t.phase == Tracker.PAUSED && t.autoPaused && t.pausedFrom == Tracker.ASCENT, "paused at the stop seen");
+        var d = t.d, active = t.activeS;
+        feed(t, 430, 900, 1378.0, 0.0);
+        Test.assertMessage(t.phase == Tracker.PAUSED && t.autoPaused, "still paused");
+        Test.assertEqualMessage(t.activeS, active, "the active time held");
+        Test.assertEqualMessage(t.autoS, 900 - active, "the time auto-paused");
+        Test.assertEqualMessage(t.d, d, "the place held");
+        Test.assertEqualMessage(t.resting(), 600, "resting from the stop's start, the pause in it");
+        feed(t, 910, 910, 1378.0, 0.0);
+        feed(t, 920, 1200, 1383.0, 0.5);
+        Test.assertMessage(t.phase == Tracker.ASCENT && !t.autoPaused, "moving resumes");
+        Test.assertEqualMessage(t.autoS, 920 - active, "resumed at the first sample that moved");
+        Test.assertEqualMessage(t.actS(), 1200, "the activity's clock: active and auto-paused");
+        Test.assertEqualMessage(t.stops, 1, "one stop");
+        Test.assertMessage(t.resting() >= 620 && t.resting() <= 630, "resting to the move: " + t.resting());
+        Test.assertEqualMessage(t.movingS(), t.activeS - (t.resting() - t.autoS), "the pace: active less resting, the pause in neither");
+        Numbers.fromTracker(t, 1.0);
+        Test.assertEqualMessage(Numbers.totalMin, 20.0, "page 35's total: the auto pause in it");
+        Test.assertEqualMessage(Numbers.activeMin, t.activeS / 60.0, "page 16's stopwatch: without it");
+        ActivityTest.set(0.0, 0.0, 0);
+        return true;
+    }
+
+    // Off (the default), nothing pauses; turned off during an auto pause, the next reading resumes.
+    (:test)
+    function offNothingPauses(logger as Logger) as Boolean {
+        var t = started();
+        Test.assertMessage(!t.autoPause, "off by default");
+        feed(t, 10, 900, 1290.0, 0.0);
+        Test.assertMessage(t.phase == Tracker.ASCENT && t.stops == 1, "a stop, no pause");
+        t = started();
+        t.autoPause = true;
+        feed(t, 10, 300, 1290.0, 0.0);
+        Test.assertMessage(t.autoPaused, "paused");
+        t.autoPause = false;
+        feed(t, 310, 310, 1290.0, 0.0);
+        Test.assertMessage(t.phase == Tracker.ASCENT && !t.autoPaused, "turned off: resumed");
+        return true;
+    }
+
+    // A manual pause stays out of every count, an auto pause made one (Back) keeps its time so far as
+    // resting and counts nothing from then; a manual resume (Start) leaves the stop going on, which
+    // pauses nothing again until a new one.
+    (:test)
+    function manualOverAuto(logger as Logger) as Boolean {
+        var t = started();
+        t.autoPause = true;
+        feed(t, 10, 300, 1290.0, 0.0);
+        Test.assertMessage(t.autoPaused, "auto-paused");
+        t.pause(new Reading(1290.0, null, null, 400));
+        Test.assertMessage(t.phase == Tracker.PAUSED && !t.autoPaused, "the climber's pause now");
+        var auto = t.autoS;
+        Test.assertMessage(auto > 0, "the auto pause's time kept: " + auto);
+        feed(t, 410, 1000, 1290.0, 0.0);
+        Test.assertEqualMessage(t.autoS, auto, "nothing counts while paused by the climber");
+        t.resume(new Reading(1290.0, null, null, 1010));
+        feed(t, 1020, 1400, 1290.0, 0.0);
+        Test.assertMessage(t.phase == Tracker.ASCENT, "standing on after Continue: no pause again");
+        Test.assertEqualMessage(t.stops, 1, "the same stop");
+        t = started();
+        t.autoPause = true;
+        feed(t, 10, 300, 1290.0, 0.0);
+        t.resume(new Reading(1290.0, null, null, 305));
+        Test.assertMessage(t.phase == Tracker.ASCENT && !t.autoPaused, "Start resumes");
+        feed(t, 310, 900, 1290.0, 0.0);
+        Test.assertMessage(t.phase == Tracker.ASCENT, "the stop going on pauses nothing again");
+        feed(t, 910, 1000, 1295.0, 0.5);
+        feed(t, 1010, 1300, 1340.0, 0.0);
+        Test.assertMessage(t.autoPaused, "a new stop does");
+        return true;
+    }
+
+    // On the approach too: the approach's phase comes back.
+    (:test)
+    function onTheApproach(logger as Logger) as Boolean {
+        var t = new Tracker(RouteTest.demo());
+        t.autoPause = true;
+        t.start(:approachPoint, new Reading(1230.0, null, null, 0));
+        feed(t, 10, 300, 1230.0, 0.0);
+        Test.assertMessage(t.autoPaused && t.pausedFrom == Tracker.APPROACH, "paused on the approach");
+        feed(t, 310, 400, 1235.0, 0.5);
+        Test.assertEqualMessage(t.phase, Tracker.APPROACH, "back on the approach");
+        return true;
+    }
+
+    // ---------------------------------------------------------------- kept for a resume (#54)
+
+    // The time auto-paused, and the part's at its start with its resting, kept; a climb kept while
+    // auto-paused resumes paused, as any, the climber's to continue. One kept before has none: no time
+    // auto-paused, and its resting so far before the part, so its pace goes on from active time.
+    (:test)
+    function keptThroughAResume(logger as Logger) as Boolean {
+        var t = started();
+        t.autoPause = true;
+        feed(t, 10, 600, 1290.0, 0.0);
+        t.partRestS = 30;
+        var k = t.toDict();
+        Test.assertEqualMessage(k["auto"] as Number, t.autoS, "kept: the time auto-paused");
+        Test.assertEqualMessage(k["auto0"] as Number, 0, "and the part's");
+        Test.assertEqualMessage(k["rest0"] as Number, 30, "and the part's resting");
+        var u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
+        Test.assertMessage(u.phase == Tracker.PAUSED && u.pausedFrom == Tracker.ASCENT && !u.autoPaused, "paused, the climber's");
+        Test.assertMessage(u.autoS == t.autoS && u.partRestS == 30 && u.resting() == t.resting(), "restored");
+        Test.assertMessage(u.stillFrom == u.actS(), "the stop going on, from there");
+        k.remove("auto");
+        k.remove("auto0");
+        k.remove("rest0");
+        k["rest"] = t.activeS;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker?;
+        Test.assertMessage(u != null && u.autoS == 0 && u.partRestS == u.resting(), "an older climb: none, its rests the part's before");
+        k = t.toDict();
+        k["auto0"] = t.autoS + 1;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker?;
+        Test.assertMessage(u != null && u.autoS == 0 && u.partAutoS == 0, "the part's above the whole: none");
+        k = t.toDict();
+        k["rest0"] = t.resting() + 1;
+        u = Tracker.fromDict(t.route, new Kept(k)) as Tracker?;
+        Test.assertMessage(u != null && u.partRestS == u.resting(), "the part's resting above the whole: all before");
+        k["auto"] = 1.5;
+        Test.assertMessage(Tracker.fromDict(t.route, new Kept(k)) == null, "a Float: dropped");
+        return true;
+    }
+
+    // ---------------------------------------------------------------- the feed and the flow
+
+    function flow() as FlowMenus { return FlowTest.flow(); }
+
+    // n readings 10 s apart, the watch at alt, as the view ticks.
+    function ticks(f as FlowMenus, n as Number, alt as Float) as Void {
+        var input = (f.feed as FlowFeed).set;
+        for (var i = 0; i < n; i++) {
+            input.t += 10;
+            input.alt = alt;
+            f.feed.tick();
+            f.tick(10000);
+        }
+    }
+
+    // The activity follows (its timer stopped and started, no pause menu counted), no menu opens and
+    // the pages keep the screen under AUTO PAUSED; Start resumes; Back makes the pause the climber's,
+    // with the pause menu. The setting, from the pause menu: AUTO PAUSE, On or Off.
+    (:test)
+    function theFlowAndTheActivity(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        var f = flow();
+        f.feed.start(:head);
+        var r = f.feed.recorder as Recorder;
+        ticks(f, 11, 1290.0);
+        Test.assertMessage(!f.feed.paused() && r.running, "not yet");
+        ticks(f, 2, 1290.0);
+        Test.assertMessage(f.feed.autoPaused(), "auto-paused");
+        Test.assertMessage(!r.running && r.pauseMenus == 0, "the timer stopped, no pause menu counted");
+        Test.assertMessage(f.menu == null && !f.onScreen(), "no menu: the pages");
+        Test.assertMessage(f.feed.changed == false && f.feed.kept != null, "kept at the change");
+        var d = NextTest.recorder();
+        d.reset();
+        FlowDraw.band(d, true);
+        Test.assertMessage(d.strs.indexOf("AUTO PAUSED") >= 0, "AUTO PAUSED drawn: " + d.strs);
+        var bottom = 0.0;
+        for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > bottom) { bottom = d.shapes[i][3]; } }
+        for (var i = 0; i < d.texts.size(); i++) { if (d.texts[i][3] > bottom) { bottom = d.texts[i][3]; } }
+        d.reset();
+        FlowDraw.band(d, false);
+        var pause = 0.0;
+        for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > pause) { pause = d.shapes[i][3]; } }
+        Test.assertMessage(bottom <= pause + 0.0001, "no lower than the pause symbol's: " + bottom + ", " + pause);
+        Test.assertMessage(f.press(:start), "Start taken");
+        Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null && r.running, "Start resumes, no menu");
+
+        ticks(f, 3, 1300.0);
+        ticks(f, 13, 1300.0);
+        Test.assertMessage(f.feed.autoPaused(), "a new stop: auto-paused again");
+        f.press(:back);
+        Test.assertMessage(f.feed.paused() && !f.feed.autoPaused(), "Back: the climber's pause");
+        Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "the pause menu");
+        Test.assertEqualMessage(r.pauseMenus, 1, "counted");
+        FlowTest.choose(f, :autoChoice);
+        var m = f.menu as FlowMenu;
+        Test.assertMessage(m.id == :autoPause && m.sel == 0, "AUTO PAUSE, On selected");
+        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn");
+        FlowTest.choose(f, :autoOff);
+        Test.assertMessage(!Flow.autoPause, "off");
+        Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "back to the pause menu");
+        FlowTest.choose(f, :continue);
+        ticks(f, 30, 1300.0);
+        Test.assertMessage(f.phase() == Tracker.ASCENT, "off: no pause");
+        Flow.autoPause = was;
+        return true;
+    }
+
+    // Ferrata Demo has no sensors: no Auto Pause, nor its row in the pause menu.
+    (:test)
+    function notInTheDemo(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        var f = new UnitsFlow(new TestFeed(RouteTest.demo(), true, false), false);
+        f.feed.start(:head);
+        Test.assertMessage(!f.feed.autoPauseOn(), "off in the demo");
+        f.press(:start);
+        Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
+        Flow.autoPause = was;
+        return true;
+    }
+}

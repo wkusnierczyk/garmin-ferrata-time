@@ -4,4 +4,6 @@
     <string id="DemoAppName">Ferrata Demo</string>
     <!-- The phone's setting for pages 20 and 21's menu (#68, #69). -->
     <string id="ShowZeroRowsTitle">Time and ascent per grade: show the grades still at 0</string>
+    <!-- The phone's setting for Auto Pause (#208), also in the pause menu. -->
+    <string id="AutoPauseTitle">Auto Pause</string>
 </resources>

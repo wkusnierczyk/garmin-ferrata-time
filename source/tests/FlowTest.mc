@@ -281,12 +281,14 @@ module FlowTest {
         f.press(:start);
         Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "Start pauses");
         var m = f.menu as FlowMenu;
-        Test.assertMessage(rows(m, [:continue, :startAscent, :endHere, :discard]), "Continue approach, Start from head, End here, Discard: " + ids(m));
+        Test.assertMessage(rows(m, [:continue, :startAscent, :endHere, :autoChoice, :discard]),
+            "Continue approach, Start from head, End here, Auto Pause, Discard: " + ids(m));
         Test.assertEqualMessage(m.items[0].label, "Continue approach", "Continue approach");
         Test.assertEqualMessage(m.items[1].label, "Start from head", "Start from head, green");
         Test.assertEqualMessage(m.items[1].colour, Widgets.GREEN, "green");
         Test.assertEqualMessage(m.items[2].colour, Widgets.RED, "End here red");
-        Test.assertEqualMessage(m.items[3].colour, Widgets.RED, "Discard red");
+        Test.assertEqualMessage(m.items[3].colour, Flow.WHITE, "Auto Pause white");
+        Test.assertEqualMessage(m.items[4].colour, Widgets.RED, "Discard red");
         choose(f, :startAscent);
         Test.assertEqualMessage(f.phase(), Tracker.ASCENT, "on the ferrata");
         Test.assertMessage(Climb.FERRATA && f.menu == null, "the ferrata, nothing open");
@@ -297,8 +299,9 @@ module FlowTest {
     function ascentPauseMenu(logger as Logger) as Boolean {
         var f = ascentAt(120.0);
         f.press(:start);
-        Test.assertMessage(rows(f.menu, [:continue, :calibrate, :end, :discard]), "Continue, Calibrate, End, Discard: " + ids(f.menu));
-        Test.assertEqualMessage((f.menu as FlowMenu).items[3].colour, Widgets.RED, "Discard red, as End");
+        Test.assertMessage(rows(f.menu, [:continue, :calibrate, :end, :autoChoice, :discard]),
+            "Continue, Calibrate, End, Auto Pause, Discard: " + ids(f.menu));
+        Test.assertEqualMessage((f.menu as FlowMenu).items[4].colour, Widgets.RED, "Discard red, as End");
         Test.assertEqualMessage((f.menu as FlowMenu).sel, 0, "Continue selected");
         return true;
     }
@@ -360,7 +363,8 @@ module FlowTest {
             if (i == 1) { f.feed.start(:approachPoint); }
             var old = f.feed.tracker;
             f.press(:start);
-            Test.assertMessage(rows(f.menu, i == 0 ? [:continue, :calibrate, :end, :discard] : [:continue, :startAscent, :endHere, :discard]),
+            Test.assertMessage(rows(f.menu, i == 0 ? [:continue, :calibrate, :end, :autoChoice, :discard]
+                : [:continue, :startAscent, :endHere, :autoChoice, :discard]),
                 "the pause menu of the part: " + ids(f.menu));
             choose(f, :discard);
             choose(f, :yes);
@@ -954,7 +958,7 @@ module FlowTest {
         Test.assertMessage(FlowDraw.draw(d, f) && f.onScreen(), "F4, the approach");
         f.press(:start);
         Test.assertMessage(FlowDraw.draw(d, f) && !FlowDraw.banded(f), "F5, the approach paused, the symbol its title");
-        pick(f, 3);
+        pick(f, 4);
         Test.assertMessage(FlowDraw.draw(d, f), "F5d, the approach's pause menu, Discard selected");
         pick(f, 0);
         f.press(:back);
@@ -968,7 +972,7 @@ module FlowTest {
         f.feed.tracker.d = 380.0;
         f.press(:start);
         Test.assertMessage(FlowDraw.draw(d, f), "F7, the pause menu");
-        pick(f, 3);
+        pick(f, 4);
         Test.assertMessage(FlowDraw.draw(d, f), "F7d, the pause menu, Discard selected");
         f.press(:start);
         Test.assertMessage(FlowDraw.draw(d, f) && FlowDraw.banded(f), "F15 from the pause menu, under the pause symbol");

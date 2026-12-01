@@ -42,7 +42,7 @@ module FlowDraw {
         } else {
             drew = false;
         }
-        if (drew && banded(f)) { band(d); }
+        if (drew && banded(f)) { band(d, f.feed.autoPaused()); }
         var c = f.calibrated;
         if (c != null) {
             d.clear();
@@ -128,6 +128,8 @@ module FlowDraw {
             titleParts(d, [["ROWS", Flow.WHITE, true], [" at 0:00", Flow.GREY, false]]);
         } else if (id == :zeroAscent) {
             titleParts(d, [["ROWS", Flow.WHITE, true], [" at 0 " + Flow.unit(Widgets.feet()), Flow.GREY, false]]);
+        } else if (id == :autoPause) {
+            title(d, "AUTO PAUSE", Flow.WHITE);
         } else {
             titleParts(d, [[id == :start ? "START" : (id == :end ? "END" : "CALIBRATE"), Flow.WHITE, true],
                 [" at", Flow.GREY, false]]);
@@ -328,11 +330,25 @@ module FlowDraw {
     }
 
     // Over the pages, the approach and the screens under the pause menu while paused: the pause symbol
-    // at the top, on a black disk so it reads over a page (owner, 2026-11-26, in place of PAUSED).
-    function band(d as Draw) as Void {
+    // at the top, on a black disk so it reads over a page (owner, 2026-11-26, in place of PAUSED). Auto
+    // Pause's (auto, #208) is a small mark instead: AUTO PAUSED, grey, bold at AUTO_MARK of the width
+    // (20 px at 416), centred where the symbol is, on a black box as high as the symbol's disk and
+    // AUTO_PAD wider than the words either side, so it hides no more of a page.
+    const AUTO_MARK = 0.0481;
+    const AUTO_PAD = 0.024;
+
+    function band(d as Draw, auto as Boolean) as Void {
+        if (auto) {
+            var k = size(true, AUTO_MARK), w = width(d, true, k, AUTO_PAUSED) + 2 * AUTO_PAD;
+            d.rect(0.5 - w / 2, 0.085 - 0.055, w, 0.11, Graphics.COLOR_BLACK);
+            d.textCapCentre(0.5, 0.085, font(d, true, k), AUTO_PAUSED, Flow.GREY);
+            return;
+        }
         d.dot(0.5, 0.085, 0.055, Graphics.COLOR_BLACK);
         Symbols.pause(d, 0.5, 0.085, 0.045);
     }
+
+    const AUTO_PAUSED = "AUTO PAUSED";
 
     // ---------------------------------------------------------------- the parts
 

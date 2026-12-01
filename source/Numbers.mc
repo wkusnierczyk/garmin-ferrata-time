@@ -111,9 +111,10 @@ module Numbers {
     // the pace its tiring climber would carry to the head), at which the approach shows the ferrata's time (owner, PR #198, Q47).
     var startPace as Float = 1.0;
 
-    // Pages 35 and 36 (#75): the activity's time from Start, the approach's too, pauses left out (the
-    // tracker's activeS), its resting time (Tracker.resting) and its stops, in minutes; set by the
-    // view before each frame (fromTracker).
+    // Pages 35 and 36 (#75): the activity's time from Start, the approach's too, manual pauses left out
+    // and auto pauses in (the tracker's actS: activeS and autoS, #208), its resting time
+    // (Tracker.resting, the time auto-paused in it) and its stops, in minutes; set by the view before
+    // each frame (fromTracker).
     var totalMin as Float = 0.0;
     var restMin as Float = 0.0;
     var stopCount as Number = 0;
@@ -123,7 +124,7 @@ module Numbers {
     // and stops (pages 35 and 36); and the ferrata's starting pace.
     function fromTracker(t as Tracker, pace as Float) as Void {
         activeMin = (t.activeS - t.partActiveS) / 60.0;
-        totalMin = t.activeS / 60.0;
+        totalMin = t.actS() / 60.0;
         restMin = t.resting() / 60.0;
         stopCount = t.stops;
         startPace = pace;
@@ -1511,47 +1512,9 @@ module Numbers {
     (:demo)
     function rested(st as Climb.State) as [Float, Number] { return demoRested(st); }
 
-    // Ferrata Demo's stops (the scratch demo's and the mock's demo data), on the ferrata: each rest
-    // stretch passed or begun, a stop each, and a stop past every 40 guidebook minutes (k = 1, 2, ...
-    // while 40 k is behind), of 9, 13 and 5 minutes in turn (5 + 4 (k mod 3)). They are the demo's
-    // clock's, the tiring climber's (Climb.demoElapsed, from the pace the ferrata started at,
-    // startPace), which runs ever slower than the guidebook's: a rest stretch counts the clock's
-    // minutes spent in it, and a 40-minute stop the clock's minutes since its mark outside the rest
-    // stretches, up to its length; so the total stays the stopwatch's (the scratch demo added the stops
-    // to it), resting never grows faster than the clock and moving never goes back (the review of PR
-    // #207). None on the approach: the demo's stops are the ferrata's.
-    function demoRested(st as Climb.State) as [Float, Number] {
-        if (!Climb.FERRATA) { return [0.0, 0] as [Float, Number]; }
-        var m = st.m, rest = 0.0, n = 0;
-        for (var i = 0; i < Climb.count(); i++) {
-            if (Climb.GRADE[i] < 0 && Climb.mAt(i) < m) { n++; }
-        }
-        rest += demoRestClock(0.0, m);
-        for (var k = 1; k * 40 < m; k++) {
-            var len = 5 + 4 * (k % 3), out = demoClock(k * 40.0, m) - demoRestClock(k * 40.0, m);
-            rest += out < len ? out : len;
-            n++;
-        }
-        return [rest, n] as [Float, Number];
-    }
-
-    // The demo's clock, in minutes, from guidebook minute a to b on the ferrata (0 when b is not past a).
-    function demoClock(a as Float, b as Float) as Float {
-        if (b <= a) { return 0.0; }
-        var total = Climb.totalM().toFloat();
-        return Climb.demoElapsed(b, total, startPace) - Climb.demoElapsed(a, total, startPace);
-    }
-
-    // The demo's clock spent in rest stretches between guidebook minutes a and b.
-    function demoRestClock(a as Float, b as Float) as Float {
-        var c = 0.0;
-        for (var i = 0; i < Climb.count(); i++) {
-            if (Climb.GRADE[i] >= 0) { continue; }
-            var m0 = Climb.mAt(i).toFloat(), m1 = Climb.mAt(i + 1).toFloat();
-            c += demoClock(m0 > a ? m0 : a, m1 < b ? m1 : b);
-        }
-        return c;
-    }
+    // Ferrata Demo's stops at the state's place (Climb.demoRested), from the pace the ferrata started
+    // at (startPace), as the demo's clock adds them (DemoInput).
+    function demoRested(st as Climb.State) as [Float, Number] { return Climb.demoRested(st.m, startPace); }
 
     // [moving, total, resting] in whole minutes and the stops: the total the activity's; moving the
     // total less resting, rounded on its own, so it holds while the climber stands (resting grows with

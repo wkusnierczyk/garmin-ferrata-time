@@ -1,6 +1,10 @@
-<!-- The phone's settings; the watch has each too (showZeroRows: page 20 or 21's menu, hold Up there, #68, #69). -->
+<!-- The phone's settings; the watch has each too (showZeroRows: page 20 or 21's menu, hold Up there, #68, #69;
+     autoPause: the pause menu, #208). -->
 <settings>
     <setting propertyKey="@Properties.showZeroRows" title="@Strings.ShowZeroRowsTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <setting propertyKey="@Properties.autoPause" title="@Strings.AutoPauseTitle">
         <settingConfig type="boolean"/>
     </setting>
 </settings>

@@ -1,11 +1,14 @@
 <!-- At least one property, always: Properties.getValue on an app with none throws
      an uncatchable error (playbook, reference/settings.md). A setting is a property here, a setting
      on the phone (resources/settings/settings.xml) and an item on the watch: page 20 or 21's menu for
-     showZeroRows (#68). -->
+     showZeroRows (#68), the pause menu for autoPause (#208). -->
 <properties>
     <!-- The property table's marker, kept from before the app had settings. Not a setting: no
          settings.xml entry shows it. -->
     <property id="settingsSchema" type="number">1</property>
     <!-- Pages 20 and 21 show the grades still at 0:00 or 0 m (Show), or leave them out (Hide). -->
     <property id="showZeroRows" type="boolean">true</property>
+    <!-- Auto Pause (#208): a stop the app sees (pages 35 and 36's standing still) pauses the climb, the
+         first movement resumes it. Off by default: a slow traverse without a GPS fix would pause. -->
+    <property id="autoPause" type="boolean">false</property>
 </properties>

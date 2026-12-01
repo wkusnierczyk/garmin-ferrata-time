@@ -135,7 +135,7 @@ class View extends WatchUi.View {
         Numbers.drain = f.tracker.drain;
         Pages.draw(page, d, f.tracker.state());
         if (dotsMs > 0) { pageDots(d); }
-        if (f.paused()) { FlowDraw.band(d); }
+        if (f.paused()) { FlowDraw.band(d, f.autoPaused()); }
     }
 
     // Where this page sits among the others, as dots along the left edge (Pages.dotStep apart).

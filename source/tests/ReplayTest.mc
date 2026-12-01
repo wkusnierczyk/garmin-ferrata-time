@@ -12,14 +12,16 @@ module ReplayTest {
         return x <= e && x >= -e;
     }
 
-    // The guidebook minute at which the demo's clock has run e minutes: Climb.demoElapsed solved for
-    // the minute, on the ferrata in use: e / PACE up to Tracker.PACE_AFTER, then the root of
-    // a m^2 + (PACE - a A) m - e.
+    // The guidebook minute at which the demo's clock has run e minutes, on the ferrata in use: its
+    // moving clock (Climb.demoElapsed) and its stops (Climb.demoRested, #208), which never go back, so
+    // the minute is found by halving.
     function minuteAt(e as Float) as Float {
-        var A = Tracker.PACE_AFTER.toFloat();
-        if (e <= A * Climb.PACE) { return e / Climb.PACE; }
-        var a = Climb.TIRING / Climb.totalM(), b = Climb.PACE - a * A;
-        return ((Math.sqrt(b * b + 4 * a * e) - b) / (2 * a)).toFloat();
+        var lo = 0.0, hi = Climb.totalM().toFloat(), T = hi;
+        for (var i = 0; i < 40; i++) {
+            var m = (lo + hi) / 2;
+            if (Climb.demoElapsed(m, T, Climb.PACE) + Climb.demoRested(m, Climb.PACE)[0] < e) { lo = m; } else { hi = m; }
+        }
+        return (lo + hi) / 2;
     }
 
     // The demo's climb as a replay: its readings, read as the view reads it (every 250 ms of the demo

@@ -18,6 +18,9 @@ class UnitsFlow extends FlowMenus {
 
     // Page 20's choice, not kept in the watch's storage.
     function keepShowZero(show as Boolean) as Void { Numbers.showZero = show; }
+
+    // Auto Pause's (#208), the same.
+    function keepAutoPause(on as Boolean) as Void { Flow.autoPause = on; }
 }
 
 // The climb flow follows the watch's units (#144): in feet every value it shows is converted, never

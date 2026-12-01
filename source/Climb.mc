@@ -342,6 +342,51 @@ module Climb {
         return m * (base + (tired > 0 ? TIRING * tired / total : 0.0));
     }
 
+    // Ferrata Demo's stops at guidebook minute m of the ferrata (the scratch demo's and the mock's demo
+    // data), [minutes resting, stops]: each rest stretch passed or begun, a stop each, and a stop past
+    // every 40 guidebook minutes (k = 1, 2, ... while 40 k is behind), of 9, 13 and 5 minutes in turn
+    // (5 + 4 (k mod 3)). They are measured on the tiring climber's moving clock (demoElapsed, from the
+    // pace base the ferrata started at): a rest stretch counts the moving clock's minutes spent in it,
+    // and a 40-minute stop that clock's minutes since its mark outside the rest stretches, up to its
+    // length, so resting never goes back nor grows faster than the clock (the review of PR #207). The
+    // demo's clock is the moving clock plus these (DemoInput, #208): rests are out of the pace (owner,
+    // Q72), so the pace the tracker measures from the clock less them is the tiring climber's, as
+    // before, and the rests make the clock later, as on a real climb. None on the approach: the demo's
+    // stops are the ferrata's.
+    function demoRested(m as Float, base as Float) as [Float, Number] {
+        if (!FERRATA) { return [0.0, 0] as [Float, Number]; }
+        var rest = 0.0, n = 0;
+        for (var i = 0; i < count(); i++) {
+            if (GRADE[i] < 0 && mAt(i) < m) { n++; }
+        }
+        rest += demoRestClock(0.0, m, base);
+        for (var k = 1; k * 40 < m; k++) {
+            var len = 5 + 4 * (k % 3), out = demoClock(k * 40.0, m, base) - demoRestClock(k * 40.0, m, base);
+            rest += out < len ? out : len;
+            n++;
+        }
+        return [rest, n] as [Float, Number];
+    }
+
+    // The demo's moving clock, in minutes, from guidebook minute a to b on the ferrata (0 when b is not
+    // past a).
+    function demoClock(a as Float, b as Float, base as Float) as Float {
+        if (b <= a) { return 0.0; }
+        var total = totalM().toFloat();
+        return demoElapsed(b, total, base) - demoElapsed(a, total, base);
+    }
+
+    // The demo's moving clock spent in rest stretches between guidebook minutes a and b.
+    function demoRestClock(a as Float, b as Float, base as Float) as Float {
+        var c = 0.0;
+        for (var i = 0; i < count(); i++) {
+            if (GRADE[i] >= 0) { continue; }
+            var m0 = mAt(i).toFloat(), m1 = mAt(i + 1).toFloat();
+            c += demoClock(m0 > a ? m0 : a, m1 < b ? m1 : b, base);
+        }
+        return c;
+    }
+
     // Height climbed (gained) at a distance along the route.
     function heightAtDistance(d as Float) as Float {
         for (var i = 0; i < count(); i++) {

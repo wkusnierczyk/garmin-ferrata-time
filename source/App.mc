@@ -25,6 +25,7 @@ class App extends Application.AppBase {
     function onStart(state as Dictionary?) as Void {
         Log.say("app", "start");
         Numbers.loadShowZero();
+        Flow.loadAutoPause();
         Numbers.useDemoDestination();
         routes = Routes.load();
         last = Routes.last(routes);
@@ -64,9 +65,11 @@ class App extends Application.AppBase {
     function keptClimb() as Void {
     }
 
-    // A setting changed on the phone: page 20's rows at 0:00 (#68), as its menu on the watch sets it.
+    // A setting changed on the phone: page 20's rows at 0:00 (#68), and Auto Pause (#208), as the
+    // watch's menus set them.
     function onSettingsChanged() as Void {
         Numbers.loadShowZero();
+        Flow.loadAutoPause();
         WatchUi.requestUpdate();
     }
 
