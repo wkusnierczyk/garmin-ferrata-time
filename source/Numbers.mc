@@ -10,7 +10,8 @@ import Toybox.Lang;
 // pages 16L to 19L (#202), what is left of the total, page 20 (#68), the time per grade
 // (design/page-20.md), page 21 (#69), the ascent per grade, in page 20's layout (design/page-21.md),
 // pages 22 and 23 (#70), the margin to the last cable car or bus (design/page-22.md), pages 24 and 25
-// (#71), daylight at the top and at the destination (design/page-24.md), pages 28 to 31 (#73), what
+// (#71), daylight at the top and at the destination (design/page-24.md), pages 26 and 27 (#72), the
+// battery at the top and at the destination (design/page-26.md), pages 28 to 31 (#73), what
 // is left to the next exit, rest and danger and to
 // the top (design/page-28.md), pages 32 to 34 (#74), the vertical speed against the guidebook, the
 // previous climb and a partner (design/page-32.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
@@ -44,9 +45,10 @@ module Numbers {
     // Sizes worked out once per part, by page (0 for page 16, 1 to 3 for pages 17 to 19; pages 16L to
     // 19L share them: the same totals, and what is left never wider than its total): [the size, 1 if
     // the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout); pages 22
-    // and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout); pages 28
-    // to 31's (NEXT_KEY, nextLayout); page 37's (AHEAD_KEY, aheadLayout); pages 32 to 34's size
-    // in metres and in feet (SPEED_KEY and SPEED_KEY + 1, speedSize).
+    // and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout); pages 26
+    // and 27's (BATTERY_KEY, batteryLayout); pages 28 to 31's (NEXT_KEY, nextLayout); page 37's
+    // (AHEAD_KEY, aheadLayout); pages 32 to 34's size in metres and in feet (SPEED_KEY and SPEED_KEY +
+    // 1, speedSize).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
@@ -58,6 +60,7 @@ module Numbers {
         nextDrawn = null;
         marginDrawn = [null, null] as Array<Array<Float>?>;
         daylightDrawn = [null, null] as Array<Array<Float>?>;
+        batteryDrawn = [null, null] as Array<Array<Float>?>;
     }
 
     // Whether the box [x0, y0, x1, y1] keeps clear of the edge: every corner within r of the centre.
@@ -578,8 +581,8 @@ module Numbers {
     // ---------------------------------------------------------------- pages 22 to 27: the times ahead
 
     // Pages 22 to 27 share one model of the times ahead (times) and the signs drawn beside them
-    // (Symbols.sign): pages 22 and 23 the margin to the last ride down (design/page-22.md), pages 24 to
-    // 27 the daylight and the battery to come (#71, #72), each as clock times and as durations from now.
+    // (Symbols.sign): pages 22 and 23 the margin to the last ride down (design/page-22.md), pages 24 and
+    // 25 the daylight (#71), pages 26 and 27 the battery (#72), each as clock times and as durations from now.
 
     // The route's destination (#83, not in 0.2.0: owner, 2026-11-30): [the walk from the top to the ride,
     // in minutes; the last departure, in minutes of the day]; null until the route format carries one,
@@ -961,28 +964,34 @@ module Numbers {
         return rows;
     }
 
-    // The digits of the hours page 25's durations need (h:mm 1, hh:mm 2): the longer of the top and the
-    // destination from now. Page 24's times of day are laid out as hh:mm.
-    function daylightHours(t as Array<Float?>, intervals as Boolean) as Number {
+    // The digits of the hours pages 25's and 27's durations need (h:mm 1, hh:mm 2): the longer of the
+    // top and the destination from now. Pages 24's and 26's times of day are laid out as hh:mm.
+    function rowsHours(t as Array<Float?>, intervals as Boolean) as Number {
         if (!intervals) { return 2; }
         var now = minute(t[T_NOW] as Float), most = minute(t[T_TOP] as Float) - now, dest = t[T_DEST];
         if (dest != null && minute(dest) - now > most) { most = minute(dest) - now; }
         return (Math.round(most > 0 ? most : 0.0).toNumber() / 60).format("%d").length();
     }
 
-    // Page 24's or 25's layout (intervals), chosen once per part and kept: [the size, DAYLIGHT_SIZE on
-    // both pages (the owner's rule for pages that pair up, from #194), the hours' digits]. A duration
-    // that later needs another hours digit (page 25, a long pause) widens the time's column by it for
-    // the rest of the part; it never narrows.
+    // Page 24's or 25's layout (intervals), chosen once per part and kept (rowsLayout).
     function daylightLayout(t as Array<Float?>, intervals as Boolean) as Array<Float> {
-        var key = DAYLIGHT_KEY + (intervals ? 1 : 0), L = cache[key], hd = daylightHours(t, intervals);
+        return rowsLayout(DAYLIGHT_KEY, daylightDrawn, DAYLIGHT_SIZE, t, intervals);
+    }
+
+    // The layout of pages 24 to 27 at their place in the cache (key, key + 1 for the durations' page),
+    // chosen once per part and kept: [the size fs, the same on both pages of a pair (the owner's rule
+    // for pages that pair up, from #194), the hours' digits]. A duration that later needs another hours
+    // digit (page 25 or 27, a long pause) widens the time's column by it for the rest of the part, the
+    // rows as drawn (drawn, by page) worked out again; it never narrows.
+    function rowsLayout(key as Number, drawn as Array<Array<Float>?>, fs as Float, t as Array<Float?>, intervals as Boolean) as Array<Float> {
+        var k = key + (intervals ? 1 : 0), L = cache[k], hd = rowsHours(t, intervals);
         if (L == null) {
-            L = [DAYLIGHT_SIZE, hd.toFloat()] as Array<Float>;
-            cache[key] = L;
-            daylightDrawn[intervals ? 1 : 0] = null;
+            L = [fs, hd.toFloat()] as Array<Float>;
+            cache[k] = L;
+            drawn[intervals ? 1 : 0] = null;
         } else if (hd > L[1]) {
             L[1] = hd.toFloat();
-            daylightDrawn[intervals ? 1 : 0] = null;
+            drawn[intervals ? 1 : 0] = null;
         }
         return L;
     }
@@ -1027,20 +1036,156 @@ module Numbers {
             off as Float) as Void {
         var t = times(st), ph = daylightPhases(t, place, day, off);
         var L = daylightLayout(t, intervals), G = daylightGeometry(d, L, intervals), rows = daylightCells(d, t, ph, intervals);
-        var fs = G[0], font = d.semi(fs), sym = G[1];
         for (var i = 0; i < 3; i++) {
-            var row = rows[i], y = G[7] + i * G[2], mid = y - MARGIN_MID * fs, kind = row[0] as Symbol, s = row[2] as String;
-            if (kind == :watch) {
-                Symbols.row(d, :watch, G[3] + sym / 2, mid, sym);
-            } else {
-                Symbols.sign(d, kind, G[3] + sym / 2, mid, sym, row[1] as Number);
+            var row = rows[i], y = G[7] + i * G[2];
+            timeRow(d, row, G[3] + G[1] / 2, G[1], G[4], y, G[0], G[8], G[9]);
+            Symbols.sign(d, row[4] as Symbol, G[5], y - MARGIN_MID * G[0], G[6], row[5] as Number);
+        }
+    }
+
+    // A row of pages 24 to 27 on the baseline y at size fs: its sign (row[0], in row[1]; the stopwatch
+    // in its own colours) sym across, centred at x, its centre MARGIN_MID of fs above the baseline;
+    // its time (row[2], in row[3]) SemiBold, right-aligned at xr, or the dashes (dashTime, a digit's
+    // width dW and the colon's cW).
+    function timeRow(d as Draw, row as Array, x as Float, sym as Float, xr as Float, y as Float, fs as Float, dW as Float,
+            cW as Float) as Void {
+        var font = d.semi(fs), mid = y - MARGIN_MID * fs, kind = row[0] as Symbol, s = row[2] as String;
+        if (kind == :watch) {
+            Symbols.row(d, :watch, x, mid, sym);
+        } else {
+            Symbols.sign(d, kind, x, mid, sym, row[1] as Number);
+        }
+        if (s.equals(DASHES)) {
+            dashTime(d, xr, y, font, row[3] as Number, dW, cW);
+        } else {
+            right(d, xr, y, font, s, row[3] as Number);
+        }
+    }
+
+    // ---------------------------------------------------------------- pages 26 and 27: the battery
+
+    // Pages 26 and 27 (design/page-26.md): pages 24 and 25's rows with, after each time, the watch's and
+    // the phone's signs in the colour of the charge expected then: green above 25 %, the call sign's
+    // orange from 10 to 25 %, red under 10 % (the mock's); colour only, no percentage (owner,
+    // 2026-11-30). Their places in the cache (BATTERY_KEY + 1 for page 27), the size, as pages 24 and
+    // 25's, and in proportion to it the mock's (34 at 44): the device signs 0.77 of it across, DAY_GAP
+    // apart, the first DAY_SIGN_GAP of DAY_GAP after the time.
+    const BATTERY_KEY = 11;
+    const BATTERY_SIZE = F52;
+    const DEVICE = 0.77;
+    const LOW = 25.0;
+    const EMPTY = 10.0;
+
+    // The tracker's battery readings (Tracker.drain), set by the view before each frame; null where
+    // there are none (the tests), when the watch's charge now and the starting rate are taken.
+    var drain as Drain? = null;
+
+    // The rows drawn (batteryGeometry), by page, worked out once per part and again when page 27's
+    // column widens.
+    var batteryDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
+
+    // The colour of a charge c, in percent.
+    function chargeColour(c as Float) as Number {
+        return c > LOW ? Widgets.GREEN : (c >= EMPTY ? SOS : Widgets.RED);
+    }
+
+    // The charges expected at times t (times: now, the top, the destination) from charge c at time m0
+    // (on times' base), falling rate percent an hour; null where the time is not known (the destination
+    // without one, #83). Before m0, the charge reads higher.
+    function project(t as Array<Float?>, c as Float, m0 as Float, rate as Float) as Array<Float?> {
+        var out = [null, null, null] as Array<Float?>;
+        for (var i = 0; i < 3; i++) {
+            var m = t[i];
+            if (m != null) { out[i] = c - rate * (m - m0) / 60; }
+        }
+        return out;
+    }
+
+    // The charges expected at times t, [the watch's, the phone's], each by row (project). Ferrata: the
+    // watch's charge now (the tracker's last reading, else the watch's own now) at its rate (Drain);
+    // the phone's none: a Connect IQ app cannot read it without a companion app (#80, #81), so its
+    // signs are dim (owner, 2026-11-22 and 2026-11-30).
+    (:nodemo)
+    function charges(st as Climb.State, t as Array<Float?>) as Array<Array<Float?> > {
+        var dr = drain, c = dr != null ? dr.now() : null, rate = dr != null ? dr.rate() : Drain.START;
+        if (c == null) { c = Drain.charge(); }
+        var phone = [null, null, null] as Array<Float?>;
+        if (c == null) { return [phone, phone] as Array<Array<Float?> >; }
+        return [project(t, c, t[T_NOW] as Float, rate), phone] as Array<Array<Float?> >;
+    }
+
+    // Ferrata Demo's example charges (the mock's, Q42: the demo shows what the page will show): the
+    // watch 80 % and the phone 60 % at the head, each falling 7 % an hour (an activity with GPS, and a
+    // phone searching for a signal on a wall). The head is the ferrata's start (st.startClock), on the
+    // approach the arrival there at the climber's pace (now and the rest of the approach), so before it
+    // the charges read higher. As the demo's climber tires (#196) the top and the destination move
+    // later and their signs turn orange, then red.
+    const DEMO_WATCH = 80.0;
+    const DEMO_PHONE = 60.0;
+    const DEMO_DRAIN = 7.0;
+
+    (:demo)
+    function charges(st as Climb.State, t as Array<Float?>) as Array<Array<Float?> > {
+        var head = Climb.FERRATA ? st.startClock : (t[T_NOW] as Float) + (t[T_REST] as Float);
+        return [project(t, DEMO_WATCH, head, DEMO_DRAIN), project(t, DEMO_PHONE, head, DEMO_DRAIN)] as Array<Array<Float?> >;
+    }
+
+    // The rows of page 26 (page 27, intervals: durations from now) at times t with the charges ch
+    // (charges): [the sign, its colour, the text (DASHES not known), its colour, the watch's colour,
+    // the phone's]. The sign and the time as pages 24 and 25's (daylightCells); a device's colour by
+    // its charge (chargeColour), dim (#4a5050; on MIP 555555, Draw.dimmed) where it is not known: the
+    // phone's in the app, and both on the destination's row without a destination (#83), which is dim
+    // as on pages 22 to 25.
+    function batteryCells(d as Draw, t as Array<Float?>, ch as Array<Array<Float?> >, intervals as Boolean) as Array<Array> {
+        var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
+        var dest = t[T_DEST], rows = new Array<Array>[3];
+        rows[0] = [intervals ? :watch : :clock, Widgets.GREEN, timeAt(now, now, intervals), white] as Array;
+        rows[1] = [:summit, Widgets.WARNING, timeAt(t[T_TOP] as Float, now, intervals), white] as Array;
+        rows[2] = (dest != null ? [ride, Widgets.REST, timeAt(dest, now, intervals), white]
+            : [ride, dimSign, DASHES, d.dimmed(Pages.DIM, 1.0, 0)]) as Array;
+        for (var i = 0; i < 3; i++) {
+            for (var k = 0; k < 2; k++) {
+                var c = ch[k][i];
+                rows[i].add(c != null ? chargeColour(c) : dimSign);
             }
-            if (s.equals(DASHES)) {
-                dashTime(d, G[4], y, font, row[3] as Number, G[8], G[9]);
-            } else {
-                right(d, G[4], y, font, s, row[3] as Number);
-            }
-            Symbols.sign(d, row[4] as Symbol, G[5], mid, G[6], row[5] as Number);
+        }
+        return rows;
+    }
+
+    // Page 26's or 27's layout (intervals), chosen once per part and kept (rowsLayout).
+    function batteryLayout(t as Array<Float?>, intervals as Boolean) as Array<Float> {
+        return rowsLayout(BATTERY_KEY, batteryDrawn, BATTERY_SIZE, t, intervals);
+    }
+
+    // The rows as drawn at layout L, in the screen's fonts: [the size, the row signs' size, the pitch,
+    // the rows' left, the times' right edge, the watch's centre across, the phone's, the device signs'
+    // size, the first baseline, a digit's width and the colon's]. The time's column as wide as the
+    // widest time (L's hours digits and ":00"); the rows centred across the screen, the middle row's
+    // digits on its centre, as on pages 24 and 25.
+    function batteryGeometry(d as Draw, L as Array<Float>, intervals as Boolean) as Array<Float> {
+        var G = batteryDrawn[intervals ? 1 : 0];
+        if (G != null) { return G; }
+        var fs = L[0], font = d.semi(fs), sym = d.whole(fs * DAY_SYM), gap = DAY_GAP * fs, dev = d.whole(fs * DEVICE);
+        var p = d.whole(fs * DAY_PITCH), time = d.width(font, zeros(L[1].toNumber()) + ":00");
+        var x0 = 0.5 - d.half(sym + gap + time + DAY_SIGN_GAP * gap + 2 * dev + gap), xr = x0 + sym + gap + time;
+        var xw = xr + DAY_SIGN_GAP * gap + dev / 2;
+        G = [fs, sym, p, x0, xr, xw, xw + dev + gap, dev, 0.5 - p + CAP * fs / 2, d.width(font, "0"), d.width(font, ":")] as Array<Float>;
+        batteryDrawn[intervals ? 1 : 0] = G;
+        return G;
+    }
+
+    // Pages 26 and 27 (design/page-26.md): three rows (batteryCells), each the sign at the rows' left,
+    // the time right-aligned at the time's column, SemiBold, then the watch and the phone. Page 27
+    // (intervals) the same with durations from now. On the approach as pages 22 to 25 (#90): now
+    // before the head, every forecast after the rest of the approach.
+    function batteryPage(d as Draw, st as Climb.State, intervals as Boolean) as Void {
+        var t = times(st), L = batteryLayout(t, intervals), G = batteryGeometry(d, L, intervals);
+        var rows = batteryCells(d, t, charges(st, t), intervals);
+        for (var i = 0; i < 3; i++) {
+            var row = rows[i], y = G[8] + i * G[2], mid = y - MARGIN_MID * G[0];
+            timeRow(d, row, G[3] + G[1] / 2, G[1], G[4], y, G[0], G[9], G[10]);
+            Symbols.device(d, false, G[5], mid, G[7], row[4] as Number);
+            Symbols.device(d, true, G[6], mid, G[7], row[5] as Number);
         }
     }
 

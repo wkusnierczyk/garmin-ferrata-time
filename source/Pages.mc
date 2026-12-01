@@ -5,7 +5,7 @@ import Toybox.Lang;
 
 // The pages, as the mocks draw them (the Daubenhorn grid: pages 1 to 15, in the owner's order and
 // numbers, 2026-11-23, #112), laid out in shares of the screen's width. Pages 16 to 37 follow, one
-// issue each (#67 on), in Numbers: so far pages 16 to 25, 28 to 34 and 37, and pages 16L to 19L (#202).
+// issue each (#67 on), in Numbers: so far pages 16 to 34 and 37, and pages 16L to 19L (#202).
 module Pages {
 
     // The pages in the cycle: pages 8 to 11, the stacks, are parked (too noisy, #110) and left out of the
@@ -14,10 +14,11 @@ module Pages {
     // with what is left (#202; owner, 2026-12-01, Q58: numbered after their twins, renumbering later),
     // then page 20, the time per grade (#68), page 21, the ascent per grade (#69), pages 22 and 23, the
     // margin to the last cable car or bus (#70), pages 24 and 25, daylight at the top and at the
-    // destination (#71), pages 28 to 31, what is left to the next exit, rest and danger and to the top
-    // (#73), pages 32 to 34, the vertical speed (#74), and page 37, the hard climbing ahead (#76), the
-    // cycle's last; pages 26, 27, 35 and 36 come in between as they are built.
-    const COUNT = 33;
+    // destination (#71), pages 26 and 27, the battery at the top and at the destination (#72), pages 28
+    // to 31, what is left to the next exit, rest and danger and to the top (#73), pages 32 to 34, the
+    // vertical speed (#74), and page 37, the hard climbing ahead (#76), the cycle's last; pages 35 and
+    // 36 come in between as they are built.
+    const COUNT = 35;
     const PARKED_FROM = 7;
     const PARKED = 4;
     // Page 15, the section preview (its place in the cycle), and the section it shows (-1: the climber's).
@@ -38,15 +39,17 @@ module Pages {
     const MARGIN_PAGE = 21;
     // Page 24's place in the cycle, page 25 after it (pageAt's shift draws them there).
     const DAYLIGHT_PAGE = 23;
+    // Page 26's place in the cycle, page 27 after it (pageAt's shift draws them there).
+    const BATTERY_PAGE = 25;
     // Page 28's place in the cycle, pages 29 to 31 after it, and the page drawn there (Pages.draw's case).
-    const NEXT_PAGE = 25;
+    const NEXT_PAGE = 27;
     const NEXT = 27;
     // Page 32's place in the cycle, pages 33 and 34 after it, and the page drawn there (Pages.draw's
     // case); holding Up on any of the three opens their menu (FlowMenus.openPageMenu).
-    const SPEED_PAGE = 29;
+    const SPEED_PAGE = 31;
     const SPEED = 31;
     // Page 37's place in the cycle, and the page drawn there.
-    const AHEAD_PAGE = 32;
+    const AHEAD_PAGE = 34;
     const AHEAD = 36;
     var selected as Number = -1;
 
@@ -66,7 +69,7 @@ module Pages {
     const DIM = 0x7f8a8a;
 
     // The page drawn at a place in the cycle (from 0), counted as Pages.draw's cases: the parked skipped,
-    // pages 16L to 19L after page 19, pages 20 to 25 after them, pages 28 to 31 after those, pages 32
+    // pages 16L to 19L after page 19, pages 20 to 27 after them, pages 28 to 31 after those, pages 32
     // to 34 after them, and page 37 last.
     function pageAt(place as Number) as Number {
         if (place == AHEAD_PAGE) { return AHEAD; }
@@ -144,6 +147,10 @@ module Pages {
             // durations from now (design/page-24.md).
             case 23:
             case 24: { Numbers.daylightPage(d, st, page == 24); break; }
+            // Pages 26 and 27: the battery at now, the top and the destination, as times of day and as
+            // durations from now (design/page-26.md).
+            case 25:
+            case 26: { Numbers.batteryPage(d, st, page == 26); break; }
             // Pages 28 to 31: what is left to the next exit, rest and danger, and to the top
             // (design/page-28.md).
             case 27:
@@ -155,8 +162,8 @@ module Pages {
             case SPEED:
             case SPEED + 1:
             case SPEED + 2: { Numbers.speed(d, st, page - SPEED, onApproach()); break; }
-            // Page 37: the hard climbing ahead (design/page-37.md). Pages 26, 27, 35 and 36 are not in
-            // the app yet: blank.
+            // Page 37: the hard climbing ahead (design/page-37.md). Pages 35 and 36 are not in the app
+            // yet: blank.
             case AHEAD: { Numbers.ahead(d, st); break; }
             default: { break; }
         }

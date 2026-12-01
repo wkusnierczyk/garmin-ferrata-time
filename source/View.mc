@@ -132,6 +132,7 @@ class View extends WatchUi.View {
         Numbers.previousDemo = f.demo;
         Numbers.fix = f.tracker.lastFix;
         Numbers.clockOffset = f.input.offset;
+        Numbers.drain = f.tracker.drain;
         Pages.draw(page, d, f.tracker.state());
         if (dotsMs > 0) { pageDots(d); }
         if (f.paused()) { FlowDraw.band(d); }
