@@ -4,7 +4,7 @@ Status: built from the mock and the demo's scratch port (2026-12-01, #75), with 
 Reference mock: `design/demo/page-35.html` (the pages mock, `live` and `livetwo`; pages 35 and 36 were 18 and 18a before #112, settled by the owner on 2026-11-22)  
 Code: `source/Numbers.mc` (`activityPage`, `activityTimes`, `activitySize`, `rested`, `demoRested`), the detection `source/Tracker.mc` (`sampleStill`, `still`, `resting`)
 
-How long has the climber been on the move, and how long standing? The activity's time split into moving and resting, and the number of stops. Page 36 is the same with moving and resting large and the total below. They follow pages 28 to 31 (`design/page-28.md`); page 37 (`design/page-37.md`) follows them, the cycle's last.
+How long has the climber been on the move, and how long standing? The activity's time split into moving and resting, and the number of stops. Page 36 is the same with moving and resting large and the total below. They follow pages 32 to 34 (`design/page-32.md`); page 37 (`design/page-37.md`) follows them, the cycle's last.
 
 ## Values
 

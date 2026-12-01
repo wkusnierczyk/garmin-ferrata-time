@@ -37,7 +37,7 @@ module BatteryTest {
         Test.assertEqualMessage(Pages.BATTERY_PAGE, Pages.DAYLIGHT_PAGE + 2, "page 26 after page 25");
         Test.assertEqualMessage(Pages.pageAt(Pages.BATTERY_PAGE), 25, "page 26 at its place");
         Test.assertEqualMessage(Pages.pageAt(Pages.BATTERY_PAGE + 1), 26, "page 27 after it");
-        Test.assertEqualMessage(Pages.COUNT, 34, "34 pages in the cycle");
+        Test.assertEqualMessage(Pages.COUNT, 37, "37 pages in the cycle (pages 32 to 36, #74, #75)");
         // Their screen-time slots, by page number, 26 and 27, clear of pages 16L to 19L's (38 to 41).
         Test.assertEqualMessage(Pages.pageAt(Pages.BATTERY_PAGE) + 1, 26, "page 26's slot");
         Test.assertMessage(Pages.LEFT + 1 > 27, "pages 16L to 19L's slots after page 27's");

@@ -11,21 +11,22 @@ module ActivityTest {
 
     // ---------------------------------------------------------------- the cycle
 
-    // Pages 35 and 36 follow page 31 (NextTest), page 37 after them, the cycle's last; their screen-time
+    // Pages 35 and 36 follow page 34 (pages 32 to 34, #74), page 37 after them, the cycle's last; their screen-time
     // slots by number, 35 and 36, below pages 16L to 19L's; their cache keys apart from the others'.
     (:test)
-    function pagesFollowPageThirtyOne(logger as Logger) as Boolean {
-        Test.assertEqualMessage(Pages.ACTIVITY_PAGE, Pages.NEXT_PAGE + 4, "page 35 after page 31");
+    function pagesFollowPageThirtyFour(logger as Logger) as Boolean {
+        Test.assertEqualMessage(Pages.ACTIVITY_PAGE, Pages.SPEED_PAGE + 3, "page 35 after page 34");
+        Test.assertEqualMessage(Pages.pageAt(Pages.ACTIVITY_PAGE - 1), 33, "after page 34");
         Test.assertEqualMessage(Pages.pageAt(Pages.ACTIVITY_PAGE), 34, "page 35 at its place");
         Test.assertEqualMessage(Pages.pageAt(Pages.ACTIVITY_PAGE + 1), 35, "page 36 after it");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.ACTIVITY_PAGE + 2, "page 37 after page 36");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.COUNT - 1, "page 37 the cycle's last");
-        Test.assertEqualMessage(Pages.COUNT, 34, "34 pages in the cycle");
+        Test.assertEqualMessage(Pages.COUNT, 37, "37 pages in the cycle");
         Test.assertMessage(Pages.pageAt(Pages.ACTIVITY_PAGE + 1) + 1 < Pages.LEFT + 1, "slots 35 and 36 below 16L's");
         Test.assertMessage(Pages.LEFT + 4 < Recorder.SLOTS, "every slot within the activity's");
         var keys = [0, 1, 2, 3, Numbers.GRADES_KEY, Numbers.AHEAD_KEY, Numbers.NEXT_KEY, Numbers.MARGIN_KEY,
             Numbers.MARGIN_KEY + 1, Numbers.DAYLIGHT_KEY, Numbers.DAYLIGHT_KEY + 1, Numbers.BATTERY_KEY,
-            Numbers.BATTERY_KEY + 1] as Array<Number>;
+            Numbers.BATTERY_KEY + 1, Numbers.SPEED_KEY, Numbers.SPEED_KEY + 1] as Array<Number>;
         for (var k = 0; k < 2; k++) {
             Test.assertMessage(keys.indexOf(Numbers.ACTIVITY_KEY + k) < 0, "key " + (Numbers.ACTIVITY_KEY + k) + " apart");
         }

@@ -13,8 +13,9 @@ import Toybox.Lang;
 // (#71), daylight at the top and at the destination (design/page-24.md), pages 26 and 27 (#72), the
 // battery at the top and at the destination (design/page-26.md), pages 28 to 31 (#73), what
 // is left to the next exit, rest and danger and to
-// the top (design/page-28.md), pages 35 and 36 (#75), moving and resting time (design/page-35.md), and
-// page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
+// the top (design/page-28.md), pages 32 to 34 (#74), the vertical speed against the guidebook, the
+// previous climb and a partner (design/page-32.md), pages 35 and 36 (#75), moving and resting time
+// (design/page-35.md), and page 37 (#76), the hard climbing ahead (design/page-37.md). Sizes are
 // shares of the screen's width, the mocks' px at 416 divided by 416. A size that depends on the route is
 // chosen once per part: the page's own, or the largest below it in the size table (FontSizes.SEMI) at
 // which the page fits (pages 17 to 19 6 % of the width clear of the edge, page 16's rows 4 %),
@@ -46,9 +47,9 @@ module Numbers {
     // 19L share them: the same totals, and what is left never wider than its total): [the size, 1 if
     // the time's estimate was ten hours or more]; page 20's layout (GRADES_KEY, gradesLayout); pages 22
     // and 23's (MARGIN_KEY, marginLayout); pages 24 and 25's (DAYLIGHT_KEY, daylightLayout); pages 26
-    // and 27's (BATTERY_KEY, batteryLayout); pages 28 to 31's (NEXT_KEY, nextLayout); pages 35 and
-    // 36's values' size (ACTIVITY_KEY and ACTIVITY_KEY + 1, activitySize); page 37's (AHEAD_KEY,
-    // aheadLayout).
+    // and 27's (BATTERY_KEY, batteryLayout); pages 28 to 31's (NEXT_KEY, nextLayout); page 37's
+    // (AHEAD_KEY, aheadLayout); pages 32 to 34's size in metres and in feet (SPEED_KEY and SPEED_KEY +
+    // 1, speedSize); pages 35 and 36's values' size (ACTIVITY_KEY and ACTIVITY_KEY + 1, activitySize).
     var cache as Dictionary<Number, Array<Float>> = {} as Dictionary<Number, Array<Float>>;
 
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
@@ -127,6 +128,8 @@ module Numbers {
         stopCount = t.stops;
         startPace = pace;
         toHead = Climb.FERRATA ? null : t.toHead();
+        climbRate = Climb.FERRATA ? t.rate() : null;
+        startD = Climb.FERRATA ? t.startD : 0.0;
     }
 
     // The active time the pages count: on the approach (#90) none, the ferrata not started (owner,
@@ -1856,5 +1859,201 @@ module Numbers {
             d.textBase(G[5], y, uf, "in", d.dimmed(Pages.DIM, op, steps), Graphics.TEXT_JUSTIFY_CENTER);
             left(d, G[6], y, gfont, Widgets.BOX_NAME[g], d.dimmed(d.grade(g, false), op, steps));
         }
+    }
+
+    // ---------------------------------------------------------------- pages 32 to 34: vertical speed
+
+    // Whether pages 32 to 34 colour their values against the reference: the speedColours property, a
+    // setting on the phone (resources/settings/settings.xml) and on the watch in their menu (hold Up
+    // on any of the three, FlowMenus.openPageMenu), one choice for the three (owner, 2026-11-30, #74);
+    // coloured by default, as the mock. Off, the values are white.
+    var speedColours as Boolean = true;
+    const SPEED_COLOURS = "speedColours";
+
+    // Read as the app starts and when the settings change; a value of another type leaves colours on.
+    function loadSpeedColours() as Void {
+        var v = Application.Properties.getValue(SPEED_COLOURS);
+        speedColours = v instanceof Boolean ? v : true;
+    }
+
+    // The menu's choice, written to the property, so the phone shows it too.
+    function keepSpeedColours(on as Boolean) as Void {
+        speedColours = on;
+        Application.Properties.setValue(SPEED_COLOURS, on);
+    }
+
+    // The climb rate now, metres an hour (Tracker.rate: the height gained over the last 3 minutes of
+    // active time), null without one yet or on the approach; set by fromTracker.
+    var climbRate as Float? = null;
+    // The route's previous climb (page 33): the ferrata's active seconds at each section boundary the
+    // last saved climb passed (Feed.previous), null without one; in Ferrata Demo, which never saves,
+    // demo data instead (previousDemo): a steady 1.15 of the guidebook's time, as the mock. Set by the
+    // view before each frame.
+    var previous as Array<Number>? = null;
+    var previousDemo as Boolean = false;
+    const PREVIOUS_DEMO = 1.15;
+
+    // The references, what the box under the table names: the guidebook (page 32), the previous climb
+    // (33), a partner (34: none until a companion app relays one, #80, #82).
+    const REF_GUIDE = 0;
+    const REF_PREVIOUS = 1;
+    const REF_PARTNER = 2;
+    const REF_NAME = ["guidebook", "previous", "partner"] as Array<String>;
+    // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to a quarter
+    // slower, red slower still, grey on a flat stretch (the reference under 1 m/h), as the mock and
+    // the demo's scratch port.
+    const FLAT = 0x9aa3ad;
+    // The mock's sizes at 416 as shares: the values 84 (or the largest below at which the widest
+    // keeps 6 % of the width clear, speedSize), the title and the box's word 40, the names 32; the gap
+    // either side of the middle 16, the title's two words 10 apart; the stack's gaps 32, 14 and 22
+    // and the box 54 high, its word padded 17 either side, its corners 12; the largest value drawn.
+    const SPEED_KEY = 13;
+    const SPEED_GAP = 0.038462;
+    const SPEED_TITLE_GAP = 0.024038;
+    const SPEED_G1 = 0.076923;
+    const SPEED_G2 = 0.033654;
+    const SPEED_G3 = 0.052885;
+    const SPEED_BOX_H = 0.129808;
+    const SPEED_BOX_PAD = 0.040865;
+    const SPEED_BOX_R = 0.028846;
+    const SPEED_MAX = 9999.0;
+    const EN_DASH = "–";
+
+    // Pages 32 to 34's values, metres an hour: [current, average, the current's reference, the
+    // average's]. Current the tracker's rate (null before a minute of it); average the height gained
+    // from where the part started (startD: the head, or partway up after an At altitude start) over
+    // the ferrata's active time (pauses left out, owner, 2026-11-30), null before its first minute. A
+    // reference is null when there is nothing to compare with (the value white), under 1 on a flat
+    // stretch (grey). The guidebook's: the current section's height over its minutes, and the height
+    // from the start to the place over the minutes between them. The previous climb's: the same over
+    // its times, a place's between its section's boundaries in proportion; null past where it ended,
+    // and on a climbing section it passed in no time (a jump at the end or a calibration).
+    function speedIn(st as Climb.State, ref as Number) as Array<Float?> {
+        var mins = active(st), up = st.u - Climb.heightAtDistance(startD);
+        if (up < 0) { up = 0.0; }
+        var avg = mins >= 1 ? up / mins * 60 : null;
+        var rc = null, ra = null;
+        if (hasReference(ref)) {
+            var a = refAt(ref, st.cur), b = refAt(ref, st.cur + 1), gain = Climb.gain(st.cur);
+            if (a != null && b != null) {
+                rc = gain == 0 ? 0.0 : (b > a ? gain * 60 / (b - a) : null);
+            }
+            var p0 = refAtPlace(ref, startD), p1 = refAtPlace(ref, st.d);
+            // Any time the reference took counts (Codex on #206: under a minute was taken for flat);
+            // none, at the start or over a stretch it passed in no time, is nothing to compare with.
+            if (p0 != null && p1 != null && p1 > p0) { ra = up * 60 / (p1 - p0); }
+        }
+        return [climbRate, avg, rc, ra] as Array<Float?>;
+    }
+
+    // Where the part started, metres along it (Tracker.startD), set by fromTracker.
+    var startD as Float = 0.0;
+
+    // The reference's minutes from the head to the place d, between its section's boundaries in
+    // proportion; null where they are not known.
+    function refAtPlace(ref as Number, d as Float) as Float? {
+        var i = Climb.sectionAt(d), a = refAt(ref, i), b = refAt(ref, i + 1);
+        if (a == null || b == null) { return null; }
+        var len = Climb.LEN[i], f = len > 0 ? (d - Climb.dAt(i)) / len : 1.0;
+        if (f < 0) { f = 0.0; }
+        if (f > 1) { f = 1.0; }
+        return a + (b - a) * f;
+    }
+
+    // Whether the page has its reference: the route's guidebook times (Route.hasTimes), a previous
+    // climb saved on the route (or the demo's), never a partner yet. Without, the box under the
+    // table is dim and the values white.
+    function hasReference(ref as Number) as Boolean {
+        if (ref == REF_GUIDE) {
+            var r = Climb.route;
+            return r != null && r.hasTimes();
+        }
+        return ref == REF_PREVIOUS && (previousDemo || previous != null);
+    }
+
+    // The reference's minutes from the head to boundary i: the guidebook's, or the previous climb's
+    // (null past where it ended).
+    function refAt(ref as Number, i as Number) as Float? {
+        if (ref == REF_GUIDE) { return Climb.mAt(i).toFloat(); }
+        if (previousDemo) { return Climb.mAt(i) * PREVIOUS_DEMO; }
+        var p = previous;
+        return p != null && i < p.size() ? p[i] / 60.0 : null;
+    }
+
+    // A value's colour against its reference g: white when colours are off or there is none.
+    function speedColour(v as Float, g as Float?) as Number {
+        if (!speedColours || g == null) { return WHITE; }
+        if (g < 1) { return FLAT; }
+        // In whole per cents, so the bounds compare exactly (1.05 is no float).
+        if (v * 100 > g * 105) { return Widgets.GREEN; }
+        if (v * 100 >= g * 95) { return Widgets.REST; }
+        if (v * 100 >= g * 75) { return Widgets.WARNING; }
+        return Widgets.RED;
+    }
+
+    // A value as drawn, in the watch's unit, never past SPEED_MAX (the widest laid out).
+    function speedText(v as Float, ft as Boolean) as String {
+        var x = v * (ft ? FEET : 1.0);
+        return int(x > SPEED_MAX ? SPEED_MAX : x);
+    }
+
+    // The stack at value size fs, centred on the screen by the capitals' heights: [the title's
+    // baseline, the values', the names', the box's top], as the mock.
+    function speedLayout(fs as Float) as Array<Float> {
+        var stack = CAP * F40 + SPEED_G1 + CAP * fs + SPEED_G2 + CAP * F32 + 0.2 * F32 + SPEED_G3 + SPEED_BOX_H;
+        var yt = 0.5 - stack / 2 + CAP * F40, y1 = yt + SPEED_G1 + CAP * fs, y2 = y1 + SPEED_G2 + CAP * F32;
+        return [yt, y1, y2, y2 + 0.2 * F32 + SPEED_G3] as Array<Float>;
+    }
+
+    // The values' size in the unit shown (ft): 84, or the largest below it at which the widest value
+    // either side keeps 6 % of the width clear of the edge; worked out once per part. The widest is
+    // SPEED_WIDEST: three digits in metres an hour (a climb of 1000 m an hour is a vertical-kilometre
+    // runner's, not a via ferrata's; one would be drawn, only nearer the edge), four in feet an hour.
+    // "8888" at 84 comes within about 3 % of the edge, so in feet the values are smaller.
+    const SPEED_WIDEST = ["888", "8888"] as Array<String>;
+
+    function speedSize(d as Draw, ft as Boolean) as Float {
+        var key = SPEED_KEY + (ft ? 1 : 0), L = cache[key];
+        if (L != null) { return L[0]; }
+        var f = F84;
+        for (var i = 0; sizeBelow(F84, i) > 0; i++) {
+            f = sizeBelow(F84, i);
+            if (speedFits(d, f, ft)) { break; }
+        }
+        cache[key] = [f] as Array<Float>;
+        return f;
+    }
+
+    function speedFits(d as Draw, f as Float, ft as Boolean) as Boolean {
+        var w = d.width(d.semi(f), SPEED_WIDEST[ft ? 1 : 0]), y = speedLayout(f)[1];
+        return fits([0.5 - SPEED_GAP - w, y - CAP * f, 0.5 + SPEED_GAP + w, y] as Array<Float>, FIT_R);
+    }
+
+    // Pages 32, 33 and 34 (design/page-32.md, the mock design/demo/page-32.html): VERTICAL, white, and
+    // the unit, m/h or ft/h as the watch shows, grey, centred together; a two by two table meeting in
+    // the middle, the left column right-aligned and the right one left-aligned: current and average
+    // large, coloured against the reference (or white), "Current" and "Average" small and dim below;
+    // under it the reference's word, black in a box filled white when the page has its reference, dim
+    // when not. On the approach (#90) not started: en dashes in the flat stretch's grey, as before the
+    // climb's first minute; the box as on the ferrata.
+    function speed(d as Draw, st as Climb.State, ref as Number, approach as Boolean) as Void {
+        var ft = Widgets.feet(), fs = speedSize(d, ft), L = speedLayout(fs);
+        var tf = d.semi(F40), unit = ft ? "ft/h" : "m/h", wa = d.width(tf, "VERTICAL");
+        var x = 0.5 - d.half(wa + SPEED_TITLE_GAP + d.width(tf, unit));
+        left(d, x, L[0], tf, "VERTICAL", WHITE);
+        left(d, x + wa + SPEED_TITLE_GAP, L[0], tf, unit, GREY);
+        var font = d.semi(fs), xl = 0.5 - SPEED_GAP, xr = 0.5 + SPEED_GAP;
+        var v = approach ? [null, null, null, null] as Array<Float?> : speedIn(st, ref);
+        for (var k = 0; k < 2; k++) {
+            var val = v[k], text = val != null ? speedText(val, ft) : EN_DASH;
+            var c = val != null ? speedColour(val, v[k + 2]) : FLAT;
+            d.textBase(k == 0 ? xl : xr, L[1], font, text, c, k == 0 ? Graphics.TEXT_JUSTIFY_RIGHT : Graphics.TEXT_JUSTIFY_LEFT);
+        }
+        var small = d.semi(F32);
+        right(d, xl, L[2], small, "Current", Pages.DIM);
+        left(d, xr, L[2], small, "Average", Pages.DIM);
+        var bw = d.width(tf, REF_NAME[ref]) + 2 * SPEED_BOX_PAD;
+        d.roundRect(0.5 - d.half(bw), L[3], bw, SPEED_BOX_H, SPEED_BOX_R, hasReference(ref) ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
+        d.textCapCentre(0.5, L[3] + SPEED_BOX_H / 2, tf, REF_NAME[ref], Graphics.COLOR_BLACK);
     }
 }

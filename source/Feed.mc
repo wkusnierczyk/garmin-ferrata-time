@@ -1,3 +1,4 @@
+using Toybox.Application;
 using Toybox.System;
 using Toybox.Time;
 using Toybox.WatchUi;
@@ -35,6 +36,13 @@ class Feed {
     var changed as Boolean = false;
     // The climb as last kept (store), in a feed that keeps it nowhere else: a test's.
     var kept as Dictionary? = null;
+    // The last saved climb on the route (#74, page 33): the ferrata's active seconds at each section
+    // boundary it passed (Tracker.bounds), checked (Feed.checkPrevious); null when none was saved, in
+    // Ferrata Demo (which never saves: page 33 shows demo data there, Numbers.previousDemo), or what
+    // was kept does not fit the route. Read at each new climb.
+    var previous as Array<Number>? = null;
+    // The saved climbs' times, by route id, in a feed that keeps them nowhere else: a test's.
+    var previousKept as Dictionary<String, Array<Number> > = {} as Dictionary<String, Array<Number> >;
 
     // A feed on r, none without a route: a test's view's (the app's is an AppFeed).
     static function on(r as Route?) as Feed? {
@@ -103,6 +111,30 @@ class Feed {
     // watch's.
     function store(d as Dictionary?) as Void { kept = d; }
 
+    // ---------------------------------------------------------------- the previous climb (#74)
+
+    // A saved climb's times kept for its route, and read back (null when none). These keep them here
+    // only, so a test's feed never writes the simulator's storage; the app's (AppFeed) keeps them in
+    // the watch's.
+    function storePrevious(id as String, times as Array<Number>) as Void { previousKept[id] = times; }
+
+    function readPrevious(id as String) as Object? { return previousKept[id]; }
+
+    // Times read back, checked against a ferrata of n sections: an array of 2 to n + 1 whole seconds,
+    // from 0 at the head, never decreasing; else null (storage that cannot be read, or a route file
+    // changed since to fewer sections). Only the shape is checked: a route re-split into as many or
+    // more sections passes, its times then against other boundaries.
+    static function checkPrevious(x as Object?, n as Number) as Array<Number>? {
+        if (!(x instanceof Array) || x.size() < 2 || x.size() > n + 1) { return null; }
+        var last = 0;
+        for (var i = 0; i < x.size(); i++) {
+            var v = x[i];
+            if (!(v instanceof Number) || v < last || (i == 0 && v != 0)) { return null; }
+            last = v;
+        }
+        return x as Array<Number>;
+    }
+
     // The pace the ferrata starts with, at which the approach shows the ferrata's time (owner, PR #198,
     // Q47): the tracker's basePace, or in the demo on the approach the pace its climber would carry to
     // the head were the approach to end now (#196, Q50), so the ferrata's time does not jump there.
@@ -140,6 +172,7 @@ class Feed {
     // would begin (the approach's start, when the route has one).
     function ready() as Void {
         demoMs = 0;
+        previous = demo ? null : checkPrevious(readPrevious(route.id), route.sections.size());
         var t = new Tracker(route);
         if (demo) { t.basePace = Climb.PACE; }
         tracker = t;
@@ -336,6 +369,10 @@ class Feed {
     // then.
     function save() as Boolean {
         if (!recorder.save(tracker)) { return false; }
+        // The route's previous climb for page 33 (#74): this one, when it recorded and passed a section
+        // boundary past the head; a climb that never left the approach or the head keeps the last.
+        var b = tracker.bounds;
+        if (records() && b.size() >= 2) { storePrevious(route.id, b); }
         changed = true;
         recorder = new NullRecorder();
         input.rewind();
@@ -389,4 +426,24 @@ class AppFeed extends Feed {
 
     // In the watch's storage, for the next launch (#54).
     function store(d as Dictionary?) as Void { Resume.write(d); }
+
+    // In the watch's storage, one key a route (#74): an array of at most a section and one whole
+    // numbers, under 100 bytes for the bundled routes. Storage that cannot take it or be read is no
+    // reason to stop: then there is no previous climb.
+    function storePrevious(id as String, times as Array<Number>) as Void {
+        try {
+            Application.Storage.setValue(PREVIOUS + id, times as Array<Application.Storage.ValueType>);
+        } catch (e) {
+        }
+    }
+
+    function readPrevious(id as String) as Object? {
+        try {
+            return Application.Storage.getValue(PREVIOUS + id);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    const PREVIOUS = "previous.";
 }
