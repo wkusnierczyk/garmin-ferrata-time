@@ -24,14 +24,15 @@ module NextTest {
         return s + ": " + t[0] + unit + ", " + t[1] + unit + ", " + t[2];
     }
 
-    // Pages 28 to 31 follow page 27 (pages 26 and 27, #72), page 37 after them, the cycle's last.
+    // Pages 28 to 31 follow page 27 (pages 26 and 27, #72), pages 35 and 36 after them (ActivityTest),
+    // then page 37, the cycle's last.
     (:test)
     function pagesFollowPageTwentyThree(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.NEXT_PAGE, Pages.BATTERY_PAGE + 2, "page 28 after page 27");
         for (var k = 0; k < 4; k++) {
             Test.assertEqualMessage(Pages.pageAt(Pages.NEXT_PAGE + k), 27 + k, "page " + (28 + k) + " at its place");
         }
-        Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.NEXT_PAGE + 4, "page 37 after page 31");
+        Test.assertEqualMessage(Pages.ACTIVITY_PAGE, Pages.NEXT_PAGE + 4, "page 35 after page 31");
         Test.assertEqualMessage(Pages.pageAt(Pages.AHEAD_PAGE), Pages.AHEAD, "page 37 at its place");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.COUNT - 1, "the cycle's last");
         return true;
