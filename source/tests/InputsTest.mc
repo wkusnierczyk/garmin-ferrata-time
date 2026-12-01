@@ -17,12 +17,15 @@ module InputsTest {
 
     // The demo through the tracker keeps to the demo's own place on every climbing and descending
     // section (the plan's bar: 15 m; within a metre and a half on the steep descent), and ends at the
-    // top. Driven as the view drives it, a reading every tick.
+    // top. Driven as the view drives it, a reading every tick, the tracker as Ferrata Demo's (Feed.ready):
+    // the demo's pace, and its stops, which its clock has in it, out of the pace (#208).
     (:test)
     function demoThroughTrackerFollowsDemoClock(logger as Logger) as Boolean {
         var r = RouteTest.demo();
         var input = new DemoInput(r);
         var t = new Tracker(r);
+        t.basePace = Climb.PACE;
+        t.demoRests = true;
         t.start(:head, input.read(0));
         var worst = 0.0, checked = 0, worstDown = 0.0, down = 0;
         for (var ms = 250; ms <= DemoInput.LOOP_MS + 4000; ms += 250) {

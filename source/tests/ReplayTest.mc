@@ -51,13 +51,18 @@ module ReplayTest {
     // A replay made from the demo's readings drives a tracker to within 15 m of the demo's own place
     // (the plan's bar, as for the demo through the tracker; within two metres on the steep descent) at
     // every reading that falls on a climbing or descending section, and to the top at the end. Read as the view reads the sensors, once a second, at the
-    // replay's speed: a minute of the climb a reading, so places between readings are not checked.
+    // replay's speed: a minute of the climb a reading, so places between readings are not checked. The
+    // tracker takes the demo's pace and its stops out of the pace, as Ferrata Demo's does (Feed.ready,
+    // #208): the readings are the demo's, its stops in their clock, and its flats have no fix, which
+    // the standing still of pages 35 and 36 would take as rests.
     (:test)
     function replayMatchesDemo(logger as Logger) as Boolean {
         var r = RouteTest.demo();
         var samples = demoReplay(r);
         var input = new ReplayInput(samples, ReplayInput.SPEED);
         var t = new Tracker(r);
+        t.basePace = Climb.PACE;
+        t.demoRests = true;
         t.start(:head, input.read(0));
         Test.assertMessage(near(t.offset as Float, 12.0, 0.01), "synced at the head, offset " + t.offset);
         var first = samples[0][0] as Number, last = samples[samples.size() - 1][0] as Number;

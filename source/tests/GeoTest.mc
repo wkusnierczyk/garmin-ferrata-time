@@ -210,7 +210,10 @@ module GeoTest {
         // From 800 m (minute 16), 3 more minutes at pace 1: 950 m. From time's 500 m it would be 650.
         Test.assertMessage(near(t.d, 950.0, 5.0), "on from the fix: " + t.d);
         Test.assertMessage(near(h[0], 1050.0, 5.0), "to the head: " + h[0]);
-        Test.assertMessage(near(h[1], 31.0, 0.5), "time: " + h[1]);
+        // The 3 minutes without a fix at the same altitude read as standing still (#208): a rest, out of
+        // the pace, so the time ahead is the guidebook's from there at the pace without them.
+        Test.assertMessage(t.resting() == 180 && t.pace < 1.0, "a rest out of the pace: " + t.resting() + ", pace " + t.pace);
+        Test.assertMessage(near(h[1], (Climb.totalM() - Climb.minuteAtDistance(t.d)) * t.pace, 0.5), "time: " + h[1]);
         return true;
     }
 
