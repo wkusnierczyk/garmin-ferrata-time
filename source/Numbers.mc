@@ -1492,6 +1492,12 @@ module Numbers {
     const ACTIVITY_COL = [0.048077, 0.038462] as Array<Float>;
     const ACTIVITY_GAPS = [0.076923, 0.033654, 0.072115] as Array<Float>;
     const TITLE_GAP = 0.024038;
+    // The title's baseline on both pages (owner, 2026-12-01: at one height): page 36's in the mock,
+    // 0.3165 of the width (131.7 px at 416), its stack at 84 centred on the screen. Page 35's stack is
+    // lower (its values 52), so its title sits 8.5 px at 416 higher than its own stack would put it, its
+    // values still centred, 40 px under it in place of 32. TITLE_BASE (pages 16 to 19's) is too high
+    // for this title, wider than DONE: its corners would come within 6 % of the edge.
+    const ACTIVITY_TITLE = 0.316531;
 
     // The resting time and the stops the pages show, [minutes, stops]: in Ferrata the tracker's
     // standing still (Tracker.sampleStill); in Ferrata Demo, which has no sensors, its demo data
@@ -1555,8 +1561,9 @@ module Numbers {
         return [moving, total, total - moving, r[1]] as Array<Numeric>;
     }
 
-    // The lines' baselines at the values' size fs and the last line's lf: [the title, the values, their
-    // names, the last line].
+    // The lines' baselines at the values' size fs and the last line's lf, the stack centred on the
+    // screen: [the title's place in it, the values, their names, the last line]. The title is drawn at
+    // ACTIVITY_TITLE on both pages.
     function activityLines(fs as Float, lf as Float) as Array<Float> {
         var g = ACTIVITY_GAPS;
         var stack = CAP * F40 + g[0] + CAP * fs + g[1] + CAP * F32 + g[2] + CAP * lf;
@@ -1602,7 +1609,7 @@ module Numbers {
         var y = activityLines(fs, lf), font = d.semi(fs), small = d.semi(F32), col = ACTIVITY_COL[two ? 1 : 0];
         var white = d.dimmed(WHITE, 1.0, 0), dim = d.dimmed(Pages.DIM, 1.0, 0);
         var stopWord = n == 1 ? " stop" : " stops";
-        activityTitle(d, y[0]);
+        activityTitle(d, ACTIVITY_TITLE);
         var xl = 0.5 - col, xr = 0.5 + col;
         if (!two) {
             var mid = d.half(d.width(font, zeros(hd) + ":00"));

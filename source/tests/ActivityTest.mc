@@ -549,4 +549,52 @@ module ActivityTest {
         Climb.use(RouteTest.demo(), :ferrata);
         return true;
     }
+
+    // The titles at one height (owner, 2026-12-01): "ACTIVITY" and "time" on the same baseline on
+    // pages 35 and 36 (Numbers.ACTIVITY_TITLE), at the figures as drawn and past ten hours; page 36's
+    // own stack's in the mock; 6 % of the width clear of the edge, as drawn here and, from its width
+    // here, on every screen the app builds for (a pixel's leeway); below the pause band (FlowDraw.band);
+    // and above everything else on the page.
+    (:test)
+    function titlesAtOneHeight(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        d.reset();
+        FlowDraw.band(d);
+        var band = 0.0;
+        for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > band) { band = d.shapes[i][3]; } }
+        Test.assertMessage(band > 0.1, "the band drawn: " + band);
+        Test.assertMessage((Numbers.activityLines(Numbers.F84, Numbers.F32)[0] - Numbers.ACTIVITY_TITLE).abs() < 0.0001,
+            "page 36's own title place");
+        Climb.use(RouteTest.demo(), :ferrata);
+        var figures = [[125.4, 20.6, 3], [725.0, 30.0, 4]] as Array<Array>;
+        for (var f = 0; f < figures.size(); f++) {
+            set(figures[f][0] as Float, figures[f][1] as Float, figures[f][2] as Number);
+            for (var p = 0; p < 2; p++) {
+                var where = "page " + (35 + p) + ", figures " + f;
+                d.reset();
+                Pages.draw(Pages.ACTIVITY_PAGE + p, d, new Climb.State(30.0));
+                var a = d.strs.indexOf("ACTIVITY"), t = d.strs.indexOf("time");
+                Test.assertMessage(a >= 0 && t >= 0, where + ": the title");
+                if (a < 0 || t < 0) { continue; }
+                var b = NextTest.union(d.texts[a], d.texts[t]);
+                Test.assertMessage((d.texts[a][3] - Numbers.ACTIVITY_TITLE).abs() < 0.0001
+                    && (d.texts[t][3] - Numbers.ACTIVITY_TITLE).abs() < 0.0001, where + ": the baseline at " + b[3]);
+                Test.assertMessage(NumbersTest.boxClear(d, b, Numbers.FIT_R), where + ": 6 % clear, " + b);
+                var tw = b[2] - b[0], screens = [280, 360, 390, 416, 454, 466] as Array<Number>;
+                for (var w = 0; w < screens.size(); w++) {
+                    var px = 1.0 / screens[w];
+                    var box = [0.5 - tw / 2 - px, Numbers.ACTIVITY_TITLE - Numbers.CAP * Numbers.F40 - px,
+                        0.5 + tw / 2 + px, Numbers.ACTIVITY_TITLE + px] as Array<Float>;
+                    Test.assertMessage(Numbers.fits(box, Numbers.FIT_R), where + ": 6 % clear at " + screens[w] + " px");
+                }
+                Test.assertMessage(b[1] > band, where + ": the title's top " + b[1] + " under the pause band's bottom " + band);
+                for (var o = 0; o < d.texts.size(); o++) {
+                    if (o == a || o == t) { continue; }
+                    Test.assertMessage(d.texts[o][1] > b[3], where + ": " + d.strs[o] + " under the title, " + d.texts[o]);
+                }
+            }
+        }
+        set(0.0, 0.0, 0);
+        return true;
+    }
 }
