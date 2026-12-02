@@ -12,7 +12,7 @@ Issue numbers in parentheses point at
 [the tracker](https://github.com/wkusnierczyk/garmin-ferrata-time/issues), where the reasoning behind
 each change is recorded in full.
 
-## 0.2.0 -- 2026-12-01
+## 0.2.0 -- 2026-12-02
 
 The real functionality: Ferrata follows a real via ferrata by the watch's altitude and GPS, from the
 approach to the top, and saves it as a Garmin activity. The demo becomes an app of its own, Ferrata
