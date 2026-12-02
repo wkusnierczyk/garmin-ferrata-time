@@ -3,13 +3,84 @@
 Everything in Ferrata Time that a user could notice, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A section is a code release, tagged `vX.Y.Z`,
-and the app's version is the one in `manifest.xml`.
+and each app's version is the one in its manifest: Ferrata's `manifest.xml`, Ferrata Demo's
+`manifest-demo.xml`.
 
 Each section is headed `## X.Y.Z -- YYYY-MM-DD`, two hyphens and the date the tag is pushed.
 
 Issue numbers in parentheses point at
 [the tracker](https://github.com/wkusnierczyk/garmin-ferrata-time/issues), where the reasoning behind
 each change is recorded in full.
+
+## 0.2.0 -- 2026-12-02
+
+The real functionality: Ferrata follows a real via ferrata by the watch's altitude and GPS, from the
+approach to the top, and saves it as a Garmin activity. The demo becomes an app of its own, Ferrata
+Demo. Both build for 54 round watches; not yet published in the store.
+
+### Added
+
+* Ferrata follows the climb by the watch's barometric altitude and GPS position: the place on the
+  route from the height climbed and the time, the climber's pace, and the times ahead projected at
+  that pace. (#48, #49, #50)
+* Two real routes, the Daubenhorn (Leukerbad) and the Sulzfluh (St. Antönien), from the owner's
+  recordings, picked on a route list that remembers the last one used. (#55, #141)
+* The climb flow and its menus: start at the head, at the approach's start or at an entered
+  altitude; pause; calibrate at a landmark or an altitude; end at the top, an exit or here; then
+  Save, Resume or Discard. Discard is in the pause menu too, and Back never leaves a climb.
+  (#51, #121, #158)
+* The approach: its own screen with the distance and time to the head, the distance from GPS along
+  the approach's track, and every page showing the ferrata not yet started, the head next.
+  (#90, #113, #143)
+* GPS prompts: near the head the watch buzzes and offers Start from head; near a known point on the
+  ferrata it pauses and offers to calibrate there. (#52)
+* Each climb is saved as a Mountaineering activity in Garmin Connect, named after the route, the
+  approach and the ferrata a lap each, with Ferrata's own fields. (#53)
+* After a crash or a restart Ferrata asks RESUME CLIMB? and goes on from where the climb was. (#54)
+* Rests stay out of the pace and the times ahead: a stop the watch detects counts as resting, not
+  climbing. Auto Pause, a setting, off by default, also pauses the recording while standing
+  still. (#208)
+* Pages 16 to 19 and 16L to 19L: the distance, the ascent and the active time, done and left of the
+  total. (#67, #202)
+* Pages 20 and 21: the time and the height in each grade, with a setting to show or hide the grades
+  still at 0. (#68, #69)
+* Pages 22 to 27: the margin to the last cable car or bus, the daylight and the battery, at now, at
+  the top and at the destination. (#70, #71, #72)
+* Pages 28 to 31: what is left to the next exit, rest and danger, and to the top. (#73)
+* Pages 32P and 32 to 34: the vertical speed, current and average, plain or coloured against the
+  guidebook, the previous climb of the route or a partner. (#74, #209)
+* Pages 35 and 36: the moving and resting time and the number of stops. (#75)
+* Page 37: the hard climbing still ahead in the ferrata's three hardest grades. (#76)
+* Grades in half steps (`C/D`), each in its own colour, named A to F or K1 to K6 by a setting, on
+  the phone and on the watch (hold Up on page 20 or 21); a rest reads R. (#58)
+* Descents: the profile and the front view go down, and a descending section's grade box is a
+  trapezium narrower at its foot. (#56, #100)
+* Ferrata Demo, an app of its own beside Ferrata: it plays the made-up climb on the same pages and
+  menus, reads no sensors and records nothing. Its climber tires as a real one does, so the times
+  ahead move. (#140, #196)
+* Support for 54 round watches with a barometer and a colour screen of 280 px or more, MIP or
+  AMOLED, on Connect IQ 5.0 and above; on 64-colour MIP screens a grade palette of their own, the
+  climbed parts clearly darker. (#116, #39, #181)
+* Launcher icons at each watch's own size: Ferrata's climber, arms up, clipped to the cable, and
+  Ferrata Demo's inside an outlined orange square. (#61, #133, #149, #174)
+* For those building routes: the route file format and `tools/route.py`, which writes a route file
+  from a hand-made source and a GPX track. (#47, #84, #85, #143)
+
+### Changed
+
+* The pages are numbered 1 to 37 and redrawn as the revised mocks: the profile (pages 1 and 2), the
+  front view (3 and 4), the difficulty column (5 to 7, as large as the screen allows), the gauges and
+  the current difficulty with what comes next (12 to 14), and a section's preview (15).
+  (#95, #112, #156, #157, #160)
+* The difficulty stacks (pages 8 to 11) are left out, and the prototype's older pages (the side
+  profile, the ladders and the rest) are gone. (#128)
+* Every page draws in Barlow Semi Condensed, the mocks' typeface, with figures of one width.
+  (#62, #109)
+
+### Fixed
+
+* The pages showed metres whatever the watch's units; every height and distance now follows them,
+  metres or feet, on the pages and on the climb's screens. (#144, #148)
 
 ## 0.1.0 -- 2026-11-21
 
