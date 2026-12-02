@@ -236,7 +236,7 @@ module NumbersTest {
     function titlesAtOneHeight(logger as Logger) as Boolean {
         var ps = parts(), d = NextTest.recorder();
         d.reset();
-        FlowDraw.band(d);
+        FlowDraw.band(d, false);
         var band = 0.0;
         for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > band) { band = d.shapes[i][3]; } }
         Test.assertMessage(band > 0.1, "the band drawn: " + band);

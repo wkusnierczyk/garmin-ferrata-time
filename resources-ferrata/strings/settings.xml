@@ -1,0 +1,5 @@
+<!-- Ferrata's own phone setting's title (resources-ferrata/settings): Auto Pause (#208), also in the pause
+     menu. -->
+<resources>
+    <string id="AutoPauseTitle">Auto Pause</string>
+</resources>

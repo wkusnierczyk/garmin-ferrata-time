@@ -11,6 +11,13 @@ module TrackerTest {
         return new Reading(alt, null, null, min * 60);
     }
 
+    // As at, with a GPS fix 77 m further east each minute: a walk, which the standing still of pages
+    // 35 and 36 never takes for a rest on a flat (#208), on a route without coordinates, where the fix
+    // moves nothing else.
+    function walk(min as Number, alt as Float?) as Reading {
+        return new Reading(alt, 46.0, (7.0 + min * 0.001).toFloat(), min * 60);
+    }
+
     function near(a as Float, b as Float) as Boolean {
         var e = a - b;
         return e < 0.01 && e > -0.01;
@@ -143,8 +150,10 @@ module TrackerTest {
         for (var k = 1; k <= 10; k++) { t.update(at(k, 1000.0 + 10 * k)); }
         Test.assertMessage(near(t.d, 100.0), "at the traverse, d " + t.d);
         var last = t.d;
+        // Walking, with a fix that moves: without one, a flat this long reads as standing still, a rest,
+        // which moves no place (#208).
         for (var k = 11; k <= 40; k++) {
-            t.update(at(k, 1100.0));
+            t.update(walk(k, 1100.0));
             Test.assertMessage(t.d >= last, "minute " + k + ": d " + t.d + " behind " + last);
             Test.assertMessage(t.d <= 300.0 + 0.01, "minute " + k + ": d " + t.d + " past the traverse");
             last = t.d;
@@ -494,23 +503,24 @@ module TrackerTest {
     }
 
     // A landmark sync on a flat is not undone by the next reading; the place goes on from it at the
-    // climber's pace.
+    // climber's pace. Walking, with a fix that moves (walk): on a flat without one, readings this sparse
+    // would read as standing still, a rest out of the pace (#208).
     (:test)
     function landmarkSyncSurvivesNextReading(logger as Logger) as Boolean {
         var t = new Tracker(withLandmark());
-        t.start(:head, at(0, 1000.0));
-        for (var k = 1; k <= 10; k++) { t.update(at(k, 1000.0 + 10 * k)); }
-        for (var k = 11; k <= 25; k++) { t.update(at(k, 1100.0)); }
+        t.start(:head, walk(0, 1000.0));
+        for (var k = 1; k <= 10; k++) { t.update(walk(k, 1000.0 + 10 * k)); }
+        for (var k = 11; k <= 25; k++) { t.update(walk(k, 1100.0)); }
         Test.assertMessage(near(t.d, 300.0), "the estimate ran ahead, d " + t.d);
-        t.syncAt(1, at(25, 1100.0));
+        t.syncAt(1, walk(25, 1100.0));
         Test.assertMessage(near(t.d, 100.0), "at the landmark, d " + t.d);
         // The pace follows the landmark at once, before any reading (Codex on #89).
         Test.assertMessage(t.pace > 2.49 && t.pace < 2.51, "pace at the sync " + t.pace);
-        t.update(new Reading(1100.0, null, null, 25 * 60 + 1));
+        t.update(new Reading(1100.0, 46.0, 7.0251, 25 * 60 + 1));
         Test.assertMessage(t.d < 101.0, "one second later, d " + t.d);
         // 25 minutes for 10 guidebook ones: pace 2.5, so 5 minutes more are 2 guidebook minutes, 40 m.
         Test.assertMessage(t.pace > 2.49 && t.pace < 2.51, "pace " + t.pace);
-        t.update(at(30, 1100.0));
+        t.update(walk(30, 1100.0));
         Test.assertMessage(t.d > 139.0 && t.d < 141.0, "five minutes on, d " + t.d);
         return true;
     }
@@ -519,11 +529,11 @@ module TrackerTest {
     function landmarkSyncNextReadingLater(logger as Logger) as Boolean {
         // The next reading five minutes after the sync, none between (Codex on #89): 40 m, not 80.
         var t = new Tracker(withLandmark());
-        t.start(:head, at(0, 1000.0));
-        for (var k = 1; k <= 10; k++) { t.update(at(k, 1000.0 + 10 * k)); }
-        for (var k = 11; k <= 25; k++) { t.update(at(k, 1100.0)); }
-        t.syncAt(1, at(25, 1100.0));
-        t.update(at(30, 1100.0));
+        t.start(:head, walk(0, 1000.0));
+        for (var k = 1; k <= 10; k++) { t.update(walk(k, 1000.0 + 10 * k)); }
+        for (var k = 11; k <= 25; k++) { t.update(walk(k, 1100.0)); }
+        t.syncAt(1, walk(25, 1100.0));
+        t.update(walk(30, 1100.0));
         Test.assertMessage(t.d > 139.0 && t.d < 141.0, "five minutes on, d " + t.d);
         return true;
     }

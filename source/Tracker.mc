@@ -38,10 +38,11 @@ class Tracker {
     // The place, metres along the part, and the synced altitude less the part's start altitude (net).
     var d as Float = 0.0;
     var u as Float = 0.0;
-    // Own pace against the guidebook: active minutes taken (pauses left out, as the stopwatch; owner,
-    // #195) per guidebook minute, counted from the guidebook minute the part started at (m0: 0 from
+    // Own pace against the guidebook: moving minutes taken (the part's active time, pauses left out as
+    // the stopwatch's, owner, #195, less the part's resting, standing still detected, owner, Q72, #208;
+    // movingS) per guidebook minute, counted from the guidebook minute the part started at (m0: 0 from
     // its start, more after an At altitude start partway). The forecasts project it from the clock, so
-    // a rest already taken counts once, never again for every minute ahead.
+    // a rest already taken counts once, in the clock, never again for every minute ahead.
     var pace as Float = 1.0;
     var m0 as Float = 0.0;
     // The pace assumed until enough is done to trust the climber's own: 1, or the demo's (#50), so the
@@ -137,6 +138,36 @@ class Tracker {
     var stops as Number = 0;
     var stillFrom as Number? = null;
     var stillEnd as Number? = null;
+    // Standing still and Auto Pause (#208) count on the activity's clock (actS): activeS and the time
+    // auto-paused (autoS), so a stop runs on through an auto pause and its time is resting; a manual
+    // pause adds to neither. The part's own resting, for its pace (movingS): resting() less partRestS,
+    // what it was when the part started, the window counted before the part's start added to it when
+    // a stop is first seen after it (the detection counts back to the window's start); autoS when the
+    // part started (partAutoS).
+    var autoS as Number = 0;
+    var partAutoS as Number = 0;
+    var partRestS as Number = 0;
+    // Auto Pause (#208): the setting (the feed sets it, never in the demo), and whether the pause is
+    // one it made: a stop seen pauses the climb as a manual pause does, and the first sample that does
+    // not stand still, or Start, resumes it. Whether the last sample opened or closed a stop.
+    var autoPause as Boolean = false;
+    var autoPaused as Boolean = false;
+    var opened as Boolean = false;
+    var closed as Boolean = false;
+    // Ferrata Demo (#208): no standing still detected (no sensors, no Auto Pause); the part's resting
+    // is the demo's stops (demoRestS, seconds), which its clock has in it, as its input gives them with
+    // each reading (DemoInput.restS): from the demo's own minute, not from the place, which the rests
+    // themselves hold back.
+    var demoRests as Boolean = false;
+    var demoRestS as Number = 0;
+    // The part's resting at the last reading, in seconds of its active time (restNow): time moves the
+    // place by moving time, so what it grew by since is taken off (#208); and what is still to take off
+    // (restDebt): a stop seen counts back to its window's start, 2 minutes at once, more than the
+    // seconds since the last reading, so the rest is taken off the time that comes after. Cleared when
+    // the place is set (a fix on the approach's track, a calibration at a point, a new part) and not
+    // kept for a resume (#54): the place is kept as it was.
+    var lastRest as Number = 0;
+    var restDebt as Number = 0;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     static const PACE_AFTER = 10;
@@ -220,21 +251,30 @@ class Tracker {
         if (s != null) { u = s; }
     }
 
+    // A manual pause. Over an auto pause (#208), one made before or at this reading, the pause becomes
+    // the climber's: its time so far stays resting, from here nothing counts.
     function pause(rd as Reading) as Void {
-        if (phase != APPROACH && phase != ASCENT) { return; }
+        if (phase != APPROACH && phase != ASCENT && !autoPaused) { return; }
         update(rd);
+        if (phase == PAUSED) {
+            autoPaused = false;
+            return;
+        }
         moveT = rd.t;
         pausedFrom = phase;
         phase = PAUSED;
     }
 
     // The resume reading is taken while still paused, so the pause up to it is never counted as
-    // moving, whether or not a paused reading came just before (Codex on #89).
+    // moving, whether or not a paused reading came just before (Codex on #89). An auto pause (#208)
+    // resumes so at Start; one its own reading resumes already is resumed.
     function resume(rd as Reading) as Void {
         if (phase != PAUSED) { return; }
         update(rd);
+        if (phase != PAUSED) { return; }
         phase = pausedFrom as Phase;
         pausedFrom = null;
+        autoPaused = false;
     }
 
     // Calibrate at a known point (an index into the route's points) the climber confirms. A point in
@@ -319,9 +359,10 @@ class Tracker {
 
     // A new reading: the height maps to a stretch of the route ahead (Climb.stretchAhead), time moves
     // the place within it at the climber's pace, and the place never goes back. Time moves it on from
-    // where it is by the active time since the last reading, so a pause or a landmark sync is never
-    // undone. Unsynced, time alone moves it; with no altitude, it holds (the time waits for the next
-    // reading with one). Paused, nothing moves, the pace included: it counts active time only.
+    // where it is by the moving time since the last reading (active time less the resting seen, #208),
+    // so a pause, a rest or a landmark sync is never undone. Unsynced, time alone moves it; with no
+    // altitude, it holds (the time waits for the next reading with one). Paused, nothing moves, the
+    // pace included: it counts moving time only.
     function update(rd as Reading) as Void {
         if (phase == IDLE || phase == ENDED) { return; }
         takeTime(rd);
@@ -331,18 +372,31 @@ class Tracker {
         fix = la != null && lo != null ? [la, lo] as [Float, Float] : null;
         if (fix != null) { lastFix = fix; }
         sampleStill(rd);
+        // Time moves the place by moving time (#208), as the pace counts it: the resting since the last
+        // reading is no time on the route (a stop seen counts back to its window's start, taking
+        // that much off at once).
+        var rest = restNow(), grew = rest - lastRest;
+        lastRest = rest;
+        if (grew > 0) { restDebt += grew; }
         var known = pending;
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }
         }
-        if (approachByGps(rd)) { return; }
+        // A fix on the approach's track sets the place (its rest debt cleared there): the auto pause's
+        // step still follows (Codex on PR #212), as on every other reading.
+        if (approachByGps(rd)) {
+            autoStep(rd);
+            return;
+        }
         if (phase == APPROACH && rd.alt != null) { walkBeyond(rd); }
         // While metres beyond the approach's start are carried, the place holds at the start: neither
         // time nor height moves it (Codex on #139).
         if (phase == PAUSED) {
             moveT = rd.t;
         } else if (rd.alt != null && !(phase == APPROACH && beyond > 0)) {
-            var active = (rd.t - moveT) / 60.0;
+            var dt = rd.t - moveT, off = dt <= 0 ? 0 : (restDebt < dt ? restDebt : dt);
+            restDebt -= off;
+            var active = (dt - off) / 60.0;
             moveT = rd.t;
             var timeD = Climb.distanceAtMinute(Climb.minuteAtDistance(d) + active / pace);
             var s = synced(rd);
@@ -359,16 +413,49 @@ class Tracker {
         if (rd.alt != null) { repace(); }
         passBounds();
         sampleRate(rd);
+        autoStep(rd);
     }
+
+    // ---------------------------------------------------------------- Auto Pause (#208)
+
+    // After a reading: a stop seen on the approach or the ferrata pauses the climb when Auto Pause is
+    // on, as a manual pause does (the activity's timer stops: the feed follows the phase), the place
+    // and the pace held; the first sample after it that does not stand still resumes it, as does the
+    // setting turned off. The 2 minutes before a stop is seen stay in the activity's timer (a timer is
+    // not paused back in time), counted as resting all the same.
+    function autoStep(rd as Reading) as Void {
+        if (autoPaused) {
+            if (closed || !autoPause) {
+                phase = pausedFrom as Phase;
+                pausedFrom = null;
+                autoPaused = false;
+            }
+        } else if (opened && autoPause && !demoRests && (phase == APPROACH || phase == ASCENT)) {
+            moveT = rd.t;
+            pausedFrom = phase;
+            phase = PAUSED;
+            autoPaused = true;
+        }
+        opened = false;
+        closed = false;
+    }
+
+    // The activity's clock, in seconds: its active time and the time auto-paused (#208).
+    function actS() as Number { return activeS + autoS; }
 
     // ---------------------------------------------------------------- pages 32P and 32 to 34 (#209, #74)
 
-    // The boundaries the place has reached since the last: each takes the ferrata's active seconds
-    // now (a jump over several, at a landmark, gives them all the same). Never on the approach; a
-    // place moved back (a landmark behind) keeps the boundaries passed.
+    // The boundaries the place has reached since the last: each takes the ferrata's moving seconds now
+    // (movingS: the clock of the pace, rests left out, so climbs with Auto Pause on and off compare on
+    // one clock; owner, Q82, #208; a jump over several, at a landmark, gives them all the same). Never
+    // on the approach; a place moved back (a landmark behind) keeps the boundaries passed.
     function passBounds() as Void {
         if (!onFerrata || bounds.size() == 0) { return; }
-        var n = Climb.count(), t = activeS - partActiveS;
+        var n = Climb.count(), t = movingS();
+        // Never before the last: a stop seen counts back 2 minutes, which may reach behind a boundary
+        // already passed (Codex on PR #212); the times must not go down (Feed.checkPrevious).
+        var last = bounds[bounds.size() - 1];
+        if (t < last) { t = last; }
         while (bounds.size() <= n && d >= Climb.dAt(bounds.size()) - 0.5) { bounds.add(t); }
     }
 
@@ -422,8 +509,8 @@ class Tracker {
     // stand still and ends at the first that moves.
     function sampleStill(rd as Reading) as Void {
         var a = rd.alt;
-        if ((phase != APPROACH && phase != ASCENT) || a == null) { return; }
-        var t = activeS, n = stillT.size();
+        if ((phase != APPROACH && phase != ASCENT && !autoPaused) || a == null || demoRests) { return; }
+        var t = actS(), n = stillT.size();
         if (n > 0 && t - stillT[n - 1] < STILL_STEP) { return; }
         stillT.add(t);
         stillA.add(a);
@@ -438,18 +525,31 @@ class Tracker {
             if (open == null) {
                 var from = stillT[0], e = stillEnd;
                 if (e != null && from - e <= STILL_MERGE) {
-                    if (from > e) { restS += from - e; }
+                    if (from > e) {
+                        restS += from - e;
+                        partRestS += beforePart(e, from);
+                    }
                     if (from < e) { from = e; }
                 } else {
                     stops++;
                 }
+                partRestS += beforePart(from, t);
                 stillFrom = from;
+                opened = true;
             }
         } else if (open != null) {
             restS += t - (open as Number);
             stillEnd = t;
             stillFrom = null;
+            closed = true;
         }
+    }
+
+    // Seconds of the activity's clock from a to b that came before the part started: resting counted
+    // back to a window's start belongs to the part before (the approach's), not to this one's pace.
+    function beforePart(a as Number, b as Number) as Number {
+        var p = partActiveS + partAutoS, hi = b < p ? b : p;
+        return hi > a ? hi - a : 0;
     }
 
     // Whether the samples stand still: the altitude within STILL_ALT, and the first and the last
@@ -477,7 +577,20 @@ class Tracker {
     // grows with the total while the climber stands.
     function resting() as Number {
         var f = stillFrom;
-        return restS + (f != null ? activeS - f : 0);
+        return restS + (f != null ? actS() - f : 0);
+    }
+
+    // The part's resting within its active time, in seconds (#208): what the pace leaves out.
+    function restNow() as Number { return activeS - partActiveS - movingS(); }
+
+    // The part's moving time, in seconds (#208): its active time less its resting, the time auto-paused
+    // taken off that (it is resting, and not active time); in Ferrata Demo the demo's stops at the place
+    // on the ferrata. What the pace counts.
+    function movingS() as Number {
+        var active = activeS - partActiveS;
+        var rest = demoRests ? demoRestS : resting() - partRestS - (autoS - partAutoS);
+        var m = active - rest;
+        return m < 0 ? 0 : (m > active ? active : m);
     }
 
     // On the approach, a reading with a position (the input gives one only for a fix at most 30 s old,
@@ -530,6 +643,7 @@ class Tracker {
         d = along;
         headLeft = Climb.totalD() - along;
         moveT = rd.t;
+        restDebt = 0;
         var s = synced(rd);
         if (s != null) { u = s; }
         repace();
@@ -542,6 +656,11 @@ class Tracker {
         if (beyond <= 0) { return; }
         var total = Climb.totalD().toFloat(), mins = Climb.totalM();
         if (total <= 0 || mins <= 0) { beyond = 0.0; return; }
+        // Moving time only (#208; Codex on PR #212): the rest owed is taken off the time first, as the
+        // place's is, so a rest holds the metres carried and the time to the head where it happens.
+        var dt = rd.t - moveT, off = dt <= 0 ? 0 : (restDebt < dt ? restDebt : dt);
+        restDebt -= off;
+        moveT += off;
         var perMin = total / mins / pace;
         var walked = (rd.t - moveT) / 60.0 * perMin;
         if (walked <= beyond) {
@@ -612,11 +731,12 @@ class Tracker {
         return Geo.distance(f[0], f[1], (la as Numeric).toFloat(), (lo as Numeric).toFloat());
     }
 
-    // The pace from the place and the time taken: the part's active minutes (pauses left out, #195)
-    // per guidebook minute done, once enough is done to trust it.
+    // The pace from the place and the time taken: the part's moving minutes (pauses and rests left
+    // out, #195, #208) per guidebook minute done, once enough is done to trust it. A stop is seen 2
+    // minutes after it began and counted from then: the pace may step down when it is seen.
     function repace() as Void {
-        var m = Climb.minuteAtDistance(d) - m0, active = (activeS - partActiveS) / 60.0;
-        pace = m >= PACE_AFTER && active > 0 ? active / m : basePace;
+        var m = Climb.minuteAtDistance(d) - m0, moving = movingS() / 60.0;
+        pace = m >= PACE_AFTER && moving > 0 ? moving / m : basePace;
     }
 
     // What the pages draw: the place, the height gained there, the time and the band.
@@ -650,7 +770,9 @@ class Tracker {
     // not kept). Null values left out (pausedFrom, offset, pending). The battery's first reading counted
     // and the lowest since (drain), so its rate goes on from the climb's readings, not the starting rate
     // again, and a charge while the app was stopped starts it again. The resting time to now, whether a stop
-    // was going on, and the stops (#75); not the samples.
+    // was going on, and the stops (#75); not the samples. The time auto-paused, and when the part
+    // started, it and the resting (#208); not whether it was auto-paused: a climb kept so resumes
+    // paused, as any.
     function toDict() as Dictionary<String, Object> {
         var k = {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
@@ -658,7 +780,8 @@ class Tracker {
             "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
             "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed,
             "bounds" => bounds, "d0" => startD,
-            "rest" => resting(), "stops" => stops, "still" => stillFrom != null
+            "rest" => resting(), "stops" => stops, "still" => stillFrom != null,
+            "auto" => autoS, "auto0" => partAutoS, "rest0" => partRestS
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
@@ -723,16 +846,29 @@ class Tracker {
         // after STILL_WINDOW (one going on goes on, below). A climb kept before pages 35 and 36 has neither,
         // and one with counts out of range (resting longer than the activity, or a stop shorter than
         // the window) has them dropped: both start from 0.
+        // The time auto-paused, and when the part started (#208): a climb kept before Auto Pause has
+        // none; out of range (negative, or the part's above the whole), none either.
+        var au = k.d.hasKey("auto") ? k.num("auto") : 0, au0 = k.d.hasKey("auto0") ? k.num("auto0") : 0;
+        if (au >= 0 && au0 >= 0 && au0 <= au) {
+            t.autoS = au;
+            t.partAutoS = au0;
+        }
         if (k.d.hasKey("rest") || k.d.hasKey("stops")) {
             var rs = k.num("rest"), n = k.num("stops");
-            if (rs >= 0 && n >= 0 && rs <= t.activeS && n * STILL_WINDOW <= rs) {
+            if (rs >= 0 && n >= 0 && rs <= t.actS() && n * STILL_WINDOW <= rs) {
                 t.restS = rs;
                 t.stops = n;
                 // A stop going on when kept goes on open from there (Codex on PR #207: kept again
                 // before a sample, it is kept going on again), until a sample after the resume moves.
-                if (k.d.hasKey("still") && k.bool("still") && n > 0) { t.stillFrom = t.activeS; }
+                if (k.d.hasKey("still") && k.bool("still") && n > 0) { t.stillFrom = t.actS(); }
+                // The part's resting when it started (#208). A climb kept before has none: all the
+                // resting so far is taken as before the part, so its pace goes on as that build had
+                // it, from active time, and leaves out the rests from here. Out of range, the same.
+                var r0 = k.d.hasKey("rest0") ? k.num("rest0") : rs;
+                t.partRestS = r0 >= 0 && r0 <= rs ? r0 : rs;
             }
         }
+        t.lastRest = t.restNow();
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
         if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
                 || t.lastT >= DAY) { return null; }
@@ -759,11 +895,15 @@ class Tracker {
         stops = 0;
         stillFrom = null;
         stillEnd = null;
+        autoS = 0;
+        autoPaused = false;
     }
 
-    // The time of reading rd: the activity's time runs on while not paused.
+    // The time of reading rd: the activity's time runs on while not paused, and the time auto-paused
+    // while auto-paused (#208).
     function takeTime(rd as Reading) as Void {
         if ((phase == APPROACH || phase == ASCENT) && rd.t > lastT) { activeS += rd.t - lastT; }
+        if (phase == PAUSED && autoPaused && rd.t > lastT) { autoS += rd.t - lastT; }
         lastT = rd.t;
     }
 
@@ -772,6 +912,7 @@ class Tracker {
     function moveTo(at as Float, rd as Reading) as Void {
         d = at;
         moveT = rd.t;
+        restDebt = 0;
         syncT = rd.t;
         repace();
     }
@@ -786,6 +927,12 @@ class Tracker {
         pace = basePace;
         partT = rd.t;
         partActiveS = activeS;
+        partAutoS = autoS;
+        partRestS = resting();
+        lastRest = 0;
+        restDebt = 0;
+        demoRestS = 0;
+        autoPaused = false;
         syncT = rd.t;
         lastT = rd.t;
         moveT = rd.t;

@@ -102,7 +102,7 @@ class SensorInput extends Input {
 // 0.1.0's made-up climb as readings: the part in use (the ferrata from the head, or the approach) in
 // about two minutes at the demo's vertical pace (Climb.demoMinute), then a hold at its end. At
 // guidebook minute m the clock reads Climb.demoElapsed(m) minutes past the part's start (08:22 for the
-// first, and for each new climb): a climber who tires as the part goes on (#196), each part at the
+// first, and for each new climb), and on the ferrata the demo's stops besides (clockAt, #208): a climber who tires as the part goes on (#196), each part at the
 // pace it starts at until the tracker measures a pace (Tracker.PACE_AFTER), the first at Climb.PACE
 // and the ferrata after the approach at the approach's last (tiredness carries over, owner, Q50), so
 // the tracker measures a pace that grows and every page's forecast moves, as on a real hike (owner,
@@ -144,10 +144,24 @@ class DemoInput extends Input {
         minute = Climb.demoMinute((now - s).toFloat() / LOOP_MS);
         var d = Climb.distanceAtMinute(minute);
         var alt = Climb.START_ALT + Climb.netAtDistance(d) - LOW;
-        var t = startT + Math.round(Climb.demoElapsed(minute, ferrataM, base) * 60).toNumber();
+        var t = startT + Math.round(clockAt(minute) * 60).toNumber();
         lastT = t;
         var p = positionAt(d);
         return p != null ? new Reading(alt, p[0], p[1], t) : new Reading(alt, null, null, t);
+    }
+
+    // The part's clock at guidebook minute m, in minutes from its start: the tiring climber's moving
+    // clock (Climb.demoElapsed) and, on the ferrata, its stops (Climb.demoRested; #208): rests are out
+    // of the pace, so the tracker measures the tiring climber's pace from the clock less them, and they
+    // make the clock later, as a real climber's.
+    function clockAt(m as Float) as Float {
+        return Climb.demoElapsed(m, ferrataM, base) + Climb.demoRested(m, base)[0];
+    }
+
+    // The stops in the clock at the last reading, in seconds (#208): the tracker leaves them out of the
+    // pace and the place's time (Tracker.demoRestS); none on the approach, or before the first reading.
+    function restS() as Number {
+        return startMs == null ? 0 : Math.round(Climb.demoRested(minute, base)[0] * 60).toNumber();
     }
 
     // The altitude at the last reading's minute, or at the part's start before the first.

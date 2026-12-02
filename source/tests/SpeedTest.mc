@@ -45,6 +45,7 @@ module SpeedTest {
     // What the tests set in Numbers put back to the app's start, for the tests after.
     function clean() as Boolean {
         Numbers.activeMin = 0.0;
+        Numbers.movingMin = 0.0;
         Numbers.climbRate = null;
         Numbers.previous = null;
         Numbers.previousDemo = false;
@@ -297,6 +298,7 @@ module SpeedTest {
         Climb.use(wall(), :ferrata);
         Numbers.startD = 50.0;
         Numbers.activeMin = 5.0;
+        Numbers.movingMin = 5.0;
         Numbers.climbRate = 500.0;
         var v = Numbers.speedIn(at(100.0), Numbers.REF_GUIDE);
         near(v[1], 600.0, "50 m from the start in 5 minutes");
@@ -313,6 +315,7 @@ module SpeedTest {
     function sectionPassedInAJump(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         Numbers.climbRate = 500.0;
         Numbers.previous = [0, 720, 720] as Array<Number>;
         var v = Numbers.speedIn(at(50.0), Numbers.REF_PREVIOUS);
@@ -355,6 +358,7 @@ module SpeedTest {
         Numbers.previous = null;
         Numbers.previousDemo = false;
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         Numbers.climbRate = 500.0;
         var v = Numbers.speedIn(at(50.0), Numbers.REF_GUIDE);
         near(v[0], 500.0, "current");
@@ -368,9 +372,11 @@ module SpeedTest {
         Test.assertMessage(v[2] == null && v[3] == null, "nothing to compare with");
         Test.assertMessage(!Numbers.hasReference(Numbers.REF_PARTNER), "no partner");
         Numbers.activeMin = 0.5;
+        Numbers.movingMin = 0.5;
         Test.assertMessage(Numbers.speedIn(at(5.0), Numbers.REF_GUIDE)[1] == null, "no average in the first minute: a dash");
         // A minute in, 5 m up: the guidebook took half a minute for them (Codex on #206): 600 m/h, red.
         Numbers.activeMin = 1.0;
+        Numbers.movingMin = 1.0;
         v = Numbers.speedIn(at(5.0), Numbers.REF_GUIDE);
         near(v[1], 300.0, "5 m in a minute");
         near(v[3], 600.0, "5 m in the guidebook's half minute");
@@ -385,6 +391,7 @@ module SpeedTest {
     function valuesAgainstThePreviousClimb(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         Numbers.climbRate = 500.0;
         Numbers.previousDemo = false;
         Numbers.previous = [0, 720, 1200] as Array<Number>;
@@ -434,6 +441,7 @@ module SpeedTest {
     function pageThirtyTwoDrawsTheMock(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         Numbers.climbRate = 500.0;
         var d = drawn(Numbers.REF_GUIDE, false), ft = Widgets.feet();
         Test.assertEqualMessage(colourOf(d, "VERTICAL"), Numbers.WHITE, "the title");
@@ -458,6 +466,7 @@ module SpeedTest {
     function pagesWithoutTheirReference(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         Numbers.climbRate = 500.0;
         Numbers.previous = null;
         Numbers.previousDemo = false;
@@ -482,6 +491,7 @@ module SpeedTest {
     function dashesBeforeARate(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         var d = drawn(Numbers.REF_GUIDE, true), n = 0;
         for (var i = 0; i < d.strs.size(); i++) {
             if (d.strs[i].equals(Numbers.EN_DASH)) {
@@ -511,6 +521,7 @@ module SpeedTest {
         }
         Numbers.climbRate = 9999.0;
         Numbers.activeMin = 1.0;
+        Numbers.movingMin = 1.0;
         Numbers.speed(d, at(200.0), Numbers.REF_GUIDE, false);
         for (var i = 0; i < d.texts.size(); i++) {
             Test.assertMessage(Numbers.fits(d.texts[i], 0.5), "\"" + d.strs[i] + "\" on the screen");
@@ -527,6 +538,7 @@ module SpeedTest {
     function plainPageDrawsNoComparison(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         Numbers.climbRate = 500.0;
         var ft = Widgets.feet(), cur = ft ? "1640" : "500", avg = ft ? "820" : "250";
         var g = drawn(Numbers.REF_GUIDE, false), d = drawn(Numbers.REF_NONE, false);
@@ -581,6 +593,7 @@ module SpeedTest {
     function plainPageDashes(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         var d = drawn(Numbers.REF_NONE, true), n = 0;
         for (var i = 0; i < d.strs.size(); i++) {
             if (d.strs[i].equals(Numbers.EN_DASH)) {
@@ -591,6 +604,7 @@ module SpeedTest {
         Test.assertEqualMessage(n, 2, "current and average on the approach");
         Numbers.climbRate = null;
         Numbers.activeMin = 0.5;
+        Numbers.movingMin = 0.5;
         d = drawn(Numbers.REF_NONE, false);
         n = 0;
         for (var i = 0; i < d.strs.size(); i++) {
@@ -608,6 +622,7 @@ module SpeedTest {
     function plainPageAtItsPlace(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
+        Numbers.movingMin = 12.0;
         Numbers.climbRate = 500.0;
         var d = NextTest.recorder();
         Numbers.forget();

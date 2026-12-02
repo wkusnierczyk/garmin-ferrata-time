@@ -159,7 +159,9 @@ module GeoTest {
         t.update(new Reading(1050.0, FAR[0], FAR[1], 600));
         Test.assertMessage(near(t.d, 0.0, 0.01), "held on the fix: " + t.d);
         Test.assertMessage(near(t.toHead()[0], 3000.0, 5.0), "straight: " + t.toHead()[0]);
-        t.update(new Reading(1050.0, null, null, 900));
+        // Walking: the watch 3 m higher, as 5 minutes at one altitude without a fix would read as a rest
+        // (#208), which walks none of the metres carried off (aRestHoldsTheDistanceCarried).
+        t.update(new Reading(1053.0, null, null, 900));
         Test.assertMessage(near(t.d, 0.0, 0.01), "held without a fix: " + t.d);
         Test.assertMessage(near(t.toHead()[0], 2800.0, 5.0), "carried on by time: " + t.toHead()[0]);
         return true;
@@ -170,8 +172,9 @@ module GeoTest {
         var t = walking(route(false, true));
         t.update(fix(FAR, 600));
         Test.assertMessage(near(t.toHead()[0], 3000.0, 5.0), "straight: " + t.toHead()[0]);
-        // 5 minutes at the approach's 40 m a minute, pace 1: 200 m off the 1000 m beyond.
-        t.update(new Reading(1000.0, null, null, 900));
+        // 5 minutes at the approach's 40 m a minute, pace 1: 200 m off the 1000 m beyond. Walking: the
+        // watch 3 m higher, as 5 minutes at one altitude without a fix would read as a rest (#208).
+        t.update(new Reading(1003.0, null, null, 900));
         var h = t.toHead();
         Test.assertMessage(near(h[0], 2800.0, 5.0), "carried on by time: " + h[0]);
         Test.assertMessage(near(h[1], 70.0, 0.5), "the approach's 50 minutes and 20 more: " + h[1]);
@@ -187,6 +190,23 @@ module GeoTest {
         return true;
     }
 
+    // A rest while metres beyond the approach's start are carried (#208; Codex on PR #212): 5 minutes at
+    // one altitude without a fix, seen as standing still, walk none of them off: the distance and the
+    // time to the head hold where the rest happens.
+    (:test)
+    function aRestHoldsTheDistanceCarried(logger as Logger) as Boolean {
+        var t = walking(route(false, true));
+        t.update(fix(FAR, 600));
+        var h0 = t.toHead();
+        t.update(new Reading(1000.0, null, null, 900));
+        var h = t.toHead();
+        Test.assertEqualMessage(t.resting(), 300, "a rest");
+        Test.assertMessage(near(h[0], h0[0], 0.5), "the distance held: " + h[0] + ", was " + h0[0]);
+        Test.assertMessage(near(h[1], h0[1], 0.5), "the time held: " + h[1] + ", was " + h0[1]);
+        Test.assertEqualMessage(t.restDebt, 0, "nothing more owed");
+        return true;
+    }
+
     (:test)
     function timeAloneWithoutCoordinates(logger as Logger) as Boolean {
         var t = walking(route(false, false));
@@ -199,7 +219,9 @@ module GeoTest {
     }
 
     // A stale or poor fix reaches the tracker as a reading without a position (SensorInput.positionOf,
-    // InputsTest): time and height move the place on from where the last fix put it.
+    // InputsTest): time and height move the place on from where the last fix put it. Here the 3 minutes
+    // without a fix at the same altitude read as standing still (#208): a rest, which moves no place
+    // and leaves the pace.
     (:test)
     function staleFixFallsBackToTime(logger as Logger) as Boolean {
         var t = walking(route(true, true));
@@ -207,10 +229,13 @@ module GeoTest {
         t.update(fix(AT800, 600));
         t.update(new Reading(1000.0, null, null, 780));
         var h = t.toHead();
-        // From 800 m (minute 16), 3 more minutes at pace 1: 950 m. From time's 500 m it would be 650.
-        Test.assertMessage(near(t.d, 950.0, 5.0), "on from the fix: " + t.d);
-        Test.assertMessage(near(h[0], 1050.0, 5.0), "to the head: " + h[0]);
-        Test.assertMessage(near(h[1], 31.0, 0.5), "time: " + h[1]);
+        // On from 800 m (minute 16), not from time's 500 m; the 3 minutes a rest: no further.
+        Test.assertMessage(near(t.d, 800.0, 5.0), "on from the fix: " + t.d);
+        Test.assertMessage(near(h[0], 1200.0, 5.0), "to the head: " + h[0]);
+        // 13 minutes active, 3 of them resting, for 10 guidebook minutes done since the fix moved the
+        // start (minute 6): pace 1.0 on moving time; on active time it would be 1.3.
+        Test.assertMessage(t.resting() == 180 && near(t.pace, 1.0, 0.001), "a rest out of the pace: " + t.resting() + ", pace " + t.pace);
+        Test.assertMessage(near(h[1], (Climb.totalM() - Climb.minuteAtDistance(t.d)) * t.pace, 0.5), "time: " + h[1]);
         return true;
     }
 
