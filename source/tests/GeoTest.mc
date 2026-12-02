@@ -170,8 +170,9 @@ module GeoTest {
         var t = walking(route(false, true));
         t.update(fix(FAR, 600));
         Test.assertMessage(near(t.toHead()[0], 3000.0, 5.0), "straight: " + t.toHead()[0]);
-        // 5 minutes at the approach's 40 m a minute, pace 1: 200 m off the 1000 m beyond.
-        t.update(new Reading(1000.0, null, null, 900));
+        // 5 minutes at the approach's 40 m a minute, pace 1: 200 m off the 1000 m beyond. Walking: the
+        // watch 3 m higher, as 5 minutes at one altitude without a fix would read as a rest (#208).
+        t.update(new Reading(1003.0, null, null, 900));
         var h = t.toHead();
         Test.assertMessage(near(h[0], 2800.0, 5.0), "carried on by time: " + h[0]);
         Test.assertMessage(near(h[1], 70.0, 0.5), "the approach's 50 minutes and 20 more: " + h[1]);
@@ -184,6 +185,23 @@ module GeoTest {
         f.update(new Reading(1000.0, null, null, 660));
         f.startAscent(new Reading(1100.0, null, null, 720));
         Test.assertMessage(near(f.toHead()[0], 100.0, 0.01), "the ferrata's 100 m: " + f.toHead()[0]);
+        return true;
+    }
+
+    // A rest while metres beyond the approach's start are carried (#208; Codex on PR #212): 5 minutes at
+    // one altitude without a fix, seen as standing still, walk none of them off: the distance and the
+    // time to the head hold where the rest happens.
+    (:test)
+    function aRestHoldsTheDistanceCarried(logger as Logger) as Boolean {
+        var t = walking(route(false, true));
+        t.update(fix(FAR, 600));
+        var h0 = t.toHead();
+        t.update(new Reading(1000.0, null, null, 900));
+        var h = t.toHead();
+        Test.assertEqualMessage(t.resting(), 300, "a rest");
+        Test.assertMessage(near(h[0], h0[0], 0.5), "the distance held: " + h[0] + ", was " + h0[0]);
+        Test.assertMessage(near(h[1], h0[1], 0.5), "the time held: " + h[1] + ", was " + h0[1]);
+        Test.assertEqualMessage(t.restDebt, 0, "nothing more owed");
         return true;
     }
 

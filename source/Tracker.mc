@@ -652,6 +652,11 @@ class Tracker {
         if (beyond <= 0) { return; }
         var total = Climb.totalD().toFloat(), mins = Climb.totalM();
         if (total <= 0 || mins <= 0) { beyond = 0.0; return; }
+        // Moving time only (#208; Codex on PR #212): the rest owed is taken off the time first, as the
+        // place's is, so a rest holds the metres carried and the time to the head where it happens.
+        var dt = rd.t - moveT, off = dt <= 0 ? 0 : (restDebt < dt ? restDebt : dt);
+        restDebt -= off;
+        moveT += off;
         var perMin = total / mins / pace;
         var walked = (rd.t - moveT) / 60.0 * perMin;
         if (walked <= beyond) {
