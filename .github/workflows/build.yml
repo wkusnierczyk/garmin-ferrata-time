@@ -204,9 +204,9 @@ jobs:
   # the builds where it exercises something of that build's own: the drawing tests, which every
   # build draws with the same code, in Ferrata's alone (source/tests/, (:nodemo) beside (:noreplay)),
   # so Ferrata's run is the long one. make test streams the run, so the log's timestamps time each
-  # test. Measured on #217's PR: Ferrata's run about 4.5 minutes, the replay's and the demo's under
-  # one each (all three in one job, one after another, took 24 minutes before #217). The limits
-  # leave wide room over that on a slow runner.
+  # test. Measured on #217's PR: Ferrata's step 5 minutes, the replay's and Ferrata Demo's about 1
+  # each (all three in one step, one after another, took 24 minutes before #217). The limits leave
+  # wide room over that on a slow runner.
   test:
     name: unit tests (${{ matrix.build }})
     runs-on: ubuntu-latest
