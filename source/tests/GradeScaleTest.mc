@@ -285,8 +285,9 @@ module GradeScaleTest {
     // pages 20, 21 and 37 6 % of the width clear of it (Numbers.FIT_R), in metres and in feet. On the
     // bundled routes at every other section's middle and the last's; the rows (laid out once per part
     // from the widest values, every grade's row drawn wherever the climber is) at the first section's,
-    // all at 0:00, and the last's, the values at their widest (#217: the test's time). Ferrata's build
-    // only: Ferrata Demo's draws these pages with the same code (#217).
+    // all at 0:00, and the last's, the values at their widest; pages 1 and 2 as their names are drawn,
+    // in the difficulty widget alone (Pages.difficulty, the same on both), without the profiles (#217:
+    // the test's time). Ferrata's build only: Ferrata Demo's draws these pages with the same code (#217).
     (:test, :noreplay, :nodemo)
     function pagesHoldTheirNames(logger as Logger) as Boolean {
         var d = draw(), routes = [everyGrade(), GradesTest.daubenhorn(), GradesTest.sulzfluh(), RouteTest.demo()] as Array<Route>;
@@ -308,9 +309,9 @@ module GradeScaleTest {
                             for (var p = 0; p < places.size(); p++) {
                                 var place = places[p], rad = place == 2 || place == 3 ? group : (place < 7 || place == 10 ? 0.0 : Numbers.FIT_R);
                                 var rows = place == Pages.GRADES_PAGE || place == Pages.ASCENT_GRADES_PAGE || place == Pages.AHEAD_PAGE;
-                                if (rows && i > 0 && i < n - 1) { continue; }
+                                if (rows && i > 0 && i < n - 1 || place == 1) { continue; }
                                 d.reset();
-                                Pages.draw(place, d, st);
+                                if (place == 0) { Pages.difficulty(d, st); } else { Pages.draw(place, d, st); }
                                 var c = checkRows(d, (s == 1 ? "K, " : "A to F, ") + "route " + r + (u == 1 ? " in feet" : "") + ", section " + i + ", place " + place, rad, rows);
                                 inBoxes += c[0];
                                 kNames += c[1];
