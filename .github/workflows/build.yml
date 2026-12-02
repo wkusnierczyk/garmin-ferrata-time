@@ -203,7 +203,10 @@ jobs:
   # compiles; and Ferrata Demo's (#140), whose tests hold that it plays the demo. Each test runs in
   # the builds where it exercises something of that build's own: the drawing tests, which every
   # build draws with the same code, in Ferrata's alone (source/tests/, (:nodemo) beside (:noreplay)),
-  # so Ferrata's run is the long one. make test streams the run, so the log's timestamps time each
+  # so Ferrata's run is the long one; the zoom test that plays the demo frame by frame, and the pages
+  # whose figures Ferrata Demo works out its own way (24 to 27, 35 and 36), in Ferrata Demo's
+  # ((:demo)); ReplayTest.replayMatchesDemo in the replay build's ((:replay)). No build runs every
+  # test: a full check locally is make test, make test REPLAY=1 and make test DEMO=1. make test streams the run, so the log's timestamps time each
   # test. Measured on #217's PR: Ferrata's step 5 minutes, the replay's and Ferrata Demo's about 1
   # each (all three in one step, one after another, took 24 minutes before #217). The limits leave
   # wide room over that on a slow runner.

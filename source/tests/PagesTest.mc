@@ -162,12 +162,13 @@ module PagesTest {
         for (var frame = 0; frame < frames; frame++) {
             f.tick();
             var now = f.tracker.state(), sts = [] as Array<Climb.State>, names = [] as Array<Number>;
-            // The frame before a boundary, once the boundary is seen.
-            if (last != null && !lastDrawn && Climb.sectionAt(now.d) != Climb.sectionAt(last.d)) {
-                sts.add(last);
+            // A boundary crossed: the frame after it, and the frame before it once seen, if not drawn.
+            var crossed = last != null && Climb.sectionAt(now.d) != Climb.sectionAt((last as Climb.State).d);
+            if (crossed && !lastDrawn) {
+                sts.add(last as Climb.State);
                 names.add(frame - 1);
             }
-            lastDrawn = frame % 4 == 0 || frame == frames - 1 || sts.size() > 0;
+            lastDrawn = frame % 4 == 0 || frame == frames - 1 || crossed;
             if (lastDrawn) {
                 sts.add(now);
                 names.add(frame);

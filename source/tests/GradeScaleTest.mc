@@ -170,7 +170,7 @@ module GradeScaleTest {
                     // outline at the baseline less LABEL_GAP either side.
                     var slanted = outer[0] != outer[2], room = edgeAt(outer, 4, t[3]) - edgeAt(outer, 0, t[3]);
                     if (slanted) { room = edgeAt(b, 4, t[3]) - edgeAt(b, 0, t[3]) - 2 * Widgets.LABEL_GAP; } else { room *= Widgets.LABEL_ROOM; }
-                    if (t[2] - t[0] > room + px) { Test.assertMessage(false, where + ": " + s + " within its room, " + (t[2] - t[0]) + " of " + room); }
+                    if (!(t[2] - t[0] <= room + px)) { Test.assertMessage(false, where + ": " + s + " within its room, " + (t[2] - t[0]) + " of " + room); }
                 }
             } else if (r > 0 && s.length() > 1) {
                 if (!(within(t[0], t[1], r) && within(t[2], t[1], r) && within(t[0], t[3], r + px) && within(t[2], t[3], r + px))) {

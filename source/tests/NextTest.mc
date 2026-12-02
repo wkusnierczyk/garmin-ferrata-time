@@ -139,7 +139,7 @@ module NextTest {
         Numbers.nextPointIn(d, st, kind, ft);
         var G = Numbers.nextGeometry(d, Numbers.cache[Numbers.NEXT_KEY] as Array<Float>), eps = 0.5 / d.w;
         var n = d.boxes.size(), row = d.boxes[0];
-        if (n != 1 && n != 2) { Test.assertMessage(false, where + ": " + n + " boxes"); }
+        if (!(n == 1 || n == 2)) { Test.assertMessage(false, where + ": " + n + " boxes"); }
         for (var j = 0; j < n; j++) {
             var b = d.boxes[j], t = d.texts[j];
             if (!(t[0] >= b[0] - eps && t[2] <= b[2] + eps && t[1] >= b[1] - eps && t[3] <= b[3] + eps)) {
@@ -156,7 +156,7 @@ module NextTest {
         if (units.size() != 2) { Test.assertEqualMessage(units.size(), 2, where + ": two units"); }
         for (var k = 0; k < 3; k++) {
             var t = nums[k], box = t, sym = [2.0, 2.0, -1.0, -1.0] as Array<Float>, found = false;
-            if (t[0] < G[2] - eps) { Test.assertMessage(false, where + ", row " + k + ": a number left of its column"); }
+            if (!(t[0] >= G[2] - eps)) { Test.assertMessage(false, where + ", row " + k + ": a number left of its column"); }
             for (var i = 0; i < d.shapes.size(); i++) {
                 var sh = d.shapes[i];
                 if (nearestRow(nums, (sh[1] + sh[3]) / 2) == k) { sym = union(sym, sh); found = true; }
@@ -165,12 +165,12 @@ module NextTest {
             var ux = sym[0];
             if (k < 2) {
                 var u = units[k];
-                if (u[0] < t[2]) { Test.assertMessage(false, where + ", row " + k + ": the unit after the number"); }
-                if (u[2] > sym[0] + eps) { Test.assertMessage(false, where + ", row " + k + ": the unit into the symbol"); }
+                if (!(u[0] >= t[2])) { Test.assertMessage(false, where + ", row " + k + ": the unit after the number"); }
+                if (!(u[2] <= sym[0] + eps)) { Test.assertMessage(false, where + ", row " + k + ": the unit into the symbol"); }
                 box = union(box, u);
                 ux = u[0];
             }
-            if (t[2] > sym[0] + eps) { Test.assertMessage(false, where + ", row " + k + ": the number into the symbol"); }
+            if (!(t[2] <= sym[0] + eps)) { Test.assertMessage(false, where + ", row " + k + ": the number into the symbol"); }
             out.add(union(box, sym));
             pos.addAll([t[2], ux, sym[0], sym[2], t[3]] as Array<Float>);
         }
@@ -232,11 +232,11 @@ module NextTest {
                         var msg = where + " at state " + s + " on page " + (28 + kind), b = drawn(d, sts[s], kind, ft, msg);
                         allClear(d, b, msg);
                         var L = Numbers.cache[Numbers.NEXT_KEY] as Array<Float>;
-                        if (L[1] < was[0] || L[2] < was[1]) { Test.assertMessage(false, msg + ": the columns never narrow"); }
+                        if (!(L[1] >= was[0] && L[2] >= was[1])) { Test.assertMessage(false, msg + ": the columns never narrow"); }
                         if (L[1] != was[0] || L[2] != was[1]) { first = null; was = [L[1], L[2]] as Array<Float>; }
                         if (first == null) { first = b[4]; }
                         for (var i = 0; i < first.size(); i++) {
-                            if ((b[4][i] - first[i]).abs() >= 0.0001) {
+                            if (!((b[4][i] - first[i]).abs() < 0.0001)) {
                                 Test.assertMessage(false, msg + ": position " + i + " moved, " + b[4][i] + " from " + first[i]);
                             }
                         }
