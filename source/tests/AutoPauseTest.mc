@@ -235,6 +235,29 @@ module AutoPauseTest {
         return true;
     }
 
+    // On an approach with a track, where each fix sets the place (Tracker.approachByGps), a stop seen
+    // pauses too (Codex on PR #212), and moving along the track resumes: the Daubenhorn, standing at
+    // its approach's start, then walking on along its track.
+    (:test)
+    function onAGpsApproach(logger as Logger) as Boolean {
+        var r = GradesTest.daubenhorn(), tr = r.track as Array;
+        var p0 = tr[0] as Array, p1 = tr[3] as Array;
+        var t = new Tracker(r);
+        t.autoPause = true;
+        t.start(:approachPoint, new Reading(2348.0, p0[0] as Float, p0[1] as Float, 0));
+        for (var s = 10; s <= 300; s += 10) { t.update(new Reading(2348.0, p0[0] as Float, p0[1] as Float, s)); }
+        Test.assertMessage(t.autoPaused && t.pausedFrom == Tracker.APPROACH, "auto-paused on the track");
+        var d = t.d, active = t.activeS;
+        Test.assertMessage(active < 160, "the timer held from the stop seen: " + active);
+        Test.assertEqualMessage(t.resting(), 290, "resting from the window's start, the pause in it");
+        t.update(new Reading(2347.0, p1[0] as Float, p1[1] as Float, 310));
+        Test.assertMessage(t.phase == Tracker.APPROACH && !t.autoPaused, "moving along the track resumes");
+        t.update(new Reading(2346.0, p1[0] as Float, p1[1] as Float, 311));
+        Test.assertMessage(t.d > d && t.restDebt == 0, "the fix places the climber, nothing owed: " + t.d);
+        Test.assertEqualMessage(t.stops, 1, "one stop");
+        return true;
+    }
+
     // ---------------------------------------------------------------- kept for a resume (#54)
 
     // The time auto-paused, and the part's at its start with its resting, kept; a climb kept while

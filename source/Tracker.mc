@@ -382,7 +382,12 @@ class Tracker {
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }
         }
-        if (approachByGps(rd)) { return; }
+        // A fix on the approach's track sets the place (its rest debt cleared there): the auto pause's
+        // step still follows (Codex on PR #212), as on every other reading.
+        if (approachByGps(rd)) {
+            autoStep(rd);
+            return;
+        }
         if (phase == APPROACH && rd.alt != null) { walkBeyond(rd); }
         // While metres beyond the approach's start are carried, the place holds at the start: neither
         // time nor height moves it (Codex on #139).
