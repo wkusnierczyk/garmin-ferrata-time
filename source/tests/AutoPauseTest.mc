@@ -91,6 +91,31 @@ module AutoPauseTest {
         return true;
     }
 
+    // A stop seen counts back 2 minutes at once, more than the second since the last reading: what is
+    // not taken off the place then is taken off the time after (restDebt), so with a reading a second,
+    // as on the watch, the place is where moving time puts it. 10 minutes up a 100 m wall (pace 1),
+    // 5 walking a 600 m flat of 10 guidebook minutes with a fix (60 m a minute), 10 standing, then 3
+    // walking: about 180 m on from where the standing began (less the seconds of walking the
+    // detection counts as resting either side of the stop), not 300 (the 2 minutes before the stop
+    // was seen kept as progress).
+    (:test)
+    function aStopSeenHoldsThePlace(logger as Logger) as Boolean {
+        var t = new Tracker(RouteTest.made([[100, 100], [600, 0], [100, 100]]));
+        t.start(:head, new Reading(1000.0, 46.0, 7.0, 0));
+        var east = 1.0 / (111320.0 * Math.cos(Math.toRadians(46.0)));
+        for (var s = 1; s <= 600; s++) { t.update(new Reading((1000.0 + s / 6.0).toFloat(), 46.0, 7.0, s)); }
+        for (var s = 601; s <= 900; s++) { t.update(new Reading(1100.0, 46.0, (7.0 + (s - 600) * east).toFloat(), s)); }
+        var d0 = t.d, lon = (7.0 + 300 * east).toFloat();
+        Test.assertMessage(d0 > 390.0 && d0 < 410.0, "5 minutes along the flat: " + d0);
+        for (var s = 901; s <= 1500; s++) { t.update(new Reading(1100.0, 46.0, lon, s)); }
+        Test.assertEqualMessage(t.stops, 1, "a stop");
+        for (var s = 1501; s <= 1680; s++) { t.update(new Reading(1100.0, 46.0, (lon + (s - 1500) * east).toFloat(), s)); }
+        Test.assertMessage(t.stillFrom == null && t.restDebt == 0, "moving again, nothing left to take off");
+        Test.assertMessage(t.d > d0 + 100.0 && t.d < d0 + 200.0, "3 minutes on from the standing: " + (t.d - d0));
+        Test.assertMessage(near(t.pace, 1.0, 0.05), "the pace on moving time: " + t.pace);
+        return true;
+    }
+
     // ---------------------------------------------------------------- Auto Pause, the tracker
 
     // On: two minutes standing pause the climb at the sample that sees it (the timer then excludes the
@@ -206,6 +231,7 @@ module AutoPauseTest {
         Test.assertEqualMessage(k["rest0"] as Number, 30, "and the part's resting");
         var u = Tracker.fromDict(t.route, new Kept(k)) as Tracker;
         Test.assertMessage(u.phase == Tracker.PAUSED && u.pausedFrom == Tracker.ASCENT && !u.autoPaused, "paused, the climber's");
+        Test.assertMessage(u.resting() > 0, "resting kept: " + u.resting());
         Test.assertMessage(u.autoS == t.autoS && u.partRestS == 30 && u.resting() == t.resting(), "restored");
         Test.assertMessage(u.stillFrom == u.actS(), "the stop going on, from there");
         k.remove("auto");
@@ -213,6 +239,7 @@ module AutoPauseTest {
         k.remove("rest0");
         k["rest"] = t.activeS;
         u = Tracker.fromDict(t.route, new Kept(k)) as Tracker?;
+        Test.assertMessage(u != null && u.resting() > 0, "an older climb: its resting kept");
         Test.assertMessage(u != null && u.autoS == 0 && u.partRestS == u.resting(), "an older climb: none, its rests the part's before");
         k = t.toDict();
         k["auto0"] = t.autoS + 1;
@@ -249,18 +276,21 @@ module AutoPauseTest {
     function theFlow(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;
-        var f = flow();
-        f.feed.start(:head);
-        ticks(f, 13, 1290.0);
-        Test.assertMessage(f.feed.autoPaused() && f.menu == null && !f.onScreen(), "auto-paused, no menu: the pages");
-        f.press(:start);
-        Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null, "Start resumes, no menu");
-        ticks(f, 16, 1300.0);
-        Test.assertMessage(f.feed.autoPaused(), "a new stop: auto-paused again");
-        f.press(:back);
-        Test.assertMessage(f.feed.paused() && !f.feed.autoPaused(), "Back: the climber's pause");
-        Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "the pause menu");
-        Flow.autoPause = was;
+        try {
+            var f = flow();
+            f.feed.start(:head);
+            ticks(f, 13, 1290.0);
+            Test.assertMessage(f.feed.autoPaused() && f.menu == null && !f.onScreen(), "auto-paused, no menu: the pages");
+            f.press(:start);
+            Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null, "Start resumes, no menu");
+            ticks(f, 16, 1300.0);
+            Test.assertMessage(f.feed.autoPaused(), "a new stop: auto-paused again");
+            f.press(:back);
+            Test.assertMessage(f.feed.paused() && !f.feed.autoPaused(), "Back: the climber's pause");
+            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "the pause menu");
+        } finally {
+            Flow.autoPause = was;
+        }
         return true;
     }
 
@@ -272,49 +302,75 @@ module AutoPauseTest {
     function theFlowAndTheActivity(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;
-        var f = flow();
-        f.feed.start(:head);
-        var r = f.feed.recorder as Recorder;
-        ticks(f, 11, 1290.0);
-        Test.assertMessage(!f.feed.paused() && r.running, "not yet");
-        ticks(f, 2, 1290.0);
-        Test.assertMessage(f.feed.autoPaused(), "auto-paused");
-        Test.assertMessage(!r.running && r.pauseMenus == 0, "the timer stopped, no pause menu counted");
-        Test.assertMessage(f.menu == null && !f.onScreen(), "no menu: the pages");
-        Test.assertMessage(f.feed.changed == false && f.feed.kept != null, "kept at the change");
-        var d = NextTest.recorder();
-        d.reset();
-        FlowDraw.band(d, true);
-        Test.assertMessage(d.strs.indexOf("AUTO PAUSED") >= 0, "AUTO PAUSED drawn: " + d.strs);
-        var bottom = 0.0;
-        for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > bottom) { bottom = d.shapes[i][3]; } }
-        for (var i = 0; i < d.texts.size(); i++) { if (d.texts[i][3] > bottom) { bottom = d.texts[i][3]; } }
-        d.reset();
-        FlowDraw.band(d, false);
-        var pause = 0.0;
-        for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > pause) { pause = d.shapes[i][3]; } }
-        Test.assertMessage(bottom <= pause + 0.0001, "no lower than the pause symbol's: " + bottom + ", " + pause);
-        Test.assertMessage(f.press(:start), "Start taken");
-        Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null && r.running, "Start resumes, no menu");
+        try {
+            var f = flow();
+            f.feed.start(:head);
+            var r = f.feed.recorder as Recorder;
+            ticks(f, 11, 1290.0);
+            Test.assertMessage(!f.feed.paused() && r.running, "not yet");
+            ticks(f, 2, 1290.0);
+            Test.assertMessage(f.feed.autoPaused(), "auto-paused");
+            Test.assertMessage(!r.running && r.pauseMenus == 0, "the timer stopped, no pause menu counted");
+            Test.assertMessage(f.menu == null && !f.onScreen(), "no menu: the pages");
+            Test.assertMessage(f.feed.changed == false && f.feed.kept != null, "kept at the change");
+            var d = NextTest.recorder();
+            d.reset();
+            FlowDraw.band(d, true);
+            Test.assertMessage(d.strs.indexOf("AUTO PAUSED") >= 0, "AUTO PAUSED drawn: " + d.strs);
+            var bottom = 0.0;
+            for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > bottom) { bottom = d.shapes[i][3]; } }
+            for (var i = 0; i < d.texts.size(); i++) { if (d.texts[i][3] > bottom) { bottom = d.texts[i][3]; } }
+            d.reset();
+            FlowDraw.band(d, false);
+            var pause = 0.0;
+            for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > pause) { pause = d.shapes[i][3]; } }
+            Test.assertMessage(bottom <= pause + 0.0001, "no lower than the pause symbol's: " + bottom + ", " + pause);
+            Test.assertMessage(f.press(:start), "Start taken");
+            Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null && r.running, "Start resumes, no menu");
 
-        ticks(f, 3, 1300.0);
-        ticks(f, 13, 1300.0);
-        Test.assertMessage(f.feed.autoPaused(), "a new stop: auto-paused again");
-        f.press(:back);
-        Test.assertMessage(f.feed.paused() && !f.feed.autoPaused(), "Back: the climber's pause");
-        Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "the pause menu");
-        Test.assertEqualMessage(r.pauseMenus, 1, "counted");
-        FlowTest.choose(f, :autoChoice);
-        var m = f.menu as FlowMenu;
-        Test.assertMessage(m.id == :autoPause && m.sel == 0, "AUTO PAUSE, On selected");
-        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn");
-        FlowTest.choose(f, :autoOff);
-        Test.assertMessage(!Flow.autoPause, "off");
-        Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "back to the pause menu");
-        FlowTest.choose(f, :continue);
-        ticks(f, 30, 1300.0);
-        Test.assertMessage(f.phase() == Tracker.ASCENT, "off: no pause");
-        Flow.autoPause = was;
+            ticks(f, 3, 1300.0);
+            ticks(f, 13, 1300.0);
+            Test.assertMessage(f.feed.autoPaused(), "a new stop: auto-paused again");
+            f.press(:back);
+            Test.assertMessage(f.feed.paused() && !f.feed.autoPaused(), "Back: the climber's pause");
+            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "the pause menu");
+            Test.assertEqualMessage(r.pauseMenus, 1, "counted");
+            FlowTest.choose(f, :autoChoice);
+            var m = f.menu as FlowMenu;
+            Test.assertMessage(m.id == :autoPause && m.sel == 0, "AUTO PAUSE, On selected");
+            Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn");
+            FlowTest.choose(f, :autoOff);
+            Test.assertMessage(!Flow.autoPause, "off");
+            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "back to the pause menu");
+            FlowTest.choose(f, :continue);
+            ticks(f, 30, 1300.0);
+            Test.assertMessage(f.phase() == Tracker.ASCENT, "off: no pause");
+        } finally {
+            Flow.autoPause = was;
+        }
+        return true;
+    }
+
+    // Continue approach on the head's offer (HEAD?, opened before the stop was seen) closes the offer and
+    // leaves an auto pause as it is: only the pause menu's Continue resumes, and moving on (the review
+    // of PR #212).
+    (:test)
+    function theHeadsOfferLeavesTheAutoPause(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var f = flow();
+            f.feed.start(:approachPoint);
+            Test.assertMessage(f.offerHead(), "the head's offer");
+            ticks(f, 13, 1270.0);
+            Test.assertMessage(f.feed.autoPaused() && (f.menu as FlowMenu).id == :head, "auto-paused under the offer");
+            FlowTest.choose(f, :continue);
+            Test.assertMessage(f.menu == null && f.feed.autoPaused(), "the offer closed, still auto-paused");
+            ticks(f, 1, 1275.0);
+            Test.assertEqualMessage(f.phase(), Tracker.APPROACH, "moving on resumes");
+        } finally {
+            Flow.autoPause = was;
+        }
         return true;
     }
 
@@ -323,12 +379,15 @@ module AutoPauseTest {
     function notInTheDemo(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;
-        var f = new UnitsFlow(new TestFeed(RouteTest.demo(), true, false), false);
-        f.feed.start(:head);
-        Test.assertMessage(!f.feed.autoPauseOn(), "off in the demo");
-        f.press(:start);
-        Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
-        Flow.autoPause = was;
+        try {
+            var f = new UnitsFlow(new TestFeed(RouteTest.demo(), true, false), false);
+            f.feed.start(:head);
+            Test.assertMessage(!f.feed.autoPauseOn(), "off in the demo");
+            f.press(:start);
+            Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
+        } finally {
+            Flow.autoPause = was;
+        }
         return true;
     }
 }

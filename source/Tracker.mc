@@ -158,8 +158,13 @@ class Tracker {
     // is the demo's stops at the place (Climb.demoRested), which its clock has in it (DemoInput).
     var demoRests as Boolean = false;
     // The part's resting at the last reading, in seconds of its active time (restNow): time moves the
-    // place by moving time, so what it grew by since is taken off (#208).
+    // place by moving time, so what it grew by since is taken off (#208); and what is still to take off
+    // (restDebt): a stop seen counts back to its window's start, 2 minutes at once, more than the
+    // seconds since the last reading, so the rest is taken off the time that comes after. Cleared when
+    // the place is set (a fix on the approach's track, a calibration at a point, a new part) and not
+    // kept for a resume (#54): the place is kept as it was.
     var lastRest as Number = 0;
+    var restDebt as Number = 0;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     static const PACE_AFTER = 10;
@@ -369,6 +374,7 @@ class Tracker {
         // that much off at once).
         var rest = restNow(), grew = rest - lastRest;
         lastRest = rest;
+        if (grew > 0) { restDebt += grew; }
         var known = pending;
         if (known != null) {
             if (pendingGuess) { guess(known, rd); } else { sync(known, rd); }
@@ -380,8 +386,9 @@ class Tracker {
         if (phase == PAUSED) {
             moveT = rd.t;
         } else if (rd.alt != null && !(phase == APPROACH && beyond > 0)) {
-            var active = (rd.t - moveT - (grew > 0 ? grew : 0)) / 60.0;
-            if (active < 0) { active = 0.0; }
+            var dt = rd.t - moveT, off = dt <= 0 ? 0 : (restDebt < dt ? restDebt : dt);
+            restDebt -= off;
+            var active = (dt - off) / 60.0;
             moveT = rd.t;
             var timeD = Climb.distanceAtMinute(Climb.minuteAtDistance(d) + active / pace);
             var s = synced(rd);
@@ -625,6 +632,7 @@ class Tracker {
         d = along;
         headLeft = Climb.totalD() - along;
         moveT = rd.t;
+        restDebt = 0;
         var s = synced(rd);
         if (s != null) { u = s; }
         repace();
@@ -888,6 +896,7 @@ class Tracker {
     function moveTo(at as Float, rd as Reading) as Void {
         d = at;
         moveT = rd.t;
+        restDebt = 0;
         syncT = rd.t;
         repace();
     }
@@ -905,6 +914,7 @@ class Tracker {
         partAutoS = autoS;
         partRestS = resting();
         lastRest = 0;
+        restDebt = 0;
         autoPaused = false;
         syncT = rd.t;
         lastT = rd.t;

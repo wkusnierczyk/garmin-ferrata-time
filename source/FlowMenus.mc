@@ -402,8 +402,10 @@ class FlowMenus {
         } else if (id == :atAltitude || id == :calAltitude) {
             openEntry(m, id == :atAltitude);
         } else if (id == :continue) {
+            // The pause menu's Continue resumes; Continue approach on the head's offer only closes it,
+            // leaving an auto pause made under it as it is (the review of PR #212).
             menu = null;
-            if (feed.paused()) { feed.resume(); }
+            if (m.id == :paused && feed.paused()) { feed.resume(); }
         } else if (id == :startAscent) {
             menu = null;
             feed.startAscent();
