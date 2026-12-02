@@ -113,6 +113,27 @@ module AutoPauseTest {
         Test.assertMessage(t.stillFrom == null && t.restDebt == 0, "moving again, nothing left to take off");
         Test.assertMessage(t.d > d0 + 100.0 && t.d < d0 + 200.0, "3 minutes on from the standing: " + (t.d - d0));
         Test.assertMessage(near(t.pace, 1.0, 0.05), "the pace on moving time: " + t.pace);
+        // The section boundaries on moving time too (owner, Q82): the wall's top at 10:00, the flat's
+        // end at its 10 guidebook minutes more, the 10 standing in neither.
+        var lonNow = (lon + 180 * east).toFloat();
+        for (var s = 1681; s <= 2400 && t.bounds.size() < 3; s++) {
+            t.update(new Reading(1100.0, 46.0, (lonNow + (s - 1680) * east).toFloat(), s));
+        }
+        Test.assertEqualMessage(t.bounds.size(), 3, "past the flat's end");
+        Test.assertMessage(t.bounds[1] >= 595 && t.bounds[1] <= 605, "the wall's top: " + t.bounds[1]);
+        Test.assertMessage(t.bounds[2] >= 1140 && t.bounds[2] <= 1260, "the flat's end on moving time: " + t.bounds[2]);
+        Numbers.fromTracker(t, 1.0);
+        Test.assertMessage(Numbers.movingMin < Numbers.activeMin - 8, "the average's minutes, moving: " + Numbers.movingMin);
+        ActivityTest.set(0.0, 0.0, 0);
+        return true;
+    }
+
+    // A previous climb kept by a build before #208, on active time, is not read as one on moving time
+    // (owner, Q82): the app keeps the times under another key.
+    (:test)
+    function thePreviousClimbOnMovingTime(logger as Logger) as Boolean {
+        var key = AppFeed.PREVIOUS as String;
+        Test.assertMessage(!key.equals("previous."), "another key than the older builds': " + key);
         return true;
     }
 

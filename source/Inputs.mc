@@ -158,6 +158,12 @@ class DemoInput extends Input {
         return Climb.demoElapsed(m, ferrataM, base) + Climb.demoRested(m, base)[0];
     }
 
+    // The stops in the clock at the last reading, in seconds (#208): the tracker leaves them out of the
+    // pace and the place's time (Tracker.demoRestS); none on the approach, or before the first reading.
+    function restS() as Number {
+        return startMs == null ? 0 : Math.round(Climb.demoRested(minute, base)[0] * 60).toNumber();
+    }
+
     // The altitude at the last reading's minute, or at the part's start before the first.
     function peek() as Float? {
         var m = startMs == null ? 0.0 : minute;

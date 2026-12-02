@@ -208,7 +208,10 @@ class Feed {
         if (climbing()) {
             var waiting = tracker.pending != null, from = tracker.phase;
             tracker.autoPause = autoPauseOn();
-            tracker.update(reading());
+            var rd = reading();
+            // The demo's stops come with its reading (#208), from its own minute.
+            if (input instanceof DemoInput) { tracker.demoRestS = (input as DemoInput).restS(); }
+            tracker.update(rd);
             // A calibration that waited for an altitude settles: a change, kept at once, paused too
             // (Codex on #185), so a resume never applies it again against another altitude.
             if (waiting && tracker.pending == null) { changed = true; }
@@ -450,6 +453,7 @@ class AppFeed extends Feed {
     function storePrevious(id as String, times as Array<Number>) as Void {
         try {
             Application.Storage.setValue(PREVIOUS + id, times as Array<Application.Storage.ValueType>);
+            Application.Storage.deleteValue(OLD_PREVIOUS + id);
         } catch (e) {
         }
     }
@@ -462,5 +466,9 @@ class AppFeed extends Feed {
         }
     }
 
-    const PREVIOUS = "previous.";
+    // On moving time since #208 (owner, Q82): the times a build before kept, on active time, are under
+    // "previous." and left unread, as another clock; the route has no previous climb until the next
+    // save.
+    static const PREVIOUS = "moving.";
+    static const OLD_PREVIOUS = "previous.";
 }

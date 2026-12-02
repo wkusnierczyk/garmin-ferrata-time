@@ -107,6 +107,9 @@ module Numbers {
     // time (owner, 2026-11-27). Set by the view before each frame (fromTracker); Climb.State carries
     // only the part's clock.
     var activeMin as Float = 0.0;
+    // The part's moving time in minutes (Tracker.movingS: rests left out, the pace's clock, #208): what
+    // pages 32P and 32 to 34's average counts, on the clock of the previous climb's times (owner, Q82).
+    var movingMin as Float = 0.0;
     // The pace the ferrata starts with (Feed.startPace: the guidebook's on the watch, in Ferrata Demo
     // the pace its tiring climber would carry to the head), at which the approach shows the ferrata's time (owner, PR #198, Q47).
     var startPace as Float = 1.0;
@@ -124,6 +127,7 @@ module Numbers {
     // and stops (pages 35 and 36); and the ferrata's starting pace.
     function fromTracker(t as Tracker, pace as Float) as Void {
         activeMin = (t.activeS - t.partActiveS) / 60.0;
+        movingMin = t.movingS() / 60.0;
         totalMin = t.actS() / 60.0;
         restMin = t.resting() / 60.0;
         stopCount = t.stops;
@@ -1879,14 +1883,15 @@ module Numbers {
     // Pages 32P and 32 to 34's values, metres an hour: [current, average, the current's reference, the
     // average's]. Current the tracker's rate (null before a minute of it); average the height gained
     // from where the part started (startD: the head, or partway up after an At altitude start) over
-    // the ferrata's active time (pauses left out, owner, 2026-11-30), null before its first minute. A
+    // the ferrata's moving time (pauses left out, owner, 2026-11-30, and rests, Q82, #208: the clock the
+    // previous climb's times are on), null before its first minute. A
     // reference is null when there is nothing to compare with (the value white), under 1 on a flat
     // stretch (grey). The guidebook's: the current section's height over its minutes, and the height
     // from the start to the place over the minutes between them. The previous climb's: the same over
     // its times, a place's between its section's boundaries in proportion; null past where it ended,
     // and on a climbing section it passed in no time (a jump at the end or a calibration).
     function speedIn(st as Climb.State, ref as Number) as Array<Float?> {
-        var mins = active(st), up = st.u - Climb.heightAtDistance(startD);
+        var mins = st.toHead != null ? 0.0 : movingMin, up = st.u - Climb.heightAtDistance(startD);
         if (up < 0) { up = 0.0; }
         var avg = mins >= 1 ? up / mins * 60 : null;
         var rc = null, ra = null;

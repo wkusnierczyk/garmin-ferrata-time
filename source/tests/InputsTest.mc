@@ -29,7 +29,9 @@ module InputsTest {
         t.start(:head, input.read(0));
         var worst = 0.0, checked = 0, worstDown = 0.0, down = 0;
         for (var ms = 250; ms <= DemoInput.LOOP_MS + 4000; ms += 250) {
-            t.update(input.read(ms));
+            var rd = input.read(ms);
+            t.demoRestS = input.restS();
+            t.update(rd);
             var st = new Climb.State(input.minute);
             if (Climb.UP[st.cur] == 0) { continue; }
             var e = (t.d - st.d).abs();

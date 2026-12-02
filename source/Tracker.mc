@@ -155,8 +155,11 @@ class Tracker {
     var opened as Boolean = false;
     var closed as Boolean = false;
     // Ferrata Demo (#208): no standing still detected (no sensors, no Auto Pause); the part's resting
-    // is the demo's stops at the place (Climb.demoRested), which its clock has in it (DemoInput).
+    // is the demo's stops (demoRestS, seconds), which its clock has in it, as its input gives them with
+    // each reading (DemoInput.restS): from the demo's own minute, not from the place, which the rests
+    // themselves hold back.
     var demoRests as Boolean = false;
+    var demoRestS as Number = 0;
     // The part's resting at the last reading, in seconds of its active time (restNow): time moves the
     // place by moving time, so what it grew by since is taken off (#208); and what is still to take off
     // (restDebt): a stop seen counts back to its window's start, 2 minutes at once, more than the
@@ -437,12 +440,13 @@ class Tracker {
 
     // ---------------------------------------------------------------- pages 32P and 32 to 34 (#209, #74)
 
-    // The boundaries the place has reached since the last: each takes the ferrata's active seconds
-    // now (a jump over several, at a landmark, gives them all the same). Never on the approach; a
-    // place moved back (a landmark behind) keeps the boundaries passed.
+    // The boundaries the place has reached since the last: each takes the ferrata's moving seconds now
+    // (movingS: the clock of the pace, rests left out, so climbs with Auto Pause on and off compare on
+    // one clock; owner, Q82, #208; a jump over several, at a landmark, gives them all the same). Never
+    // on the approach; a place moved back (a landmark behind) keeps the boundaries passed.
     function passBounds() as Void {
         if (!onFerrata || bounds.size() == 0) { return; }
-        var n = Climb.count(), t = activeS - partActiveS;
+        var n = Climb.count(), t = movingS();
         while (bounds.size() <= n && d >= Climb.dAt(bounds.size()) - 0.5) { bounds.add(t); }
     }
 
@@ -575,9 +579,7 @@ class Tracker {
     // on the ferrata. What the pace counts.
     function movingS() as Number {
         var active = activeS - partActiveS;
-        var rest = demoRests
-            ? Math.round(Climb.demoRested(Climb.minuteAtDistance(d), basePace)[0] * 60).toNumber()
-            : resting() - partRestS - (autoS - partAutoS);
+        var rest = demoRests ? demoRestS : resting() - partRestS - (autoS - partAutoS);
         var m = active - rest;
         return m < 0 ? 0 : (m > active ? active : m);
     }
@@ -915,6 +917,7 @@ class Tracker {
         partRestS = resting();
         lastRest = 0;
         restDebt = 0;
+        demoRestS = 0;
         autoPaused = false;
         syncT = rd.t;
         lastT = rd.t;

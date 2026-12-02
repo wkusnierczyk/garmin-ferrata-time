@@ -53,8 +53,9 @@ module ReplayTest {
     // every reading that falls on a climbing or descending section, and to the top at the end. Read as the view reads the sensors, once a second, at the
     // replay's speed: a minute of the climb a reading, so places between readings are not checked. The
     // tracker takes the demo's pace and its stops out of the pace, as Ferrata Demo's does (Feed.ready,
-    // #208): the readings are the demo's, its stops in their clock, and its flats have no fix, which
-    // the standing still of pages 35 and 36 would take as rests.
+    // #208): the readings are the demo's, its stops in their clock (given at each reading, as the
+    // demo's input gives them), and its flats have no fix, which the standing still of pages 35 and 36
+    // would take as rests.
     (:test)
     function replayMatchesDemo(logger as Logger) as Boolean {
         var r = RouteTest.demo();
@@ -72,8 +73,11 @@ module ReplayTest {
         for (var ms = 1000; ms <= endMs && lastT < last; ms += 1000) {
             var rd = input.read(ms);
             lastT = rd.t;
+            // The demo's stops at its minute, as its input gives them (DemoInput.restS).
+            var m = minuteAt(rd.t / 60.0 - Climb.START_CLOCK);
+            t.demoRestS = Math.round(Climb.demoRested(m, Climb.PACE)[0] * 60).toNumber();
             t.update(rd);
-            var st = new Climb.State(minuteAt(rd.t / 60.0 - Climb.START_CLOCK));
+            var st = new Climb.State(m);
             if (Climb.UP[st.cur] != 0) {
                 var e = (t.d - st.d).abs();
                 if (Climb.UP[st.cur] > 0) {
