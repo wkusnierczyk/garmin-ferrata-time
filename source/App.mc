@@ -26,6 +26,7 @@ class App extends Application.AppBase {
         Log.say("app", "start");
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
+        Flow.loadAutoPause();
         Numbers.useDemoDestination();
         routes = Routes.load();
         last = Routes.last(routes);
@@ -65,11 +66,12 @@ class App extends Application.AppBase {
     function keptClimb() as Void {
     }
 
-    // A setting changed on the phone: the grade scale (#58) and page 20's rows at 0:00 (#68), as their
-    // menus on the watch set them.
+    // A setting changed on the phone: the grade scale (#58), page 20's rows at 0:00 (#68) and Auto
+    // Pause (#208), as their menus on the watch set them.
     function onSettingsChanged() as Void {
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
+        Flow.loadAutoPause();
         WatchUi.requestUpdate();
     }
 

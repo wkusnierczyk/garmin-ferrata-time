@@ -1,3 +1,4 @@
+using Toybox.Application;
 using Toybox.Graphics;
 using Toybox.Math;
 
@@ -29,6 +30,24 @@ module Flow {
     // Feet in a metre, the pages' (Widgets), and metres in a mile.
     const FT = 3.28084;
     const MILE = 1609.344;
+
+    // Auto Pause (#208): the autoPause property, a setting on the phone (resources/settings/settings.xml)
+    // and on the watch in the pause menu (FlowMenus.pauseMenu); off by default (a slow traverse
+    // without a fix would pause). Read as the app starts and when the settings change; a value of
+    // another type leaves it off.
+    var autoPause as Boolean = false;
+    const AUTO_PAUSE = "autoPause";
+
+    function loadAutoPause() as Void {
+        var v = Application.Properties.getValue(AUTO_PAUSE);
+        autoPause = v instanceof Boolean ? v : false;
+    }
+
+    // The menu's choice, written to the property, so the phone shows it too.
+    function keepAutoPause(on as Boolean) as Void {
+        autoPause = on;
+        Application.Properties.setValue(AUTO_PAUSE, on);
+    }
 
     // The units are the watch's (Widgets.feet; #144): a value in feet is converted, never relabelled.
     // The route and the tracker stay in metres; only what is shown converts.

@@ -24,9 +24,10 @@ class FlowItem {
     }
 }
 
-// A menu: which one (:routes, :start, :paused, :calibrate, :landmarks, :end, :head, :summary, :confirm,
-// or pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and :gradeScale),
-// which also says its title (FlowDraw), its rows, the one selected, and the menu Back returns to.
+// A menu: which one (:routes, :start, :paused, :autoPause, :calibrate, :landmarks, :end, :head, :summary,
+// :confirm, or pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and
+// :gradeScale), which also says its title (FlowDraw), its rows, the one selected, and the menu Back
+// returns to.
 class FlowMenu {
 
     var id as Symbol;
@@ -328,12 +329,18 @@ class FlowMenus {
             open(summaryMenu(), null);
             return true;
         }
-        // Start or Back during the climb pauses it and opens the menu; paused, reopens it.
+        // Start over an auto pause resumes the climb (#208), as moving on does.
+        if (key == :start && feed.autoPaused()) {
+            feed.resume();
+            return true;
+        }
+        // Start or Back during the climb pauses it and opens the menu; paused, reopens it. Back over an
+        // auto pause makes the pause the climber's (#208).
         if (key == :start || key == :back) {
             // Paused near a point the GPS would prompt at, it counts as prompted, so Continue does not
             // buzz and pause again (the review of PR #172); on the ferrata, Calibrate selected.
             var near = feed.paused() || feed.demo ? -1 : feed.tracker.nearPoint(done());
-            if (!feed.paused()) { feed.pause(); }
+            if (!feed.paused() || feed.autoPaused()) { feed.pause(); }
             feed.recorder.menuOpened(true);
             var pm = pauseMenu();
             open(pm, null);
@@ -395,8 +402,10 @@ class FlowMenus {
         } else if (id == :atAltitude || id == :calAltitude) {
             openEntry(m, id == :atAltitude);
         } else if (id == :continue) {
+            // The pause menu's Continue resumes; Continue approach on the head's offer only closes it,
+            // leaving an auto pause made under it as it is (the review of PR #212).
             menu = null;
-            if (feed.paused()) { feed.resume(); }
+            if (m.id == :paused && feed.paused()) { feed.resume(); }
         } else if (id == :startAscent) {
             menu = null;
             feed.startAscent();
@@ -443,6 +452,12 @@ class FlowMenus {
         } else if (id == :showZero || id == :hideZero) {
             menu = null;
             keepShowZero(id == :showZero);
+        } else if (id == :autoChoice) {
+            open(autoPauseMenu(), m);
+        } else if (id == :autoOn || id == :autoOff) {
+            // Back to the pause menu, the climb still paused.
+            menu = m.parent;
+            keepAutoPause(id == :autoOn);
         }
     }
 
@@ -564,6 +579,9 @@ class FlowMenus {
     // itself.
     function keepShowZero(show as Boolean) as Void { Numbers.keepShowZero(show); }
 
+    // Written to the autoPause property, the phone's setting too (#208); a test's flow keeps it itself.
+    function keepAutoPause(on as Boolean) as Void { Flow.keepAutoPause(on); }
+
     function open(m as FlowMenu, parent as FlowMenu?) as Void {
         m.parent = parent;
         menu = m;
@@ -609,14 +627,15 @@ class FlowMenus {
         return d as Dictionary;
     }
 
-    // Kept at each change of the climb (Feed.changed), and once KEEP_MS while it is going (paused,
-    // nothing moves that the restore does not set again; the pause and Continue are changes);
+    // Kept at each change of the climb (Feed.changed), and once KEEP_MS while it is going or
+    // auto-paused (#208: its resting grows; paused by the climber, nothing moves that the restore does
+    // not set again; the pause and Continue are changes);
     // removed once it has ended, been saved or discarded. Only a climb that records (never the demo
     // or a replay), and not while RESUME CLIMB? asks.
     function keep(ms as Number) as Void {
         if (!feed.records() || resumable != null) { return; }
         keptMs += ms;
-        if (!feed.changed && !(feed.running() && keptMs >= KEEP_MS)) { return; }
+        if (!feed.changed && !((feed.running() || feed.autoPaused()) && keptMs >= KEEP_MS)) { return; }
         var why = feed.changed ? "change" : "tick";
         feed.changed = false;
         keptMs = 0;
@@ -814,20 +833,27 @@ class FlowMenus {
     }
 
     // On the approach: go on, onto the ferrata, or end here. On the ferrata: go on, calibrate, or end.
-    // Either way Discard last, red as End (#158): it asks DISCARD? at once, as the summary's does.
+    // Then Auto Pause (#208), whose choice is the AUTO PAUSE menu (not in Ferrata Demo, which has no
+    // sensors to see a stop by). Either way Discard last, red as End (#158): it asks DISCARD? at once,
+    // as the summary's does.
     function pauseMenu() as FlowMenu {
-        if (!Climb.FERRATA) {
-            return new FlowMenu(:paused, [
-                new FlowItem(:continue, "Continue approach", Flow.WHITE),
-                startAscentItem(),
-                new FlowItem(:endHere, "End here", Widgets.RED),
-                discardItem()]);
-        }
-        return new FlowMenu(:paused, [
-            new FlowItem(:continue, "Continue", Flow.WHITE),
-            new FlowItem(:calibrate, "Calibrate", Flow.SYNC),
-            new FlowItem(:end, "End", Widgets.RED),
-            discardItem()]);
+        var rows = !Climb.FERRATA
+            ? [new FlowItem(:continue, "Continue approach", Flow.WHITE), startAscentItem(),
+                new FlowItem(:endHere, "End here", Widgets.RED)] as Array<FlowItem>
+            : [new FlowItem(:continue, "Continue", Flow.WHITE), new FlowItem(:calibrate, "Calibrate", Flow.SYNC),
+                new FlowItem(:end, "End", Widgets.RED)] as Array<FlowItem>;
+        if (!feed.demo) { rows.add(new FlowItem(:autoChoice, "Auto Pause", Flow.WHITE)); }
+        rows.add(discardItem());
+        return new FlowMenu(:paused, rows);
+    }
+
+    // AUTO PAUSE (#208): On or Off, on the one in use; Start on a row sets it and returns to the pause
+    // menu.
+    function autoPauseMenu() as FlowMenu {
+        var m = new FlowMenu(:autoPause, [new FlowItem(:autoOn, "On", Flow.WHITE),
+            new FlowItem(:autoOff, "Off", Flow.WHITE)] as Array<FlowItem>);
+        m.sel = Flow.autoPause ? 0 : 1;
+        return m;
     }
 
     function discardItem() as FlowItem {

@@ -1,0 +1,8 @@
+<!-- Ferrata's own phone setting (ferrata.jungle adds this folder): Auto Pause (#208), on the watch the pause
+     menu's Auto Pause row. Not in Ferrata Demo, which has no sensors to see a stop by, so no Auto Pause and
+     no row for it. Shown after the shared ones (resources/settings/settings.xml). -->
+<settings>
+    <setting propertyKey="@Properties.autoPause" title="@Strings.AutoPauseTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+</settings>

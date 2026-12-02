@@ -461,7 +461,9 @@ module ApproachTest {
         try {
             var t = new Tracker(RouteTest.demo());
             t.start(:approachPoint, TrackerTest.at(0, 1270.0));
-            for (var m = 3; m <= 30; m += 3) { t.update(TrackerTest.at(m, 1270.0 + m * 19 / 30.0)); }
+            // A fix that moves (the demo route has no coordinates, so it moves nothing else): 1.9 m up
+            // every 3 minutes alone would read as standing still, a rest out of the pace (#208).
+            for (var m = 3; m <= 30; m += 3) { t.update(TrackerTest.walk(m, 1270.0 + m * 19 / 30.0)); }
             Test.assertMessage(t.pace > 2.0 && !Climb.FERRATA, "on the approach at its own pace: " + t.pace);
             var frames = [] as Array<Array>;
             for (var f = 0; f < 2; f++) {

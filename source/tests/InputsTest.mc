@@ -17,16 +17,21 @@ module InputsTest {
 
     // The demo through the tracker keeps to the demo's own place on every climbing and descending
     // section (the plan's bar: 15 m; within a metre and a half on the steep descent), and ends at the
-    // top. Driven as the view drives it, a reading every tick.
+    // top. Driven as the view drives it, a reading every tick, the tracker as Ferrata Demo's (Feed.ready):
+    // the demo's pace, and its stops, which its clock has in it, out of the pace (#208).
     (:test)
     function demoThroughTrackerFollowsDemoClock(logger as Logger) as Boolean {
         var r = RouteTest.demo();
         var input = new DemoInput(r);
         var t = new Tracker(r);
+        t.basePace = Climb.PACE;
+        t.demoRests = true;
         t.start(:head, input.read(0));
         var worst = 0.0, checked = 0, worstDown = 0.0, down = 0;
         for (var ms = 250; ms <= DemoInput.LOOP_MS + 4000; ms += 250) {
-            t.update(input.read(ms));
+            var rd = input.read(ms);
+            t.demoRestS = input.restS();
+            t.update(rd);
             var st = new Climb.State(input.minute);
             if (Climb.UP[st.cur] == 0) { continue; }
             var e = (t.d - st.d).abs();
@@ -93,7 +98,7 @@ module InputsTest {
 
     // The clock runs at the demo's tiring pace (#196): minute m of the guidebook at Climb.demoElapsed(m)
     // minutes past 08:22, PACE up to the tracker's first pace (Tracker.PACE_AFTER) and slower from
-    // there. At the end it holds at the top.
+    // there, and the demo's stops besides (Climb.demoRested, #208). At the end it holds at the top.
     (:test)
     function demoInputEndsAtTheTop(logger as Logger) as Boolean {
         var input = new DemoInput(RouteTest.demo());
@@ -104,7 +109,7 @@ module InputsTest {
         var a = Tracker.PACE_AFTER.toFloat();
         Test.assertMessage(near(Climb.demoElapsed(a, tm, Climb.PACE), a * Climb.PACE, 0.001), "PACE until the tracker's first pace");
         Test.assertMessage(near(Climb.demoElapsed(tm, tm, Climb.PACE), tm * Climb.PACE + Climb.TIRING * (tm - a), 0.01), "the top");
-        var end = Math.round((Climb.START_CLOCK + Climb.demoElapsed(tm, tm, Climb.PACE)) * 60).toNumber();
+        var end = Math.round((Climb.START_CLOCK + Climb.demoElapsed(tm, tm, Climb.PACE) + Climb.demoRested(tm, Climb.PACE)[0]) * 60).toNumber();
         Test.assertEqualMessage(rd.t, end, "t at the top");
         var later = input.read(DemoInput.LOOP_MS + 4000);
         Test.assertEqualMessage(later.t, end, "the clock holds at the top");
