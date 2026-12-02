@@ -74,7 +74,8 @@ module ColumnTest {
 
     // On the approach pages 5 and 6 keep today's size (the HEAD line needs the room): no fit is worked
     // out. On the ferrata it is, once, and it holds still along the climb.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function onlyOnTheFerrataAndStill(logger as Logger) as Boolean {
         var d = PagesTest.draw();
         Climb.use(RouteTest.demo(), :approach);

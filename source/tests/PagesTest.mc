@@ -65,7 +65,8 @@ module PagesTest {
 
     // Page 2 draws the placement made for the climber's window, not one kept from an earlier window
     // (review of #99): the climber stays on the zoomed profile as the window moves on.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function zoomFollowsTheWindow(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
         var d = draw(), places = [100.0, 150.0, 151.0, 400.0, 600.0] as Array<Float>;
@@ -84,7 +85,8 @@ module PagesTest {
     // Page 2 draws each window at the largest scale that fits the rectangle, centred in it (#102: no
     // search for a place clear of the widgets), on the demo route and on one with a crest a metre wide,
     // narrower than the window's height samples.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function zoomLargestCentred(logger as Logger) as Boolean {
         var routes = [RouteTest.demo(), RouteTest.made([[60, 0], [1, 30], [1, -30], [60, 0]] as Array<Array<Number> >)] as Array<Route>;
         var d = draw(), y0 = Pages.PROFILE_Y0, h = Pages.PROFILE_H;
@@ -111,7 +113,8 @@ module PagesTest {
     // Page 2 drawn in metres and then in feet at the same place on the Daubenhorn (Codex on #150): the
     // ascent's inset differs by unit, so the rectangle does, and the zoom fits the new one, not the
     // placement worked out for the old.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function zoomFollowsTheUnitsRectangle(logger as Logger) as Boolean {
         Climb.use(daubenhorn(false), :ferrata);
         var d = draw(), y0 = Pages.PROFILE_Y0, h = Pages.PROFILE_H, st = at(Climb.totalD() / 2.0);
@@ -146,34 +149,52 @@ module PagesTest {
     }
 
     // Page 2's zoomed profile frame by frame as the demo plays the route at its pace, the whole climb:
-    // every frame draws the climber's window, worked out anew only when the window moves, inside the
-    // rectangle, the climber on it.
-    (:test, :noreplay)
+    // every frame drawn draws the climber's window, worked out anew only when the window moves, inside
+    // the rectangle, the climber on it. The demo ticks every frame; the profile is drawn on every
+    // fourth, on the first and the last, and on the two either side of every section's boundary,
+    // where the window's ground changes (#217: every frame took most of the test's time). In Ferrata
+    // Demo's build, which plays the demo: Ferrata's plays it with the same code (#217).
+    (:test, :demo)
     function zoomDrawsTheDemoFrameByFrame(logger as Logger) as Boolean {
         var f = new TestFeed(RouteTest.demo(), true, false), d = draw(), moves = 0, frames = DemoInput.LOOP_MS / Feed.DEMO_TICK_MS;
         f.start(:head);
-        var before = null as Array<Float>?;
+        var before = null as Array<Float>?, last = null as Climb.State?, lastDrawn = true, count = 0;
         for (var frame = 0; frame < frames; frame++) {
             f.tick();
-            var st = f.tracker.state(), win = Widgets.zoomWindow(st), key = Widgets.zoomKey, end = Widgets.zoomArgs[1];
-            var where = "frame " + frame + ": ";
-            // The zoomed profile alone: the whole page every frame takes minutes in the simulator.
-            Widgets.profileZoom(d, st, Pages.PROFILE_X0, Pages.PROFILE_W, Pages.PROFILE_Y0, Pages.PROFILE_H);
-            var fit = Widgets.zoomFit as Array<Float>;
-            if (key >= 0 && (win[0] - key).abs() <= 0.5 && (win[1] - end).abs() <= 0.5) {
-                Test.assertMessage(fit == before, where + "the window stayed, its placement worked out again");
-            } else {
-                Test.assertMessage(RouteTest.near(fit[3], win[0]), where + "the window drawn starts at " + fit[3] + ", not " + win[0]);
-                moves++;
+            var now = f.tracker.state(), sts = [] as Array<Climb.State>, names = [] as Array<Number>;
+            // The frame before a boundary, once the boundary is seen.
+            if (last != null && !lastDrawn && Climb.sectionAt(now.d) != Climb.sectionAt(last.d)) {
+                sts.add(last);
+                names.add(frame - 1);
             }
-            before = fit;
-            zoomInside(Pages.PROFILE_X0, Pages.PROFILE_W, where);
-            // Within the half metre the window may move before it is worked out again.
-            var x = fit[0] + (st.d - fit[3]) * fit[2], e = 0.5 * fit[2];
-            Test.assertMessage(x >= Pages.PROFILE_X0 - e && x <= Pages.PROFILE_X0 + Pages.PROFILE_W + e, where + "the climber at " + x + ", off the profile");
+            lastDrawn = frame % 4 == 0 || frame == frames - 1 || sts.size() > 0;
+            if (lastDrawn) {
+                sts.add(now);
+                names.add(frame);
+            }
+            last = now;
+            for (var k = 0; k < sts.size(); k++) {
+                count++;
+                var st = sts[k], win = Widgets.zoomWindow(st), key = Widgets.zoomKey, end = Widgets.zoomArgs[1];
+                var where = "frame " + names[k] + ": ";
+                // The zoomed profile alone: the whole page every frame takes minutes in the simulator.
+                Widgets.profileZoom(d, st, Pages.PROFILE_X0, Pages.PROFILE_W, Pages.PROFILE_Y0, Pages.PROFILE_H);
+                var fit = Widgets.zoomFit as Array<Float>;
+                if (key >= 0 && (win[0] - key).abs() <= 0.5 && (win[1] - end).abs() <= 0.5) {
+                    Test.assertMessage(fit == before, where + "the window stayed, its placement worked out again");
+                } else {
+                    Test.assertMessage(RouteTest.near(fit[3], win[0]), where + "the window drawn starts at " + fit[3] + ", not " + win[0]);
+                    moves++;
+                }
+                before = fit;
+                zoomInside(Pages.PROFILE_X0, Pages.PROFILE_W, where);
+                // Within the half metre the window may move before it is worked out again.
+                var x = fit[0] + (st.d - fit[3]) * fit[2], e = 0.5 * fit[2];
+                Test.assertMessage(x >= Pages.PROFILE_X0 - e && x <= Pages.PROFILE_X0 + Pages.PROFILE_W + e, where + "the climber at " + x + ", off the profile");
+            }
         }
-        logger.debug("the window moved on " + moves + " of " + frames + " frames");
-        Test.assertMessage(moves > 1 && moves < frames, "the window moved on " + moves + " of " + frames + " frames");
+        logger.debug("the window moved on " + moves + " of " + count + " frames drawn, of " + frames);
+        Test.assertMessage(moves > 1 && moves < count, "the window moved on " + moves + " of " + count + " frames drawn");
         return true;
     }
 
@@ -214,7 +235,8 @@ module PagesTest {
 
     // A long flat stretch, as the Daubenhorn's 600 m traverse at its start: pages 2 and 4 draw only what
     // can be on the screen (review of #99, finding 2), and draw everywhere on it.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function zoomedPagesDrawOnALongTraverse(logger as Logger) as Boolean {
         var r = RouteTest.made([[600, 0], [60, 40], [40, 97], [60, 10]] as Array<Array<Number> >);
         DescentTest.drawsEverywhere(r, 1, 1);
@@ -368,7 +390,8 @@ module PagesTest {
     // in feet, and at every other size (#116, the fonts' whole pixels move the ink), only the rule is
     // checked: on every route the ink on the screen, and a line moved right by no more than it needs.
     // The real Sulzfluh too, the route whose first frame tripped the watchdog (#153): the rule alone.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function ascentNumbersStayOnTheScreen(logger as Logger) as Boolean {
         var d = draw(), y0 = Pages.PROFILE_Y0, h = Pages.PROFILE_H, px = 1.0 / d.w, mock = d.w == 416;
         var sulzfluh = Route.fromJson(WatchUi.loadResource(Rez.JsonData.sulzfluh) as Dictionary) as Route;
@@ -549,7 +572,8 @@ module PagesTest {
     // the walls and one step on every other section, not a point every 4 m along the route (462 points,
     // which tripped the watchdog on the front page's first frame). The test runner does not enforce the
     // watchdog, so the point count stands in for it; the check on the watch stays the acceptance.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function frontViewLight(logger as Logger) as Boolean {
         var steps = [[600, 0], [60, 40], [40, 97], [60, 10], [30, 85], [25, 67], [80, 0], [60, 140], [120, 80],
             [40, 105], [100, 30], [200, 142], [120, 15], [10, 30]] as Array<Array<Number> >;

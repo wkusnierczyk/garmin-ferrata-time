@@ -67,6 +67,21 @@ module GradesTest {
         return out;
     }
 
+    // states() thinned, for the tests that draw the climb through on every part (#217): every section's
+    // start, at its boundary with the section before; the middle and the end of every third section
+    // and of the last; and the top at both paces, states()'s last two (the widest values, which a test
+    // of a layout holding still looks for).
+    function sampled() as Array<Climb.State> {
+        var all = states(), n = Climb.count(), out = [] as Array<Climb.State>;
+        for (var i = 0; i < n; i++) {
+            out.add(all[3 * i]);
+            if (i % 3 == 0 || i == n - 1) { out.add(all[3 * i + 1]); out.add(all[3 * i + 2]); }
+        }
+        out.add(all[3 * n]);
+        out.add(all[3 * n + 1]);
+        return out;
+    }
+
     // The rows as text: "{time} in {grade}" each, top to bottom.
     function rows(st as Climb.State) as String {
         var t = Numbers.spent(st), shown = Numbers.shownGrades(st), s = "";
@@ -219,7 +234,8 @@ module GradesTest {
 
     // Page 20 draws at every place, every row shown and the zeros hidden, on every part checked and the
     // route that dips below its head (a throw fails the test).
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function pageTwentyDrawsEverywhere(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
         try {

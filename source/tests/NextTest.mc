@@ -132,16 +132,19 @@ module NextTest {
     // together], and, for holding still, the positions [the number's right edge, the unit's left edge,
     // the symbol's left and right edges, the baseline] of each row in turn. On the way: every box word
     // inside its box, every number within the layout's column, its unit after it and the symbol after
-    // the unit.
+    // the unit. Each message built only on a failure: built on every pass they took most of the time of
+    // the tests that draw the climb through (#217; playbook, reference/testing.md).
     function drawn(d as RecDraw, st as Climb.State, kind as Number, ft as Boolean, where as String) as Array<Array<Float> > {
         d.reset();
         Numbers.nextPointIn(d, st, kind, ft);
         var G = Numbers.nextGeometry(d, Numbers.cache[Numbers.NEXT_KEY] as Array<Float>), eps = 0.5 / d.w;
         var n = d.boxes.size(), row = d.boxes[0];
-        Test.assertMessage(n == 1 || n == 2, where + ": " + n + " boxes");
+        if (n != 1 && n != 2) { Test.assertMessage(false, where + ": " + n + " boxes"); }
         for (var j = 0; j < n; j++) {
             var b = d.boxes[j], t = d.texts[j];
-            Test.assertMessage(t[0] >= b[0] - eps && t[2] <= b[2] + eps && t[1] >= b[1] - eps && t[3] <= b[3] + eps, where + ": the word " + d.strs[j] + " inside its box");
+            if (!(t[0] >= b[0] - eps && t[2] <= b[2] + eps && t[1] >= b[1] - eps && t[3] <= b[3] + eps)) {
+                Test.assertMessage(false, where + ": the word " + d.strs[j] + " inside its box");
+            }
             row = union(row, b);
         }
         var out = [row] as Array<Array<Float> >, pos = [] as Array<Float>;
@@ -149,25 +152,25 @@ module NextTest {
         for (var j = n; j < d.texts.size(); j++) {
             if (d.justs[j] == Graphics.TEXT_JUSTIFY_RIGHT) { nums.add(d.texts[j]); } else { units.add(d.texts[j]); }
         }
-        Test.assertEqualMessage(nums.size(), 3, where + ": three numbers");
-        Test.assertEqualMessage(units.size(), 2, where + ": two units");
+        if (nums.size() != 3) { Test.assertEqualMessage(nums.size(), 3, where + ": three numbers"); }
+        if (units.size() != 2) { Test.assertEqualMessage(units.size(), 2, where + ": two units"); }
         for (var k = 0; k < 3; k++) {
             var t = nums[k], box = t, sym = [2.0, 2.0, -1.0, -1.0] as Array<Float>, found = false;
-            Test.assertMessage(t[0] >= G[2] - eps, where + ", row " + k + ": a number left of its column");
+            if (t[0] < G[2] - eps) { Test.assertMessage(false, where + ", row " + k + ": a number left of its column"); }
             for (var i = 0; i < d.shapes.size(); i++) {
                 var sh = d.shapes[i];
                 if (nearestRow(nums, (sh[1] + sh[3]) / 2) == k) { sym = union(sym, sh); found = true; }
             }
-            Test.assertMessage(found, where + ", row " + k + ": a symbol");
+            if (!found) { Test.assertMessage(false, where + ", row " + k + ": a symbol"); }
             var ux = sym[0];
             if (k < 2) {
                 var u = units[k];
-                Test.assertMessage(u[0] >= t[2], where + ", row " + k + ": the unit after the number");
-                Test.assertMessage(u[2] <= sym[0] + eps, where + ", row " + k + ": the unit into the symbol");
+                if (u[0] < t[2]) { Test.assertMessage(false, where + ", row " + k + ": the unit after the number"); }
+                if (u[2] > sym[0] + eps) { Test.assertMessage(false, where + ", row " + k + ": the unit into the symbol"); }
                 box = union(box, u);
                 ux = u[0];
             }
-            Test.assertMessage(t[2] <= sym[0] + eps, where + ", row " + k + ": the number into the symbol");
+            if (t[2] > sym[0] + eps) { Test.assertMessage(false, where + ", row " + k + ": the number into the symbol"); }
             out.add(union(box, sym));
             pos.addAll([t[2], ux, sym[0], sym[2], t[3]] as Array<Float>);
         }
@@ -190,10 +193,12 @@ module NextTest {
     }
 
     // Whether the boxes' row and every row drawn (drawn's first four) keep 6 % of the width clear of the
-    // edge, to half a pixel.
+    // edge, to half a pixel. The message built only on a failure (#217).
     function allClear(d as Draw, boxes as Array<Array<Float> >, where as String) as Void {
         for (var b = 0; b < 4; b++) {
-            Test.assertMessage(NumbersTest.boxClear(d, boxes[b], Numbers.FIT_R), where + (b == 0 ? ": the boxes " : ": row " + (b - 1) + " ") + boxes[b]);
+            if (!NumbersTest.boxClear(d, boxes[b], Numbers.FIT_R)) {
+                Test.assertMessage(false, where + (b == 0 ? ": the boxes " : ": row " + (b - 1) + " ") + boxes[b]);
+            }
         }
     }
 
@@ -209,8 +214,10 @@ module NextTest {
     // every baseline where they were), every number within its column, and the boxes and the rows 6 %
     // of the width clear of the edge (at the size the tests run at, 416 in CI). Only a value outgrowing
     // its column (the states' last, a pace that puts the time past 100 hours on the demo's approach)
-    // moves them, once, and the columns then stay wide: the layout's digits never fall.
-    (:test)
+    // moves them, once, and the columns then stay wide: the layout's digits never fall. At
+    // GradesTest.sampled's states, which keep that last state and every section's boundary (#217).
+    // Ferrata's build only: the replay's and Ferrata Demo's draw these pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function pagesFitAndHoldStill(logger as Logger) as Boolean {
         Numbers.toHead = null;
         var d = recorder(), ps = GradesTest.parts();
@@ -219,17 +226,19 @@ module NextTest {
             for (var u = 0; u < 2; u++) {
                 var ft = u == 1, where = "part " + p + (ft ? ", feet" : ", metres"), first = null as Array<Float>?, was = [0.0, 0.0] as Array<Float>;
                 Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
-                var sts = GradesTest.states();
+                var sts = GradesTest.sampled();
                 for (var s = 0; s < sts.size(); s++) {
                     for (var kind = 0; kind < 4; kind++) {
                         var msg = where + " at state " + s + " on page " + (28 + kind), b = drawn(d, sts[s], kind, ft, msg);
                         allClear(d, b, msg);
                         var L = Numbers.cache[Numbers.NEXT_KEY] as Array<Float>;
-                        Test.assertMessage(L[1] >= was[0] && L[2] >= was[1], msg + ": the columns never narrow");
+                        if (L[1] < was[0] || L[2] < was[1]) { Test.assertMessage(false, msg + ": the columns never narrow"); }
                         if (L[1] != was[0] || L[2] != was[1]) { first = null; was = [L[1], L[2]] as Array<Float>; }
                         if (first == null) { first = b[4]; }
                         for (var i = 0; i < first.size(); i++) {
-                            Test.assertMessage((b[4][i] - first[i]).abs() < 0.0001, msg + ": position " + i + " moved, " + b[4][i] + " from " + first[i]);
+                            if ((b[4][i] - first[i]).abs() >= 0.0001) {
+                                Test.assertMessage(false, msg + ": position " + i + " moved, " + b[4][i] + " from " + first[i]);
+                            }
                         }
                     }
                 }
@@ -394,16 +403,17 @@ module NextTest {
         return true;
     }
 
-    // The four pages draw at every place, on every part checked, and on the route that dips below its
-    // head; a throw fails the test.
-    (:test, :noreplay)
+    // The four pages draw at every place, on every part checked (GradesTest.sampled's states, every
+    // section's boundary among them, #217), and on the route that dips below its head; a throw fails
+    // the test. Ferrata's build only: Ferrata Demo's draws these pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function pagesDrawEverywhere(logger as Logger) as Boolean {
         Numbers.toHead = null;
         var d = PagesTest.draw(), ps = GradesTest.parts();
         DescentTest.drawsEverywhere(DescentTest.dipRoute(), Pages.NEXT, Pages.NEXT + 3);
         for (var p = 0; p < ps.size(); p++) {
             Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
-            var sts = GradesTest.states();
+            var sts = GradesTest.sampled();
             for (var s = 0; s < sts.size(); s++) {
                 for (var k = 0; k < 4; k++) { Pages.draw(Pages.NEXT_PAGE + k, d, sts[s]); }
             }

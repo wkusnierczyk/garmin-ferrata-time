@@ -301,7 +301,8 @@ module MarginTest {
     // what is drawn fits, keeps to its columns and is in its colours (drawn), and holds still through
     // the part, each cell's value and sign where they were whenever both frames draw them, but for
     // page 23's columns widening as its durations pass ten hours (the slow pace).
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function pagesFitAndHoldStill(logger as Logger) as Boolean {
         var d = NextTest.recorder(), ps = [[RouteTest.demo(), :ferrata], [GradesTest.daubenhorn(), :approach],
             [GradesTest.sulzfluh(), :ferrata]] as Array<Array>;
@@ -337,7 +338,8 @@ module MarginTest {
 
     // Once missed on page 23 at 52 with no emergency number, "?" is drawn at 46, the largest size that
     // has it, and the table still fits.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function aQuestionMarkAtFortySix(logger as Logger) as Boolean {
         none();
         Climb.use(DescentTest.dipRoute(), :ferrata);
@@ -353,7 +355,8 @@ module MarginTest {
     // A pace that later puts page 23's durations past ten hours widens the time's columns by a digit for
     // the rest of the part, the size kept at 52 (owner, 2026-12-01): the table moves once, and stays
     // as the pace comes back.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function aLongPauseWidensPageTwentyThree(logger as Logger) as Boolean {
         none();
         var d = NextTest.recorder();

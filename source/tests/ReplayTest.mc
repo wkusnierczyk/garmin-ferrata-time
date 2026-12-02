@@ -55,8 +55,9 @@ module ReplayTest {
     // tracker takes the demo's pace and its stops out of the pace, as Ferrata Demo's does (Feed.ready,
     // #208): the readings are the demo's, its stops in their clock (given at each reading, as the
     // demo's input gives them), and its flats have no fix, which the standing still of pages 35 and 36
-    // would take as rests.
-    (:test)
+    // would take as rests. In the replay build only, whose input it plays: the others carry the same
+    // ReplayInput, unused (#217).
+    (:test, :replay)
     function replayMatchesDemo(logger as Logger) as Boolean {
         var r = RouteTest.demo();
         var samples = demoReplay(r);

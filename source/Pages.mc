@@ -356,9 +356,14 @@ module Pages {
         if (mine != null) { ferrataOut(mine); }
     }
 
+    // Pages 1 and 2's difficulty widget, under the profile; on its own for the tests, which measure it
+    // without drawing the profiles around it (#217).
+    function difficulty(d as Draw, st as Climb.State) as Void {
+        Widgets.difficulty(d, st, 0.5, PROFILE_Y0 + Widgets.RING_OUTER + Widgets.BOX_GAP, false, BOXES_BIG);
+    }
+
     function profilePage(d as Draw, st as Climb.State, zoom as Boolean) as Void {
         var x0 = profileLeft(d), w = PROFILE_X0 + PROFILE_W - x0, y0 = PROFILE_Y0, h = PROFILE_H;
-        var boxTop = y0 + Widgets.RING_OUTER + Widgets.BOX_GAP;
         var altTop = y0 - h - 0.31 * Widgets.NUMBER_SIZE, ax = x0 + Widgets.RING_OUTER + 0.019231;
         if (zoom) {
             Widgets.profileZoom(d, st, x0, w, y0, h);
@@ -366,7 +371,7 @@ module Pages {
             Widgets.profile(d, st, x0, w, y0, h);
         }
         Widgets.ascent(d, st, x0, y0, h, true);
-        Widgets.difficulty(d, st, 0.5, boxTop, false, BOXES_BIG);
+        difficulty(d, st);
         // On the approach (#90) the head, its distance and time, in the altitude group's place: an
         // altitude is a height figure.
         if (st.toHead != null) {
