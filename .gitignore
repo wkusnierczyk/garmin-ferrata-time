@@ -16,6 +16,9 @@ test_build-settings.json
 FerrataTime*-fit_contributions.json
 test_build-fit_contributions.json
 
+# make test's output, kept for its gate (#217).
+test_build.log
+
 # Python's bytecode caches, from running the tools.
 __pycache__/
 
