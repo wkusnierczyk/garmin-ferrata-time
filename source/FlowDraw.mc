@@ -334,25 +334,39 @@ module FlowDraw {
     }
 
     // Over the pages, the approach and the screens under the pause menu while paused: the pause symbol
-    // at the top, on a black disk so it reads over a page (owner, 2026-11-26, in place of PAUSED). Auto
-    // Pause's (auto, #208) is a small mark instead: AUTO PAUSED, grey, bold at AUTO_MARK of the width
-    // (20 px at 416), centred where the symbol is, on a black box as high as the symbol's disk and
-    // AUTO_PAD wider than the words either side, so it hides no more of a page.
-    const AUTO_MARK = 0.0481;
-    const AUTO_PAD = 0.024;
+    // at the top, on a black disk so it reads over a page (owner, 2026-11-26, in place of PAUSED).
+    // Auto Pause's (auto, #208; owner, 2026-12-02, after the check on the watch): the same symbol, its
+    // size and colour, in a rounded square outline in the rests' blue (Widgets.REST, through the
+    // palette), AUTO_GAP clear of the bars all round, its pen AUTO_PEN and its corners AUTO_CORNER, on a
+    // black rounded square. The pause symbol's own place, PAUSE_Y, puts its bars 0.4465 of the width
+    // from the centre, outside the 6 % margin (FIT_R, 0.44) already, so the outline could not stay
+    // inside it there: the auto pause's symbol stands lower, at AUTO_Y, where the outline's top and its
+    // rounded corners keep the margin.
+    const PAUSE_Y = 0.085;
+    const PAUSE_R = 0.045;
+    const AUTO_Y = 0.106;
+    const AUTO_GAP = 0.005;
+    const AUTO_PEN = 0.0072;
+    const AUTO_CORNER = 0.012;
 
     function band(d as Draw, auto as Boolean) as Void {
-        if (auto) {
-            var k = size(true, AUTO_MARK), w = width(d, true, k, AUTO_PAUSED) + 2 * AUTO_PAD;
-            d.rect(0.5 - w / 2, 0.085 - 0.055, w, 0.11, Graphics.COLOR_BLACK);
-            d.textCapCentre(0.5, 0.085, font(d, true, k), AUTO_PAUSED, Flow.GREY);
+        if (!auto) {
+            d.dot(0.5, PAUSE_Y, 0.055, Graphics.COLOR_BLACK);
+            Symbols.pause(d, 0.5, PAUSE_Y, PAUSE_R);
             return;
         }
-        d.dot(0.5, 0.085, 0.055, Graphics.COLOR_BLACK);
-        Symbols.pause(d, 0.5, 0.085, 0.045);
+        var h = autoHalf();
+        d.roundRect(0.5 - h, AUTO_Y - h, 2 * h, 2 * h, AUTO_CORNER, Graphics.COLOR_BLACK);
+        Symbols.pause(d, 0.5, AUTO_Y, PAUSE_R);
+        var p = h - AUTO_PEN / 2;
+        d.frame(0.5 - p, AUTO_Y - p, 2 * p, 2 * p, AUTO_CORNER - AUTO_PEN / 2, Widgets.REST, AUTO_PEN);
     }
 
-    const AUTO_PAUSED = "AUTO PAUSED";
+    // Half the auto pause's square, outside its outline: half the pause symbol's height (its bars are
+    // taller than the pair is wide), the gap and the pen.
+    function autoHalf() as Float {
+        return PAUSE_R * 0.7 + AUTO_GAP + AUTO_PEN;
+    }
 
     // ---------------------------------------------------------------- the parts
 

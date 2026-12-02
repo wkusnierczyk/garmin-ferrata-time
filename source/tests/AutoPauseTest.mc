@@ -1,3 +1,4 @@
+using Toybox.Graphics;
 using Toybox.Math;
 
 import Toybox.Lang;
@@ -340,7 +341,7 @@ module AutoPauseTest {
 
     // With the activity, in Ferrata only, where the climb records (as RecorderTest's): it follows (its
     // timer stopped and started, no pause menu counted), no menu opens and the pages keep the screen
-    // under AUTO PAUSED; Start resumes; Back makes the pause the climber's, with the pause menu. The
+    // under the auto pause's mark; Start resumes; Back makes the pause the climber's, with the pause menu. The
     // setting, from the pause menu: AUTO PAUSE, On or Off.
     (:test, :noreplay, :nodemo)
     function theFlowAndTheActivity(logger as Logger) as Boolean {
@@ -357,18 +358,6 @@ module AutoPauseTest {
             Test.assertMessage(!r.running && r.pauseMenus == 0, "the timer stopped, no pause menu counted");
             Test.assertMessage(f.menu == null && !f.onScreen(), "no menu: the pages");
             Test.assertMessage(f.feed.changed == false && f.feed.kept != null, "kept at the change");
-            var d = NextTest.recorder();
-            d.reset();
-            FlowDraw.band(d, true);
-            Test.assertMessage(d.strs.indexOf("AUTO PAUSED") >= 0, "AUTO PAUSED drawn: " + d.strs);
-            var bottom = 0.0;
-            for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > bottom) { bottom = d.shapes[i][3]; } }
-            for (var i = 0; i < d.texts.size(); i++) { if (d.texts[i][3] > bottom) { bottom = d.texts[i][3]; } }
-            d.reset();
-            FlowDraw.band(d, false);
-            var pause = 0.0;
-            for (var i = 0; i < d.shapes.size(); i++) { if (d.shapes[i][3] > pause) { pause = d.shapes[i][3]; } }
-            Test.assertMessage(bottom <= pause + 0.0001, "no lower than the pause symbol's: " + bottom + ", " + pause);
             Test.assertMessage(f.press(:start), "Start taken");
             Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null && r.running, "Start resumes, no menu");
 
@@ -415,6 +404,60 @@ module AutoPauseTest {
         } finally {
             Flow.autoPause = was;
         }
+        return true;
+    }
+
+    // The bars of the pause symbol drawn (Symbols.PAUSE), as one box [x0, y0, x1, y1], and the size of
+    // the first bar [w, h].
+    function bars(d as NextTest.RecDraw) as Array<Float> {
+        var b = null as Array<Float>?, size = [0.0, 0.0] as Array<Float>;
+        for (var i = 0; i < d.shapes.size(); i++) {
+            if (d.shapeCols[i] != Symbols.PAUSE) { continue; }
+            var s = d.shapes[i];
+            if (b == null) { size = [s[2] - s[0], s[3] - s[1]] as Array<Float>; }
+            b = b == null ? s : NextTest.union(b, s);
+        }
+        var x = b != null ? b : [0.0, 0.0, 0.0, 0.0] as Array<Float>;
+        return [x[0], x[1], x[2], x[3], size[0], size[1]] as Array<Float>;
+    }
+
+    // The auto pause's mark as drawn (owner, 2026-12-02): the pause symbol at its size and colour, in
+    // one rounded square outline in the rests' blue, only while auto-paused; the outline centred on
+    // the symbol, AUTO_GAP clear of its bars all round, its outer edge, rounded corners included,
+    // inside the 6 % margin (FIT_R), on a black square under it all.
+    (:test)
+    function theMarkAsDrawn(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        d.reset();
+        FlowDraw.band(d, false);
+        var manual = bars(d);
+        Test.assertEqualMessage(d.frames.size(), 0, "no outline on a manual pause");
+        d.reset();
+        FlowDraw.band(d, true);
+        var auto = bars(d);
+        Test.assertEqualMessage(d.frames.size(), 1, "one outline");
+        Test.assertEqualMessage(d.frameCols[0], Widgets.REST, "in the rests' blue");
+        Test.assertMessage(near(auto[4], manual[4], 0.0001) && near(auto[5], manual[5], 0.0001), "the pause symbol's size");
+        var f = d.frames[0], pen = d.framePens[0];
+        Test.assertMessage(near(pen, FlowDraw.AUTO_PEN, 0.0001), "the pen: " + pen);
+        var cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2;
+        Test.assertMessage(near(cx, (auto[0] + auto[2]) / 2, 0.0005) && near(cy, (auto[1] + auto[3]) / 2, 0.0005),
+            "centred on the symbol: " + f + " around " + auto);
+        Test.assertMessage(near(f[2] - f[0], f[3] - f[1], 0.0001), "a square");
+        var inner = [f[0] + pen / 2, f[1] + pen / 2, f[2] - pen / 2, f[3] - pen / 2] as Array<Float>;
+        Test.assertMessage(auto[1] - inner[1] >= FlowDraw.AUTO_GAP - 0.0005 && inner[3] - auto[3] >= FlowDraw.AUTO_GAP - 0.0005
+            && auto[0] - inner[0] >= FlowDraw.AUTO_GAP - 0.0005 && inner[2] - auto[2] >= FlowDraw.AUTO_GAP - 0.0005, "clear of the bars");
+        var o = [f[0] - pen / 2, f[1] - pen / 2, f[2] + pen / 2, f[3] + pen / 2] as Array<Float>;
+        var rc = FlowDraw.AUTO_CORNER, dx = 0.5 - (o[0] + rc), dy = 0.5 - (o[1] + rc);
+        Test.assertMessage(Numbers.corner(0.5, o[1], Numbers.FIT_R), "the top inside the margin: " + o[1]);
+        Test.assertMessage(Math.sqrt(dx * dx + dy * dy) + rc <= Numbers.FIT_R + 0.0001, "the corners inside the margin");
+        var black = false;
+        for (var i = 0; i < d.shapes.size(); i++) {
+            var s = d.shapes[i];
+            if (d.shapeCols[i] == Graphics.COLOR_BLACK && s[0] <= o[0] + 0.0001 && s[1] <= o[1] + 0.0001
+                && s[2] >= o[2] - 0.0001 && s[3] >= o[3] - 0.0001) { black = true; }
+        }
+        Test.assertMessage(black, "on a black square");
         return true;
     }
 
