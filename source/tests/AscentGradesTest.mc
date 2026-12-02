@@ -183,7 +183,8 @@ module AscentGradesTest {
 
     // Page 21 draws at every place, every row shown and the zeros hidden, on every part checked and the
     // route that dips below its head (a throw fails the test).
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function pageTwentyOneDrawsEverywhere(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
         try {

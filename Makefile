@@ -410,8 +410,12 @@ check-icons:
 # monkeydo exits 1 whether the suite passes or not, so the anchored summary line is the gate, as in
 # Matrix Time (playbook, reference/testing.md). A run that cannot reach the simulator prints no
 # summary and fails the same way. Only one monkeydo session at a time: a second one hangs.
+# The output streams through tee into TEST_LOG, which the gate reads, rather than being held until the
+# run ends: so each test's line is printed as it starts, and CI's per-line timestamps time each test
+# (#217).
 .PHONY: test
 TEST_OUTPUT := test_build.prg
+TEST_LOG    := test_build.log
 # The key is checked before the simulator is started, so a missing key does not leave one running.
 test:
 	$(refuse_demo_replay)
@@ -421,9 +425,8 @@ test:
 	@echo "Building the unit tests for $(DEVICE)$(if $(filter 1,$(DEMO)), (Ferrata Demo))$(if $(filter 1,$(REPLAY)), (replay))..."
 	@$(MONKEYC) -f "$(JUNGLE)" -d $(DEVICE) -y "$(KEY)" -w --unit-test -o $(TEST_OUTPUT)
 	@echo "Running the unit tests in the simulator..."
-	@output=$$($(MONKEYDO) $(TEST_OUTPUT) $(DEVICE) -t 2>&1); \
-	  echo "$$output"; \
-	  echo "$$output" | grep -qE '^PASSED \(' || { echo "Unit tests did not report PASSED."; exit 1; }
+	@$(MONKEYDO) $(TEST_OUTPUT) $(DEVICE) -t 2>&1 | tee $(TEST_LOG); \
+	  grep -qE '^PASSED \(' $(TEST_LOG) || { echo "Unit tests did not report PASSED."; exit 1; }
 
 ## Rebuild every route file, resources/routes/<id>.json, from its source, routes/<id>.src.json, with
 ## the coordinates from its track, routes/<id>.gpx, when there is one. Fails on a route file with no
@@ -494,6 +497,6 @@ check-manifests:
 ## Remove build output
 clean:
 	rm -f $(APP).prg $(APP).prg.debug.xml $(APP)-replay.prg $(APP)-replay.prg.debug.xml \
-	  $(APP)-demo.prg $(APP)-demo.prg.debug.xml $(TEST_OUTPUT) $(TEST_OUTPUT).debug.xml \
+	  $(APP)-demo.prg $(APP)-demo.prg.debug.xml $(TEST_OUTPUT) $(TEST_OUTPUT).debug.xml $(TEST_LOG) \
 	  $(APP)*-fit_contributions.json test_build-fit_contributions.json
 	rm -rf export

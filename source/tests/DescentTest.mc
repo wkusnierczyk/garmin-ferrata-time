@@ -276,13 +276,23 @@ module DescentTest {
 
     // Every page, the parked stacks too (#128), pages 16L to 19L (#202) and page 32P (#209), on the
     // route that dips below its head; pages 3 and 4 also on the one with no sideways travel, whose fit divided by 0 (the
-    // other pages draw nothing there the dip does not).
-    (:test, :noreplay)
+    // other pages draw nothing there the dip does not). Ferrata's build only: Ferrata Demo's draws the
+    // pages with the same code, but for the figures it works out its own way (demoPagesDrawOnADip, #217).
+    (:test, :noreplay, :nodemo)
     function pagesDrawOnADip(logger as Logger) as Boolean {
         return drawsEverywhere(dipRoute(), 0, Pages.PLAIN);
     }
 
-    (:test, :noreplay)
+    // Ferrata Demo's pages 24 to 27, 35 and 36 on the dip: their figures are its own (Numbers.sunPlace,
+    // charges and rested: its sunset, its example charges, its demo stops), so they are drawn in its
+    // build too (#217).
+    (:test, :demo)
+    function demoPagesDrawOnADip(logger as Logger) as Boolean {
+        drawsEverywhere(dipRoute(), 23, 26);
+        return drawsEverywhere(dipRoute(), Pages.ACTIVITY, Pages.ACTIVITY + 1);
+    }
+
+    (:test, :noreplay, :nodemo)
     function frontPagesDrawWithoutSidewaysTravel(logger as Logger) as Boolean {
         return drawsEverywhere(downRoute(), 2, 3);
     }

@@ -147,11 +147,13 @@ module GradeScaleTest {
         for (var i = 0; i < d.strs.size(); i++) {
             var s = d.strs[i], t = d.texts[i];
             var outer = boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 1.0, null);
+            // The messages built only on a failure: built on every pass they took most of the time
+            // (#217; playbook, reference/testing.md).
             if (Widgets.kScale) {
-                Test.assertMessage(!afOnly(s), where + ": " + s + " on the K scale");
-                Test.assertMessage(!afWhole(s) || outer == null && !rows, where + ": " + s + ", A to F's, on the K scale");
-            } else {
-                Test.assertMessage(!kOnly(s), where + ": " + s + " on A to F");
+                if (afOnly(s)) { Test.assertMessage(false, where + ": " + s + " on the K scale"); }
+                if (afWhole(s) && (outer != null || rows)) { Test.assertMessage(false, where + ": " + s + ", A to F's, on the K scale"); }
+            } else if (kOnly(s)) {
+                Test.assertMessage(false, where + ": " + s + " on A to F");
             }
             if (!isName(s)) { continue; }
             if (kOnly(s)) { kNames++; }
@@ -162,17 +164,18 @@ module GradeScaleTest {
                 for (var k = 1; k <= 3; k += 2) {
                     inside = inside && t[0] >= edgeAt(b, 0, t[k]) - px && t[2] <= edgeAt(b, 4, t[k]) + px;
                 }
-                Test.assertMessage(inside, where + ": " + s + " " + t + " inside its box " + b);
+                if (!inside) { Test.assertMessage(false, where + ": " + s + " " + t + " inside its box " + b); }
                 if (Widgets.kScale) {
                     // A rectangle's room LABEL_ROOM of its width; a trapezium's its width inside its
                     // outline at the baseline less LABEL_GAP either side.
                     var slanted = outer[0] != outer[2], room = edgeAt(outer, 4, t[3]) - edgeAt(outer, 0, t[3]);
                     if (slanted) { room = edgeAt(b, 4, t[3]) - edgeAt(b, 0, t[3]) - 2 * Widgets.LABEL_GAP; } else { room *= Widgets.LABEL_ROOM; }
-                    Test.assertMessage(t[2] - t[0] <= room + px, where + ": " + s + " within its room, " + (t[2] - t[0]) + " of " + room);
+                    if (!(t[2] - t[0] <= room + px)) { Test.assertMessage(false, where + ": " + s + " within its room, " + (t[2] - t[0]) + " of " + room); }
                 }
             } else if (r > 0 && s.length() > 1) {
-                Test.assertMessage(within(t[0], t[1], r) && within(t[2], t[1], r) && within(t[0], t[3], r + px)
-                    && within(t[2], t[3], r + px), where + ": " + s + " " + t + " within " + r + " of the centre");
+                if (!(within(t[0], t[1], r) && within(t[2], t[1], r) && within(t[0], t[3], r + px) && within(t[2], t[3], r + px))) {
+                    Test.assertMessage(false, where + ": " + s + " " + t + " within " + r + " of the centre");
+                }
             }
         }
         return [inBoxes, kNames] as [Number, Number];
@@ -279,8 +282,13 @@ module GradeScaleTest {
     // (1 to 7, 12 to 15) at every section's middle, every name in its box and only the scale's own; on
     // the bundled routes the pages with names in lines or rows too: the next line on pages 3 and 4
     // within the group's margin of the edge (Widgets.GROUP_MARGIN), on pages 12 to 14 and the rows of
-    // pages 20, 21 and 37 6 % of the width clear of it (Numbers.FIT_R), in metres and in feet.
-    (:test, :noreplay)
+    // pages 20, 21 and 37 6 % of the width clear of it (Numbers.FIT_R), in metres and in feet. On the
+    // bundled routes at every other section's middle and the last's; the rows (laid out once per part
+    // from the widest values, every grade's row drawn wherever the climber is) at the first section's,
+    // all at 0:00, and the last's, the values at their widest; pages 1 and 2 as their names are drawn,
+    // in the difficulty widget alone (Pages.difficulty, the same on both), without the profiles (#217:
+    // the test's time). Ferrata's build only: Ferrata Demo's draws these pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function pagesHoldTheirNames(logger as Logger) as Boolean {
         var d = draw(), routes = [everyGrade(), GradesTest.daubenhorn(), GradesTest.sulzfluh(), RouteTest.demo()] as Array<Route>;
         var boxed = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as Array<Number>;
@@ -295,13 +303,15 @@ module GradeScaleTest {
                     var places = r == 0 ? boxed : lined;
                     for (var u = 0; u < (r == 0 ? 1 : 2); u++) {
                         Widgets.feetSet = u == 1;
-                        for (var i = 0; i < Climb.count(); i += (r == 0 ? 1 : 2)) {
+                        var n = Climb.count();
+                        for (var i = 0; i < n; i = (r == 0 || i == n - 1 ? i + 1 : (i + 2 < n ? i + 2 : n - 1))) {
                             var st = GradesTest.at((Climb.dAt(i) + Climb.dAt(i + 1)) / 2.0, 1.0);
                             for (var p = 0; p < places.size(); p++) {
                                 var place = places[p], rad = place == 2 || place == 3 ? group : (place < 7 || place == 10 ? 0.0 : Numbers.FIT_R);
-                                d.reset();
-                                Pages.draw(place, d, st);
                                 var rows = place == Pages.GRADES_PAGE || place == Pages.ASCENT_GRADES_PAGE || place == Pages.AHEAD_PAGE;
+                                if (rows && i > 0 && i < n - 1 || place == 1) { continue; }
+                                d.reset();
+                                if (place == 0) { Pages.difficulty(d, st); } else { Pages.draw(place, d, st); }
                                 var c = checkRows(d, (s == 1 ? "K, " : "A to F, ") + "route " + r + (u == 1 ? " in feet" : "") + ", section " + i + ", place " + place, rad, rows);
                                 inBoxes += c[0];
                                 kNames += c[1];
@@ -325,7 +335,8 @@ module GradeScaleTest {
     // A change of scale mid-climb lays out again what sizes from the names, as a change of units does,
     // and changing back draws the page as before: page 20's rows and page 37's table (their layouts
     // keep the scale), and pages 3 and 4's group (Widgets.groupPlace).
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function aChangeOfScaleLaysOutAgain(logger as Logger) as Boolean {
         var d = draw();
         try {
@@ -372,7 +383,8 @@ module GradeScaleTest {
     // and 2), the large box (pages 3, 4 and 12 to 15) and the column (pages 5 to 7) draw R in a box of
     // that blue; just before it, page 12's next line names it R. What "next" means is unchanged: a rest
     // still counts as walking there.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function restsReadR(logger as Logger) as Boolean {
         var d = draw();
         try {
@@ -421,8 +433,10 @@ module GradeScaleTest {
     // boxes' outer corners, over every section's middle of the bundled routes and a ferrata with every
     // grade, come no nearer the edge on K than on A to F. A to F's widget is the mock's: with three
     // half steps side by side its satellites' outer corners sit beyond 6 % of the width from the edge
-    // (logged), so the check is against A to F, not against 6 %.
-    (:test, :noreplay)
+    // (logged), so the check is against A to F, not against 6 %. The widget drawn alone (Pages.difficulty),
+    // as pages 1 and 2 draw it, both at the same place: their profiles took most of the test's time
+    // (#217). Ferrata's build only: Ferrata Demo's draws it with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function theWidgetKeepsItsMargin(logger as Logger) as Boolean {
         var d = draw(), routes = [everyGrade(), GradesTest.daubenhorn(), GradesTest.sulzfluh(), RouteTest.demo()] as Array<Route>;
         var worst = [0.0, 0.0] as Array<Float>;
@@ -433,16 +447,14 @@ module GradeScaleTest {
                     Climb.use(routes[r], :ferrata);
                     for (var i = 0; i < Climb.count(); i++) {
                         var st = GradesTest.at((Climb.dAt(i) + Climb.dAt(i + 1)) / 2.0, 1.0);
-                        for (var place = 0; place < 2; place++) {
-                            d.reset();
-                            Pages.draw(place, d, st);
-                            for (var b = 0; b < d.boxes.size(); b++) {
-                                var e = extent(d.boxes[b]);
-                                if (d.boxes[b][10] < 0.5 || e[1] < Pages.PROFILE_Y0) { continue; }
-                                for (var c = 0; c < 4; c++) {
-                                    var x = e[c % 2 == 0 ? 0 : 2] - 0.5, y = e[c < 2 ? 1 : 3] - 0.5, far = Math.sqrt(x * x + y * y);
-                                    if (far > worst[s]) { worst[s] = far.toFloat(); }
-                                }
+                        d.reset();
+                        Pages.difficulty(d, st);
+                        for (var b = 0; b < d.boxes.size(); b++) {
+                            var e = extent(d.boxes[b]);
+                            if (d.boxes[b][10] < 0.5 || e[1] < Pages.PROFILE_Y0) { continue; }
+                            for (var c = 0; c < 4; c++) {
+                                var x = e[c % 2 == 0 ? 0 : 2] - 0.5, y = e[c < 2 ? 1 : 3] - 0.5, far = Math.sqrt(x * x + y * y);
+                                if (far > worst[s]) { worst[s] = far.toFloat(); }
                             }
                         }
                     }
@@ -463,7 +475,8 @@ module GradeScaleTest {
     // climber's size on the scale in use (Widgets.stackSideWidth), on A to F as before the K scale
     // came, so the stacks draw the same symbols; on K after the widest K name, and on A to F again as
     // before. Counted on the Daubenhorn and the Sulzfluh at every section's middle.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function stacksKeepAToF(logger as Logger) as Boolean {
         var d = NextTest.recorder(), routes = [GradesTest.daubenhorn(), GradesTest.sulzfluh()] as Array<Route>;
         try {

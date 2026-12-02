@@ -253,7 +253,8 @@ module AheadTest {
 
     // Page 37 draws at every place, on every part checked, the route that dips below its head, and a
     // ferrata with no graded section (the title alone); a throw fails the test.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function pageThirtySevenDrawsEverywhere(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = GradesTest.parts();
         DescentTest.drawsEverywhere(DescentTest.dipRoute(), Pages.AHEAD, Pages.AHEAD);

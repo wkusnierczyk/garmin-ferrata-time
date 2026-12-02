@@ -51,6 +51,19 @@ module NumbersTest {
         return out;
     }
 
+    // states() thinned, for the test that draws the climb through on every part (#217): every section's
+    // boundary, the middle of every third section and of the last, and the top past ten hours.
+    function sampled() as Array<Climb.State> {
+        var all = states(), n = Climb.count(), out = [] as Array<Climb.State>;
+        for (var i = 0; i < n; i++) {
+            out.add(all[2 * i]);
+            if (i % 3 == 0 || i == n - 1) { out.add(all[2 * i + 1]); }
+        }
+        out.add(all[2 * n]);
+        out.add(all[2 * n + 1]);
+        return out;
+    }
+
     // The state at distance d, active minutes in at pace (the clock as the active time: no pause), the
     // active time set for the pages as the view sets it.
     function at(d as Float, active as Float, pace as Float) as Climb.State {
@@ -290,16 +303,17 @@ module NumbersTest {
         return true;
     }
 
-    // Pages 16 to 19 and 16L to 19L draw at every place, on every part checked and the route that dips
-    // below its head (a throw fails the test).
-    (:test, :noreplay)
+    // Pages 16 to 19 and 16L to 19L draw at every place, on every part checked (sampled's states, every
+    // section's boundary among them, #217) and the route that dips below its head (a throw fails the
+    // test). Ferrata's build only: Ferrata Demo's draws these pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function progressPagesDrawEverywhere(logger as Logger) as Boolean {
         var ps = parts(), d = PagesTest.draw();
         DescentTest.drawsEverywhere(DescentTest.dipRoute(), 15, 18);
         DescentTest.drawsEverywhere(DescentTest.dipRoute(), Pages.LEFT, Pages.LEFT + 3);
         for (var p = 0; p < ps.size(); p++) {
             Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
-            var sts = states();
+            var sts = sampled();
             for (var s = 0; s < sts.size(); s++) {
                 for (var page = 15; page <= 18; page++) {
                     Pages.drawPage(page, d, shown(sts[s]));

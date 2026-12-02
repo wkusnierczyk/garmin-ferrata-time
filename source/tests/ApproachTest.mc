@@ -62,7 +62,8 @@ module ApproachTest {
     // Everything the pages draw on the approach stays on the round screen (within half its width of
     // the centre, a pixel's leeway), on the demo's and the Daubenhorn's approaches in metres and on the
     // demo's in feet too; and every page draws what checkPage looks for.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function everythingOnTheScreen(logger as Logger) as Boolean {
         var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
         Numbers.toHead = null;
@@ -97,7 +98,8 @@ module ApproachTest {
 
     // Pages 5 to 7: the HEAD line keeps 6 % of the width clear of the edge, as drawn, its five parts
     // in one line (HEAD, in, the distance, its unit, the time), and holds still as the climber walks.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function headRowClearAndStill(logger as Logger) as Boolean {
         var parts = GradesTest.parts(), d = NextTest.recorder(), px = 1.0 / d.w;
         Numbers.toHead = null;
@@ -193,7 +195,8 @@ module ApproachTest {
     // the number ends before its unit starts, on 5 and 7 "in" ends before the number starts; page 1's
     // mark stays on the screen, page 3's group keeps its margin and page 5's line 6 % clear. Page 7's
     // line, high on the screen, is the owner's to place (design/page-7.md): not checked against the edge.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function farFromTheHead(logger as Logger) as Boolean {
         var d = NextTest.recorder(), px = 1.0 / d.w;
         Climb.use(RouteTest.demo(), :approach);
@@ -353,7 +356,8 @@ module ApproachTest {
     // Pages 1 and 2: the head's mark, HEAD at the figures' size over them (owner, 2026-11-30), stays
     // right of the ascent's ring and on the screen, at the rule's widest and for a start 15 km out, in
     // either unit.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
     function headMarkClearOfTheAscent(logger as Logger) as Boolean {
         var d = NextTest.recorder(), px = 1.0 / d.w;
         Climb.use(RouteTest.demo(), :approach);
@@ -612,8 +616,26 @@ module ApproachTest {
     // descending approach, and a ferrata that gains none, on its approach and on it. Every page in the
     // cycle draws at the start, halfway and the end, its text where it can be seen (no coordinate
     // thrown off by a division by 0), its shapes and boxes at finite places, and the ascent reads 0 of 0.
-    (:test, :noreplay)
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code, but for the figures it
+    // works out its own way (noHeightToDivideByInTheDemo, #217).
+    (:test, :noreplay, :nodemo)
     function noHeightToDivideBy(logger as Logger) as Boolean {
+        var places = [] as Array<Number>;
+        for (var p = 0; p < Pages.COUNT; p++) { places.add(p); }
+        return noHeight(places);
+    }
+
+    // Ferrata Demo's pages 24 to 27, 35 and 36 with no height gained: their figures are its own
+    // (Numbers.sunPlace, charges and rested), so they are drawn in its build too (#217).
+    (:test, :demo)
+    function noHeightToDivideByInTheDemo(logger as Logger) as Boolean {
+        return noHeight([Pages.DAYLIGHT_PAGE, Pages.DAYLIGHT_PAGE + 1, Pages.BATTERY_PAGE, Pages.BATTERY_PAGE + 1,
+            Pages.ACTIVITY_PAGE, Pages.ACTIVITY_PAGE + 1] as Array<Number>);
+    }
+
+    // noHeightToDivideBy on the pages at the cycle's places given. Each message built only on a failure:
+    // built on every pass they took most of the test's time (#217).
+    function noHeight(places as Array<Number>) as Boolean {
         var d = NextTest.recorder();
         var cases = [[NumbersTest.withApproach(200, 0), :approach], [NumbersTest.withApproach(200, -60), :approach],
             [levelFerrata(), :approach], [levelFerrata(), :ferrata]] as Array<Array>;
@@ -627,14 +649,16 @@ module ApproachTest {
             for (var s = 0; s <= 2; s++) {
                 var st = PagesTest.at(total * s / 2);
                 Test.assertEqualMessage(Numbers.rowIn(st, 1, false)[1], "0", "case " + c + ": the part's ascent");
-                for (var p = 0; p < Pages.COUNT; p++) {
+                for (var q = 0; q < places.size(); q++) {
+                    var p = places[q];
                     d.reset();
                     Pages.draw(p, d, st);
-                    var where = "case " + c + ", place " + s + ", page " + (Pages.pageAt(p) + 1);
                     for (var t = 0; t < d.texts.size(); t++) {
                         var b = d.texts[t];
                         for (var k = 0; k < 4; k++) {
-                            Test.assertMessage(b[k] == b[k] && b[k] > -0.5 && b[k] < 1.5, where + ": " + d.strs[t] + " at " + b);
+                            if (!(b[k] == b[k] && b[k] > -0.5 && b[k] < 1.5)) {
+                                Test.assertMessage(false, "case " + c + ", place " + s + ", page " + (Pages.pageAt(p) + 1) + ": " + d.strs[t] + " at " + b);
+                            }
                         }
                     }
                     // The shapes and boxes at finite places (a zoomed drawing may reach past the screen).
@@ -644,7 +668,9 @@ module ApproachTest {
                     for (var t = 0; t < all.size(); t++) {
                         var b = all[t];
                         for (var k = 0; k < 4; k++) {
-                            Test.assertMessage(b[k] == b[k] && b[k] > -100.0 && b[k] < 100.0, where + ": a shape at " + b);
+                            if (!(b[k] == b[k] && b[k] > -100.0 && b[k] < 100.0)) {
+                                Test.assertMessage(false, "case " + c + ", place " + s + ", page " + (Pages.pageAt(p) + 1) + ": a shape at " + b);
+                            }
                         }
                     }
                 }

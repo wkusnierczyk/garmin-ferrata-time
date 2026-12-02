@@ -429,7 +429,8 @@ module RoutesTest {
     }
 
     // Every page draws on a real route, at its start, half way and at its end, on the ferrata, and half
-    // way on the approach (a crash check; the look is the owner's, on the watch).
+    // way on the approach (a crash check; the look is the owner's, on the watch). Ferrata's build only:
+    // the routes are Ferrata's, and the replay's and Ferrata Demo's builds draw with the same code (#217).
     function pagesDraw(r as Route, part as Symbol) as Void {
         var d = PagesTest.draw();
         Climb.use(r, part);
@@ -442,7 +443,7 @@ module RoutesTest {
         }
     }
 
-    (:test)
+    (:test, :noreplay, :nodemo)
     function daubenhornPagesDraw(logger as Logger) as Boolean {
         var r = real()[0];
         pagesDraw(r, :approach);
@@ -450,7 +451,7 @@ module RoutesTest {
         return true;
     }
 
-    (:test)
+    (:test, :noreplay, :nodemo)
     function sulzfluhPagesDraw(logger as Logger) as Boolean {
         var r = real()[1];
         pagesDraw(r, :approach);

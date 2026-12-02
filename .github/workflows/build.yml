@@ -4,8 +4,8 @@
 # apps, Ferrata and Ferrata Demo (#140), for one product per device family, the set derived at run
 # time from manifest.xml and the image's device definitions (tools/ci-devices.py, #11). The build job
 # also compiles the replay variant (#57). The store bundle (#12) and the checks that need no SDK (#14)
-# come later. Beside the build: the unit tests, in all three builds, in the same container under a
-# virtual display (#13, #46); the tools' tests with the route files checked against their sources and
+# come later. Beside the build: the unit tests, in a job per build (#217), in the same container under
+# a virtual display (#13, #46); the tools' tests with the route files checked against their sources and
 # the two manifests against each other (#47, #57, #140); and the launcher icons checked (#133), these
 # two on the runner.
 #
@@ -193,17 +193,39 @@ jobs:
           make build REPLAY=1 DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key
           ls -l FerrataTime-replay.prg
 
-  # The unit tests (#46), as Matrix Time runs them: a job of its own, so a red here is not read as a
+  # The unit tests (#46), as Matrix Time runs them: jobs of their own, so a red here is not read as a
   # compile failure. monkeydo pushes the test build into a running simulator, a GUI application;
   # the image carries the simulator and xvfb, and xvfb-run gives it a display. timeout-minutes,
-  # because a hung monkeydo is this job's characteristic failure. The limits leave room over the
-  # step's time on a slow runner, which grows as pages and tests are added: 6 to 10 minutes in
-  # #192, about 19 with Auto Pause's tests (#215).
+  # because a hung monkeydo is this job's characteristic failure.
+  #
+  # One job per build, side by side (#217): Ferrata's; the replay build (#57), on a stand-in
+  # recording, so the code only that build holds (loading the recording, its nulls) runs, not only
+  # compiles; and Ferrata Demo's (#140), whose tests hold that it plays the demo. Each test runs in
+  # the builds where it exercises something of that build's own: the drawing tests, which every
+  # build draws with the same code, in Ferrata's alone (source/tests/, (:nodemo) beside (:noreplay)),
+  # so Ferrata's run is the long one; the zoom test that plays the demo frame by frame, and the pages
+  # whose figures Ferrata Demo works out its own way (24 to 27, 35 and 36), in Ferrata Demo's
+  # ((:demo)); ReplayTest.replayMatchesDemo in the replay build's ((:replay)). No build runs every
+  # test: a full check locally is make test, make test REPLAY=1 and make test DEMO=1. make test streams the run, so the log's timestamps time each
+  # test. Measured on #217's PR: Ferrata's step 5 minutes, the replay's and Ferrata Demo's about 1
+  # each (all three in one step, one after another, took 24 minutes before #217). The limits leave
+  # wide room over that on a slow runner.
   test:
-    name: unit tests
+    name: unit tests (${{ matrix.build }})
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy:
+      # Every build's result, even after one fails.
+      fail-fast: false
+      matrix:
+        include:
+          - build: Ferrata
+            make: ''
+          - build: replay
+            make: REPLAY=1
+          - build: Ferrata Demo
+            make: DEMO=1
     container:
       # The build job's digest, for its reasons; bump both together.
       image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:43c0f915cf5dbb721c87dabf36bcb0109ce33d42414e05c9472b53bc0b14914e  # 9.3.0-2026-11-16
@@ -231,19 +253,24 @@ jobs:
 
       # The whole of make test runs under xvfb-run, since it starts the simulator (make sim) and the
       # simulator must see the same display. make test gates on the anchored "PASSED (" line, not on
-      # monkeydo's exit status, which is 1 either way. HOME and DEVICE as in the build job.
-      #
-      # Then again in the replay build (#57), on the build job's stand-in recording, so the code only
-      # that build holds (loading the recording, its nulls) runs, not only compiles; and in the demo
-      # app's build (#140), whose tests hold that it plays the demo. All under one xvfb-run, so the later
-      # runs reuse the simulator the first started on the same display.
-      - name: Run the unit tests, and again in the replay build and the demo app's
-        timeout-minutes: 40
+      # monkeydo's exit status, which is 1 either way. HOME and DEVICE as in the build job. The
+      # replay build's recording is the build job's stand-in, written for every build (the others do
+      # not read it). matrix.make unquoted, so Ferrata's empty one adds no argument.
+      - name: Run the unit tests in the ${{ matrix.build }} build
+        timeout-minutes: 15
         env:
           HOME: /root
         run: |
           printf '[\n[30000,1000,null,null],\n[30010,1001,46.0,7.0]\n]\n' > resources-replay/replay.json
-          xvfb-run -a sh -c '
-            make test DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key &&
-            make test REPLAY=1 DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key &&
-            make test DEMO=1 DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key'
+          xvfb-run -a make test ${{ matrix.make }} DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key
+
+  # The three builds' results as the one check the unit tests have always had, "unit tests": green
+  # only when every build's is. always(), so a failed build reports red here rather than skipped.
+  unit-tests:
+    name: unit tests
+    needs: test
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every build's unit tests passed
+        run: test "${{ needs.test.result }}" = success
