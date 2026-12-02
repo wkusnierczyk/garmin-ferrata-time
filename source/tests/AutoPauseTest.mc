@@ -129,6 +129,27 @@ module AutoPauseTest {
         return true;
     }
 
+    // A stop seen after a boundary, counting back before it, takes moving time below that boundary's:
+    // a later boundary passed while it is open (an end at the top) never takes less than the last, so
+    // the times kept stay a previous climb (Feed.checkPrevious; Codex on PR #212).
+    (:test)
+    function boundsNeverGoBack(logger as Logger) as Boolean {
+        // Up the first wall to 1377.3 m, then a step onto the Ledge at 1379 m, past the wall's top
+        // (90 m up) but within 2 m of the last sample: standing there from 300 s, the boundary at 310 s.
+        var t = started();
+        feed(t, 10, 300, 1290.3, 0.3);
+        feed(t, 310, 310, 1379.0, 0.0);
+        var at = t.bounds.size(), b = t.bounds[at - 1];
+        Test.assertMessage(at >= 2 && b > 0, "a boundary passed: " + t.bounds);
+        feed(t, 320, 450, 1379.0, 0.0);
+        Test.assertMessage(t.stillFrom != null && t.movingS() < b, "the stop counts back before it: " + t.movingS() + " < " + b);
+        t.end(t.route.point("top"), new Reading(1378.0, null, null, 460));
+        var bs = t.bounds;
+        for (var i = 1; i < bs.size(); i++) { Test.assertMessage(bs[i] >= bs[i - 1], "never going back: " + bs); }
+        Test.assertMessage(Feed.checkPrevious(bs, Climb.count()) != null, "kept as a previous climb: " + bs);
+        return true;
+    }
+
     // A previous climb kept by a build before #208, on active time, is not read as one on moving time
     // (owner, Q82): the app keeps the times under another key.
     (:test)

@@ -452,6 +452,10 @@ class Tracker {
     function passBounds() as Void {
         if (!onFerrata || bounds.size() == 0) { return; }
         var n = Climb.count(), t = movingS();
+        // Never before the last: a stop seen counts back 2 minutes, which may reach behind a boundary
+        // already passed (Codex on PR #212); the times must not go down (Feed.checkPrevious).
+        var last = bounds[bounds.size() - 1];
+        if (t < last) { t = last; }
         while (bounds.size() <= n && d >= Climb.dAt(bounds.size()) - 0.5) { bounds.add(t); }
     }
 
