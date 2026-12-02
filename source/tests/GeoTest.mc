@@ -159,7 +159,9 @@ module GeoTest {
         t.update(new Reading(1050.0, FAR[0], FAR[1], 600));
         Test.assertMessage(near(t.d, 0.0, 0.01), "held on the fix: " + t.d);
         Test.assertMessage(near(t.toHead()[0], 3000.0, 5.0), "straight: " + t.toHead()[0]);
-        t.update(new Reading(1050.0, null, null, 900));
+        // Walking: the watch 3 m higher, as 5 minutes at one altitude without a fix would read as a rest
+        // (#208), which walks none of the metres carried off (aRestHoldsTheDistanceCarried).
+        t.update(new Reading(1053.0, null, null, 900));
         Test.assertMessage(near(t.d, 0.0, 0.01), "held without a fix: " + t.d);
         Test.assertMessage(near(t.toHead()[0], 2800.0, 5.0), "carried on by time: " + t.toHead()[0]);
         return true;
