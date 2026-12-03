@@ -33,7 +33,8 @@ endif
 # reference/store.md), which make export VERSION=beta puts into a copy of the tree only, so the
 # tracked manifest keeps the public id (tools/export-beta.sh). Ferrata Demo goes to the store as a
 # beta first (owner, 2026-11-27); the id below is the beta's from its first upload on. Ferrata has
-# no beta, so its beta export is refused.
+# a beta too, for testing the store build before a public release (#183): its id was made for it
+# (a random UUID), and the first upload of `make export VERSION=beta` creates the beta app under it.
 ifeq ($(DEMO),1)
 APP_JUNGLE := demo.jungle
 MANIFEST := manifest-demo.xml
@@ -43,7 +44,7 @@ else
 APP_JUNGLE := ferrata.jungle
 MANIFEST := manifest.xml
 BUILD    := $(APP)
-BETA_ID  :=
+BETA_ID  := b4137550-01a1-442d-8aa7-aa071a4b4517
 endif
 # REPLAY=1: the replay build (#57, replay.jungle): the recording resources-replay/replay.json, made by
 # make replay, played in the sensors' place in the simulator. The app's, not the demo's. Its own .prg,
@@ -59,7 +60,7 @@ endif
 # (for the demo, the public demo to come), or beta, its store beta under BETA_ID. From the command
 # line only, for the reason DEMO is: VERSION is a common name for an environment variable, and one
 # set to beta would turn a plain make export into a beta export.
-## public, the app's store listing, or beta, its store beta (DEMO=1 only); export only
+## public, the app's store listing, or beta, its store beta (Ferrata's or Ferrata Demo's); export only
 VERSION ?= public
 ifneq ($(findstring environment,$(origin VERSION)),)
   override VERSION := public
@@ -76,7 +77,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 
 .PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
-  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs
+  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics
 
 all: build
 
@@ -417,6 +418,14 @@ site-gifs:
 	@test -n "$(MOCKS)" || { echo "make $@ needs MOCKS=<the page mocks' directory>."; exit 1; }
 	"$(SITE_PYTHON)" tools/site-gifs.py "$(patsubst ~/%,$(HOME)/%,$(MOCKS))" docs
 
+# Ferrata's store listing's images (#183): tools/store-graphics.py renders the cover from the
+# launcher icon's SVG, and the gallery, the raw capture and the hero from the page mocks, into
+# store/lite/graphics/. Without MOCKS it takes them from design/demo/, whose copies of the
+# gallery's mocks are the working copies'; a mock missing from MOCKS is taken from there too.
+## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [MOCKS SITE_PYTHON]
+store-graphics:
+	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
+
 ## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
 ## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json
 # monkeydo exits 1 whether the suite passes or not, so the anchored summary line is the gate, as in
@@ -464,6 +473,7 @@ replay:
 # The store bundle (#140): every product in the app's manifest, signed with the developer key (the
 # store's identity for the app, so never CI's throwaway one), in release mode. About 70 s.
 # Uploading a bundle publishes it at once (playbook, reference/store.md), so which one goes where:
+#   make export VERSION=beta          export/FerrataTime-beta.iq, Ferrata's store beta (BETA_ID, #183)
 #   make export                       export/FerrataTime.iq, Ferrata's listing
 #   make export DEMO=1 VERSION=beta   export/FerrataTime-demo-beta.iq, Ferrata Demo's store beta (BETA_ID)
 #   make export DEMO=1                export/FerrataTime-demo.iq, the public demo, once the owner is
@@ -474,7 +484,7 @@ export: check-manifests
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make export DEV_KEY=/path/to/developer_key"; exit 1; }
 	@rm -f $(EXPORT)
 ifeq ($(VERSION),beta)
-	@test -n "$(BETA_ID)" || { echo "Ferrata has no store beta; Ferrata Demo has: make export DEMO=1 VERSION=beta."; exit 1; }
+	@test -n "$(BETA_ID)" || { echo "No BETA_ID is set for this app."; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" DEMO="$(DEMO)" MANIFEST="$(MANIFEST)" BETA_ID="$(BETA_ID)" \
 	  tools/export-beta.sh $(EXPORT)
 else
