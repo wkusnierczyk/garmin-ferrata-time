@@ -112,18 +112,6 @@ header nav a:hover { color: var(--fg); border-color: var(--fg); }
 .ticks button.now::before { background: var(--accent); border-color: var(--accent); }
 
 /* Buttons */
-.keys { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 24px 40px; align-items: start; }
-@media (max-width: 760px) { .keys { grid-template-columns: minmax(0, 1fr); } }
-.keys .mini { width: 100%; max-width: 320px; justify-self: center; }
-.keys svg { display: block; width: 100%; height: auto; }
-.keytable { display: grid; gap: 0; border-top: 1px solid var(--line); min-width: 0; }
-.keyrow { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 4px 18px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.keyrow dt { font: 700 16px/1.3 var(--display); text-transform: uppercase; letter-spacing: .02em; }
-.keyrow dt small { display: block; font: 500 13px var(--ui); color: var(--muted); text-transform: none; letter-spacing: .02em; }
-.keyrow dd { margin: 0; display: grid; gap: 3px; }
-.keyrow dd span { display: block; }
-.keyrow dd em { font-style: normal; font: 600 13px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
-@media (max-width: 520px) { .keyrow { grid-template-columns: minmax(0, 1fr); } }
 
 /* Ideas */
 .ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 48px; }
@@ -179,7 +167,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <p>Note: Your watch measures altitude with a barometer, and the weather moves that reading through the day. Ferrata checks the altitude at points whose height the route knows, and its drawings show the stretch of rock you are likely to be on rather than a dot that pretends to be exact.</p>
     <p class="muted">The pictures show the Daubenhorn via ferrata above Leukerbad, Switzerland, a showcase route Ferrata comes with out of the box.</p>
     <div class="links"><a class="primary" href="https://github.com/wkusnierczyk/garmin-ferrata-time#readme">Source</a></div>
-    <nav aria-label="On this page"><a href="#walk">The climb, simulated</a><a href="#buttons">The buttons</a><a href="#ideas">How it thinks</a><a href="#pages">Every page</a><a href="#watches">Routes and watches</a></nav>
+    <nav aria-label="On this page"><a href="#walk">The climb, simulated</a><a href="#ideas">Highlights</a><a href="#pages">Every page</a><a href="#watches">Routes and watches</a></nav>
   </header>
 
   <section id="walk" aria-labelledby="walk-h">
@@ -213,62 +201,34 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     </div>
   </section>
 
-  <section id="buttons" aria-labelledby="buttons-h">
-    <h2 id="buttons-h">The buttons</h2>
-    <p>This guide assumes a five-button watch: Light, Up and Down on the left, Start and Back on the right. Page 15 (see below) requires a touchscreen.</p>
-    <div class="keys">
-      <div class="mini" id="mini"></div>
-      <dl class="keytable">
-        <div class="keyrow"><dt>Start<small>top right</small></dt><dd>
-          <span><em>Routes</em>opens the selected route</span>
-          <span><em>Ready</em>opens START at, to say where you begin</span>
-          <span><em>Climbing</em>pauses the climb and opens its menu</span>
-          <span><em>Menu</em>picks the selected row, or confirms (the green check)</span></dd></div>
-        <div class="keyrow"><dt>Back<small>bottom right</small></dt><dd>
-          <span><em>Routes</em>closes the app</span>
-          <span><em>Ready</em>goes back to the route list</span>
-          <span><em>Climbing</em>pauses the climb and opens its menu; it never ends a climb</span>
-          <span><em>Menu</em>goes back one step (the red cross); in the pause menu, closes it and stays paused</span>
-          <span><em>Saved</em>closes SAVED or DISCARDED sooner</span></dd></div>
-        <div class="keyrow"><dt>Up, Down<small>left side</small></dt><dd>
-          <span><em>Routes</em>moves the selection</span>
-          <span><em>Climbing</em>the previous or next page</span>
-          <span><em>Menu</em>moves the selection, or steps an altitude by 10 m</span></dd></div>
-        <div class="keyrow"><dt>Light<small>top left</small></dt><dd><span>the backlight, as in any activity</span></dd></div>
-        <div class="keyrow"><dt>Hold Up</dt><dd><span><em>Pages 20, 21</em>their menu, GRADES: show or hide the grades still at 0:00 or 0 m, and name the grades A to F or K1 to K6</span></dd></div>
-        <div class="keyrow"><dt>Tap<small>page 15</small></dt><dd><span>beside the grade box, the section before or after</span></dd></div>
-      </dl>
-    </div>
-  </section>
-
   <section id="ideas" aria-labelledby="ideas-h">
-    <h2 id="ideas-h">How it thinks</h2>
+    <h2 id="ideas-h">Highlights</h2>
     <div class="ideas" id="idea-list">
       <div class="idea"><h3>Known points keep the altitude honest</h3>
-        <p>The route knows the exact altitude of the ferrata's head, its landmarks, its exits and the top. Tell the watch you are at one of them and it fixes its altitude and your place on the route. Away from them, enter an altitude from a sign or a map: Up and Down step it by 10 m (50 ft when the watch is set to feet).</p>
+        <p>A predefined route uploaded to Ferrata knows the exact altitude of the head, landmarks, exits and the top. Tell the watch you are at one of them and it calibrates its altitude and fixes your location on the route. To calibrate away from known points, enter the altitude from a sign or a map.</p>
         <div class="thumbs" data-thumbs="17,5"></div></div>
       <div class="idea"><h3>Your place is a stretch, not a dot</h3>
-        <p>Between those points the app works out where you are from the height you have climbed and the time it took. The orange outline on the drawings covers the part of the route you could be on. It is short on a steep wall and longer on a flat traverse.</p>
+        <p>Ferrata works out where you are from the path distance and vertical ascent you have climbed, and the time it took. The orange outline on the route drawings covers the part of the route you are likely to be on, acknowledging the uncertainty. It is short on a steep wall, where the barometer readings are precise; longer on a flat traverse, where the altitude changes slowly with path distance.</p>
         <div class="thumbs"><figure class="thumb"><div class="dial"><img data-page="2" src="gifs/page-2.gif" width="300" height="300" alt="Page 2, the profile close up, as the climb goes by"></div><figcaption>Page 2</figcaption></figure></div></div>
       <div class="idea"><h3>The approach comes first</h3>
-        <p>Most ferratas start with a walk. On it, the approach's own screen comes first, with the distance and time to the head, measured along the path by GPS. Up and Down show the other pages too, with the ferrata not started yet and the head as the next point. Within 50 m of the head the watch buzzes and offers to start the ferrata. Nothing happens until you choose.</p>
+        <p>Most ferratas start with a walk towards the head. The approach's own screen comes first, with the distance and time to the head, measured along the path by GPS. Other screens show the ferrata not started yet and the head as the next point. Within 50 m of the head the watch buzzes and offers to start the ferrata. Nothing happens until you confirm.</p>
         <div class="thumbs" data-thumbs="6,7"></div></div>
       <div class="idea"><h3>Pausing is safe</h3>
-        <p>Start or Back pauses the climb and opens its menu: Continue, Calibrate, End, Auto Pause or Discard. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, off unless you turn it on, pauses by itself after 2 minutes standing still and resumes when you move off. If the watch restarts mid-climb, Ferrata asks to resume the climb where it was.</p>
+        <p>You can pause the climb and open a menu to choose Continue, Calibrate, End, Auto Pause or Discard. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, turned off by default, pauses the activity by itself after 2 minutes standing still and resumes when you move off.</p>
         <div class="thumbs" data-thumbs="20"></div></div>
       <div class="idea"><h3>Landmarks call you</h3>
         <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Three more presses of Start confirm that you are there: the landmark, its details, then Start to calibrate.</p>
         <div class="thumbs" data-thumbs="14"></div></div>
       <div class="idea"><h3>Ending where you are</h3>
-        <p>End at the top, at an exit while one is near, or right here. The summary shows the height climbed, the time without pauses and how much the altitude was corrected. Save keeps the climb as a Mountaineering activity, which goes to Garmin Connect like any other; Resume undoes the end, and Discard asks once more. On the ready screen, Back goes back to the route list.</p>
-        <div class="thumbs" data-thumbs="23,0"></div></div>
+        <p>End at the top, at an exit while one is near, or right where you are, confirming the altitude. The summary shows the height climbed, the active time without pauses and how much the altitude was corrected. Save keeps the climb as a Mountaineering activity, which goes to Garmin Connect like any other; Resume cancels the end, and Discard asks you to confirm before exiting the activity without saving it.</p>
+        <div class="thumbs" data-thumbs="23,0" data-bare="0"></div></div>
     </div>
   </section>
 
   <section id="pages" aria-labelledby="pages-h">
     <h2 id="pages-h">Every page</h2>
-    <p>During the climb, Up and Down move through 38 pages, each answering a different question. Each picture plays the climb from the head to the top. On the approach, pages 1 to 7 and 12 to 15 show the ferrata not started yet, with HEAD and the distance and time to it; the others count the approach in or show the ferrata's totals. Every height and distance follows the watch's units, metres or feet.</p>
-    <p class="muted">The grades run from A, easy, to F, very hard, with half steps such as C/D, or K1 to K6 if you prefer; W is walking and R a rest. Each grade has its own colour, cool for the easy ones and hot for the hard ones. Orange is always you. The symbols:</p>
+    <p>During the climb, the Up and Down buttons move through a sequence of screens, each answering a different question. Each picture plays the climb from the head to the top. On the approach, pages 1 to 7 and 12 to 15 show the ferrata not started yet, with HEAD and the distance and time to it; the others count the approach in or show the ferrata's totals. Every height and distance follows the watch's units, metres or feet. Before you start the activity, you can select which screens to include for viewing during the climb.</p>
+    <p class="muted">The ferrata difficulty grades run from A, easy, to F, very hard, with half steps such as C/D, or K1 to K6 if you prefer; W is walking and R a rest. Each grade has its own colour, cool for the easy ones and hot for the hard ones. The orange outline indicates your position on the route.</p>
     <div class="legend" id="legend"></div>
     <div class="controls"><button type="button" id="motion">Pause animations</button></div>
     <div id="groups"></div>
@@ -949,28 +909,17 @@ chaptersEl.innerHTML = CHAPTERS.map((c, ch) => `<div class="chapter"><span>${c}<
   STEPS.map((s, i) => s.ch === ch ? `<button type="button" tabindex="-1" data-i="${i}" aria-label="Step ${i + 1}, ${c}"></button>` : "").join("")}</div></div>`).join("");
 chaptersEl.querySelectorAll(".ticks button").forEach(b => b.addEventListener("click", () => { setPlaying(false); go(+b.dataset.i, true); }));
 
-// ---- The other pictures: the buttons diagram, the ideas' screens, the symbols, the pages ----
+// ---- The other pictures: the highlights' screens, the symbols, the pages ----
 function dialSVG(inner, label) {
   return `<svg viewBox="0 0 416 416" role="img" aria-label="${esc(label)}">${inner}</svg>`;
-}
-function miniWatch() {
-  // The ready screen in the watch with every button named, as a still drawing.
-  const s = (() => { stateAt(0); return screenSVG(); })();
-  const btn = (x, y, a, label, anchor, lx) => `<rect x="${x - 22}" y="${y - 12}" width="44" height="24" rx="4" style="fill:var(--button)" transform="rotate(${a} ${x} ${y})"/>` +
-    `<text x="${lx}" y="${y}" dominant-baseline="central" text-anchor="${anchor}" font-family="Manrope, sans-serif" font-weight="600" font-size="19" letter-spacing="1.5" style="fill:var(--muted)">${label}</text>`;
-  return `<svg viewBox="-150 -40 716 496" role="img" aria-label="The watch's five buttons: Light, Up and Down on the left, Start and Back on the right">
-    <circle cx="208" cy="208" r="236" style="fill:var(--bezel)"/><circle cx="208" cy="208" r="236" fill="none" style="stroke:var(--bezel-edge)" stroke-width="4"/>
-    <circle cx="208" cy="208" r="226" fill="#000"/>
-    <svg x="22" y="22" width="372" height="372" viewBox="0 0 416 416"><clipPath id="mini-clip"><circle cx="208" cy="208" r="208"/></clipPath><g clip-path="url(#mini-clip)">${s}</g></svg>
-    ${btn(-18, 92, 30, "LIGHT", "end", -52)}${btn(-34, 208, 0, "UP", "end", -68)}${btn(-18, 324, -30, "DOWN", "end", -52)}
-    ${btn(434, 92, -30, "START", "start", 468)}${btn(434, 324, 30, "BACK", "start", 468)}</svg>`;
 }
 function thumbs() {
   document.querySelectorAll("[data-thumbs]").forEach(el => {
     el.innerHTML = el.dataset.thumbs.split(",").map(n => {
       stateAt(+n);
       const id = screenNo();
-      return `<figure class="thumb"><div class="dial">${dialSVG(screenSVG(), `The watch screen, ${id}`)}</div><figcaption>${id}</figcaption></figure>`;
+      const bare = (el.dataset.bare || "").split(",").includes(n);
+      return `<figure class="thumb"><div class="dial">${dialSVG(screenSVG(), `The watch screen, ${id}`)}</div>${bare ? "" : `<figcaption>${id}</figcaption>`}</figure>`;
     }).join("");
   });
 }
@@ -984,7 +933,7 @@ function legend() {
 // The pages, grouped, in the app's order but page 37; each picture a GIF the page mocks render
 // (tools/site-gifs.py).
 const GROUPS = [
-  ["The route, drawn", "The ferrata as a picture, coloured by grade, with the part behind you dimmed and you as the orange outline.", [
+  ["The route", "The ferrata as a picture, coloured by grade, with the part behind you dimmed and your location as the orange outline.", [
     ["1", "Profile", "The ferrata from the side. The line on the left shows the metres climbed and the metres to go; the boxes at the bottom, the grade you are on."],
     ["2", "Profile, close up", "The same profile zoomed to about 100 m of path around you, so the next stretch of rock is easy to read."],
     ["3", "Front view", "The route as you see it looking at the face, with rests, exits and dangers as rings. On the left: your altitude, your grade and the next grade with how far it is."],
@@ -1058,7 +1007,6 @@ function pages() {
 
 function drawAll() {
   widths.clear();
-  document.getElementById("mini").innerHTML = miniWatch();
   thumbs();
   legend();
   render(cur, false);
