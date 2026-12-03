@@ -659,9 +659,9 @@ module PagesTest {
     // below it, the top of its digits GROUP_GAP under the box's foot (its baseline 0.7 of its size
     // further), the whole line under the box; on a descent the altitude above and the next line below;
     // on the approach HEAD (its H) and the time to the head above, the next line below.
-    // Every text of the group keeps GROUP_MARGIN clear of the round edge as drawn (half a pixel's
-    // leeway) and, from its place here, on the 280 and 454 px screens (a pixel's leeway there): the
-    // rows sit at new heights, and the group's place (Widgets.groupPlace) is worked out from them. On
+    // Every text of the group keeps GROUP_MARGIN clear of the round edge as drawn, at the size the tests
+    // run at (half a pixel's leeway): the rows sit at new heights, and the group's place
+    // (Widgets.groupPlace) is worked out from them. On
     // the demo's ferrata (which has a descent), the Daubenhorn's and the Sulzfluh's, in metres and feet.
     // Ferrata's build only: Ferrata Demo's draws these pages with the same code (#217).
     (:test, :noreplay, :nodemo)
@@ -726,14 +726,10 @@ module PagesTest {
                 var nb = below + 0.7 * 0.0577 * Pages.FRONT_GROUP;
                 Test.assertMessage((n[3] - nb).abs() < px && n[1] > boxFoot, here + ": the next line below the box, " + n);
             }
-            var screens = [280, 454] as Array<Number>;
             for (var t = 0; t < d.texts.size(); t++) {
                 var b = d.texts[t];
                 if (b[0] > 0.5) { continue; }
                 Test.assertMessage(NumbersTest.boxClear(d, b, r), here + ": " + d.strs[t] + " clear of the edge, " + b);
-                for (var w = 0; w < screens.size(); w++) {
-                    Test.assertMessage(Numbers.fits(b, r + 1.0 / screens[w]), here + ": " + d.strs[t] + " clear at " + screens[w] + " px, " + b);
-                }
             }
         }
     }

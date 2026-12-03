@@ -1103,9 +1103,10 @@ function approachGroup(st, opt, cx, by, k = 1) {
 
 // Page 3's group as far left as the round screen allows (owner, 2026-11-23; its centre was at x 116):
 // each of its rows keeps P3_MARGIN clear of the round edge at its outer corner, and the row needing
-// the most room sets the group's centre. Each line at both its heights (#222: next above the box and
-// the altitude below, but on a descent), so the place holds where they swap; on the approach the
-// altitude's line (HEAD) stays above. The rows: the altitude (the route's highest, at its widest),
+// the most room sets the group's centre. Each line counted at both its heights, above and below the
+// box (#222: next above the box and the altitude below, but on a descent and on the approach), so the
+// place holds where they swap; with the box centred on the screen the two heights give the same place.
+// The rows: the altitude (the route's highest, at its widest),
 // the box (the centres of its corners' rounding), and the next-grade line at its longest on the demo
 // route (P3_LONGEST_NEXT; the app would take its route's longest when the route loads). Returns the
 // group's centre and its right edge (its widest row's), for the front view to keep clear of.
@@ -1243,7 +1244,7 @@ faceLoaded(NUMBER_FONT).then(() => { clearWidths(); show(); stills(); });
 // Grid hook: the grid crops this mock to one dial and sets its point of the climb by message.
 addEventListener("message", e => {
   const m = e.data; if (!m || m.grid !== "ferrata") return;
-  if (!document.getElementById("grid-crop")) {
+  if (m.svg && !document.getElementById("grid-crop")) {
     // The kept dial laid over the whole frame, whatever the mock's own layout.
     document.head.insertAdjacentHTML("beforeend", `<style id="grid-crop">
       html, body { overflow: hidden !important; background: #000 !important; }
