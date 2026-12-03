@@ -12,6 +12,24 @@ Issue numbers in parentheses point at
 [the tracker](https://github.com/wkusnierczyk/garmin-ferrata-time/issues), where the reasoning behind
 each change is recorded in full.
 
+## 0.2.1 -- 2026-12-03
+
+Auto Pause announces itself, pages 3 and 4 read top-down like pages 12 to 14, and Ferrata gets a
+website.
+
+### Added
+
+* A website presenting Ferrata, https://wkusnierczyk.github.io/garmin-ferrata-time/: a simulated
+  climb step by step, the highlights, and every page with a looping picture. (#104)
+
+### Changed
+
+* Auto Pause: when it pauses the climb the watch buzzes and shows AUTO PAUSED, and when it resumes,
+  RESUMED; then the page shows the regular pause symbol, the same as a pause by hand. A button
+  pressed while the notice covers a menu only closes the notice. (#218)
+* Pages 3 and 4: the next grade and how far it is above the grade box, your altitude below it, as
+  on pages 12 to 14; on a section that goes down, and on the approach, as before. (#222)
+
 ## 0.2.0 -- 2026-12-02
 
 The real functionality: Ferrata follows a real via ferrata by the watch's altitude and GPS, from the
