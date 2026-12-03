@@ -57,8 +57,9 @@ header nav a:hover { color: var(--fg); border-color: var(--fg); }
 .glass svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .glass.swap { animation: swap .16s ease-out; }
 @keyframes swap { from { opacity: .55 } to { opacity: 1 } }
-.btn { position: absolute; width: 11%; height: 6%; border-radius: 3px; background: var(--button); transition: background .15s; }
-.btn::after { content: attr(data-label); position: absolute; top: 50%; transform: translateY(-50%); font: 600 11px var(--ui); letter-spacing: .1em; color: var(--muted); white-space: nowrap; }
+/* Each button sticks out along the radius, --a its tilt; its label stays level. */
+.btn { position: absolute; width: 11%; height: 6%; border-radius: 3px; background: var(--button); transition: background .15s; transform: rotate(var(--a, 0deg)); }
+.btn::after { content: attr(data-label); position: absolute; top: 50%; transform: translateY(-50%) rotate(calc(-1 * var(--a, 0deg))); font: 600 11px var(--ui); letter-spacing: .1em; color: var(--muted); white-space: nowrap; }
 .btn.r::after { left: 118%; } .btn.l::after { right: 118%; }
 .btn.pressed { background: var(--fg); }
 .btn.pressed::after { color: var(--fg); }
@@ -169,8 +170,8 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <h1>Ferrata on the wrist</h1>
     <p class="lede">Ferrata goes with you up a via ferrata. It knows the route: every section and its grade, the rests, the exits and the top. As you climb it shows where you are, what comes next and how much is left.</p>
     <p>A watch measures altitude with a barometer, and the weather moves that reading through the day. So the app checks its altitude at points whose height the route knows, and its drawings show the stretch of rock you could be on rather than a dot that pretends to be exact.</p>
-    <p class="muted">The pictures show the Daubenhorn via ferrata above Leukerbad, Switzerland, one of the two routes Ferrata comes with. They are drawn from the app's design mock-ups, which the watch follows.</p>
-    <div class="links"><a class="primary" href="https://github.com/wkusnierczyk/garmin-ferrata-time">Source on GitHub</a><a href="https://github.com/wkusnierczyk/garmin-ferrata-time#readme">README</a></div>
+    <p class="muted">The pictures show the Daubenhorn via ferrata above Leukerbad, Switzerland, an example route Ferrata ships with. They are drawn from the app's design mock-ups, which the watch follows.</p>
+    <div class="links"><a class="primary" href="https://github.com/wkusnierczyk/garmin-ferrata-time#readme">Source</a></div>
     <nav aria-label="On this page"><a href="#walk">The climb, step by step</a><a href="#buttons">The buttons</a><a href="#ideas">How it thinks</a><a href="#pages">Every page</a><a href="#watches">Routes and watches</a></nav>
   </header>
 
@@ -182,11 +183,11 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
           <div class="case"><div class="glass" id="glass"><svg id="scr" viewBox="0 0 416 416" role="img" aria-label="The watch screen"></svg></div></div>
           <span class="buzz-tag" aria-hidden="true">BUZZ</span>
           <!-- The epix's buttons: Light at 10 o'clock, Up 9, Down 8; Start 2, Back 4. -->
-          <span class="btn l" data-label="LIGHT" data-k="light" style="left:-1%;top:22%;transform:rotate(-30deg)"></span>
+          <span class="btn l" data-label="LIGHT" data-k="light" style="left:-1%;top:22%;--a:30deg"></span>
           <span class="btn l" data-label="UP" data-k="up" style="left:-5%;top:47%"></span>
-          <span class="btn l" data-label="DOWN" data-k="down" style="left:-1%;top:72%;transform:rotate(30deg)"></span>
-          <span class="btn r" data-label="START" data-k="start" style="right:-1%;top:22%;transform:rotate(30deg)"></span>
-          <span class="btn r" data-label="BACK" data-k="back" style="right:-1%;top:72%;transform:rotate(-30deg)"></span>
+          <span class="btn l" data-label="DOWN" data-k="down" style="left:-1%;top:72%;--a:-30deg"></span>
+          <span class="btn r" data-label="START" data-k="start" style="right:-1%;top:22%;--a:-30deg"></span>
+          <span class="btn r" data-label="BACK" data-k="back" style="right:-1%;top:72%;--a:30deg"></span>
         </div>
       </div>
       <div class="story">
@@ -957,8 +958,8 @@ function miniWatch() {
     <circle cx="208" cy="208" r="236" style="fill:var(--bezel)"/><circle cx="208" cy="208" r="236" fill="none" style="stroke:var(--bezel-edge)" stroke-width="4"/>
     <circle cx="208" cy="208" r="226" fill="#000"/>
     <svg x="22" y="22" width="372" height="372" viewBox="0 0 416 416"><clipPath id="mini-clip"><circle cx="208" cy="208" r="208"/></clipPath><g clip-path="url(#mini-clip)">${s}</g></svg>
-    ${btn(-18, 92, -30, "LIGHT", "end", -52)}${btn(-34, 208, 0, "UP", "end", -68)}${btn(-18, 324, 30, "DOWN", "end", -52)}
-    ${btn(434, 92, 30, "START", "start", 468)}${btn(434, 324, -30, "BACK", "start", 468)}</svg>`;
+    ${btn(-18, 92, 30, "LIGHT", "end", -52)}${btn(-34, 208, 0, "UP", "end", -68)}${btn(-18, 324, -30, "DOWN", "end", -52)}
+    ${btn(434, 92, -30, "START", "start", 468)}${btn(434, 324, 30, "BACK", "start", 468)}</svg>`;
 }
 function thumbs() {
   document.querySelectorAll("[data-thumbs]").forEach(el => {
