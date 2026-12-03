@@ -2,6 +2,8 @@
 
 A Garmin Connect IQ watch app for climbing via ferratas. On the watch it is called **Ferrata** and is listed under Activities & Apps; "Ferrata Time" is the project's name. A second app, **Ferrata Demo**, built from the same source, plays a made-up climb (see [Two apps](#two-apps)).
 
+**The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app:** a simulated climb, its highlights, and every page as a short animated picture.
+
 Status: design phase. There is an interactive browser demo, a set of design notes, and a prototype on the watch: Ferrata, which follows a climb by the watch's sensors, and Ferrata Demo, which plays a made-up one.
 
 The notes in `design/` predate two decisions: the project is first a standalone watch app, Ferrata, that records the climb itself, and its screens are pages you move between with the buttons. `design/DESIGN.md` is brought up to date after the first prototype (#2).
@@ -524,7 +526,15 @@ A separate, feature-rich watch app (several screens) handles route choice, an ov
 | `design/ground-truth-plan.md` | How recorded activities will be used to test the assumptions |
 | `design/real-functionality.md` | The design for 0.2.0: a real route on the watch, live progress, the climb recorded as a Garmin activity |
 
-`docs/` is kept for user-facing pages, once there is something to use.
+`docs/` is the site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/) (#104), served by GitHub Pages from `docs/` on `main`: plain HTML, CSS and JavaScript, no build step. `docs/index.html` is the page, and `docs/fonts/` its faces, bundled as `woff2` Latin subsets with their licences (`OFL-*.txt`), so the page fetches nothing from elsewhere; `docs/gifs/page-<n>.gif`, a GIF per page, `docs/stills/page-<n>.gif`, its still (one frame, shown under reduced motion or once the reader pauses the animations), and `docs/stills.js`, the walk-through's pages, are rendered from the page mocks by `tools/site-gifs.py`, never edited by hand. The mocks directory is its argument, as the working mocks are kept outside the repository (a mock not in it, such as `page-16-left.html`, is taken from `design/demo/`); it needs Playwright, Pillow and Google Chrome, and the network for the mocks' fonts:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install playwright pillow   # once
+make site-gifs MOCKS=/path/to/mocks SITE_PYTHON=.venv/bin/python   # docs/gifs/ and docs/stills.js
+python3 -m http.server -d docs                                     # preview at http://localhost:8000
+```
+
+Page 32P has no mock of its own: its picture is a still of page 32's with the values white. The GIFs, stills too, are ordinary files, not Git LFS objects (only PNG and TTF files are), as GitHub Pages does not serve LFS objects.
 
 ## Running the demo
 
