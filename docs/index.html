@@ -789,7 +789,7 @@ const STEPS = [
   { ch: 4, btn: "start", say: "Select the end point: ferrata top, or the current altitude." },
   // Start twice, to the top's details and to end there: the first press made before the step.
   { ch: 5, btn: "start", before: () => press("start"), say: "Once you chose the end point, you can save the activity, resume it, or discard the recording." },
-  { ch: 5, btn: "start", say: "Save confirmed! See your activity in the Connect IQ app." },
+  { ch: 5, btn: "start", say: "Save confirmed! See your activity in Garmin Connect." },
 ];
 function apply(step) {
   if (step.before) step.before();
@@ -926,7 +926,7 @@ const GROUPS = [
     ["12", "Gauge by length", "Each section takes the share of the ring proportional to its length. Along the bottom, the ascent from head to top."],
     ["13", "Gauge by ascent", "The same ring with each section proportional to the ascent it climbs, so steep walls take more room than long walks."],
     ["14", "Current grade", "The grade you are on, large. Around the edge, the ascent with your current position indicated."],
-    ["15", "Section preview", "Look at any section of the route, ahead or behind: its grade, the altitudes at its foot and top, and the adjacent points of interest, such as a rest or a danger. Tap the arrows beside the grade box to step to the section before or after."],
+    ["15", "Section preview", "Look at any section of the route, ahead or behind: its grade, the altitudes at its foot and top, and the relevant points of interest, such as a rest or a danger. Tap the arrows beside the grade box to step to the section before or after."],
   ]],
   ["Done and left", "Plain figures: how much is done, how much is left. The time leaves pauses out, and its total is the estimate at your average pace thus far.", [
     ["16", "Done", "Distance, ascent and time, each as done so far of the ferrata's total."],
@@ -943,7 +943,7 @@ const GROUPS = [
     ["21", "Ascent per grade", "How many metres you have climbed in each grade."],
   ]],
   ["Time, light and battery", "Forecasts at your pace: will you make the last cable car, the daylight, the battery. Each comes twice, as clock times and as durations from now.", [
-    ["22", "Last departure", "The time now, at the top and at the cable car or bus, and its last departure. The margin is green if exceeding an hour, yellow if between 30 and 60 minutes, and red if shorter than half an hour; once the last departure is estimated as missed, the emergency number is shown."],
+    ["22", "Last departure", "The time now, at the top and at the cable car or bus, and its last departure. The margin is green from an hour up, yellow if between 30 and 60 minutes, and red if shorter than half an hour; once the last departure is estimated as missed, the emergency number is shown."],
     ["23", "Last departure, from now", "The same but as durations from now instead of clock times."],
     ["24", "Daylight", "The time now, at the top and at the cable car or bus, each with a sign indicating the daylight conditions: a sun by day, an outlined sun at dusk and dawn, a moon at night."],
     ["25", "Daylight, from now", "The same as durations from now."],
