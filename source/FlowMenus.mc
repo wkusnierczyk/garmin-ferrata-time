@@ -103,7 +103,8 @@ class FlowDetail {
 // it, the view passes it the keys.
 class FlowMenus {
 
-    // How long SAVED or DISCARDED shows, in milliseconds (#121): Back closes it sooner.
+    // How long SAVED or DISCARDED shows, in milliseconds (#121): Back closes it sooner. Auto Pause's
+    // AUTO PAUSED and RESUMED (#218) the same.
     const TOAST_MS = 3000;
     // How often a climb going or paused is kept for a resume besides at its changes (#54), in
     // milliseconds: a crash loses at most this much of the place and the time.
@@ -130,6 +131,8 @@ class FlowMenus {
     var toast as String? = null;
     var toastColour as Number = Flow.WHITE;
     var toastMs as Number = 0;
+    // Whether the toast is Auto Pause's (#218), which takes no key from what is under it (pressKey).
+    var announced as Boolean = false;
     var quit as Boolean = false;
     // This climb: whether the head has been offered (once), and the landmarks the GPS prompted.
     var headOffered as Boolean = false;
@@ -267,18 +270,42 @@ class FlowMenus {
         return entry != null;
     }
 
-    // Each tick, after the feed's reading: the GPS prompts, the climb kept, and the toast's time runs
-    // out.
+    // Each tick, after the feed's reading: the GPS prompts, the climb kept, the toast's time runs
+    // out, and what Auto Pause did announced (after the time, so its toast has all of TOAST_MS).
     function tick(ms as Number) as Void {
         prompt();
         keep(ms);
-        if (toast == null) { return; }
-        toastMs -= ms;
-        if (toastMs <= 0) { closeToast(); }
+        if (toast != null) {
+            toastMs -= ms;
+            if (toastMs <= 0) { closeToast(); }
+        }
+        announce();
     }
 
     function closeToast() as Void {
         toast = null;
+        announced = false;
+    }
+
+    // Auto Pause paused or resumed the climb at this tick (Feed.auto; owner, 2026-12-03, Q89, #218): a
+    // buzz, then AUTO PAUSED in the pause symbol's blue or RESUMED in the rests', for TOAST_MS over the
+    // screen as it is (the pages, the approach's, a menu open), as SAVED shows; then the pages, the
+    // pause symbol at the top while paused, as any pause. One that follows another takes its place.
+    // None when a prompt at the same tick paused the climb already (the climb no longer as Auto Pause
+    // left it), nor ever for the climber's own pause or resume, which a press makes.
+    function announce() as Void {
+        var a = feed.auto;
+        feed.auto = null;
+        if (a == :paused && feed.autoPaused()) {
+            buzz();
+            showToast("AUTO PAUSED", Symbols.PAUSE);
+        } else if (a == :resumed && feed.running()) {
+            buzz();
+            showToast("RESUMED", Widgets.REST);
+        } else {
+            return;
+        }
+        announced = true;
     }
 
     // A button: :start, :back, :up or :down. False when the flow does not take it: Up and Down during
@@ -290,10 +317,16 @@ class FlowMenus {
     }
 
     function pressKey(key as Symbol) as Boolean {
-        // SAVED and DISCARDED stay their time; Back closes them at once (#121).
+        // SAVED and DISCARDED stay their time; Back closes them at once (#121). Auto Pause's toast
+        // (#218) comes unasked, over whatever is on the screen: it takes no key meant for what is under
+        // it. Each closes it and goes on there (a menu's row, Start resuming an auto pause, Up and Down
+        // changing the page), but Back over the pages or the approach's screen, which only closes it,
+        // as SAVED's: closing RESUMED never pauses the climb.
         if (toast != null) {
-            if (key == :back) { closeToast(); }
-            return true;
+            var through = announced;
+            if (key == :back) { through = through && (isOpen() || calibrated != null); }
+            if (key == :back || through) { closeToast(); }
+            if (!through) { return true; }
         }
         // The confirmation stays until Start or Back; the climb goes on behind it.
         if (calibrated != null) {
@@ -607,6 +640,7 @@ class FlowMenus {
         toast = text;
         toastColour = colour;
         toastMs = TOAST_MS;
+        announced = false;
     }
 
     // ---------------------------------------------------------------- the resume (#54)

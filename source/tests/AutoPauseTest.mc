@@ -346,7 +346,9 @@ module AutoPauseTest {
             var f = flow();
             f.feed.start(:head);
             ticks(f, 13, 1290.0);
-            Test.assertMessage(f.feed.autoPaused() && f.menu == null && !f.onScreen(), "auto-paused, no menu: the pages");
+            Test.assertMessage(f.feed.autoPaused() && f.menu == null && f.toast != null, "auto-paused, no menu: AUTO PAUSED");
+            ticks(f, 1, 1290.0);
+            Test.assertMessage(f.feed.autoPaused() && f.toast == null && !f.onScreen(), "then the pages");
             f.press(:start);
             Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null, "Start resumes, no menu");
             ticks(f, 16, 1300.0);
@@ -362,7 +364,7 @@ module AutoPauseTest {
 
     // With the activity, in Ferrata only, where the climb records (as RecorderTest's): it follows (its
     // timer stopped and started, no pause menu counted), no menu opens and the pages keep the screen
-    // under the auto pause's mark; Start resumes; Back makes the pause the climber's, with the pause menu. The
+    // under the pause symbol once AUTO PAUSED has shown (#218); Start resumes; Back makes the pause the climber's, with the pause menu. The
     // setting, from the pause menu: AUTO PAUSE, On or Off.
     (:test, :noreplay, :nodemo)
     function theFlowAndTheActivity(logger as Logger) as Boolean {
@@ -377,7 +379,9 @@ module AutoPauseTest {
             ticks(f, 2, 1290.0);
             Test.assertMessage(f.feed.autoPaused(), "auto-paused");
             Test.assertMessage(!r.running && r.pauseMenus == 0, "the timer stopped, no pause menu counted");
-            Test.assertMessage(f.menu == null && !f.onScreen(), "no menu: the pages");
+            Test.assertMessage(f.menu == null && f.toast != null, "no menu: AUTO PAUSED (#218)");
+            ticks(f, 1, 1290.0);
+            Test.assertMessage(f.toast == null && !f.onScreen(), "then the pages");
             Test.assertMessage(f.feed.changed == false && f.feed.kept != null, "kept at the change");
             Test.assertMessage(f.press(:start), "Start taken");
             Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null && r.running, "Start resumes, no menu");
@@ -428,57 +432,235 @@ module AutoPauseTest {
         return true;
     }
 
-    // The bars of the pause symbol drawn (Symbols.PAUSE), as one box [x0, y0, x1, y1], and the size of
-    // the first bar [w, h].
-    function bars(d as NextTest.RecDraw) as Array<Float> {
-        var b = null as Array<Float>?, size = [0.0, 0.0] as Array<Float>;
-        for (var i = 0; i < d.shapes.size(); i++) {
-            if (d.shapeCols[i] != Symbols.PAUSE) { continue; }
-            var s = d.shapes[i];
-            if (b == null) { size = [s[2] - s[0], s[3] - s[1]] as Array<Float>; }
-            b = b == null ? s : NextTest.union(b, s);
+    // ---------------------------------------------------------------- announced (#218)
+
+    // n ticks of the view, the readings 10 s apart, the watch at alt, the flow's ms each: under the
+    // view's 10 s, a toast outlasts several readings.
+    function ticksOf(f as FlowMenus, n as Number, alt as Float, ms as Number) as Void {
+        var input = (f.feed as FlowFeed).set;
+        for (var i = 0; i < n; i++) {
+            input.t += 10;
+            input.alt = alt;
+            f.feed.tick();
+            f.tick(ms);
         }
-        var x = b != null ? b : [0.0, 0.0, 0.0, 0.0] as Array<Float>;
-        return [x[0], x[1], x[2], x[3], size[0], size[1]] as Array<Float>;
     }
 
-    // The auto pause's mark as drawn (owner, 2026-12-02): the pause symbol at its size and colour, in
-    // one rounded square outline in the rests' blue, only while auto-paused; the outline centred on
-    // the symbol, AUTO_GAP clear of its bars all round, its outer edge, rounded corners included,
-    // inside the 6 % margin (FIT_R), on a black square under it all.
-    (:test)
-    function theMarkAsDrawn(logger as Logger) as Boolean {
+    // Ticks, the watch at alt, until Auto Pause has paused the climb (paused) or resumed it, at most 30.
+    function tickUntil(f as FlowMenus, alt as Float, paused as Boolean) as Void {
+        for (var i = 0; i < 30 && f.feed.autoPaused() != paused; i++) { ticks(f, 1, alt); }
+        Test.assertEqualMessage(f.feed.autoPaused(), paused, paused ? "auto-paused" : "resumed");
+    }
+
+    function buzzes(f as FlowMenus) as Number { return (f as UnitsFlow).buzzes; }
+
+    // The toast drawn: its text in its colour over the whole screen shaded; FlowDraw.draw leaves the
+    // pages the screen (the view draws them, then the toast), on the approach's screen it draws it.
+    function toastDrawn(f as FlowMenus, want as String, colour as Number, pages as Boolean) as Void {
         var d = NextTest.recorder();
         d.reset();
-        FlowDraw.band(d, false);
-        var manual = bars(d);
-        Test.assertEqualMessage(d.frames.size(), 0, "no outline on a manual pause");
-        d.reset();
-        FlowDraw.band(d, true);
-        var auto = bars(d);
-        Test.assertEqualMessage(d.frames.size(), 1, "one outline");
-        Test.assertEqualMessage(d.frameCols[0], Widgets.REST, "in the rests' blue");
-        Test.assertMessage(near(auto[4], manual[4], 0.0001) && near(auto[5], manual[5], 0.0001), "the pause symbol's size");
-        var f = d.frames[0], pen = d.framePens[0];
-        Test.assertMessage(near(pen, FlowDraw.AUTO_PEN, 0.0001), "the pen: " + pen);
-        var cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2;
-        Test.assertMessage(near(cx, (auto[0] + auto[2]) / 2, 0.0005) && near(cy, (auto[1] + auto[3]) / 2, 0.0005),
-            "centred on the symbol: " + f + " around " + auto);
-        Test.assertMessage(near(f[2] - f[0], f[3] - f[1], 0.0001), "a square");
-        var inner = [f[0] + pen / 2, f[1] + pen / 2, f[2] - pen / 2, f[3] - pen / 2] as Array<Float>;
-        Test.assertMessage(auto[1] - inner[1] >= FlowDraw.AUTO_GAP - 0.0005 && inner[3] - auto[3] >= FlowDraw.AUTO_GAP - 0.0005
-            && auto[0] - inner[0] >= FlowDraw.AUTO_GAP - 0.0005 && inner[2] - auto[2] >= FlowDraw.AUTO_GAP - 0.0005, "clear of the bars");
-        var o = [f[0] - pen / 2, f[1] - pen / 2, f[2] + pen / 2, f[3] + pen / 2] as Array<Float>;
-        var rc = FlowDraw.AUTO_CORNER, dx = 0.5 - (o[0] + rc), dy = 0.5 - (o[1] + rc);
-        Test.assertMessage(Numbers.corner(0.5, o[1], Numbers.FIT_R), "the top inside the margin: " + o[1]);
-        Test.assertMessage(Math.sqrt(dx * dx + dy * dy) + rc <= Numbers.FIT_R + 0.0001, "the corners inside the margin");
-        var black = false;
-        for (var i = 0; i < d.shapes.size(); i++) {
-            var s = d.shapes[i];
-            if (d.shapeCols[i] == Graphics.COLOR_BLACK && s[0] <= o[0] + 0.0001 && s[1] <= o[1] + 0.0001
-                && s[2] >= o[2] - 0.0001 && s[3] >= o[3] - 0.0001) { black = true; }
+        Test.assertEqualMessage(FlowDraw.draw(d, f), !pages, pages ? "the pages under it" : "the approach's screen under it");
+        if (pages) { FlowDraw.toast(d, f); }
+        var at = -1;
+        for (var i = 0; i < d.strs.size() && at < 0; i++) { if (want.equals(d.strs[i])) { at = i; } }
+        Test.assertMessage(at >= 0, want + " drawn: " + d.strs);
+        Test.assertEqualMessage(d.cols[at], colour, want + "'s colour");
+        var s = d.shades[d.shades.size() - 1];
+        Test.assertMessage(s[0] == 0.0 && s[1] == 0.0 && s[2] == 1.0 && s[3] == 1.0, "over the screen shaded: " + s);
+    }
+
+    // When Auto Pause pauses the climb, a buzz and AUTO PAUSED in the pause symbol's blue, for 3 s over
+    // the pages; when it resumes it by itself, a buzz and RESUMED in the rests' blue (owner, Q89).
+    (:test)
+    function announcedByABuzzAndAToast(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var f = flow();
+            f.feed.start(:head);
+            tickUntil(f, 1290.0, true);
+            FlowTest.text(f.toast, "AUTO PAUSED", "AUTO PAUSED shows");
+            Test.assertEqualMessage(buzzes(f), 1, "a buzz");
+            Test.assertMessage(f.menu == null && f.onScreen(), "no menu; the toast has the screen");
+            toastDrawn(f, "AUTO PAUSED", Symbols.PAUSE, true);
+            ticksOf(f, 2, 1290.0, 1000);
+            Test.assertMessage(f.toast != null, "for 3 s");
+            ticksOf(f, 1, 1290.0, 1000);
+            Test.assertMessage(f.toast == null && !f.onScreen() && f.feed.autoPaused(), "then the pages, still auto-paused");
+            Test.assertEqualMessage(buzzes(f), 1, "one buzz");
+            tickUntil(f, 1300.0, false);
+            FlowTest.text(f.toast, "RESUMED", "RESUMED shows");
+            Test.assertEqualMessage(buzzes(f), 2, "a buzz");
+            toastDrawn(f, "RESUMED", Widgets.REST, true);
+            ticks(f, 1, 1300.0);
+            Test.assertMessage(f.toast == null && f.phase() == Tracker.ASCENT, "then the pages, the climb going");
+        } finally {
+            Flow.autoPause = was;
         }
-        Test.assertMessage(black, "on a black square");
+        return true;
+    }
+
+    // One after another, the last one shows, for its whole time: RESUMED, then AUTO PAUSED at once.
+    (:test)
+    function theLastOneShows(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var f = flow();
+            f.feed.start(:head);
+            tickUntil(f, 1290.0, true);
+            ticks(f, 1, 1300.0);
+            FlowTest.text(f.toast, "RESUMED", "RESUMED shows");
+            // Each tick's toast time short, so RESUMED is still up at the next stop seen.
+            for (var i = 0; i < 30 && !f.feed.autoPaused(); i++) { ticksOf(f, 1, 1300.0, 10); }
+            Test.assertMessage(f.feed.autoPaused(), "a new stop: auto-paused");
+            FlowTest.text(f.toast, "AUTO PAUSED", "AUTO PAUSED in its place");
+            Test.assertMessage(f.toastColour == Symbols.PAUSE && f.toastMs == f.TOAST_MS, "its colour, its whole time");
+            Test.assertEqualMessage(buzzes(f), 3, "a buzz each");
+        } finally {
+            Flow.autoPause = was;
+        }
+        return true;
+    }
+
+    // The climber's own pause and resume: neither a toast nor a buzz, nor Start over an auto pause, nor
+    // Back making it the climber's.
+    (:test)
+    function noneForTheClimbers(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var f = flow();
+            f.feed.start(:head);
+            ticks(f, 1, 1290.0);
+            f.press(:start);
+            Test.assertMessage(f.feed.paused() && f.toast == null, "paused: no toast");
+            ticks(f, 1, 1290.0);
+            FlowTest.choose(f, :continue);
+            ticks(f, 1, 1290.0);
+            Test.assertMessage(f.phase() == Tracker.ASCENT && f.toast == null, "continued: no toast");
+            Test.assertEqualMessage(buzzes(f), 0, "no buzz");
+            tickUntil(f, 1290.0, true);
+            ticks(f, 1, 1290.0);
+            var n = buzzes(f);
+            f.press(:start);
+            ticks(f, 1, 1290.0);
+            Test.assertMessage(f.phase() == Tracker.ASCENT && f.toast == null, "Start over the auto pause: no toast");
+            Test.assertEqualMessage(buzzes(f), n, "no buzz at Start");
+            tickUntil(f, 1300.0, true);
+            ticks(f, 1, 1300.0);
+            n = buzzes(f);
+            f.press(:back);
+            ticks(f, 1, 1300.0);
+            Test.assertMessage(f.feed.paused() && !f.feed.autoPaused() && f.toast == null, "Back: the climber's pause, no toast");
+            Test.assertEqualMessage(buzzes(f), n, "no buzz for either");
+        } finally {
+            Flow.autoPause = was;
+        }
+        return true;
+    }
+
+    // The toast takes no key meant for what is under it: each closes it and goes on there, but Back
+    // over the pages, which only closes it. Over the pages: Down changes the page (not taken), Back
+    // leaves the climb as it is, Start resumes the auto pause. Over the head's offer: Down moves its
+    // selection, Back closes it.
+    (:test)
+    function theToastTakesNoKey(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var f = flow();
+            f.feed.start(:head);
+            tickUntil(f, 1290.0, true);
+            Test.assertMessage(!f.press(:down) && f.toast == null, "Down: closed, the page changes");
+            tickUntil(f, 1300.0, false);
+            Test.assertMessage(f.press(:back) && f.toast == null, "Back on RESUMED: closed");
+            Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null, "the climb going on, no menu");
+            tickUntil(f, 1300.0, true);
+            Test.assertMessage(f.press(:back) && f.toast == null, "Back on AUTO PAUSED: closed");
+            Test.assertMessage(f.feed.autoPaused() && f.menu == null, "still auto-paused, no menu");
+            tickUntil(f, 1310.0, false);
+            tickUntil(f, 1310.0, true);
+            f.press(:start);
+            Test.assertMessage(f.toast == null && f.phase() == Tracker.ASCENT && f.menu == null, "Start: closed and resumed");
+
+            f = flow();
+            f.feed.start(:approachPoint);
+            Test.assertMessage(f.offerHead(), "the head's offer");
+            tickUntil(f, 1270.0, true);
+            var m = f.menu as FlowMenu;
+            Test.assertMessage(m.id == :head && f.toast != null, "AUTO PAUSED over the offer");
+            var sel = m.sel;
+            f.press(:down);
+            Test.assertMessage(f.toast == null && m.sel != sel, "Down: closed, the offer's selection moved");
+            tickUntil(f, 1275.0, false);
+            Test.assertMessage(f.menu == m && f.toast != null, "RESUMED over the offer");
+            f.press(:back);
+            Test.assertMessage(f.toast == null && f.menu == null && f.phase() == Tracker.APPROACH, "Back: closed, and the offer");
+        } finally {
+            Flow.autoPause = was;
+        }
+        return true;
+    }
+
+    // The pause symbols drawn (Symbols.PAUSE) in the band at the top, each [x0, y0, x1, y1].
+    function bars(d as NextTest.RecDraw) as Array<Array<Float> > {
+        var out = [] as Array<Array<Float> >;
+        for (var i = 0; i < d.shapes.size(); i++) {
+            if (d.shapeCols[i] == Symbols.PAUSE && d.shapes[i][3] < 0.16) { out.add(d.shapes[i]); }
+        }
+        return out;
+    }
+
+    // After the toast an auto pause is drawn as the climber's (owner, Q89): the pause symbol at PAUSE_Y
+    // at its size, on its black disk, and nothing round it (no outline). On the approach's screen,
+    // which the flow draws, beside the same screen paused by the climber.
+    (:test)
+    function theRegularPauseSymbol(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var d = NextTest.recorder();
+            d.reset();
+            FlowDraw.band(d);
+            var band = bars(d);
+            Test.assertEqualMessage(band.size(), 2, "two bars");
+            var b = NextTest.union(band[0], band[1]);
+            Test.assertMessage(near((b[1] + b[3]) / 2, FlowDraw.PAUSE_Y, 0.0005) && near((b[0] + b[2]) / 2, 0.5, 0.0005), "at PAUSE_Y: " + b);
+
+            var f = flow();
+            f.feed.start(:approachPoint);
+            tickUntil(f, 1270.0, true);
+            toastDrawn(f, "AUTO PAUSED", Symbols.PAUSE, false);
+            ticks(f, 1, 1270.0);
+            Test.assertMessage(f.toast == null && f.feed.autoPaused() && f.approachShown, "the approach's screen, auto-paused");
+            d.reset();
+            Test.assertMessage(FlowDraw.draw(d, f), "drawn");
+            var auto = d.shapes, autoCols = d.shapeCols, autoBars = bars(d);
+            Test.assertEqualMessage(autoBars.size(), 2, "two bars");
+            for (var i = 0; i < 2; i++) {
+                for (var k = 0; k < 4; k++) { Test.assertMessage(near(autoBars[i][k], band[i][k], 0.0001), "the pause symbol's place and size: " + autoBars); }
+            }
+            var disk = false;
+            for (var i = 0; i < auto.size(); i++) {
+                var s = auto[i];
+                if (autoCols[i] == Graphics.COLOR_BLACK && near((s[1] + s[3]) / 2, FlowDraw.PAUSE_Y, 0.0005)) { disk = true; }
+            }
+            Test.assertMessage(disk, "on its black disk");
+
+            f.press(:back);
+            f.press(:back);
+            Test.assertMessage(f.feed.paused() && !f.feed.autoPaused() && f.menu == null && f.approachShown, "the climber's pause, the same screen");
+            d.reset();
+            FlowDraw.draw(d, f);
+            Test.assertEqualMessage(auto.size(), d.shapes.size(), "as many shapes: none more round the symbol");
+            for (var i = 0; i < auto.size(); i++) {
+                Test.assertEqualMessage(autoCols[i], d.shapeCols[i], "shape " + i + "'s colour");
+                for (var k = 0; k < 4; k++) { Test.assertMessage(near(auto[i][k], d.shapes[i][k], 0.0001), "shape " + i + ": " + auto[i] + ", " + d.shapes[i]); }
+            }
+        } finally {
+            Flow.autoPause = was;
+        }
         return true;
     }
 

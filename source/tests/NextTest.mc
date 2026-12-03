@@ -450,9 +450,6 @@ module NextTest {
             shapes = [] as Array<Array<Float> >;
             climber = 0;
             shades = [] as Array<Array<Float> >;
-            frames = [] as Array<Array<Float> >;
-            framePens = [] as Array<Float>;
-            frameCols = [] as Array<Number>;
         }
 
         function brush(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric, r as Numeric, c as Number) as Void {
@@ -511,18 +508,6 @@ module NextTest {
             shapes.add([x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>);
             shapeCols.add(c);
             Draw.rect(x, y, wd, h, c);
-        }
-
-        // The outlines drawn (Draw.frame), [x0, y0, x1, y1] of the path, their pens and colours.
-        var frames as Array<Array<Float> > = [] as Array<Array<Float> >;
-        var framePens as Array<Float> = [] as Array<Float>;
-        var frameCols as Array<Number> = [] as Array<Number>;
-
-        function frame(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, c as Number, pen as Numeric) as Void {
-            frames.add([x.toFloat(), y.toFloat(), (x + wd).toFloat(), (y + h).toFloat()] as Array<Float>);
-            framePens.add(pen.toFloat());
-            frameCols.add(c);
-            Draw.frame(x, y, wd, h, r, c, pen);
         }
 
         function roundRect(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, c as Number) as Void {

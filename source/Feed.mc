@@ -34,6 +34,10 @@ class Feed {
     // Whether the climb changed since it was last kept for a resume (#54; FlowMenus.keep): its phase,
     // a calibration, a start or an end.
     var changed as Boolean = false;
+    // What Auto Pause did at the last tick (#208), for the flow to announce (#218): :paused or :resumed,
+    // null when nothing, or once the flow has taken it (FlowMenus.announce). Never a manual pause or
+    // resume, which a press makes, not a tick.
+    var auto as Symbol? = null;
     // The climb as last kept (store), in a feed that keeps it nowhere else: a test's.
     var kept as Dictionary? = null;
     // The last saved climb on the route (#74, page 33): the ferrata's active seconds at each section
@@ -172,6 +176,7 @@ class Feed {
     // would begin (the approach's start, when the route has one).
     function ready() as Void {
         demoMs = 0;
+        auto = null;
         previous = demo ? null : checkPrevious(readPrevious(route.id), route.sections.size());
         var t = new Tracker(route);
         if (demo) { t.basePace = Climb.PACE; }
@@ -221,6 +226,7 @@ class Feed {
             if (tracker.phase != from) {
                 if (paused()) { closeLap(); }
                 follow(from);
+                auto = paused() ? :paused : :resumed;
             }
             recorder.sample(tracker);
         }
