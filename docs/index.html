@@ -150,10 +150,6 @@ svg.still text { font-kerning: none; font-variant-numeric: tabular-nums; font-va
   border: 1px solid var(--line); background: var(--surface); }
 .links a.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .links a:hover { border-color: var(--fg); }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; }
-@media (max-width: 860px) { .facts { grid-template-columns: minmax(0, 1fr); } }
-.facts > div { display: grid; gap: 10px; align-content: start; border-top: 2px solid var(--fg); padding-top: 14px; }
-.facts ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
 footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 6px; }
 </style>
 </head>
@@ -167,7 +163,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <p>Note: Your watch measures altitude with a barometer, and the weather moves that reading through the day. Ferrata checks the altitude at points whose height the route knows, and its drawings show the stretch of rock you are likely to be on rather than a dot that pretends to be exact.</p>
     <p class="muted">The pictures show the Daubenhorn via ferrata above Leukerbad, Switzerland, a showcase route Ferrata comes with out of the box.</p>
     <div class="links"><a class="primary" href="https://github.com/wkusnierczyk/garmin-ferrata-time#readme">Source</a></div>
-    <nav aria-label="On this page"><a href="#walk">The climb, simulated</a><a href="#ideas">Highlights</a><a href="#pages">Every page</a><a href="#watches">Routes and watches</a></nav>
+    <nav aria-label="On this page"><a href="#walk">The climb, simulated</a><a href="#ideas">Highlights</a><a href="#pages">Every page</a></nav>
   </header>
 
   <section id="walk" aria-labelledby="walk-h">
@@ -232,24 +228,6 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <div class="legend" id="legend"></div>
     <div class="controls"><button type="button" id="motion">Pause animations</button></div>
     <div id="groups"></div>
-  </section>
-
-  <section id="watches" aria-labelledby="watches-h">
-    <h2 id="watches-h">Routes and watches</h2>
-    <div class="facts">
-      <div><h3>Two routes</h3>
-        <p>Ferrata comes with two via ferratas, picked from a list when it opens:</p>
-        <ul><li><b>Daubenhorn</b>, Leukerbad, Switzerland: from the Gemmi top station, a 2.4 km walk down to the head at 2070 m, then 1545 m of ferrata climbing 841 m to the route book at 2912 m, with an exit at the Obere Freiheit.</li>
-          <li><b>Sulzfluh</b>, St. Antönien, Switzerland: from the Partnun car park, a 2.8 km walk up to the head at 2366 m, then 595 m of ferrata climbing 451 m to the summit at 2817 m, with no exit.</li></ul></div>
-      <div><h3>Three settings</h3>
-        <p>Each can be changed on the phone, in the app's settings, and on the watch:</p>
-        <ul><li>the grade scale, A to F or K1 to K6 (hold Up on page 20 or 21);</li>
-          <li>whether pages 20 and 21 show the grades still at 0:00 or 0 m (the same menu);</li>
-          <li>Auto Pause, off by default (the pause menu).</li></ul>
-        <p class="muted">Ferrata Demo, a second app built from the same source, plays a made-up climb on an invented route, to try the pages without climbing. It records nothing and has no Auto Pause.</p></div>
-      <div><h3>Over 50 watches</h3>
-        <p>Ferrata runs on Garmin watches with a barometer, a round colour screen of 280 px or more (MIP or AMOLED) and Connect IQ 5.0 or later: fēnix, epix, enduro, Forerunner, Venu, MARQ, D2, Descent, Approach and the AMOLED Instincts. The <a href="https://github.com/wkusnierczyk/garmin-ferrata-time#devices">README lists them all</a>.</p></div>
-    </div>
   </section>
 
   <footer><span>Ferrata is in development. The pictures are drawn from its design mock-ups; the app on the watch follows them.</span>
@@ -948,9 +926,9 @@ const GROUPS = [
     ["12", "Gauge by length", "Each section takes the share of the ring proportional to its length. Along the bottom, the ascent from head to top."],
     ["13", "Gauge by ascent", "The same ring with each section proportional to the ascent it climbs, so steep walls take more room than long walks."],
     ["14", "Current grade", "The grade you are on, large. Around the edge, the ascent with your current position indicated."],
-    ["15", "Section preview", "Look at any section ahead: its grade, the altitudes at its foot and top, and what it holds, such as a rest or a danger. Tap beside the box to step to the section before or after."],
+    ["15", "Section preview", "Look at any section of the route, ahead or behind: its grade, the altitudes at its foot and top, and the adjacent points of interest, such as a rest or a danger. Tap the arrows beside the grade box to step to the section before or after."],
   ]],
-  ["Done and left", "Plain figures: how much is done, how much is left, and the whole ferrata. The time leaves pauses out, and its total is the estimate at your pace.", [
+  ["Done and left", "Plain figures: how much is done, how much is left. The time leaves pauses out, and its total is the estimate at your average pace thus far.", [
     ["16", "Done", "Distance, ascent and time, each as done so far of the ferrata's total."],
     ["17", "Distance done", "The distance along the route done, large, of the total."],
     ["18", "Ascent done", "The metres climbed, large, of the ferrata's total ascent."],
@@ -960,18 +938,18 @@ const GROUPS = [
     ["18L", "Ascent left", "The metres still to climb, large, of the total."],
     ["19L", "Time left", "The time still to go at your pace, large, of the estimated total."],
   ]],
-  ["Per grade", "Where the time and the height went, one row per grade, the hardest at the top. Hold Up on either for their menu: hide the grades still at 0, or name the grades K1 to K6.", [
+  ["Per grade", "Where the time and the climb went, one row per grade, the hardest at the top. Hold Up on either for their menu: hide the grades still at 0, or switch the grades K1 to K6.", [
     ["20", "Time per grade", "How long you have spent in each grade."],
     ["21", "Ascent per grade", "How many metres you have climbed in each grade."],
   ]],
   ["Time, light and battery", "Forecasts at your pace: will you make the last cable car, the daylight, the battery. Each comes twice, as clock times and as durations from now.", [
-    ["22", "Last departure", "The time now, at the top and at the cable car or bus, and its last departure. The margin is green from an hour, yellow with a walker from 30 minutes, red with a runner under that; once missed, the emergency number."],
-    ["23", "Last departure, from now", "The same as durations from now instead of clock times."],
-    ["24", "Daylight", "The time now, at the top and at the cable car or bus, each with a sign: a sun by day, an outlined sun at dusk and dawn, a moon at night."],
+    ["22", "Last departure", "The time now, at the top and at the cable car or bus, and its last departure. The margin is green if exceeding an hour, yellow if between 30 and 60 minutes, and red if shorter than half an hour; once the last departure is estimated as missed, the emergency number is shown."],
+    ["23", "Last departure, from now", "The same but as durations from now instead of clock times."],
+    ["24", "Daylight", "The time now, at the top and at the cable car or bus, each with a sign indicating the daylight conditions: a sun by day, an outlined sun at dusk and dawn, a moon at night."],
     ["25", "Daylight, from now", "The same as durations from now."],
     ["26", "Battery", "Whether the watch and the phone will last: now, at the top and at the cable car or bus, each coloured by the charge expected then, orange under 25 %, red under 10 %."],
     ["27", "Battery, from now", "The same as durations from now."],
-  ], "The routes do not carry their cable car or bus yet, and a watch app cannot read the phone's battery, so for now Ferrata shows only now and the top on these pages and draws the phone dim. The pictures show an example, as Ferrata Demo does."],
+  ], "Note: The routes do not carry their cable car or bus position and target time yet, and the app does not read the phone's battery, so for now Ferrata shows only estimates at the current time and the top. The animations show Ferrata as it will look when those features are implemented."],
   ["What is ahead", "Distance, ascent and time to the next point that matters.", [
     ["28", "Next exit", "What is left to the next way off the ferrata. Past the last exit it shows the same to the top, the only way out."],
     ["29", "Next rest", "What is left to the start of the next rest."],
