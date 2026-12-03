@@ -42,21 +42,25 @@ module FlowDraw {
         } else {
             drew = false;
         }
-        if (drew && banded(f)) { band(d, f.feed.autoPaused()); }
+        if (drew && banded(f)) { band(d); }
         var c = f.calibrated;
         if (c != null) {
             d.clear();
             calibrated(d, f, c);
             drew = true;
         }
-        var t = f.toast;
-        if (t != null) {
-            if (!drew) { d.clear(); }
-            d.shade(0, 0, 1, 1, 0, 0xd9);
-            d.textCapCentre(0.5, 0.5, font(d, true, size(true, 0.1)), t, f.toastColour);
-            drew = true;
-        }
+        if (drew) { toast(d, f); }
         return drew;
+    }
+
+    // The toast, if one shows, over the screen shaded: SAVED, DISCARDED or NOT SAVED over the flow's;
+    // Auto Pause's AUTO PAUSED or RESUMED (#218) over whatever is on the screen, the pages too, which
+    // the view draws first (draw then leaves the screen to them).
+    function toast(d as Draw, f as FlowMenus) as Void {
+        var t = f.toast;
+        if (t == null) { return; }
+        d.shade(0, 0, 1, 1, 0, 0xd9);
+        d.textCapCentre(0.5, 0.5, font(d, true, size(true, 0.1)), t, f.toastColour);
     }
 
     // Whether the screen has the pause symbol at the top: every paused screen but the pause menu, whose
@@ -334,38 +338,15 @@ module FlowDraw {
     }
 
     // Over the pages, the approach and the screens under the pause menu while paused: the pause symbol
-    // at the top, on a black disk so it reads over a page (owner, 2026-11-26, in place of PAUSED).
-    // Auto Pause's (auto, #208; owner, 2026-12-02, after the check on the watch): the same symbol, its
-    // size and colour, in a rounded square outline in the rests' blue (Widgets.REST, through the
-    // palette), AUTO_GAP clear of the bars all round, its pen AUTO_PEN and its corners AUTO_CORNER, on a
-    // black rounded square. The pause symbol's own place, PAUSE_Y, puts its bars 0.4465 of the width
-    // from the centre, outside the 6 % margin (FIT_R, 0.44) already, so the outline could not stay
-    // inside it there: the auto pause's symbol stands lower, at AUTO_Y, where the outline's top and its
-    // rounded corners keep the margin.
+    // at the top, on a black disk so it reads over a page (owner, 2026-11-26, in place of PAUSED). An
+    // auto pause's too (#208): a pause, whatever started it (owner, 2026-12-03, Q89, #218, in place of
+    // an outline round it); the buzz and AUTO PAUSED announce it (FlowMenus.announce).
     const PAUSE_Y = 0.085;
     const PAUSE_R = 0.045;
-    const AUTO_Y = 0.106;
-    const AUTO_GAP = 0.005;
-    const AUTO_PEN = 0.0072;
-    const AUTO_CORNER = 0.012;
 
-    function band(d as Draw, auto as Boolean) as Void {
-        if (!auto) {
-            d.dot(0.5, PAUSE_Y, 0.055, Graphics.COLOR_BLACK);
-            Symbols.pause(d, 0.5, PAUSE_Y, PAUSE_R);
-            return;
-        }
-        var h = autoHalf();
-        d.roundRect(0.5 - h, AUTO_Y - h, 2 * h, 2 * h, AUTO_CORNER, Graphics.COLOR_BLACK);
-        Symbols.pause(d, 0.5, AUTO_Y, PAUSE_R);
-        var p = h - AUTO_PEN / 2;
-        d.frame(0.5 - p, AUTO_Y - p, 2 * p, 2 * p, AUTO_CORNER - AUTO_PEN / 2, Widgets.REST, AUTO_PEN);
-    }
-
-    // Half the auto pause's square, outside its outline: half the pause symbol's height (its bars are
-    // taller than the pair is wide), the gap and the pen.
-    function autoHalf() as Float {
-        return PAUSE_R * 0.7 + AUTO_GAP + AUTO_PEN;
+    function band(d as Draw) as Void {
+        d.dot(0.5, PAUSE_Y, 0.055, Graphics.COLOR_BLACK);
+        Symbols.pause(d, 0.5, PAUSE_Y, PAUSE_R);
     }
 
     // ---------------------------------------------------------------- the parts

@@ -42,7 +42,9 @@ class Delegate extends WatchUi.BehaviorDelegate {
     // are shares of the screen's width, in whole pixels as the page draws them (a share is a decimal a
     // hair off its pixel).
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
-        if (view.page != Pages.SECTION_PAGE || view.flowOnScreen()) { return false; }
+        if (view.page != Pages.SECTION_PAGE) { return false; }
+        view.toastOff();
+        if (view.flowOnScreen()) { return false; }
         var xy = evt.getCoordinates(), w = System.getDeviceSettings().screenWidth;
         var x = xy[0], y = xy[1];
         var mid = Math.round(0.5 * w), half = Math.round((Pages.SECTION_BW / 2 + 0.024038) * w);
@@ -83,6 +85,8 @@ class Delegate extends WatchUi.BehaviorDelegate {
             view.press(:start);
             return true;
         }
+        // On page 15 a tap closes Auto Pause's toast over it (#218), so onTap sees the page.
+        if (view.page == Pages.SECTION_PAGE) { view.toastOff(); }
         return view.page != Pages.SECTION_PAGE || view.flowOnScreen();
     }
 
