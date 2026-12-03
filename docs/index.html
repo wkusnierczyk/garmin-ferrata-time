@@ -11,7 +11,7 @@
 /* Layout: one column of sections; the walk-through puts the watch beside its caption, stacked on a phone. */
 :root {
   --bg: #eef1ee; --surface: #f8faf8; --fg: #142021; --muted: #55625f; --line: #cfd7d2;
-  --accent: #c94c22; --accent-soft: #f6dfd4;
+  --accent: #b04019; --accent-soft: #f6dfd4;
   --screen: #000000; --bezel: #23292b; --bezel-edge: #3f474a; --button: #5b6366;
   --display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --ui: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
@@ -97,10 +97,11 @@ header nav a:hover { color: var(--fg); border-color: var(--fg); }
 .chapter { display: grid; gap: 6px; }
 .chapter > span { font: 600 12px var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .chapter.on > span { color: var(--fg); }
-.ticks { display: flex; gap: 4px; }
-.ticks button { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; cursor: pointer; }
-.ticks button.done { background: var(--muted); }
-.ticks button.now { background: var(--accent); border-color: var(--accent); }
+.ticks { display: flex; gap: 0; margin-inline: -5px; }
+.ticks button { position: relative; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.ticks button::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.ticks button.done::before { background: var(--muted); }
+.ticks button.now::before { background: var(--accent); border-color: var(--accent); }
 
 /* Buttons */
 .keys { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 24px 40px; align-items: start; }
@@ -206,6 +207,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
 
   <section id="buttons" aria-labelledby="buttons-h">
     <h2 id="buttons-h">The buttons</h2>
+    <p>As on a five-button watch such as the epix Pro: Light, Up and Down on the left, Start and Back on the right. Page 15's tap needs a touchscreen.</p>
     <div class="keys">
       <div class="mini" id="mini"></div>
       <dl class="keytable">
@@ -239,7 +241,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
         <div class="thumbs" data-thumbs="17,5"></div></div>
       <div class="idea"><h3>Your place is a stretch, not a dot</h3>
         <p>Between those points the app works out where you are from the height you have climbed and the time it took. The orange outline on the drawings covers the part of the route you could be on. It is short on a steep wall and longer on a flat traverse.</p>
-        <div class="thumbs"><figure class="thumb"><div class="dial"><img src="gifs/page-2.gif" width="300" height="300" alt="Page 2, the profile close up, as the climb goes by"></div><figcaption>Page 2</figcaption></figure></div></div>
+        <div class="thumbs"><figure class="thumb"><div class="dial"><img data-page="2" src="gifs/page-2.gif" width="300" height="300" alt="Page 2, the profile close up, as the climb goes by"></div><figcaption>Page 2</figcaption></figure></div></div>
       <div class="idea"><h3>The approach comes first</h3>
         <p>Most ferratas start with a walk. On it, the approach's own screen comes first, with the distance and time to the head, measured along the path by GPS. Up and Down show the other pages too, with the ferrata not started yet and the head as the next point. Within 50 m of the head the watch buzzes and offers to start the ferrata. Nothing happens until you choose.</p>
         <div class="thumbs" data-thumbs="6,7"></div></div>
@@ -247,7 +249,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
         <p>Start or Back pauses the climb and opens its menu: Continue, Calibrate, End, Auto Pause or Discard. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, off unless you turn it on, pauses by itself after 2 minutes standing still and resumes when you move off. If the watch restarts mid-climb, Ferrata asks to resume the climb where it was.</p>
         <div class="thumbs" data-thumbs="20,21"></div></div>
       <div class="idea"><h3>Landmarks call you</h3>
-        <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Two more presses of Start confirm that you are there.</p>
+        <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Three more presses of Start confirm that you are there: the landmark, its details, then Start to calibrate.</p>
         <div class="thumbs" data-thumbs="14"></div></div>
       <div class="idea"><h3>Ending where you are</h3>
         <p>End at the top, at an exit while one is near, or right here. The summary shows the height climbed, the time without pauses and how much the altitude was corrected. Save keeps the climb as a Mountaineering activity, which goes to Garmin Connect like any other; Resume undoes the end, and Discard asks once more. On the ready screen, Back goes back to the route list.</p>
@@ -260,6 +262,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <p>During the climb, Up and Down move through 38 pages, each answering a different question. Each picture plays the climb from the head to the top. On the approach, pages 1 to 7 and 12 to 15 show the ferrata not started yet, with HEAD and the distance and time to it; the others count the approach in or show the ferrata's totals. Every height and distance follows the watch's units, metres or feet.</p>
     <p class="muted">The grades run from A, easy, to F, very hard, with half steps such as C/D, or K1 to K6 if you prefer; W is walking and R a rest. Each grade has its own colour, cool for the easy ones and hot for the hard ones. Orange is always you. The symbols:</p>
     <div class="legend" id="legend"></div>
+    <div class="controls"><button type="button" id="motion">Pause animations</button></div>
     <div id="groups"></div>
   </section>
 
@@ -276,7 +279,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
           <li>whether pages 20 and 21 show the grades still at 0:00 or 0 m (the same menu);</li>
           <li>Auto Pause, off by default (the pause menu).</li></ul>
         <p class="muted">Ferrata Demo, a second app built from the same source, plays a made-up climb on an invented route, to try the pages without climbing. It records nothing and has no Auto Pause.</p></div>
-      <div><h3>54 watches</h3>
+      <div><h3>Over 50 watches</h3>
         <p>Ferrata runs on Garmin watches with a barometer, a round colour screen of 280 px or more (MIP or AMOLED) and Connect IQ 5.0 or later: fēnix, epix, enduro, Forerunner, Venu, MARQ, D2, Descent, Approach and the AMOLED Instincts. The <a href="https://github.com/wkusnierczyk/garmin-ferrata-time#devices">README lists them all</a>.</p></div>
     </div>
   </section>
@@ -923,7 +926,7 @@ function schedule() {
 function setPlaying(on) {
   playing = on;
   playBtn.textContent = on ? "Pause" : "Play";
-  playBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  captionEl.setAttribute("aria-live", on ? "off" : "polite");
   schedule();
 }
 playBtn.addEventListener("click", () => {
@@ -938,7 +941,7 @@ document.getElementById("restart").addEventListener("click", () => { go(0, false
 // The step marks, by chapter.
 const chaptersEl = document.getElementById("chapters");
 chaptersEl.innerHTML = CHAPTERS.map((c, ch) => `<div class="chapter"><span>${c}</span><div class="ticks">${
-  STEPS.map((s, i) => s.ch === ch ? `<button type="button" data-i="${i}" aria-label="Step ${i + 1}, ${c}"></button>` : "").join("")}</div></div>`).join("");
+  STEPS.map((s, i) => s.ch === ch ? `<button type="button" tabindex="-1" data-i="${i}" aria-label="Step ${i + 1}, ${c}"></button>` : "").join("")}</div></div>`).join("");
 chaptersEl.querySelectorAll(".ticks button").forEach(b => b.addEventListener("click", () => { setPlaying(false); go(+b.dataset.i, true); }));
 
 // ---- The other pictures: the buttons diagram, the ideas' screens, the symbols, the pages ----
@@ -1027,15 +1030,24 @@ const GROUPS = [
     ["32", "Against the guidebook", "The same speeds, coloured against the guidebook: green faster, blue on pace, yellow up to a quarter slower, red slower."],
     ["33", "Against your last climb", "The same speeds, compared with your own last saved climb of this route."],
     ["34", "Against a partner", "The same speeds, compared with a partner climbing now. That needs a phone app still to come: until then your own values, in white, and the partner dim."],
-    ["35", "Moving and resting", "The time on the move, in total and at rest since the start, and how many stops. Standing still for 2 minutes is a rest."],
+    ["35", "Moving and resting", "The time moving, resting and in total since the start, and how many stops. Standing still for 2 minutes is a rest."],
     ["36", "Moving and resting, large", "The moving and resting times large, the total and the stops underneath."],
   ]],
 ];
 const cols = n => n > 5 ? (n % 4 === 0 ? 4 : 3) : n;
+// Each page's picture: its GIF, or its still (one frame) under reduced motion or once paused.
+let paused = reduced;
+const picture = n => `${paused ? "stills" : "gifs"}/page-${n}.gif`;
+const motionBtn = document.getElementById("motion");
+function showPictures() {
+  document.querySelectorAll("img[data-page]").forEach(img => { img.src = picture(img.dataset.page); });
+  motionBtn.textContent = paused ? "Play animations" : "Pause animations";
+}
+motionBtn.addEventListener("click", () => { paused = !paused; showPictures(); });
 function pages() {
   document.getElementById("groups").innerHTML = GROUPS.map(([h, intro, list, note]) =>
     `<div class="group"><h3>${h}</h3><p>${intro}</p>${note ? `<p class="note">${note}</p>` : ""}<div class="pgrid" style="--cols:${cols(list.length)}">${list.map(([n, name, d]) =>
-      `<figure class="page"><div class="dial"><img src="gifs/page-${n}.gif" width="300" height="300" loading="lazy" alt="Page ${n}, ${esc(name)}, as the climb goes by"></div>` +
+      `<figure class="page"><div class="dial"><img data-page="${n}" src="${picture(n)}" width="300" height="300" loading="lazy" alt="Page ${n}, ${esc(name)}"></div>` +
       `<figcaption><b><i>${n}</i>${name}</b><span>${d}</span></figcaption></figure>`).join("")}</div></div>`).join("");
 }
 
@@ -1047,6 +1059,7 @@ function drawAll() {
   render(cur, false);
 }
 pages();
+showPictures();
 drawAll();
 // The screens' text is measured in its face: draw again once the faces are in, then start.
 const faces = document.fonts ? Promise.all(["Barlow Semi Condensed", "Barlow Condensed"].flatMap(f => [600, 700].map(w => document.fonts.load(`${w} 20px "${f}"`)))).catch(() => {}) : Promise.resolve();

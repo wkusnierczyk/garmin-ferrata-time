@@ -4,13 +4,16 @@ The site (docs/index.html, #104) shows each page as a short looping GIF of the c
 its walk-through draws a few pages as SVG stills. Both are rendered here from the page mocks, never
 recorded from the simulator: each mock is opened headless in Chrome (Playwright), cropped to one dial
 through its grid hook (the mock's "grid" message), stepped from the head to the top, and the dial
-element alone is captured at each step; Pillow assembles the frames into a GIF on one palette.
+element alone is captured at each step; Pillow assembles the frames into a GIF on one palette, and
+keeps the middle frame as the page's still, for a reader who asks for reduced motion or pauses the
+animations.
 
 The mocks directory is an argument, as the page mocks are kept outside the repository: the site's
 GIFs are rendered from the owner's working copies, which are ahead of the copies in design/demo/
 (pages 5, 12 and 14). A mock missing from the directory given (page-16-left.html, pages 16L to 19L,
 is in design/demo/ only) is taken from design/demo/, and the script says so. Writes
-<out>/gifs/page-<n>.gif and <out>/stills.js, and prints each GIF's size:
+<out>/gifs/page-<n>.gif, <out>/stills/page-<n>.gif (one frame: GIF rather than PNG, as PNGs go to
+Git LFS, which GitHub Pages does not serve) and <out>/stills.js, and prints each GIF's size:
 
 python3 tools/site-gifs.py <mocks-dir> <out-dir>     (make site-gifs MOCKS=<mocks-dir>, out docs/)
 
@@ -24,8 +27,12 @@ import pathlib
 import re
 import sys
 
-from PIL import Image
-from playwright.sync_api import sync_playwright
+try:
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+except ImportError as e:
+    sys.exit(f"tools/site-gifs.py needs Playwright and Pillow ({e.name} is missing): "
+             "pip install playwright pillow, in a virtual environment")
 
 SIZE = 300        # the GIF's edge in px: the site shows a dial at up to 210 px, so sharp at 1.5x
 FRAMES = 40       # frames from the head to the top
@@ -131,6 +138,14 @@ SHOW = """([svg, pos, approach, select]) => {
 FALLBACK = pathlib.Path(__file__).resolve().parent.parent / "design" / "demo"
 
 
+# The mocks' faces, at the weights the dials use: loaded before the first capture, so no frame is
+# drawn in a fallback face.
+FACES = [f'{w} 20px "{f}"' for f in ("Barlow Semi Condensed", "Barlow Condensed") for w in (600, 700)]
+# The one error a mock raises when opened alone: its own "ready" message reaches its grid hook with
+# no dial to crop.
+ALONE = "Cannot read properties of null (reading 'removeAttribute')"
+
+
 def open_mock(page, mocks, name):
     path = mocks / name
     if not path.is_file():
@@ -139,13 +154,18 @@ def open_mock(page, mocks, name):
             print(f"{name}: not in {mocks}, taken from {FALLBACK}")
             TAKEN.add(name)
     page.goto(path.resolve().as_uri())
-    page.evaluate("document.fonts.ready.then(() => true)")
-    page.wait_for_timeout(600)
+    page.evaluate("faces => Promise.all(faces.map(f => document.fonts.load(f))).then(() => document.fonts.ready)", FACES)
+    missing = page.evaluate("faces => faces.filter(f => !document.fonts.check(f))", FACES)
+    if missing:
+        sys.exit(f"{name}: the faces {missing} did not load (the mocks load them from Google Fonts)")
 
 
 def frame(page, svg):
     page.evaluate("new Promise(r => requestAnimationFrame(() => r()))")
-    return Image.open(io.BytesIO(page.locator("#" + svg).screenshot())).convert("RGB")
+    image = Image.open(io.BytesIO(page.locator("#" + svg).screenshot())).convert("RGB")
+    if image.size != (SIZE, SIZE):
+        sys.exit(f"{page.url}: #{svg} captured at {image.size}, not {SIZE} x {SIZE}")
+    return image
 
 
 def save_gif(frames, path):
@@ -178,6 +198,7 @@ def main(argv):
     if not (mocks / "page-1.html").is_file():
         sys.exit(f"{mocks}: no page-1.html; give the directory of the page mocks")
     (out / "gifs").mkdir(parents=True, exist_ok=True)
+    (out / "stills").mkdir(parents=True, exist_ok=True)
     errors = []
     with sync_playwright() as p:
         try:
@@ -196,6 +217,7 @@ def main(argv):
                 frames.append(frame(page, svg))
             path = out / "gifs" / f"page-{name}.gif"
             save_gif(frames, path)
+            save_gif([frames[len(frames) // 2]], out / "stills" / f"page-{name}.gif")
             print(f"{path}  {path.stat().st_size // 1024} KB  {len(frames)} frame(s)")
         stills = {}
         for key, mock, svg, pos, approach in WALK:
@@ -207,8 +229,7 @@ def main(argv):
     js.write_text("// The walk-through's pages, drawn by the page mocks: tools/site-gifs.py writes this file.\n"
                   f"const STILLS = {json.dumps(stills)};\n")
     print(f"{js}  {js.stat().st_size // 1024} KB")
-    # The mocks' own "ready" message reaches them with no dial to crop when they are opened alone.
-    errors = [e for e in errors if not re.search(r"removeAttribute|null", e)]
+    errors = [e for e in errors if not e.endswith(ALONE)]
     if errors:
         sys.exit("page errors:\n" + "\n".join(errors))
 
