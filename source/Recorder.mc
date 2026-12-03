@@ -133,7 +133,7 @@ class NullRecorder {
 // Mountaineering session named after the route's short name, its timer following the climb (stopped
 // while paused), a lap for the approach and one for the ferrata, and custom fields for what the
 // app knows and Garmin does not. Fields take numbers only in records, and an app has 256 bytes a
-// message, so the layout is compact (the README's Recording, and the PR for #53):
+// message, so the layout is compact (docs/recording.md, and the PR for #53):
 //
 // - per record (each second; charted in Garmin Connect): the section (the ferrata's from 1; 0 on the
 //   approach) and the place, metres from the head (negative on the approach, as a route's at);

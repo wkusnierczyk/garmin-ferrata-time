@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Check that the bitmap fonts agree with their configuration, Draw.mc and README.md (#62).
+"""Check that the bitmap fonts agree with their configuration, Draw.mc and docs/fonts.md (#62).
 
     python3 tools/check-font-config.py              (make check-fonts)
-    python3 tools/check-font-config.py --write      (make fonts: record the hashes, write README.md's tables)
+    python3 tools/check-font-config.py --write      (make fonts: record the hashes, write docs/fonts.md's tables)
 
 Cut down from Climber Time's (wkusnierczyk/garmin-climber-time#17), itself from Matrix Time's. The
 sources of truth are resources/fonts/resolutions.json (the reference resolution and the targets),
 resources/fonts/fonts.xml (each font's size at the reference, in its .fnt filename) and
 resources/fonts/charsets.json (each font's glyphs). garmin-font-scaler derives the rest: the
-resources-<family>/fonts directories and fonts.md, whose size table README.md copies. This script
+resources-<family>/fonts directories and fonts.md, whose size table docs/fonts.md copies. This script
 derives what those must be and checks them, never the reverse. It also holds Draw.mc's sizes, which
 are fractions of the screen's width, to fonts.xml's, and the mocks' sizes to the fonts they merge
 into. Pure Python, no SDK, no font tools.
@@ -410,7 +410,7 @@ for const in ('BOX_NAME', 'K_NAME'):
     ok(bool(box) and box_glyphs <= set(GRADES), f"{const}, which the grade fonts draw, is grade glyphs ({''.join(sorted(box_glyphs))})")
 ok(not bad, "every string literal drawn in a number or grade font is in its charset" + (f" (not {bad[:3]})" if bad else ""))
 
-# ---------------------------------------------------------------------- README
+# ---------------------------------------------------------------------- docs/fonts.md
 print("\nTABLES")
 HEAD = '# Font sizes by resolution'
 
@@ -444,7 +444,7 @@ for line in table:
 ok({(a, b, c, d.lower()): v for (a, b, c, d), v in got.items()} == {(a, b, c, d.lower()): v for (a, b, c, d), v in want.items()},
    "fonts.md: one row per target and font, at round(reference x k)")
 
-PAGE = 'README.md'
+PAGE = 'docs/fonts.md'
 page = read(PAGE)
 blocks = {'fonts.md': (table, '<!-- fonts.md: start -->', '<!-- fonts.md: end -->'),
           'sizes': (size_table(), '<!-- font sizes: start -->', '<!-- font sizes: end -->')}

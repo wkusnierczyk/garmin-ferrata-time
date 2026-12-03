@@ -62,7 +62,7 @@ jobs:
           make check-manifests
 
   # The launcher icons (#133): both apps' icons and their mappings in monkey.jungle and demo.jungle,
-  # README.md's table, and every icon's pixels against tools/launcher_icon.py's drawing. On the runner,
+  # docs/devices.md's table, and every icon's pixels against tools/launcher_icon.py's drawing. On the runner,
   # as Climber Time runs its own: the tester image has no Python packages. garmin-graphics-generator is
   # not on PyPI, so it is installed from GitHub; only its icons command runs, which imports Pillow and
   # nothing else, so it goes in without its dependencies (rembg and onnxruntime are hundreds of
