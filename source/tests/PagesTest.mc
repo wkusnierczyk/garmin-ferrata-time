@@ -606,10 +606,10 @@ module PagesTest {
         return true;
     }
 
-    // Pages 12 to 14 put what comes next above the box and the altitude below it (#157; owner,
-    // 2026-11-28), but not on a section that descends, where what comes next is below, nor on the
-    // approach, whose pages stay as they were. Pages 3 and 4's group never flips. One section of each
-    // kind, checked on the lines the pages drew: the altitude below the box's centre (0.5) when flipped.
+    // Pages 3, 4 and 12 to 14 put what comes next above the box and the altitude below it (#157; owner,
+    // 2026-11-28; pages 3 and 4, #222, owner 2026-12-03), but not on a section that descends, where what
+    // comes next is below, nor on the approach, whose pages stay as they were. One section of each kind,
+    // checked on the lines the pages drew: the altitude below the box's centre (0.5) when flipped.
     (:test)
     function nextAboveButOnADescentOrTheApproach(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
@@ -621,8 +621,6 @@ module PagesTest {
         var d = draw();
         checkFlip(d, middle(up), true, "a climbing section");
         checkFlip(d, middle(down), false, "the descent");
-        Pages.drawPage(2, d, middle(up));
-        Test.assertMessage(altitudeAbove(), "page 3's group keeps the altitude above");
         Climb.use(RouteTest.demo(), :approach);
         checkFlip(d, middle(0), false, "the approach");
         // Back to the ferrata, as the other tests expect.
@@ -639,10 +637,12 @@ module PagesTest {
         return l[0] < 0.5 && l[1] > 0.5 && l[2] > l[1];
     }
 
-    // Pages 12, 13 and 14 drawn at st: what comes next above (flipped) or below.
+    // Pages 3, 4, 12, 13 and 14 drawn at st: what comes next above (flipped) or below.
     function checkFlip(d as Draw, st as Climb.State, flipped as Boolean, where as String) as Void {
         Test.assertEqualMessage(Widgets.nextAbove(st), flipped, where);
-        for (var p = 11; p <= 13; p++) {
+        var pages = [2, 3, 11, 12, 13] as Array<Number>;
+        for (var q = 0; q < pages.size(); q++) {
+            var p = pages[q];
             Widgets.linesDrawn = null;
             Pages.drawPage(p, d, st);
             var l = Widgets.linesDrawn as [Float, Float, Float];
@@ -650,6 +650,90 @@ module PagesTest {
                 Test.assertMessage(l[1] < 0.5 && l[0] > 0.5 && l[2] > l[0], "page " + (p + 1) + ", " + where + ": next above");
             } else {
                 Test.assertMessage(altitudeAbove(), "page " + (p + 1) + ", " + where + ": the altitude above");
+            }
+        }
+    }
+
+    // Pages 3 and 4's group as drawn (#222; owner, 2026-12-03), as pages 12 to 14's (#157): on a climbing
+    // section the next line above the box, its baseline GROUP_GAP above the box's top, and the altitude
+    // below it, the top of its digits GROUP_GAP under the box's foot (its baseline 0.7 of its size
+    // further), the whole line under the box; on a descent the altitude above and the next line below;
+    // on the approach HEAD (its H) and the time to the head above, the next line below.
+    // Every text of the group keeps GROUP_MARGIN clear of the round edge as drawn (half a pixel's
+    // leeway) and, from its place here, on the 280 and 454 px screens (a pixel's leeway there): the
+    // rows sit at new heights, and the group's place (Widgets.groupPlace) is worked out from them. On
+    // the demo's ferrata (which has a descent), the Daubenhorn's and the Sulzfluh's, in metres and feet.
+    // Ferrata's build only: Ferrata Demo's draws these pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
+    function frontGroupNextAbove(logger as Logger) as Boolean {
+        var d = NextTest.recorder(), routes = [RouteTest.demo(), GradesTest.daubenhorn(), GradesTest.sulzfluh()] as Array<Route>;
+        var descents = 0;
+        try {
+            for (var r = 0; r < routes.size(); r++) {
+                Climb.use(routes[r], :ferrata);
+                var up = -1, down = -1;
+                for (var i = 0; i < Climb.count(); i++) {
+                    if (Climb.descends(i)) { if (down < 0) { down = i; } } else if (up < 0) { up = i; }
+                }
+                for (var u = 0; u < 2; u++) {
+                    Widgets.feetSet = u == 1;
+                    var where = "route " + r + (u == 1 ? " in feet" : "");
+                    frontOrder(d, middle(up), 0, where + ", a climbing section");
+                    if (down >= 0) {
+                        frontOrder(d, middle(down), 1, where + ", a descent");
+                        descents++;
+                    }
+                }
+            }
+            Test.assertMessage(descents > 0, "a descent drawn");
+            Climb.use(RouteTest.demo(), :approach);
+            Widgets.feetSet = false;
+            frontOrder(d, middle(0), 2, "the approach");
+        } catch (e) {
+            Widgets.feetSet = null;
+            Climb.use(RouteTest.demo(), :ferrata);
+            throw e;
+        }
+        Widgets.feetSet = null;
+        Climb.use(RouteTest.demo(), :ferrata);
+        return true;
+    }
+
+    // Pages 3 and 4 drawn at st, the group's lines measured (frontGroupNextAbove): kind 0 a climbing
+    // section (next above), 1 a descent, 2 the approach (the altitude's or HEAD's line above).
+    function frontOrder(d as NextTest.RecDraw, st as Climb.State, kind as Number, where as String) as Void {
+        var bh = 0.149038 * Pages.FRONT_GROUP, boxTop = 0.5 - bh / 2, boxFoot = 0.5 + bh / 2, px = 1.0 / d.w;
+        var ft = Widgets.feet(), r = 0.5 - Widgets.GROUP_MARGIN;
+        var upper = kind == 2 ? "H" : Widgets.altitudeNow(st, ft).format("%d");
+        var above = boxTop - Widgets.GROUP_GAP, below = boxFoot + Widgets.GROUP_GAP;
+        for (var p = 2; p <= 3; p++) {
+            var here = where + ", page " + (p + 1);
+            d.reset();
+            Pages.drawPage(p, d, st);
+            var next = -1;
+            for (var t = 0; t < d.strs.size(); t++) {
+                var s = d.strs[t];
+                if (s.length() > 1 && s.find(" ") == 0) { next = t; }
+            }
+            var alt = d.strs.indexOf(upper);
+            Test.assertMessage(next >= 0 && alt >= 0, here + ": the next line and " + upper + " in " + d.strs);
+            var n = d.texts[next], a = d.texts[alt];
+            if (kind == 0) {
+                Test.assertMessage((n[3] - above).abs() < px, here + ": the next line's baseline above the box, " + n);
+                Test.assertMessage((a[3] - (below + 0.7 * 0.0962)).abs() < px && a[1] > boxFoot, here + ": the altitude below the box, " + a);
+            } else {
+                Test.assertMessage((a[3] - above).abs() < px, here + ": " + upper + "'s baseline above the box, " + a);
+                var nb = below + 0.7 * 0.0577 * Pages.FRONT_GROUP;
+                Test.assertMessage((n[3] - nb).abs() < px && n[1] > boxFoot, here + ": the next line below the box, " + n);
+            }
+            var screens = [280, 454] as Array<Number>;
+            for (var t = 0; t < d.texts.size(); t++) {
+                var b = d.texts[t];
+                if (b[0] > 0.5) { continue; }
+                Test.assertMessage(NumbersTest.boxClear(d, b, r), here + ": " + d.strs[t] + " clear of the edge, " + b);
+                for (var w = 0; w < screens.size(); w++) {
+                    Test.assertMessage(Numbers.fits(b, r + 1.0 / screens[w]), here + ": " + d.strs[t] + " clear at " + screens[w] + " px, " + b);
+                }
             }
         }
     }

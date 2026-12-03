@@ -55,7 +55,7 @@ svg text { font-kerning: none; font-variant-numeric: tabular-nums; font-variant-
 <main>
   <section>
     <h1>Ferrata · page 3, version 1, settled</h1>
-    <p class="lede">The route <b>from the front</b>, as if looking at the face, in its difficulty colours, climbed parts dimmed, with its rests, exits and dangers as rings, the start and the top as green and red dots, and the climber's orange outline. On the left, as on page 12 and at its size: the <b>current difficulty</b>, with the <b>altitude</b> above it and <b>what comes next</b> below it, as far left as the round screen allows.</p>
+    <p class="lede">The route <b>from the front</b>, as if looking at the face, in its difficulty colours, climbed parts dimmed, with its rests, exits and dangers as rings, the start and the top as green and red dots, and the climber's orange outline. On the left, as on page 12 and at its size: the <b>current difficulty</b>, with <b>what comes next</b> above it and the <b>altitude</b> below it (as on pages 12 to 14; on a descent the other way round), as far left as the round screen allows.</p>
   </section>
   <section class="live">
     <div class="dial"><svg id="live" viewBox="0 0 416 416" role="img" aria-label="Page 3: the route from the front"></svg></div><svg id="live5" hidden></svg><svg id="livez" viewBox="0 0 416 416" hidden></svg>
@@ -112,8 +112,8 @@ svg text { font-kerning: none; font-variant-numeric: tabular-nums; font-variant-
       <li>The view is from the front: across is the route's sideways travel, up its height, so walks and traverses lie nearly flat and walls stand up. The demo route has no real shape, so its sideways travel is made up, after the style of a topo photo: walks and traverses run nearly flat, walls go nearly straight up with a small wander. A real route would bring its own track.</li>
       <li>The view is fitted into the right part of the screen (184 to 368 px across, 64 to 352 px down), keeping its shape: one scale across and up.</li>
       <li>The climber's outline follows the route over the stretch they could be on: on switchbacks it covers several turns.</li>
-      <li>The left column is a widget, the <b>current difficulty group</b>, drawn 50 % larger than its base size, the size of pages 12/13, 14 and 15 (owner, 2026-11-23; it was 15 % larger; a menu tries other sizes). It sits as far left as the round screen allows: each of its rows (the altitude at its widest, the box's rounded corners, the next-grade line at its longest on the route, "K3 120 m") keeps 8 px clear of the edge, and the row needing the most room, the next-grade line at the bottom, sets the place. On page 4 the zoomed route is cut off 8 px right of the group.</li>
-      <li>Above the box, the altitude, its number and unit centred on the box together (owner, 2026-11-23; it ended at the box's right edge); below it, what comes next ("K4 125 m"), centred on the box too. No point of interest on this page (owner, 2026-11-22). The point symbols remain an option on the route, in place of the rings. Place names, as in the sketch, are left out: the demo route has none.</li>
+      <li>The left column is a widget, the <b>current difficulty group</b>, drawn 50 % larger than its base size, the size of pages 12/13, 14 and 15 (owner, 2026-11-23; it was 15 % larger; a menu tries other sizes). It sits as far left as the round screen allows: each of its rows (the altitude at its widest, the box's rounded corners, the next-grade line at its longest on the route, "K3 120 m") keeps 8 px clear of the edge, and the row needing the most room, the next-grade line, sets the place. Each line is placed at both its heights, above and below the box, so the group stays put where the lines swap. On page 4 the zoomed route is cut off 8 px right of the group.</li>
+      <li>Above the box, what comes next ("K4 125 m"), centred on the box; below it, the altitude, its number and unit centred on the box together (owner, 2026-11-23; it ended at the box's right edge). As on pages 12 to 14 (#222; owner, 2026-12-03): on a section that descends, and on the approach, the altitude (the time to the head) above and what comes next below, as before. No point of interest on this page (owner, 2026-11-22). The point symbols remain an option on the route, in place of the rings. Place names, as in the sketch, are left out: the demo route has none.</li>
     </ul>
   </section>
   <section class="notes">
@@ -1057,8 +1057,9 @@ function symbol(x, y, word, size, filled, passed) {
 }
 
 // The current difficulty group: the current difficulty in a filled box centred on (cx, by); above it
-// the altitude, its unit included, centred on the box; below it, what comes next ("K4 125 m"),
-// centred on the box. All sizes times k.
+// what comes next ("K4 125 m"), centred on the box; below it the altitude, its unit included, centred
+// on the box (#222, as pages 12 to 14, #157); on a descent the altitude above and next below. All
+// sizes times k.
 // Owner, 2026-11-23: the same tight spacing above and below the box on every page, page 15's 12 px at
 // the default size (k 1.5): the altitude's baseline above the box, the next-grade line's capitals below it.
 const GROUP_GAP = 8;
@@ -1071,14 +1072,18 @@ function difficultyGroup(st, opt, cx, by, k = 1) {
   // As pages 12/13 (owner, 2026-11-22): the altitude larger (40, unit 24; were 26 and 16 times k).
   // Owner, 2026-11-23: the number with its unit centred on the box, as the next-grade line below it is
   // (the unit ended at the box's right edge); one text, so no widest-width layout.
-  const afs = 40, ufs = 24, base = by - bh / 2 - GROUP_GAP * k, unit = opt.feet ? "ft" : "m";
+  // #222: what comes next above the box and the altitude below it, but on a descent.
+  const flip = !descends(st.cur, opt);
+  const afs = 40, ufs = 24, unit = opt.feet ? "ft" : "m";
+  const base = flip ? by + bh / 2 + GROUP_GAP * k + 0.7 * afs : by - bh / 2 - GROUP_GAP * k;
   // No poi on pages 3 and 4 (owner, 2026-11-22).
   s += `<text x="${cx.toFixed(1)}" y="${base.toFixed(1)}" text-anchor="middle" font-family="${NUMBER_FONT}" font-weight="600" fill="#fff"><tspan font-size="${afs}">${altValue(st.n, opt.feet)}</tspan><tspan font-size="${ufs}" fill="#99aaaa" dx="3">${unit}</tspan></text>`;
   let i = st.cur + 1;
   while (i < N && Math.max(GRADE[i], 0) === g) i++;
   const dist = i < N ? D[i] - st.d : TD - st.d, m = Math.max(0, Math.round(dist / 5) * 5), nfs = 24 * k;
   const what = i < N ? BOX_NAME[Math.max(GRADE[i], 0)] : "Top", colour = i < N ? grade(colours, Math.max(GRADE[i], 0), false) : "#fff";
-  s += `<text x="${cx}" y="${(by + bh / 2 + GROUP_GAP * k + 0.7 * nfs).toFixed(1)}" text-anchor="middle" font-size="${nfs}" font-weight="700" font-family="${NUMBER_FONT}"><tspan fill="${colour}">${what}</tspan><tspan fill="#fff"> ${m} m</tspan></text>`;
+  const nBase = flip ? by - bh / 2 - GROUP_GAP * k : by + bh / 2 + GROUP_GAP * k + 0.7 * nfs;
+  s += `<text x="${cx}" y="${nBase.toFixed(1)}" text-anchor="middle" font-size="${nfs}" font-weight="700" font-family="${NUMBER_FONT}"><tspan fill="${colour}">${what}</tspan><tspan fill="#fff"> ${m} m</tspan></text>`;
   return s;
 }
 
@@ -1098,7 +1103,9 @@ function approachGroup(st, opt, cx, by, k = 1) {
 
 // Page 3's group as far left as the round screen allows (owner, 2026-11-23; its centre was at x 116):
 // each of its rows keeps P3_MARGIN clear of the round edge at its outer corner, and the row needing
-// the most room sets the group's centre. The rows: the altitude (the route's highest, at its widest),
+// the most room sets the group's centre. Each line at both its heights (#222: next above the box and
+// the altitude below, but on a descent), so the place holds where they swap; on the approach the
+// altitude's line (HEAD) stays above. The rows: the altitude (the route's highest, at its widest),
 // the box (the centres of its corners' rounding), and the next-grade line at its longest on the demo
 // route (P3_LONGEST_NEXT; the app would take its route's longest when the route loads). Returns the
 // group's centre and its right edge (its widest row's), for the front view to keep clear of.
@@ -1110,14 +1117,17 @@ function groupPlace(opt, by, k, longest = P3_LONGEST_NEXT) {
   const bw = 88 * k, bh = 62 * k, rx = 10 * k, R = 208 - P3_MARGIN;
   // The round edge, less the margin, at a height y.
   const edge = y => 208 - Math.sqrt(R * R - (y - 208) ** 2);
-  // The altitude: the top of its digits 12 px times k above the box, as difficultyGroup draws it.
-  const aTop = by - bh / 2 - GROUP_GAP * k - 0.7 * 40;
+  // The altitude: the top of its digits 12 px times k above the box, or its baseline as far below it,
+  // as difficultyGroup draws it.
+  const aTop = by - bh / 2 - GROUP_GAP * k - 0.7 * 40, aBase = by + bh / 2 + GROUP_GAP * k + 0.7 * 40;
   const altHalf = (textWidth(String(altValue(NET_HI, opt.feet)), 40) + 3 + textWidth(opt.feet ? "ft" : "m", 24)) / 2;
-  // The next-grade line: its baseline, the bottom of its capitals, as difficultyGroup draws it.
-  const nfs = 24 * k, nBase = by + bh / 2 + GROUP_GAP * k + 0.7 * nfs, nextHalf = textWidth(longest, nfs, 700) / 2;
+  // The next-grade line: its baseline, the bottom of its capitals, below the box, or the top of its
+  // capitals above it, as difficultyGroup draws it.
+  const nfs = 24 * k, nBase = by + bh / 2 + GROUP_GAP * k + 0.7 * nfs, nTop = by - bh / 2 - GROUP_GAP * k - 0.7 * nfs;
+  const nextHalf = textWidth(longest, nfs, 700) / 2;
   // The box: its corner's rounding, centred rx in from its corner, within R - rx of the screen's centre.
   const box = 208 - Math.sqrt((R - rx) ** 2 - (by - bh / 2 + rx - 208) ** 2) - rx + bw / 2;
-  const cx = Math.max(edge(aTop) + altHalf, box, edge(nBase) + nextHalf);
+  const cx = Math.max(edge(aTop) + altHalf, box, edge(nBase) + nextHalf, edge(aBase) + altHalf, edge(nTop) + nextHalf);
   return { cx, right: cx + Math.max(bw / 2, altHalf, nextHalf) };
 }
 
