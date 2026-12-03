@@ -1,0 +1,71 @@
+# Development
+
+[Ferrata Time](https://github.com/wkusnierczyk/garmin-ferrata-time#readme) · [Documentation](https://github.com/wkusnierczyk/garmin-ferrata-time#documentation)
+
+Building, testing and publishing Ferrata and Ferrata Demo, the replay build, and the site.
+
+## Git LFS
+
+Images and fonts are stored with [Git LFS](https://git-lfs.com): install it (`brew install git-lfs`,
+then `git lfs install`) before cloning.
+
+## Build and install
+
+Build and install, with the SDK and the developer key in place. The key is looked for beside the main checkout (`../garmin-keys/developer_key`, also from a git worktree); elsewhere, pass it as a variable, `make sideload DEV_KEY=/path/to/developer_key` (make takes variables, not monkeyc's `-y`):
+
+```sh
+make build       # FerrataTime.prg for the epix Pro (Gen 2) 47 mm; another watch: make build DEVICE=fenix7x
+make run         # build, start the simulator, load it
+make test        # build the unit tests (source/tests/), run them in the simulator
+make sideload    # build for the watch on USB and copy it over (brew install libmtp)
+make export      # export/FerrataTime.iq, the store bundle for every product, signed with the key (about 70 s)
+```
+
+Each takes `DEMO=1` for Ferrata Demo: `make build DEMO=1` builds `FerrataTime-demo.prg`, `make sideload DEMO=1` puts it on the watch beside Ferrata, and `make test DEMO=1` runs the unit tests in its build (all but the drawing tests that every build draws alike, which run in Ferrata's alone, and the replay's own). No build runs every test: a full check is `make test`, `make test REPLAY=1` and `make test DEMO=1`, as CI runs them. `DEMO`, `REPLAY` and `VERSION` are read from the command line only, never from the environment.
+
+## CI
+
+CI (`.github/workflows/build.yml`) runs on every push to `main` or a `dev-*` branch and on every pull request from this repository. In our private tester image, with a throwaway signing key, it builds Ferrata and Ferrata Demo for one product per device family, the set read from `manifest.xml` and the image's device definitions by `tools/ci-devices.py` (which fails on a product the image has no definition for), builds the replay build for the epix Pro (Gen 2) 47 mm, checks the MIP palette mapping against the image's device definitions (`make check-mip`), and runs the unit tests on the epix Pro (Gen 2) 47 mm in the simulator, under a virtual display, in a job per build (Ferrata's, the replay build's and Ferrata Demo's, side by side), each test in the builds where it exercises something of that build's own: the drawing tests, which every build draws with the same code, in Ferrata's alone (`(:nodemo)` beside `(:noreplay)`, #217); the zoom test that plays the demo frame by frame, and pages 24 to 27, 35 and 36, whose figures Ferrata Demo works out its own way, in Ferrata Demo's (`(:demo)`); `ReplayTest.replayMatchesDemo` in the replay build's (`(:replay)`). `make test` streams the run, so the log's timestamps time each test. On the runner it runs the tools' tests ([Routes](routes.md)), checks that `make routes` leaves the route files unchanged, runs `make check-manifests` and runs `make check-icons`. The store bundle follows.
+
+## Store
+
+The store publishes a bundle the moment it is uploaded, so the bundles are named for where they go:
+
+```sh
+make export VERSION=beta          # export/FerrataTime-beta.iq: Ferrata's store beta (#183)
+make export DEMO=1 VERSION=beta   # export/FerrataTime-demo-beta.iq: Ferrata Demo's store beta
+make export DEMO=1                # export/FerrataTime-demo.iq: the public demo, once the beta has served; not before
+```
+
+A store beta is an app of its own, with its own id: `BETA_ID` in the `Makefile`, which `tools/export-beta.sh` puts into a copy of the tree, never into `manifest-demo.xml`, and checks in the bundle; the first beta upload creates the beta app in the store under it. Ferrata has a beta too (#183), for checking the store build (Garmin Connect's fields, the phone's settings page) before a public release. Ferrata's listing's text and images are under `store/lite/`: `description.txt`, and in `graphics/` the cover (500 x 500, the launcher icon's drawing on black), the gallery (`Ferrata1.png` to `Ferrata4.png`, 200 x 275: pages 1, 3, 20 and 16 inside the SDK's epix Pro (Gen 2) 47 mm; not pages 22 to 25, which show dashes on the shipped routes until they carry a destination, #83), the raw screen (`FerrataCapture.png`, 416 x 416) and the hero (`FerrataHero.png`, 1440 x 720, the only size the store takes, and `FerrataHero-small.png`, 900 x 450). `make store-graphics` renders them all with `tools/store-graphics.py`, from `tools/launcher_icon.svg` and from the page mocks as the site's pictures are (the simulator capture cannot press the buttons that reach a page), with what `make site-gifs` needs and the SDK's epix Pro (Gen 2) 47 mm definition. The mocks are `design/demo/`'s unless `MOCKS=/path/to/mocks` names others (a mock missing there is taken from `design/demo/`). Rerun it whenever a page the gallery shows changes, as nothing reports a stale image. Ferrata Demo's listing will need a text of its own. `make check-manifests` (Python only; `make export` runs it first) checks that `manifest-demo.xml` is `manifest.xml` but for the app id, the name and the sensors' permissions: a product added to one is added to both.
+
+## Launcher icons
+
+`tools/launcher_icon.py` renders the launcher icon, an orange climber with arms raised, clipped to the cable, in Garmin's figure style on a transparent background, from `tools/launcher_icon.svg` (needs `rsvg-convert`: `brew install librsvg` on macOS, `librsvg2-bin` on Linux). Each watch asks for its icon at its own size, so the icons are generated rather than drawn by hand (#133): `make icons` runs `garmin-graphics-generator icons` with `tools/launcher_icon.py` as its renderer, which draws the SVG at every size the supported watches ask for into `resources-icon-<size>/`, the largest also into `resources/drawables/launcher_icon.png`, maps each product in `manifest.xml` to its size in `monkey.jungle`, and writes the table under [Devices](devices.md). Ferrata Demo has icons of its own, to tell the two apps apart in the launcher (#149, #174): a rounded square along the icon's edge, in the climber's orange, its stroke 5 % of the edge in whole pixels (2 px at 38 px, 4 px at 70 px) and its corner radius 22 %, with the app's drawing inside it, inset about 12 % of the edge, in whole pixels, on every side, drawn from the same SVG rather than twice; `make icons` draws them too, with `tools/launcher_icon.py:render_demo` as the renderer, into `demo/resources-icon-<size>/`, mapped in `demo.jungle`, which only the demo's build reads. `make check-icons` checks all of it, both apps' icons' pixels against the drawing too (`tools/launcher_icon.py check`). The generator is not on PyPI: `make install-garmin-graphics-generator` installs it in a virtual environment of its own. Run as a script, `python3 tools/launcher_icon.py <size> <out.png>` draws one size, and `python3 tools/launcher_icon.py demo <size> <out.png>` the demo's.
+
+## Replay
+
+A replay build plays a recorded climb through the tracker in the simulator, faster than real time, in the place of the watch's sensors: the end-to-end test of calibration, place and pace while the routes are closed. Simulator only, and Ferrata's, not the demo's (`REPLAY=1` takes no `DEMO=1`): it never records anything, `make sideload` refuses it, and the app's own build (`make build`) carries no recording and never plays one (it holds the `ReplayInput` class, unused, so the unit tests reach it). The recording is a FIT file (an activity recorded on a Garmin watch, with barometric altitude), which `tools/fit2replay.py` turns into `resources-replay/replay.json`: an entry every 10 s, and one at the end, `[t, alt, lat, lon]` (the local time of day in seconds, the altitude in whole metres, the position in degrees to 5 decimals), each interpolated between the records around it that have it, across any gap, and `null` before the first or after the last record that has it. Entries are written only where the recording has records: across a gap (the watch stopped, or a stretch without records) there are none, and the replay interpolates across it; the tool warns when a replay runs to more than 5000 entries (about 14 hours, some 300 KB of the watch app's 768 KB when loaded). The replay plays 60 times faster than the recording, a minute of the climb a second, so a 5 h 40 climb takes under 6 minutes, and then holds at its end. A recording is someone's own track: `resources-replay/replay.json` and every `.fit` file are ignored by git, and neither is ever committed.
+
+```sh
+pip install -r tools/requirements.txt   # the FIT SDK for Python, garmin-fit-sdk (in a virtual environment)
+make replay FIT=/path/to/track.fit      # resources-replay/replay.json; PYTHON=... names the interpreter
+make run REPLAY=1                       # FerrataTime-replay.prg, the replay in the simulator
+make test REPLAY=1                      # the unit tests in the replay build, on that recording
+```
+
+In a replay build the replay stands in for the sensors, and starts as they do, through the climb flow: the recording plays from its start when a climb starts (the Start menu and the altitude entry only look at its first altitude), and again from its start for the next climb, after Save or Discard. The route climbed is the one picked on the route list (#141), so pick the route the recording was made on.
+
+## The site
+
+`docs/` is the site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/) (#104), served by GitHub Pages from `docs/` on `main`: plain HTML, CSS and JavaScript, with no build step of its own. `docs/index.html` is the page, and `docs/fonts/` its faces, bundled as `woff2` Latin subsets with their licences (`OFL-*.txt`), so the page fetches nothing from elsewhere; `docs/gifs/page-<n>.gif`, a GIF per page, `docs/stills/page-<n>.gif`, its still (one frame, shown under reduced motion or once the reader pauses the animations), and `docs/stills.js`, the walk-through's pages, are rendered from the page mocks by `tools/site-gifs.py`, never edited by hand. The mocks directory is its argument, as the working mocks are kept outside the repository (a mock not in it, such as `page-16-left.html`, is taken from `design/demo/`); it needs Playwright, Pillow and Google Chrome, and the network for the mocks' fonts:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install playwright pillow   # once
+make site-gifs MOCKS=/path/to/mocks SITE_PYTHON=.venv/bin/python   # docs/gifs/ and docs/stills.js
+python3 -m http.server -d docs                                     # preview at http://localhost:8000
+```
+
+Page 32P has no mock of its own: its picture is a still of page 32's with the values white. The GIFs, stills too, are ordinary files, not Git LFS objects (only PNG and TTF files are), as GitHub Pages does not serve LFS objects.
+
+The Markdown files beside it, `docs/*.md`, are the project's documentation, linked from the README (#228). GitHub Pages builds `docs/` with its default Jekyll, so they are on the site too, rendered (`docs/apps.md` as `apps.html`, its links to the other `.md` files rewritten to match); `index.html` has no front matter, so Jekyll copies it as it is. There is no `_config.yml`, as the defaults serve, and no `.nojekyll`, which would publish the Markdown files as raw text instead. Jekyll reads two opening braces, or an opening brace and a percent sign, in a Markdown file as the start of a Liquid tag, even inside code, and fails on what follows, so neither pair may appear in `docs/*.md`.

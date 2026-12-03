@@ -245,7 +245,7 @@ install-garmin-font-scaler:
 # resources/fonts/ (fonts.xml, charsets.json, resolutions.json), and fonts.md. It does not
 # refresh resources/fonts/'s own bitmaps, which the compiler reads for a product with no
 # directory of its own, so they are copied from the reference resolution's; the reference is
-# read from resolutions.json. README.md's size table is copied from fonts.md, and the
+# read from resolutions.json. docs/fonts.md's size table is copied from fonts.md, and the
 # typeface's and the bitmaps' SHA-256 recorded in fonts.sha256; then all of it is checked.
 # Six pixels between glyphs in the atlas, not ttf2bmp's two: a glyph whose ink starts left of
 # its origin (Barlow's j) spills a column into the gap, cut off, and with two the watch drew
@@ -254,7 +254,7 @@ FONT_PADDING := 6
 # The size table, resources/fonts/sizes.json, is the one source: tools/font-config.py writes
 # fonts.xml, charsets.json and source/FontSizes.mc from it first, and after the scaler sets each
 # bitmap's advances to the font's own, rounded to the nearest pixel (ttf2bmp rounds them up).
-## Regenerate the font configuration from the size table, the bitmap fonts, fonts.md, fonts.sha256 and README.md's tables (needs ttf2bmp and garmin-font-scaler)
+## Regenerate the font configuration from the size table, the bitmap fonts, fonts.md, fonts.sha256 and docs/fonts.md's tables (needs ttf2bmp and garmin-font-scaler)
 fonts:
 	$(require_ttf2bmp)
 	$(require_font_scaler)
@@ -269,7 +269,7 @@ fonts:
 	@python3 tools/check-font-config.py --write
 
 # Pure Python, no SDK and no font tools.
-## Check that the fonts agree with their configuration, Draw.mc's sizes and README.md
+## Check that the fonts agree with their configuration, Draw.mc's sizes and docs/fonts.md
 check-fonts:
 	@echo "Checking the fonts..."
 	@python3 tools/check-font-config.py
@@ -320,7 +320,7 @@ font-sources:
 # icons command with the renderer tools/launcher_icon.py, which draws tools/launcher_icon.svg at each
 # size through rsvg-convert. The command writes resources-icon-<size>/, the fallback
 # resources/drawables/launcher_icon.png (the largest size), the block between the markers in
-# monkey.jungle, and README.md's size table that follows the sentence in ICONS_README. --check
+# monkey.jungle, and docs/devices.md's size table that follows the sentence in ICONS_README. --check
 # needs no SDK: it cross-checks the mapping with the device definitions when they are there.
 #
 # The tool is not on PyPI: install-garmin-graphics-generator installs it from its tag, in a virtual
@@ -332,7 +332,7 @@ font-sources:
 # Both apps, every time (#149): Ferrata Demo's icons are the app's inside a rounded square (#174),
 # drawn by the same file's render_demo into demo/resources-icon-<size>/ and mapped from demo.jungle,
 # which only the demo's build reads. A change to the drawing is a change to both. No fallback icon
-# for the demo: every product is mapped. The README's table serves both apps, as their products are
+# for the demo: every product is mapped. docs/devices.md's table serves both apps, as their products are
 # the same (make check-manifests): the app's call writes it, and both check it.
 ## The generator's virtual environment, which install-garmin-graphics-generator replaces
 GRAPHICS_VENV ?= $(HOME)/.local/share/venvs/garmin-graphics-generator
@@ -385,10 +385,10 @@ install-garmin-graphics-generator:
 
 ICONS_TOOL = "$(GRAPHICS_PYTHON)" -c 'import sys; from garmin_graphics_generator.cli import main; \
   sys.argv[0] = "garmin-graphics-generator"; sys.exit(main())'
-ICONS_README := --readme-anchor 'Each supported product is mapped to the icon its device asks for'
+ICONS_README := --readme docs/devices.md --readme-anchor 'Each supported product is mapped to the icon its device asks for'
 DEMO_ICONS := --manifest manifest-demo.xml --jungle demo.jungle --icon-root demo --no-fallback-icon
 
-## Regenerate both apps' launcher icons, their mappings in monkey.jungle and demo.jungle and README.md's table (needs rsvg-convert) [GRAPHICS_PYTHON]
+## Regenerate both apps' launcher icons, their mappings in monkey.jungle and demo.jungle and docs/devices.md's table (needs rsvg-convert) [GRAPHICS_PYTHON]
 icons:
 	$(require_graphics_tool)
 	@echo "Generating the launcher icons..."
@@ -396,7 +396,7 @@ icons:
 	@echo "Generating Ferrata Demo's launcher icons..."
 	@$(ICONS_TOOL) icons -R tools/launcher_icon.py:render_demo $(DEMO_ICONS)
 
-## Check both apps' launcher icons, their mappings in monkey.jungle and demo.jungle and README.md's table [GRAPHICS_PYTHON]
+## Check both apps' launcher icons, their mappings in monkey.jungle and demo.jungle and docs/devices.md's table [GRAPHICS_PYTHON]
 check-icons:
 	$(require_graphics_tool)
 	@echo "Checking the launcher icons..."

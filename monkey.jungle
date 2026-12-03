@@ -35,7 +35,7 @@ base.excludeAnnotations = replay
 # recorded below.
 # BEGIN generated launcher icon mapping -- garmin-graphics-generator
 # Launcher icon size is per device, not per device family.
-# Regenerate with: garmin-graphics-generator icons -R tools/launcher_icon.py --readme-anchor 'Each supported product is mapped to the icon its device asks for'
+# Regenerate with: garmin-graphics-generator icons -R tools/launcher_icon.py --readme docs/devices.md --readme-anchor 'Each supported product is mapped to the icon its device asks for'
 approachs7042mm.resourcePath = $(approachs7042mm.resourcePath);resources-icon-60
 approachs7047mm.resourcePath = $(approachs7047mm.resourcePath);resources-icon-70
 approachs7243mm.resourcePath = $(approachs7243mm.resourcePath);resources-icon-60
