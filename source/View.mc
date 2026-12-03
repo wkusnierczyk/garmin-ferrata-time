@@ -93,14 +93,23 @@ class View extends WatchUi.View {
 
     // The time on each screen, for the activity (#53): the approach's own (F4) and the pages, by number,
     // while the climb is started and no menu is over them; not the ready screen, the menus, the
-    // CALIBRATED confirmation or the summary.
+    // CALIBRATED confirmation or the summary. Auto Pause's toast over the pages or the approach's
+    // screen (#218) is that screen's time (the review of PR #220).
     function timeScreen(f as Feed, fl as FlowMenus) as Void {
         if (!f.climbing()) { return; }
-        if (!fl.onScreen()) {
+        var over = fl.toastOverPages();
+        if (!fl.onScreen() || over && !fl.screenUnder()) {
             f.recorder.onScreen(Pages.pageAt(page) + 1, tickMs());
-        } else if (fl.onApproach() && fl.approachShown && !fl.isOpen() && fl.calibrated == null && fl.toast == null) {
+        } else if (fl.onApproach() && fl.approachShown && !fl.isOpen() && fl.calibrated == null && (fl.toast == null || over)) {
             f.recorder.onScreen(Recorder.SLOT_APPROACH, tickMs());
         }
+    }
+
+    // A tap on the page (page 15's, Delegate.onTap) under Auto Pause's toast closes the toast and goes
+    // on to the page (#218).
+    function toastOff() as Void {
+        var fl = flow;
+        if (fl != null && fl.toastOverPages() && !fl.screenUnder()) { fl.closeToast(); }
     }
 
     // The climber opened a menu (the Ask list), for the activity (#53).
@@ -123,7 +132,12 @@ class View extends WatchUi.View {
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
-        var d = new Draw(dc);
+        draw(new Draw(dc), f, fl);
+    }
+
+    // The screen, through d (a test's records it): the flow's, or the page, the pause symbol while
+    // paused, and Auto Pause's toast over them (#218).
+    function draw(d as Draw, f as Feed, fl as FlowMenus) as Void {
         if (FlowDraw.draw(d, fl)) { return; }
         followPart();
         Pages.selected = sel;

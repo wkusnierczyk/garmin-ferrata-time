@@ -422,6 +422,8 @@ module AutoPauseTest {
             Test.assertMessage(f.offerHead(), "the head's offer");
             ticks(f, 13, 1270.0);
             Test.assertMessage(f.feed.autoPaused() && (f.menu as FlowMenu).id == :head, "auto-paused under the offer");
+            f.press(:back);
+            Test.assertMessage(f.toast == null && (f.menu as FlowMenu).id == :head, "Back on AUTO PAUSED: closed, the offer stays (#218)");
             FlowTest.choose(f, :continue);
             Test.assertMessage(f.menu == null && f.feed.autoPaused(), "the offer closed, still auto-paused");
             ticks(f, 1, 1275.0);
@@ -560,10 +562,10 @@ module AutoPauseTest {
         return true;
     }
 
-    // The toast takes no key meant for what is under it: each closes it and goes on there, but Back
-    // over the pages, which only closes it. Over the pages: Down changes the page (not taken), Back
-    // leaves the climb as it is, Start resumes the auto pause. Over the head's offer: Down moves its
-    // selection, Back closes it.
+    // The toast takes no key meant for what is under it (the review of PR #220). Over the pages, Up and
+    // Down close it and change the page (not taken), Start closes it and resumes the auto pause, Back
+    // only closes it, leaving the climb as it is. Over CALIBRATED or a menu, which the climber cannot
+    // see under it, every key only closes it: the head's offer survives Down, Back and Start.
     (:test)
     function theToastTakesNoKey(logger as Logger) as Boolean {
         var was = Flow.autoPause;
@@ -574,29 +576,186 @@ module AutoPauseTest {
             tickUntil(f, 1290.0, true);
             Test.assertMessage(!f.press(:down) && f.toast == null, "Down: closed, the page changes");
             tickUntil(f, 1300.0, false);
-            Test.assertMessage(f.press(:back) && f.toast == null, "Back on RESUMED: closed");
-            Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null, "the climb going on, no menu");
+            Test.assertMessage(!f.press(:up) && f.toast == null && f.phase() == Tracker.ASCENT, "Up on RESUMED: closed, the page changes");
             tickUntil(f, 1300.0, true);
             Test.assertMessage(f.press(:back) && f.toast == null, "Back on AUTO PAUSED: closed");
             Test.assertMessage(f.feed.autoPaused() && f.menu == null, "still auto-paused, no menu");
             tickUntil(f, 1310.0, false);
+            Test.assertMessage(f.press(:back) && f.toast == null, "Back on RESUMED: closed");
+            Test.assertMessage(f.phase() == Tracker.ASCENT && f.menu == null, "the climb going on, no menu");
             tickUntil(f, 1310.0, true);
             f.press(:start);
             Test.assertMessage(f.toast == null && f.phase() == Tracker.ASCENT && f.menu == null, "Start: closed and resumed");
+            tickUntil(f, 1320.0, true);
+            f.calibrated = 1320.0;
+            Test.assertMessage(f.press(:back) && f.toast == null && f.calibrated != null, "Back over CALIBRATED: the toast only");
+            f.press(:back);
+            Test.assertMessage(f.calibrated == null, "then CALIBRATED");
 
             f = flow();
             f.feed.start(:approachPoint);
             Test.assertMessage(f.offerHead(), "the head's offer");
             tickUntil(f, 1270.0, true);
-            var m = f.menu as FlowMenu;
+            var m = f.menu as FlowMenu, sel = m.sel;
             Test.assertMessage(m.id == :head && f.toast != null, "AUTO PAUSED over the offer");
-            var sel = m.sel;
             f.press(:down);
-            Test.assertMessage(f.toast == null && m.sel != sel, "Down: closed, the offer's selection moved");
+            Test.assertMessage(f.toast == null && f.menu == m && m.sel == sel, "Down: closed, the offer as it was");
             tickUntil(f, 1275.0, false);
             Test.assertMessage(f.menu == m && f.toast != null, "RESUMED over the offer");
             f.press(:back);
-            Test.assertMessage(f.toast == null && f.menu == null && f.phase() == Tracker.APPROACH, "Back: closed, and the offer");
+            Test.assertMessage(f.toast == null && f.menu == m, "Back: closed, the offer stays");
+            tickUntil(f, 1275.0, true);
+            f.press(:start);
+            Test.assertMessage(f.toast == null && f.menu == m && f.feed.autoPaused(), "Start: closed, the offer and the auto pause stay");
+        } finally {
+            Flow.autoPause = was;
+        }
+        return true;
+    }
+
+    // A toast that no longer holds goes (the review of PR #220): RESUMED, then a landmark's prompt a
+    // tick later, which pauses the climb with the pause menu; RESUMED or AUTO PAUSED when the climb
+    // was paused or resumed since, at the next tick.
+    (:test)
+    function aToastThatNoLongerHoldsGoes(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var f = flow();
+            f.feed.start(:head);
+            tickUntil(f, 1290.0, true);
+            tickUntil(f, 1300.0, false);
+            FlowTest.text(f.toast, "RESUMED", "RESUMED shows");
+            ticksOf(f, 1, 1300.0, 10);
+            Test.assertMessage(f.toast != null && f.nearLandmark(FlowTest.BENCH), "the Bench's prompt, RESUMED still up");
+            Test.assertMessage(f.toast == null && f.feed.paused(), "RESUMED gone, the climb paused");
+            var m = f.menu as FlowMenu;
+            Test.assertMessage(m.id == :paused && m.items[m.sel].id == :calibrate, "the pause menu, Calibrate selected");
+
+            f = flow();
+            f.feed.start(:head);
+            tickUntil(f, 1290.0, true);
+            tickUntil(f, 1300.0, false);
+            f.feed.pause();
+            f.tick(10);
+            Test.assertMessage(f.toast == null, "RESUMED, the climb paused since: gone");
+            f.feed.resume();
+            tickUntil(f, 1310.0, true);
+            f.feed.resume();
+            f.tick(10);
+            Test.assertMessage(f.toast == null, "AUTO PAUSED, the climb going since: gone");
+        } finally {
+            Flow.autoPause = was;
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- through the view
+
+    function view() as View {
+        var r = RouteTest.demo();
+        return new View([Routes.entry(r)] as Array<RouteEntry>, 0, new FlowFeed(r));
+    }
+
+    // The view's ticks (a second each, the flow's), the readings 10 s apart, the watch at alt, until
+    // Auto Pause has paused the climb (paused) or resumed it, at most 30.
+    function viewUntil(v as View, alt as Float, paused as Boolean) as Void {
+        var f = v.feed as FlowFeed;
+        for (var i = 0; i < 30 && f.autoPaused() != paused; i++) {
+            f.set.t += 10;
+            f.set.alt = alt;
+            v.tick();
+        }
+        Test.assertEqualMessage(f.autoPaused(), paused, paused ? "auto-paused" : "resumed");
+    }
+
+    // Over the pages the view draws the page, the pause symbol, then the toast over them all shaded
+    // (#218). Down, as the delegate takes the button, closes it and changes the page once;
+    // holding Up on page 20 closes it and opens the page's menu; a tap on page 15 closes it, for the
+    // page to take it.
+    (:test)
+    function theToastThroughTheView(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var v = view(), del = new Delegate(v), f = v.feed as FlowFeed, fl = v.flow as FlowMenus;
+            f.start(:head);
+            viewUntil(v, 1290.0, true);
+            FlowTest.text(fl.toast, "AUTO PAUSED", "AUTO PAUSED shows");
+            var b = NextTest.recorder();
+            b.reset();
+            FlowDraw.band(b);
+            var d = NextTest.recorder();
+            d.reset();
+            v.draw(d, f, fl);
+            var last = d.shades.size() - 1, n = d.strs.size();
+            Test.assertMessage(last >= 0 && d.shades[last][0] == 0.0 && d.shades[last][3] == 1.0, "the whole screen shaded");
+            Test.assertMessage(d.shadeTexts[last] > 0 && d.shadeTexts[last] == n - 1, "over the page's texts, the toast's alone after it");
+            Test.assertMessage(d.strs[n - 1].equals("AUTO PAUSED") && d.cols[n - 1] == Symbols.PAUSE, "AUTO PAUSED last, in its blue");
+            Test.assertEqualMessage(d.shadeShapes[last], d.shapes.size(), "no shape over the shade");
+            for (var k = 0; k < b.shapes.size(); k++) {
+                var at = -1;
+                for (var i = 0; i < d.shapes.size() && at < 0; i++) {
+                    var s = d.shapes[i], o = b.shapes[k];
+                    if (d.shapeCols[i] == b.shapeCols[k] && near(s[0], o[0], 0.0001) && near(s[1], o[1], 0.0001)
+                        && near(s[2], o[2], 0.0001) && near(s[3], o[3], 0.0001)) { at = i; }
+                }
+                Test.assertMessage(at >= 0 && at < d.shadeShapes[last], "the pause symbol's part " + k + " under the shade");
+            }
+
+            v.page = 0;
+            // The button as Delegate.onKey takes it (a test cannot make a KeyEvent), then, not taken,
+            // as the system passes it on to onNextPage.
+            if (!(v.flowOnScreen() && v.press(:down))) { del.onNextPage(); }
+            Test.assertMessage(fl.toast == null && v.page == 1, "Down: closed, the next page, once: " + v.page);
+
+            viewUntil(v, 1300.0, false);
+            FlowTest.text(fl.toast, "RESUMED", "RESUMED shows");
+            v.page = Pages.GRADES_PAGE;
+            Test.assertMessage(del.onMenu() && fl.toast == null, "holding Up on page 20: closed");
+            Test.assertEqualMessage((fl.menu as FlowMenu).id, :grades, "page 20's menu");
+            fl.press(:back);
+
+            viewUntil(v, 1300.0, true);
+            v.page = Pages.SECTION_PAGE;
+            Test.assertMessage(fl.toast != null && !del.onSelect() && fl.toast == null, "a tap on page 15: closed, the page's");
+            Test.assertMessage(!v.flowOnScreen(), "the page has the screen");
+            f.stop();
+        } finally {
+            Flow.autoPause = was;
+        }
+        return true;
+    }
+
+    // The toast over a page or the approach's screen is that screen's time in the activity (#53; the
+    // review of PR #220), as the screen without it.
+    (:test, :noreplay, :nodemo)
+    function theToastsTimeIsTheScreens(logger as Logger) as Boolean {
+        var was = Flow.autoPause;
+        Flow.autoPause = true;
+        try {
+            var v = view(), f = v.feed as FlowFeed, fl = v.flow as FlowMenus;
+            f.start(:head);
+            viewUntil(v, 1290.0, true);
+            var r = f.recorder as Recorder, slot = Pages.pageAt(v.page) + 1, ms = r.screenMs[slot];
+            f.set.t += 10;
+            v.tick();
+            Test.assertMessage(fl.toast != null, "AUTO PAUSED still up");
+            Test.assertEqualMessage(r.screenMs[slot], ms + v.tickMs(), "the page's time");
+            f.stop();
+
+            v = view();
+            f = v.feed as FlowFeed;
+            fl = v.flow as FlowMenus;
+            f.start(:approachPoint);
+            viewUntil(v, 1270.0, true);
+            r = f.recorder as Recorder;
+            ms = r.screenMs[Recorder.SLOT_APPROACH];
+            f.set.t += 10;
+            v.tick();
+            Test.assertMessage(fl.toast != null, "AUTO PAUSED still up");
+            Test.assertEqualMessage(r.screenMs[Recorder.SLOT_APPROACH], ms + v.tickMs(), "the approach's time");
+            f.stop();
         } finally {
             Flow.autoPause = was;
         }

@@ -131,8 +131,9 @@ class FlowMenus {
     var toast as String? = null;
     var toastColour as Number = Flow.WHITE;
     var toastMs as Number = 0;
-    // Whether the toast is Auto Pause's (#218), which takes no key from what is under it (pressKey).
-    var announced as Boolean = false;
+    // What the toast says, when it is Auto Pause's (#218): :paused (AUTO PAUSED) or :resumed
+    // (RESUMED); null for any other. It takes no key from what is under it (pressKey).
+    var announced as Symbol? = null;
     var quit as Boolean = false;
     // This climb: whether the head has been offered (once), and the landmarks the GPS prompted.
     var headOffered as Boolean = false;
@@ -236,9 +237,16 @@ class FlowMenus {
     // own screen shows (F4, #121), after the end, and while anything of it is open. Else the pages have it. (One test
     // a line: a chain of them over the nullable fields runs the compiler's type checker out of memory.)
     function onScreen() as Boolean {
+        if (toast != null) { return true; }
+        return screenUnder();
+    }
+
+    // Whether the flow has the screen but for a toast: under Auto Pause's over the pages (#218),
+    // false; over the approach's screen, true.
+    function screenUnder() as Boolean {
         if (isOpen()) { return true; }
         if (calibrated != null) { return true; }
-        if (toast != null) { return true; }
+        if (toast != null && announced == null) { return true; }
         if (onApproach() && approachShown) { return true; }
         var p = phase();
         return p == Tracker.IDLE || p == Tracker.ENDED;
@@ -279,12 +287,30 @@ class FlowMenus {
             toastMs -= ms;
             if (toastMs <= 0) { closeToast(); }
         }
+        if (!announcedHolds()) { closeToast(); }
         announce();
     }
 
     function closeToast() as Void {
         toast = null;
-        announced = false;
+        announced = null;
+    }
+
+    // Whether Auto Pause's toast still says what is so: AUTO PAUSED while auto-paused, RESUMED while
+    // going (the review of PR #220: a prompt or a press may have paused the climb since). True for any
+    // other toast, and for none.
+    function announcedHolds() as Boolean {
+        var a = announced;
+        if (a == null) { return true; }
+        return a == :paused ? feed.autoPaused() : feed.running();
+    }
+
+    // Whether Auto Pause's toast shows over the pages or the approach's screen, nothing of the flow
+    // open under it (#218): keys and the screen's time go to the screen under it.
+    function toastOverPages() as Boolean {
+        if (announced == null || toast == null) { return false; }
+        if (isOpen()) { return false; }
+        return calibrated == null;
     }
 
     // Auto Pause paused or resumed the climb at this tick (Feed.auto; owner, 2026-12-03, Q89, #218): a
@@ -305,7 +331,7 @@ class FlowMenus {
         } else {
             return;
         }
-        announced = true;
+        announced = a;
     }
 
     // A button: :start, :back, :up or :down. False when the flow does not take it: Up and Down during
@@ -318,14 +344,14 @@ class FlowMenus {
 
     function pressKey(key as Symbol) as Boolean {
         // SAVED and DISCARDED stay their time; Back closes them at once (#121). Auto Pause's toast
-        // (#218) comes unasked, over whatever is on the screen: it takes no key meant for what is under
-        // it. Each closes it and goes on there (a menu's row, Start resuming an auto pause, Up and Down
-        // changing the page), but Back over the pages or the approach's screen, which only closes it,
-        // as SAVED's: closing RESUMED never pauses the climb.
+        // (#218) comes unasked, over whatever is on the screen. Over a menu or CALIBRATED, which the
+        // climber cannot see under it, every key only closes it (the review of PR #220: the head's
+        // offer comes once a climb). Over the pages or the approach's screen, Start, Up and Down close
+        // it and go on there (Start resuming an auto pause, Up and Down changing the page); Back only
+        // closes it, as SAVED's, so closing RESUMED never pauses the climb.
         if (toast != null) {
-            var through = announced;
-            if (key == :back) { through = through && (isOpen() || calibrated != null); }
-            if (key == :back || through) { closeToast(); }
+            var through = toastOverPages() && key != :back;
+            if (key == :back || announced != null) { closeToast(); }
             if (!through) { return true; }
         }
         // The confirmation stays until Start or Back; the climb goes on behind it.
@@ -570,6 +596,8 @@ class FlowMenus {
     // gone, #209: their values are always coloured).
     function openPageMenu(place as Number) as Boolean {
         var ascent = place == Pages.ASCENT_GRADES_PAGE;
+        // Over the page, Auto Pause's toast closes and the hold goes on to the page (#218).
+        if (toastOverPages() && !screenUnder()) { closeToast(); }
         if (onScreen()) { return false; }
         if (place != Pages.GRADES_PAGE && !ascent) { return false; }
         open(gradesMenu(ascent), null);
@@ -640,7 +668,7 @@ class FlowMenus {
         toast = text;
         toastColour = colour;
         toastMs = TOAST_MS;
-        announced = false;
+        announced = null;
     }
 
     // ---------------------------------------------------------------- the resume (#54)
@@ -807,6 +835,7 @@ class FlowMenus {
     function offerHead() as Boolean {
         if (phase() != Tracker.APPROACH || headOffered) { return false; }
         if (isOpen()) { return false; }
+        if (announced != null) { closeToast(); }
         headOffered = true;
         feed.changed = true;
         feed.recorder.prompted(feed.route.point("head"));
@@ -821,6 +850,7 @@ class FlowMenus {
     function nearLandmark(point as Number) as Boolean {
         if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0 || quieted.indexOf(point) >= 0) { return false; }
         if (isOpen()) { return false; }
+        if (announced != null) { closeToast(); }
         prompted.add(point);
         pausedAt = point;
         feed.recorder.prompted(point);
