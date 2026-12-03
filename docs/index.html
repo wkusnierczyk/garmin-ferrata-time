@@ -215,7 +215,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
 
   <section id="buttons" aria-labelledby="buttons-h">
     <h2 id="buttons-h">The buttons</h2>
-    <p>As on a five-button watch such as the epix Pro: Light, Up and Down on the left, Start and Back on the right. Page 15's tap needs a touchscreen.</p>
+    <p>This guide assumes a five-button watch: Light, Up and Down on the left, Start and Back on the right. Page 15 (see below) requires a touchscreen.</p>
     <div class="keys">
       <div class="mini" id="mini"></div>
       <dl class="keytable">
@@ -255,13 +255,13 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
         <div class="thumbs" data-thumbs="6,7"></div></div>
       <div class="idea"><h3>Pausing is safe</h3>
         <p>Start or Back pauses the climb and opens its menu: Continue, Calibrate, End, Auto Pause or Discard. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, off unless you turn it on, pauses by itself after 2 minutes standing still and resumes when you move off. If the watch restarts mid-climb, Ferrata asks to resume the climb where it was.</p>
-        <div class="thumbs" data-thumbs="20,21"></div></div>
+        <div class="thumbs" data-thumbs="20"></div></div>
       <div class="idea"><h3>Landmarks call you</h3>
         <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Three more presses of Start confirm that you are there: the landmark, its details, then Start to calibrate.</p>
         <div class="thumbs" data-thumbs="14"></div></div>
       <div class="idea"><h3>Ending where you are</h3>
         <p>End at the top, at an exit while one is near, or right here. The summary shows the height climbed, the time without pauses and how much the altitude was corrected. Save keeps the climb as a Mountaineering activity, which goes to Garmin Connect like any other; Resume undoes the end, and Discard asks once more. On the ready screen, Back goes back to the route list.</p>
-        <div class="thumbs" data-thumbs="27,0"></div></div>
+        <div class="thumbs" data-thumbs="23,0"></div></div>
     </div>
   </section>
 
@@ -816,45 +816,42 @@ const CHAPTERS = ["Start", "Approach", "Ferrata", "Landmark", "End", "Save"];
 // Time on the move: the approach from the station, the ferrata from the head 40 minutes later.
 const onFerrata = d => { S.m = minuteFor(d); S.timer = (40 + S.m) * 60; };
 const STEPS = [
-  { ch: 0, say: "Pick the route from the list, and the ready screen shows its name, its length, its ascent and the guidebook time. The thin green arc points at the Start button." },
-  { ch: 0, btn: "start", say: "Start asks where you are beginning. HEAD is the foot of the ferrata itself." },
-  { ch: 0, btn: "down", say: "TOP STATION is where the walk to the ferrata begins. The route knows its altitude, so starting there also sets the watch's altitude." },
+  { ch: 0, say: "Pick a route from the list. The screen shows its name, length, ascent, and the guidebook time. The thin green arc points at the Start button." },
+  { ch: 0, btn: "start", say: "Select the beginning. HEAD is the foot of the ferrata itself." },
+  { ch: 0, btn: "down", say: "TOP STATION is where the approach walk to the ferrata begins. The route knows its altitude, so starting there calibrates Ferrata's altitude." },
   { ch: 0, btn: "down", say: "ALTITUDE lets you enter the altitude yourself, from a sign or a map." },
-  { ch: 0, btn: "start", say: "The entry opens at the watch's own reading. The figures beside Up and Down show the step each press makes." },
-  { ch: 0, btn: "up", say: "The first press goes to the next round 10 m, later presses step 10 m. The green check by Start sets it, the red cross by Back goes back." },
-  { ch: 1, btn: "start", say: "The climb begins on the approach, the walk to the ferrata. Its own screen comes first: the distance and the time to the head." },
+  { ch: 0, btn: "start", say: "Starting at the watch's own reading, use Up and Down to modify the altitude." },
+  { ch: 0, btn: "up", say: "The first press goes to the next round 10 m, later presses step by 10 m. Confirm the altitude or back off to previous screen." },
+  { ch: 1, btn: "start", say: "The climb begins on the approach, the walk to the ferrata head. The screen shows the distance and the time to the head." },
   { ch: 1, btn: "down", before: () => { S.a = 900; S.timer = 15 * 60; S.still = "w-ap1"; },
-    say: "Down shows the other pages. On the approach they show the ferrata not started yet, with the head as the next point and how far it is." },
+    say: "Use the Down button to see more screens. On the approach they show the ferrata not started yet, with the head as the next point and how far it is. W means walk to ferrata head." },
   { ch: 1, btn: "up", say: "Up goes back to the approach screen." },
   { ch: 1, buzz: true, act: () => { S.a = APPROACH.len - GPS; S.timer = 39 * 60; S.headPrompted = true; open(headPrompt()); },
-    say: "Within 50 m of the head, the watch buzzes and asks: HEAD? Nothing happens until you choose, and the approach goes on meanwhile." },
+    say: "Within 50 m of the head, the watch buzzes and asks to confirm you want to start the ferrata climb. Nothing happens until you choose, and the approach goes on meanwhile." },
   { ch: 1, btn: "down", say: "START FROM HEAD begins the ferrata." },
   { ch: 2, btn: "start", before: () => { S.still = "w-head1"; },
-    say: "The ferrata starts at the head, a point whose altitude the route knows. The first page draws the route from the side, with you at its foot." },
+    say: "The ferrata starts at the head, a point whose altitude the route knows. The first page draws the route profile from the side, with you at its foot." },
   { ch: 2, btn: "down", before: () => { onFerrata(450); S.still = "w-16"; },
-    say: "Up and Down move through the pages. This one counts distance, ascent and time, each as done of the total." },
+    say: "This screen counts distance, ascent and elapsed time, each as done of the planned total." },
   { ch: 2, btn: "down", before: () => { onFerrata(640); S.still = "w-28a"; },
-    say: "This one shows what is left to the next exit, the last place to leave the route early." },
+    say: "This one shows what is left to the next exit, a place to leave the route early." },
   { ch: 3, buzz: true, act: () => {
       onFerrata(LANDMARKS[0].at - 20); S.prompted.add(LANDMARKS[0].name); S.phase = "PAUSED"; open(pauseMenu());
       S.menu.sel = S.menu.items.findIndex(it => it.id === "calibration"); S.menu.buzzed = true; },
-    say: "Within 50 m of a landmark, here a bench, the watch buzzes and pauses. The two blue bars mean paused. Calibrate is already selected." },
-  { ch: 3, btn: "start", say: "Calibrate offers the landmark you are next to first. LANDMARK lists the others; ALTITUDE takes a number." },
-  { ch: 3, btn: "start", say: "The landmark's details: what it is, its altitude and how far it is from where the watch thinks you are." },
-  { ch: 3, btn: "start", say: "Start confirms. The watch knows your place and your altitude again, and the climb runs on behind this screen." },
-  { ch: 3, btn: "back", before: () => { S.still = "w-28b"; }, say: "Back closes it, and you are on the page you left." },
+    say: "Within 50 m of a landmark, such as a known rest bench, the watch buzzes and pauses. The two blue bars mean paused. Ferrata suggests altitude calibration." },
+  { ch: 3, btn: "start", say: "Calibrate altitude at the landmark you are next to. Choose LANDMARK to select another point; choose ALTITUDE to calibrate at a manually entered altitude." },
+  { ch: 3, btn: "start", say: "The landmark's details include its name, altitude, and the path distance from where the watch thinks you are." },
+  { ch: 3, btn: "start", say: "Once you confirm the calibration, the climb restarts." },
+  { ch: 3, btn: "back", before: () => { S.still = "w-28b"; }, say: "Backing off brings you to the screen you left." },
   { ch: 4, btn: "down", before: () => { onFerrata(TD - 40); for (const l of LANDMARKS) S.prompted.add(l.name); S.still = "w-14"; },
-    say: "Hours later, near the top. Each landmark on the way offered the same quick calibration. This page shows the grade you are on, large." },
-  { ch: 4, btn: "start", say: "Start pauses the climb and opens its menu: Continue, Calibrate, End, Auto Pause or Discard." },
-  { ch: 4, btn: "back", say: "Back closes the menu but the climb stays paused, and the blue bars stay at the top of every page. Only Continue resumes it." },
-  { ch: 4, btn: "start", say: "Start opens the menu again." },
-  { ch: 4, btn: "down", say: "Down moves through the menu." },
-  { ch: 4, btn: "down", say: "Down again, to END." },
-  { ch: 4, btn: "start", say: "END at: the top, an exit while one is near, or right here." },
-  { ch: 4, btn: "start", say: "The top's details: its altitude and how far it is. Start ends the climb there and checks the altitude one last time." },
-  { ch: 5, btn: "start", say: "The summary: the height climbed, the time without pauses, and how much the altitude was corrected on the way. Then Save, Resume or Discard." },
-  { ch: 5, btn: "start", say: "Save keeps the climb. SAVED shows for three seconds." },
-  { ch: 5, act: () => { S.toast = null; }, say: "Then the ready screen, for the next climb. Back here goes back to the route list." },
+    say: "This screen tells you the current segment has difficulty B, and the next one, in 30 meters, is C. You are above 2710m, near the top" },
+  { ch: 4, btn: "start", say: "Press Start to pause the climb. You can select Continue, Calibrate, End, Auto Pause or Discard." },
+  // Down twice, from Continue to End: the first press made before the step, the second shown.
+  { ch: 4, btn: "down", before: () => press("down"), say: "Select END." },
+  { ch: 4, btn: "start", say: "Select the end point: ferrata top, or the current altitude." },
+  // Start twice, to the top's details and to end there: the first press made before the step.
+  { ch: 5, btn: "start", before: () => press("start"), say: "Once you chose the end point, you can save the activity, resume it, or discard the recording." },
+  { ch: 5, btn: "start", say: "Save confirmed! See your activity in the Connect IQ app." },
 ];
 function apply(step) {
   if (step.before) step.before();
