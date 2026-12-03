@@ -76,7 +76,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 
 .PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
-  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip
+  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs
 
 all: build
 
@@ -404,6 +404,18 @@ check-icons:
 	@$(ICONS_TOOL) icons $(DEMO_ICONS) $(ICONS_README) --check
 	@echo "Checking the icons' pixels against the renderers..."
 	@"$(GRAPHICS_PYTHON)" tools/launcher_icon.py check
+
+# The site's pictures (#104): tools/site-gifs.py renders a GIF per page and the walk-through's pages
+# from the page mocks, which are kept outside the repository, so their directory is given (a ~/ in
+# it expanded here, as for DEV_KEY).
+## The page mocks the site's pictures are rendered from (a mock not there is taken from design/demo)
+MOCKS ?=
+## The Python site-gifs runs in: needs Playwright and Pillow (pip install playwright pillow)
+SITE_PYTHON ?= python3
+## Render the site's GIFs and the walk-through's pages into docs/ (needs Google Chrome) [MOCKS SITE_PYTHON]
+site-gifs:
+	@test -n "$(MOCKS)" || { echo "make $@ needs MOCKS=<the page mocks' directory>."; exit 1; }
+	"$(SITE_PYTHON)" tools/site-gifs.py "$(patsubst ~/%,$(HOME)/%,$(MOCKS))" docs
 
 ## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
 ## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json
