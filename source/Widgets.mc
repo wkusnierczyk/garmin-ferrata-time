@@ -2075,9 +2075,10 @@ module Widgets {
     // the line below it this far below (groupLines).
     const GROUP_GAP = 0.028846;
 
-    // Whether pages 12 to 14 put what comes next above the box and the altitude below it (#157; owner,
-    // 2026-11-28): on the ferrata, but not on a section that descends, where what comes next is below;
-    // on the approach the pages stay as they were: the time to the head above, next below (#90).
+    // Whether pages 3, 4 and 12 to 14 put what comes next above the box and the altitude below it (#157;
+    // owner, 2026-11-28; pages 3 and 4, #222, owner 2026-12-03): on the ferrata, but not on a section
+    // that descends, where what comes next is below; on the approach the pages stay as they were: the
+    // time to the head above, next below (#90).
     function nextAbove(st as Climb.State) as Boolean {
         return st.toHead == null && Climb.FERRATA && !Climb.descends(st.cur);
     }
@@ -2104,10 +2105,9 @@ module Widgets {
     // unit 24 (px at 416) whatever k, no point of interest. Page 14 (points): the altitude at 26 and the
     // unit 16 times k, and the point of interest the stretch covers (the ferrata's head and the route's
     // top too) as a word under the lower line, centred, the top of its capitals 0.0288 below that line's
-    // baseline. With flips (page 14 alone), what comes next above the box and the altitude below it
-    // where nextAbove says so (#157); pages 3 and 4 keep the altitude above.
-    function group(d as Draw, st as Climb.State, cx as Float, by as Float, k as Float, points as Boolean,
-            flips as Boolean) as Void {
+    // baseline. What comes next above the box and the altitude below it where nextAbove says so, on
+    // every page that draws the group (#157; pages 3 and 4, #222).
+    function group(d as Draw, st as Climb.State, cx as Float, by as Float, k as Float, points as Boolean) as Void {
         var bw = 0.211538 * k, bh = 0.149038 * k;
         if (st.toHead != null) {
             approachGroup(d, st, cx, by, k, points);
@@ -2116,7 +2116,7 @@ module Widgets {
         bigDifficultyOf(d, named(st.cur), cx, by, bw, bh, 0.1106 * k, Climb.descends(st.cur));
         // The altitude's size as drawn: 26 px at 416 times k on page 14, 40 whatever k on pages 3 and 4.
         var altSize = points ? 0.0625 * k : 0.0962;
-        var lines = groupLines(by, bh, altSize, 0.0577 * k, flips && nextAbove(st)), alt = altitudeNow(st, feet());
+        var lines = groupLines(by, bh, altSize, 0.0577 * k, nextAbove(st)), alt = altitudeNow(st, feet());
         if (points) {
             altitudeCentred(d, cx, lines[0], alt, d.semi(altSize), d.semi(0.0385 * k), 0.007212 * k);
         } else {
@@ -2334,9 +2334,10 @@ module Widgets {
     // keeps clear of it. Worked out once per part and unit, for the unit shown (#148, as the owner decided
     // for the summary, #144: a change of units may move it), and per grade scale (#58: the next line's
     // grade is wider in K, so a change of scale may move it too); nothing in it changes as the climber
-    // moves.
-    // It lays out the unflipped group only, the altitude above the box: pages 3 and 4 never flip (#157,
-    // the flip is page 14's, whose group is centred on the screen).
+    // moves. On the ferrata the group flips (nextAbove, #222: what comes next above the box, the altitude
+    // below it) but on a descent, so each row is placed at both its heights and the place holds either
+    // way: the row above the box at the top of its capitals, the row below at its baseline. On the
+    // approach it never flips.
     const GROUP_MARGIN = 0.019231;
     var groupPlaced as Array<Float>? = null;
     var groupFeet as Boolean = false;
@@ -2350,12 +2351,16 @@ module Widgets {
         if (placed != null && groupFeet == ft && groupAt[0] == by && groupAt[1] == k && groupAt[2] == ap
                 && groupAt[3] == scaleKey()) { return placed; }
         var bw = 0.211538 * k, bh = 0.149038 * k, rx = 0.024038 * k, r = 0.5 - GROUP_MARGIN;
-        // The altitude: the top of its digits, and half its width at the route's widest end; on the
-        // approach (#90) the HEAD line in its place, at its widest.
-        var aTop = by - bh / 2 - GROUP_GAP - 0.7 * 0.0962, altHalf = groupAltitudeHalf(d, ft);
-        // The next line: its baseline, and half its longest width; on the approach the first grade and
-        // the distance to the head at its widest (headWidest).
-        var nextBase = by + bh / 2 + GROUP_GAP + 0.7 * 0.0577 * k;
+        // The rows' heights above the box (the top of the capitals) and below it (the baseline), the
+        // altitude's and the next line's.
+        var above = by - bh / 2 - GROUP_GAP, below = by + bh / 2 + GROUP_GAP;
+        var aTop = above - 0.7 * 0.0962, aBase = below + 0.7 * 0.0962;
+        var nTop = above - 0.7 * 0.0577 * k, nBase = below + 0.7 * 0.0577 * k;
+        // The altitude: half its width at the route's widest end; on the approach (#90) the HEAD line
+        // in its place, at its widest.
+        var altHalf = groupAltitudeHalf(d, ft);
+        // The next line: half its longest width; on the approach the first grade and the distance to
+        // the head at its widest (headWidest).
         var nextHalf = longestNext(d, nextFont, ft) / 2;
         if (head != null) {
             var wd = headFit(d, 0.0577 * k, 0.0577 * k, true, ft, head);
@@ -2367,9 +2372,15 @@ module Widgets {
         // The box: its corners' rounding within r - rx of the centre.
         var cy = by - bh / 2 + rx - 0.5, inner = (r - rx) * (r - rx) - cy * cy;
         var box = 0.5 - Math.sqrt(inner > 0 ? inner : 0) - rx + bw / 2;
-        var cx = box, a = edgeAt(aTop, r) + altHalf, n = edgeAt(nextBase, r) + nextHalf;
+        var cx = box, a = edgeAt(aTop, r) + altHalf, n = edgeAt(nBase, r) + nextHalf;
         if (a > cx) { cx = a; }
         if (n > cx) { cx = n; }
+        if (head == null && Climb.FERRATA) {
+            a = edgeAt(aBase, r) + altHalf;
+            n = edgeAt(nTop, r) + nextHalf;
+            if (a > cx) { cx = a; }
+            if (n > cx) { cx = n; }
+        }
         var half = bw / 2;
         if (altHalf > half) { half = altHalf; }
         if (nextHalf > half) { half = nextHalf; }

@@ -493,7 +493,9 @@ module Pages {
     // design/page-3.md: the front view on the right (page 4: zoomed to 100 m of path around the
     // climber, cut on the left 0.0192 of the width right of the group); on the left the current
     // difficulty group, 50 % larger as on pages 12, 13, 14 and 15, its box centred vertically on the
-    // screen, as far left as the round screen allows (Widgets.groupPlace; owner, 2026-11-23).
+    // screen, as far left as the round screen allows (Widgets.groupPlace; owner, 2026-11-23); what comes
+    // next above the box and the altitude below it, as on pages 12 to 14 (#222), but on a descent and on
+    // the approach.
     const FRONT_GROUP = 1.5;
 
     function frontPage(d as Draw, st as Climb.State, zoom as Boolean) as Void {
@@ -503,7 +505,7 @@ module Pages {
         } else {
             Widgets.frontView(d, st, 0.442308, 0.884615, 0.153846, 0.846154);
         }
-        Widgets.group(d, st, place[0], 0.5, FRONT_GROUP, false, false);
+        Widgets.group(d, st, place[0], 0.5, FRONT_GROUP, false);
     }
 
     // ---------------------------------------------------------------- page 14: the centre
@@ -513,7 +515,7 @@ module Pages {
     // word under it; the ascent as a gauge around the edge.
     function centrePage(d as Draw, st as Climb.State) as Void {
         Widgets.ascentGauge(d, st, true);
-        Widgets.group(d, st, 0.5, 0.5, 1.5, true, true);
+        Widgets.group(d, st, 0.5, 0.5, 1.5, true);
     }
 
     // ---------------------------------------------------------------- page 15: a section preview
