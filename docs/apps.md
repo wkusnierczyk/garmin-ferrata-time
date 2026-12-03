@@ -4,7 +4,7 @@
 
 A Garmin Connect IQ watch app for climbing via ferratas. On the watch it is called **Ferrata** and is listed under Activities & Apps; "Ferrata Time" is the project's name. A second app, **Ferrata Demo**, built from the same source, plays a made-up climb.
 
-## Prototype 0.2.0
+## Prototype 0.2.1
 
 Ferrata follows a climb on the pages from the design sketch by the watch's altitude and GPS position; Ferrata Demo plays a made-up climb on the same pages, to judge them on the wrist. Ferrata saves each climb as a Garmin activity (#53, [Recording](recording.md)); Ferrata Demo never records anything. Ferrata's routes are real, the Daubenhorn and the Sulzfluh, from the owner's own recordings; Ferrata Demo's route is invented, and its times and position too. Both build for the watches under [Devices](devices.md).
 
