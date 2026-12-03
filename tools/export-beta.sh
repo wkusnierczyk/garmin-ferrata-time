@@ -28,8 +28,8 @@ output="$1"
 # The previous beta bundle goes first, before anything can fail: a run that stops part way must not
 # leave it at the path that gets uploaded, where it would pass for this run's.
 rm -f "$output"
-: "${SDK_BIN:?SDK_BIN is not set; run this through \"make export DEMO=1 VERSION=beta\"}"
-: "${DEV_KEY:?DEV_KEY is not set; run this through \"make export DEMO=1 VERSION=beta\"}"
+: "${SDK_BIN:?SDK_BIN is not set; run this through \"make export [DEMO=1] VERSION=beta\"}"
+: "${DEV_KEY:?DEV_KEY is not set; run this through \"make export [DEMO=1] VERSION=beta\"}"
 : "${DEMO?DEMO is not set (empty for Ferrata, 1 for Ferrata Demo)}"
 : "${MANIFEST:?MANIFEST is not set}"
 : "${BETA_ID:?BETA_ID is not set}"

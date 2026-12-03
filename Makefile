@@ -60,7 +60,7 @@ endif
 # (for the demo, the public demo to come), or beta, its store beta under BETA_ID. From the command
 # line only, for the reason DEMO is: VERSION is a common name for an environment variable, and one
 # set to beta would turn a plain make export into a beta export.
-## public, the app's store listing, or beta, its store beta (DEMO=1 only); export only
+## public, the app's store listing, or beta, its store beta (Ferrata's or Ferrata Demo's); export only
 VERSION ?= public
 ifneq ($(findstring environment,$(origin VERSION)),)
   override VERSION := public
@@ -476,7 +476,7 @@ export: check-manifests
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make export DEV_KEY=/path/to/developer_key"; exit 1; }
 	@rm -f $(EXPORT)
 ifeq ($(VERSION),beta)
-	@test -n "$(BETA_ID)" || { echo "Ferrata has no store beta; Ferrata Demo has: make export DEMO=1 VERSION=beta."; exit 1; }
+	@test -n "$(BETA_ID)" || { echo "No BETA_ID is set for this app."; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" DEMO="$(DEMO)" MANIFEST="$(MANIFEST)" BETA_ID="$(BETA_ID)" \
 	  tools/export-beta.sh $(EXPORT)
 else
