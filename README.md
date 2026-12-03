@@ -7,7 +7,7 @@ A Garmin watch app that goes with you up a via ferrata: it knows the route, and 
 Not yet published in the Connect IQ store. The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. To try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
 
 > **Note**  
-> Ferrata Time is part of a [collection of unconventional Garmin watch faces](https://github.com/wkusnierczyk/garmin-watch-faces), where it is tracked as [`wkusnierczyk/garmin-watch-faces#42`](https://github.com/wkusnierczyk/garmin-watch-faces/issues/42). It has been developed for fun, as a proof of concept, and as a learning experience.
+> Ferrata Time is part of a [collection of unconventional Garmin watch faces and apps](https://github.com/wkusnierczyk/garmin-watch-faces), where it is tracked as [`wkusnierczyk/garmin-watch-faces#42`](https://github.com/wkusnierczyk/garmin-watch-faces/issues/42). It has been developed for fun, as a proof of concept, and as a learning experience.
 > It is shared _as is_ as an open source project, with no commitment to long term maintenance and further feature development.
 >
 > Please use [issues](https://github.com/wkusnierczyk/garmin-ferrata-time/issues) to provide bug reports, feature requests or any other comments.

@@ -29,7 +29,7 @@ CI (`.github/workflows/build.yml`) runs on every push to `main` or a `dev-*` bra
 
 ## Store
 
-The store publishes a bundle the moment it is uploaded, so the bundles are named for where they go (playbook, `reference/store.md`):
+The store publishes a bundle the moment it is uploaded, so the bundles are named for where they go:
 
 ```sh
 make export VERSION=beta          # export/FerrataTime-beta.iq: Ferrata's store beta (#183)
