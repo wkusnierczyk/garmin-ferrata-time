@@ -327,14 +327,6 @@ class Draw {
         dc.fillRoundedRectangle(s(x), s(y), s(wd), s(h), s(r));
     }
 
-    // The outline of a rounded rectangle, its pen pen wide centred on the path x, y, wd, h (corners r),
-    // in colour c through the palette.
-    function frame(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, c as Number, pen as Numeric) as Void {
-        ink(c);
-        dc.setPenWidth(s(pen) < 1 ? 1 : s(pen));
-        dc.drawRoundedRectangle(s(x), s(y), s(wd), s(h), s(r));
-    }
-
     // A black rounded rectangle at alpha a (0 to 0xff) over what is drawn, which shows through dimmed
     // (Graphics.createColor and Dc.setFill, API 4.0; the epix's alphaBlendingSupport). The SDK's docs
     // say setFill takes precedence over setColor; in the simulator (SDK 9.3, epix2pro47mm) the next
