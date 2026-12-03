@@ -1,0 +1,9 @@
+Ferrata is a watch app for climbing via ferratas. It follows your climb on the route from the watch's altitude and GPS position, and shows where you are and what is ahead on pages you move between with the Up and Down buttons.
+
+The pages show the route's profile with your place on it and the grade of each section; a front view with the current grade in a box, the next grade above it and your altitude below; the height and distance climbed and the time taken against the whole route; the time to the top; and the margin you have to catch the last cable car or bus down. Grades are named A to F or K1 to K6, as you choose.
+
+Start at the head of the ferrata or on the approach, calibrate the altitude at a landmark along the way, pause, and end at the top, at an exit or wherever you are. Each climb is saved as a Mountaineering activity in Garmin Connect. Auto Pause is available and off by default.
+
+Ferrata comes with two routes, the Daubenhorn and the Sulzfluh, picked from a list when the app opens.
+
+Ferrata Demo, a separate app, plays a made-up climb on the same pages, so you can see them on your watch before going out.

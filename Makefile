@@ -77,7 +77,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 
 .PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
-  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs
+  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics
 
 all: build
 
@@ -417,6 +417,14 @@ SITE_PYTHON ?= python3
 site-gifs:
 	@test -n "$(MOCKS)" || { echo "make $@ needs MOCKS=<the page mocks' directory>."; exit 1; }
 	"$(SITE_PYTHON)" tools/site-gifs.py "$(patsubst ~/%,$(HOME)/%,$(MOCKS))" docs
+
+# The store listing's images (#183): tools/store-graphics.py renders the cover from the launcher
+# icon's SVG, and the gallery, the raw capture and the hero from the same page mocks, into
+# store/lite/graphics/. Ferrata Demo's listing uses the same images.
+## Render the store listing's cover, gallery and hero into store/lite/graphics/ [MOCKS SITE_PYTHON]
+store-graphics:
+	@test -n "$(MOCKS)" || { echo "make $@ needs MOCKS=<the page mocks' directory>."; exit 1; }
+	"$(SITE_PYTHON)" tools/store-graphics.py "$(patsubst ~/%,$(HOME)/%,$(MOCKS))"
 
 ## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
 ## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json
