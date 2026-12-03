@@ -36,8 +36,8 @@ except ImportError as e:
 
 SIZE = 300        # the GIF's edge in px: the site shows a dial at up to 210 px, so sharp at 1.5x
 FRAMES = 40       # frames from the head to the top
-FRAME_MS = 110    # each frame's time
-HOLD_MS = 1600    # the last frame's, and the first's is half that
+FRAME_MS = 250    # each frame's time: slow enough to follow (owner, on the preview)
+HOLD_MS = 2500    # the last frame's, and the first's is half that: a loop takes about 13 s
 COLOURS = 96      # the shared palette
 
 # Page, mock file, the mock's dial (its SVG's id), and what else to set: a page that has no mock of
