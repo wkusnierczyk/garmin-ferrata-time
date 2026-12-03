@@ -33,7 +33,8 @@ endif
 # reference/store.md), which make export VERSION=beta puts into a copy of the tree only, so the
 # tracked manifest keeps the public id (tools/export-beta.sh). Ferrata Demo goes to the store as a
 # beta first (owner, 2026-11-27); the id below is the beta's from its first upload on. Ferrata has
-# no beta, so its beta export is refused.
+# a beta too, for testing the store build before a public release (#183): its id was made for it
+# (a random UUID), and the first upload of `make export VERSION=beta` creates the beta app under it.
 ifeq ($(DEMO),1)
 APP_JUNGLE := demo.jungle
 MANIFEST := manifest-demo.xml
@@ -43,7 +44,7 @@ else
 APP_JUNGLE := ferrata.jungle
 MANIFEST := manifest.xml
 BUILD    := $(APP)
-BETA_ID  :=
+BETA_ID  := b4137550-01a1-442d-8aa7-aa071a4b4517
 endif
 # REPLAY=1: the replay build (#57, replay.jungle): the recording resources-replay/replay.json, made by
 # make replay, played in the sensors' place in the simulator. The app's, not the demo's. Its own .prg,
@@ -464,6 +465,7 @@ replay:
 # The store bundle (#140): every product in the app's manifest, signed with the developer key (the
 # store's identity for the app, so never CI's throwaway one), in release mode. About 70 s.
 # Uploading a bundle publishes it at once (playbook, reference/store.md), so which one goes where:
+#   make export VERSION=beta          export/FerrataTime-beta.iq, Ferrata's store beta (BETA_ID, #183)
 #   make export                       export/FerrataTime.iq, Ferrata's listing
 #   make export DEMO=1 VERSION=beta   export/FerrataTime-demo-beta.iq, Ferrata Demo's store beta (BETA_ID)
 #   make export DEMO=1                export/FerrataTime-demo.iq, the public demo, once the owner is

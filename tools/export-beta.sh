@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# make export DEMO=1 VERSION=beta (#140): Ferrata Demo's store bundle under the application id of
-# its store beta, a separate Connect IQ app, with the public demo's id left in manifest-demo.xml.
-# Matrix Time's tools/export-beta.sh (its #201), cut down: one app has a beta here, not an edition.
+# make export [DEMO=1] VERSION=beta (#140, #183): Ferrata's or Ferrata Demo's store bundle under the
+# application id of its store beta, a separate Connect IQ app, with the public id left in the
+# tracked manifest. Matrix Time's tools/export-beta.sh (its #201), cut down: apps have betas here,
+# not editions.
 #
 # A beta is the public export of a copy of the tree whose manifest carries the beta id. The copy is
 # the point: monkeyc takes the manifest from the app jungle's project.manifest, will not let a later
@@ -15,6 +16,7 @@
 # Usage, through the Makefile:
 #   SDK_BIN=... DEV_KEY=... DEMO=1 MANIFEST=manifest-demo.xml BETA_ID=<uuid> \
 #   tools/export-beta.sh export/FerrataTime-demo-beta.iq
+#   (Ferrata: DEMO= MANIFEST=manifest.xml, export/FerrataTime-beta.iq)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -28,7 +30,7 @@ output="$1"
 rm -f "$output"
 : "${SDK_BIN:?SDK_BIN is not set; run this through \"make export DEMO=1 VERSION=beta\"}"
 : "${DEV_KEY:?DEV_KEY is not set; run this through \"make export DEMO=1 VERSION=beta\"}"
-: "${DEMO:?DEMO is not set}"
+: "${DEMO?DEMO is not set (empty for Ferrata, 1 for Ferrata Demo)}"
 : "${MANIFEST:?MANIFEST is not set}"
 : "${BETA_ID:?BETA_ID is not set}"
 
@@ -82,7 +84,8 @@ diff "$MANIFEST" "$copy/$MANIFEST" | grep -c '^[<>]' | grep -qx 2 ||
 # make prints does too. BETA_ID is emptied because the copy's manifest carries the beta id on
 # purpose, which the public export otherwise refuses.
 inner="export/$(basename "$output")"
-echo "Exporting Ferrata Demo as its beta, $BETA_ID, from a copy of the tree..."
+app="Ferrata"; [ "$DEMO" = 1 ] && app="Ferrata Demo"
+echo "Exporting $app as its beta, $BETA_ID, from a copy of the tree..."
 MAKEFLAGS= MFLAGS= make -C "$copy" --no-print-directory export DEMO="$DEMO" VERSION=public \
      BETA_ID= EXPORT="$inner" SDK_BIN="$sdk" DEV_KEY="$key"
 
