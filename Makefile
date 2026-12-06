@@ -59,8 +59,9 @@ endif
 # Which store app make export packages for: public, the app's own listing under its manifest's id
 # (for the demo, the public demo to come), or beta, its store beta under BETA_ID. From the command
 # line only, for the reason DEMO is: VERSION is a common name for an environment variable, and one
-# set to beta would turn a plain make export into a beta export.
-## public, the app's store listing, or beta, its store beta (Ferrata's or Ferrata Demo's); export only
+# set to beta would turn a plain make export into a beta export. make check-release reads it as the
+# release instead, x.y.z (#233), the name the family's other faces give it.
+## public, the app's store listing, or beta, its store beta (Ferrata's or Ferrata Demo's), for export; x.y.z for check-release
 VERSION ?= public
 ifneq ($(findstring environment,$(origin VERSION)),)
   override VERSION := public
@@ -77,7 +78,8 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 
 .PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
-  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics
+  check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
+  check-release
 
 all: build
 
@@ -515,6 +517,18 @@ check-mip:
 check-manifests:
 	@echo "Checking the two apps' manifests against each other..."
 	@$(PYTHON) tools/check-manifests.py
+
+# What release.yml checks before it builds anything (#233), run here before the tag exists: the
+# released apps' manifests (Ferrata's alone today, tools/release-notes.py) are not ahead of VERSION,
+# CHANGELOG.md has a dated, non-empty section "## VERSION -- YYYY-MM-DD", and store/lite/ has the
+# description and, when manifest.xml is at VERSION, its What's New. On success it prints the notes the
+# draft release would get. Pure Python, no SDK. It does not check that the tag would be on main: the
+# workflow does, when there is a tag. VERSION is the release here, x.y.z without the tag's v; its
+# default, public, is export's and names no release, so the target asks for one.
+## Check that VERSION (x.y.z, no v) can be tagged: the manifest, CHANGELOG.md and the store texts [VERSION]
+check-release:
+	@case "$(VERSION)" in ""|public|beta) echo "Name the release:  make check-release VERSION=x.y.z"; exit 1;; esac
+	@$(PYTHON) tools/release-notes.py "v$(VERSION)"
 
 ## Remove build output
 clean:

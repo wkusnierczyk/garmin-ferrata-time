@@ -25,7 +25,7 @@ Each takes `DEMO=1` for Ferrata Demo: `make build DEMO=1` builds `FerrataTime-de
 
 ## CI
 
-CI (`.github/workflows/build.yml`) runs on every push to `main` or a `dev-*` branch and on every pull request from this repository. In our private tester image, with a throwaway signing key, it builds Ferrata and Ferrata Demo for one product per device family, the set read from `manifest.xml` and the image's device definitions by `tools/ci-devices.py` (which fails on a product the image has no definition for), builds the replay build for the epix Pro (Gen 2) 47 mm, checks the MIP palette mapping against the image's device definitions (`make check-mip`), and runs the unit tests on the epix Pro (Gen 2) 47 mm in the simulator, under a virtual display, in a job per build (Ferrata's, the replay build's and Ferrata Demo's, side by side), each test in the builds where it exercises something of that build's own: the drawing tests, which every build draws with the same code, in Ferrata's alone (`(:nodemo)` beside `(:noreplay)`, #217); the zoom test that plays the demo frame by frame, and pages 24 to 27, 35 and 36, whose figures Ferrata Demo works out its own way, in Ferrata Demo's (`(:demo)`); `ReplayTest.replayMatchesDemo` in the replay build's (`(:replay)`). `make test` streams the run, so the log's timestamps time each test. On the runner it runs the tools' tests ([Routes](routes.md)), checks that `make routes` leaves the route files unchanged, runs `make check-manifests` and runs `make check-icons`. The store bundle follows.
+CI (`.github/workflows/build.yml`) runs on every push to `main` or a `dev-*` branch and on every pull request from this repository. In our private tester image, with a throwaway signing key, it builds Ferrata and Ferrata Demo for one product per device family, the set read from `manifest.xml` and the image's device definitions by `tools/ci-devices.py` (which fails on a product the image has no definition for), builds the replay build for the epix Pro (Gen 2) 47 mm, checks the MIP palette mapping against the image's device definitions (`make check-mip`), and runs the unit tests on the epix Pro (Gen 2) 47 mm in the simulator, under a virtual display, in a job per build (Ferrata's, the replay build's and Ferrata Demo's, side by side), each test in the builds where it exercises something of that build's own: the drawing tests, which every build draws with the same code, in Ferrata's alone (`(:nodemo)` beside `(:noreplay)`, #217); the zoom test that plays the demo frame by frame, and pages 24 to 27, 35 and 36, whose figures Ferrata Demo works out its own way, in Ferrata Demo's (`(:demo)`); `ReplayTest.replayMatchesDemo` in the replay build's (`(:replay)`). `make test` streams the run, so the log's timestamps time each test. On the runner it runs the tools' tests ([Routes](routes.md)), checks that `make routes` leaves the route files unchanged, runs `make check-manifests` and runs `make check-icons`. The store bundle is built only for a release, by its own workflow ([Releases](#releases)).
 
 ## Store
 
@@ -38,6 +38,56 @@ make export DEMO=1                # export/FerrataTime-demo.iq: the public demo,
 ```
 
 A store beta is an app of its own, with its own id: `BETA_ID` in the `Makefile`, which `tools/export-beta.sh` puts into a copy of the tree, never into `manifest-demo.xml`, and checks in the bundle; the first beta upload creates the beta app in the store under it. Ferrata has a beta too (#183), for checking the store build (Garmin Connect's fields, the phone's settings page) before a public release. Ferrata's listing's text and images are under `store/lite/`: `description.txt`, and in `graphics/` the cover (500 x 500, the launcher icon's drawing on black), the gallery (`Ferrata1.png` to `Ferrata4.png`, 200 x 275: pages 1, 3, 20 and 16 inside the SDK's epix Pro (Gen 2) 47 mm; not pages 22 to 25, which show dashes on the shipped routes until they carry a destination, #83), the raw screen (`FerrataCapture.png`, 416 x 416) and the hero (`FerrataHero.png`, 1440 x 720, the only size the store takes, and `FerrataHero-small.png`, 900 x 450). `make store-graphics` renders them all with `tools/store-graphics.py`, from `tools/launcher_icon.svg` and from the page mocks as the site's pictures are (the simulator capture cannot press the buttons that reach a page), with what `make site-gifs` needs and the SDK's epix Pro (Gen 2) 47 mm definition. The mocks are `design/demo/`'s unless `MOCKS=/path/to/mocks` names others (a mock missing there is taken from `design/demo/`). Rerun it whenever a page the gallery shows changes, as nothing reports a stale image. Ferrata Demo's listing will need a text of its own. `make check-manifests` (Python only; `make export` runs it first) checks that `manifest-demo.xml` is `manifest.xml` but for the app id, the name and the sensors' permissions: a product added to one is added to both.
+
+## Releases
+
+A `v*` tag is a release of the repository: one tag, one draft GitHub release, one `CHANGELOG.md` section. Each app's version is the one in its manifest. The release tooling knows Ferrata alone (#233): [`tools/release-notes.py`](../tools/release-notes.py) lists it in `MANIFESTS`, `APPS` and `NAMES`, with its store texts in `store/lite/`. Ferrata Demo has only a store beta; its public listing, when it has one, adds its entry there, its store texts, and its `DEMO=1` in the workflow's export. A store beta is never released. Releases 0.1.0 to 0.2.1 were tagged by hand, with the bundle exported locally.
+
+Every release goes through a release branch `dev-<version>`. Its last PR, `[DOCS] Release as X.Y.Z`, sets the manifests' version and adds the `CHANGELOG.md` section, headed `## X.Y.Z -- YYYY-MM-DD` (two hyphens, and the date the tag is pushed), and the store's *What's New*, `store/lite/whats-new-<version>.txt`, plain text. Before tagging, check that the tag will be accepted:
+
+```sh
+make check-release VERSION=X.Y.Z
+```
+
+It refuses, naming everything that is missing, unless `manifest.xml` is not ahead of `X.Y.Z`, `CHANGELOG.md` has a dated, non-empty section for it, and `store/lite/` has a non-empty `description.txt` and, when `X.Y.Z` is the manifest's version, `whats-new-X.Y.Z.txt`; a *What's New* for `X.Y.Z` with the manifest not at it is refused too, as a forgotten bump. Otherwise it prints the release's notes. Here `VERSION` is the release, not `make export`'s `public` or `beta`. Its refusals are tested on made-up trees by `tools/tests/test_release_notes.py`, with the other tools' tests (`python3 -m pytest tools/tests`, as CI runs them). Then, once `main` has been fast-forwarded to the release branch:
+
+```sh
+git switch main && git pull --ff-only
+git log -1 --oneline                # the release PR's commit
+make check-release VERSION=X.Y.Z    # and the CHANGELOG.md heading's date is today's
+git tag -s vX.Y.Z -m X.Y.Z
+git rev-parse 'vX.Y.Z^{commit}'     # that same commit
+git push origin vX.Y.Z              # only now: the push starts the signed release
+```
+
+The checks come before the push, since one made after it prevents nothing. The push runs [`.github/workflows/release.yml`](../.github/workflows/release.yml):
+
+| Job | What it does |
+| :-- | :-- |
+| `version check` | refuses a tag that is not on `main`, then runs the check above, with no SDK, and writes the notes |
+| `signed bundle` | `make export VERSION=public` in CI's image, signed with the developer key; `export/FerrataTime.iq` is renamed `FerrataTime-<version>.iq`, with the manifest's version, for the release |
+| `draft release` | a **draft** release for the tag, with that `CHANGELOG.md` section as its notes and the bundle attached |
+
+Nothing is uploaded to the store: publishing the draft and uploading the bundle are done by hand. The store publishes on upload, and its version field is free text, so type the manifest's version exactly and paste the *What's New*. The bundle's name is the release's alone: `make export` locally still writes `export/FerrataTime.iq`, and the store takes the file, not its name.
+
+The developer key is a secret of the `release` environment, `DEVELOPER_KEY`: the DER key (`developer_key`, not the PEM), base64-encoded; the workflow checks which one it got and says so. It is never a repository secret. The environment's only deployment rule admits `v*` tags, with no branch rule beside it, so GitHub refuses the secret to a job on any other ref, whatever workflow asks. Set up once, before the first tag the workflow builds, from the main checkout or a worktree (the key is beside the main checkout):
+
+```sh
+gh api -X PUT repos/wkusnierczyk/garmin-ferrata-time/environments/release --input - <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+JSON
+gh api -X POST repos/wkusnierczyk/garmin-ferrata-time/environments/release/deployment-branch-policies --input - <<'JSON'
+{"name": "v*", "type": "tag"}
+JSON
+key="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/../garmin-keys/developer_key"
+base64 < "$key" | gh secret set DEVELOPER_KEY --env release
+gh api repos/wkusnierczyk/garmin-ferrata-time/environments/release/deployment-branch-policies \
+  --jq '.branch_policies[] | .type + " " + .name'   # exactly one line: tag v*
+gh secret list --env release   # names DEVELOPER_KEY
+gh secret list                 # stays empty
+```
+
+Who can push a `v*` tag can sign a release. The workflow's own check that the tag is on `main` guards against a mistake, not against intent: it lives in the tagged commit's workflow file, which whoever pushes the tag also writes. With one account able to push, that is enough. Before adding a collaborator, add a **required reviewer** on the `release` environment, a **tag ruleset** restricting who may create `v*` tags (*Settings*, *Rules*, *Rulesets*), or both.
 
 ## Launcher icons
 
