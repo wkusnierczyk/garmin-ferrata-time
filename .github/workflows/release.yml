@@ -41,7 +41,8 @@
 # Every action here is pinned to a commit SHA, with the release trailing: a tag like v7 is a mutable
 # pointer, and a retarget would put new code into a job that has the signing key on its filesystem
 # and, in the last job, a contents: write token. build.yml pins actions/checkout to the same SHA; bump
-# them together. The artifact actions are not in build.yml: their SHAs are Heartrate Time's.
+# them together. The artifact actions are not in build.yml: their SHAs are the ones Climber Time's
+# release.yml has run with.
 #
 # Publishing to the Connect IQ store stays manual. An upload publishes at once and moves the
 # listing's version irreversibly (Matrix Time lost 0.2.0 that way), so the release is a draft and the

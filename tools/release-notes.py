@@ -57,9 +57,7 @@ app with a new version at the tag needs a non-empty
 store/<edition>/whats-new-<version>.txt; one that carries its version over needs
 none, since its bundle is not uploaded. The description is pasted at an app's
 next upload, whichever release that is, so every app needs a non-empty
-store/<edition>/description.txt at every tag. Ferrata's store/lite/ has the
-description and no What's New yet: 0.1.0 to 0.2.1 were never uploaded to a
-public listing, so the first tag this checks needs one.
+store/<edition>/description.txt at every tag.
 
 On success the section's body -- the heading itself stripped, since the release
 page supplies its own title -- followed by the Bundles list goes to stdout, which

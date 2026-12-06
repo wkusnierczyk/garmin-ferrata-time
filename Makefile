@@ -527,7 +527,8 @@ check-manifests:
 # default, public, is export's and names no release, so the target asks for one.
 ## Check that VERSION (x.y.z, no v) can be tagged: the manifest, CHANGELOG.md and the store texts [VERSION]
 check-release:
-	@case "$(VERSION)" in ""|public|beta) echo "Name the release:  make check-release VERSION=x.y.z"; exit 1;; esac
+	@case "$(VERSION)" in ""|public|beta) echo "Name the release:  make check-release VERSION=x.y.z"; exit 1;; \
+	  v*) echo "VERSION is the release without the tag's v:  make check-release VERSION=x.y.z"; exit 1;; esac
 	@$(PYTHON) tools/release-notes.py "v$(VERSION)"
 
 ## Remove build output

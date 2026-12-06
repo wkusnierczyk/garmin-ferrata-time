@@ -9,6 +9,7 @@ notes and the bundle list. One test holds the script's apps to the repository's 
 Makefile, so that the made-up trees are not all it was tried on. Pure Python, no SDK: CI's routes job
 runs them with the other tools' tests.
 """
+import fnmatch
 import importlib.util
 import json
 import re
@@ -217,9 +218,10 @@ def test_everything_missing_is_named_at_once(tree):
 
 def test_the_apps_are_this_repository_s():
     # Against the real tree: every app the script releases has its manifest, which the Makefile pairs
-    # with the bundle name the script expects (BUILD, export/<app>.iq, release.yml's path), and its
-    # store directory with a description. No store beta's id is in a released manifest: a public
-    # export of it would be the beta's, which make export refuses, but only at the release.
+    # with the bundle name the script expects (BUILD, export/<app>.iq), which release.yml renames to
+    # <app>-<version>.iq and attaches; and its store directory with a description. No store beta's
+    # id is in a released manifest, compared as make export compares it (no dashes, any case): a
+    # public export of it would be the beta's, which make export refuses, but only at the release.
     spec = importlib.util.spec_from_file_location("release_notes", SCRIPT)
     notes = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(notes)
@@ -228,12 +230,16 @@ def test_the_apps_are_this_repository_s():
     app = re.search(r"^APP\s*:= (\S+)$", makefile, re.M).group(1)
     betas = re.findall(r"^BETA_ID\s*:= (\S+)$", makefile, re.M)
     assert betas
+    workflow = (REPO / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    assert 'export/$BUNDLE_APP.iq' in workflow
+    attached = re.search(r"^\s*artifacts/(\S+\.iq)\s*$", workflow, re.M).group(1)
     for key, manifest in notes.MANIFESTS.items():
         assert (REPO / manifest).is_file(), manifest
         build = re.search(rf"^MANIFEST := {re.escape(manifest)}\nBUILD\s*:= (\S+)$", makefile, re.M)
         assert build, f"the Makefile sets no BUILD beside MANIFEST := {manifest}"
         assert build.group(1).replace("$(APP)", app) == notes.APPS[key]
         assert (REPO / notes.STORE / key / "description.txt").is_file()
-        text = (REPO / manifest).read_text(encoding="utf-8")
+        assert fnmatch.fnmatch(f"{notes.APPS[key]}-1.2.3.iq", attached), attached
+        text = (REPO / manifest).read_text(encoding="utf-8").replace("-", "").lower()
         for beta in betas:
-            assert beta not in text, f"{manifest} carries the store beta id {beta}"
+            assert beta.replace("-", "").lower() not in text, f"{manifest} carries the store beta id {beta}"
