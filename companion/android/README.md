@@ -47,7 +47,7 @@ Without `ANDROID_HOME` set, put the SDK's path in `local.properties` (`sdk.dir=/
 
 ## Signing
 
-Google Play's id for the app is `app.ferrata` (the Kotlin code's namespace stays `io.github.wkusnierczyk.ferrata`). No key or password is in the repository. The owner keeps the upload key (Play App Signing signs what Play delivers) and points the build at it with four properties in `~/.gradle/gradle.properties`, outside the repository:
+Google Play's id for the app is `app.ferrata` (the Kotlin code's namespace stays `io.github.wkusnierczyk.ferrata`). No key or password is in the repository. The owner keeps the upload key (Play App Signing signs what Play delivers) and points the build at it with four properties in `~/.gradle/gradle.properties`, outside the repository (the keystore by its absolute path; `~` is not expanded):
 
 ```
 FERRATA_UPLOAD_STORE_FILE=/path/to/ferrata-upload.jks
@@ -56,4 +56,4 @@ FERRATA_UPLOAD_KEY_ALIAS=upload
 FERRATA_UPLOAD_KEY_PASSWORD=…
 ```
 
-With all four set, `./gradlew bundleRelease` makes a signed `app/build/outputs/bundle/release/app-release.aab` for the closed-testing track; without them the release build is unsigned, as in CI. The Play Console listing, the closed-testing track and its testers are the owner's.
+With all four set, `./gradlew bundleRelease` makes a signed `app/build/outputs/bundle/release/app-release.aab` for the closed-testing track; without any of them the release build is unsigned, as in CI; with only some, the build stops and names the missing ones. The Play Console listing, the closed-testing track and its testers are the owner's.

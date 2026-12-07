@@ -33,8 +33,13 @@ android {
     // *Signing*); no key or password is in the repository. Without them the release is unsigned.
     val upload = listOf("STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
         .associateWith { providers.gradleProperty("FERRATA_UPLOAD_$it").orNull }
+    val missing = upload.filterValues { it == null }.keys
+    if (missing.size in 1 until upload.size) {
+        throw GradleException("Upload signing: set all four FERRATA_UPLOAD_* properties; missing " +
+            missing.joinToString { "FERRATA_UPLOAD_$it" })
+    }
     signingConfigs {
-        if (upload.values.all { it != null }) {
+        if (missing.isEmpty()) {
             create("upload") {
                 storeFile = file(upload.getValue("STORE_FILE")!!)
                 storePassword = upload.getValue("STORE_PASSWORD")
