@@ -10,7 +10,7 @@
     <string id="ShowZeroRowsTitle">Time and ascent per grade: show the grades still at 0</string>
     <!-- The phone's switches for the pages (#125), in the site's groups: a page's id and its title, as the
          site and the phone app name it. -->
-    <string id="PagesDescription">The pages Up and Down step through. A page turned on takes its place among them in the app's order; the Ferrata phone app sets the order.</string>
+    <string id="PagesDescription">The pages Up and Down step through. A page turned on takes its place among them in the app's order; the Ferrata phone app, to come (#235), will set the order.</string>
     <string id="PagesGroupBefore">Pages: Before the climb</string>
     <string id="PagesGroupRoute">Pages: The route</string>
     <string id="PagesGroupGradesAhead">Pages: Grades ahead</string>
