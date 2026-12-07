@@ -165,6 +165,7 @@ class FlowMenus {
         feed = f;
         routes = [Routes.entry(f.route)] as Array<RouteEntry>;
         figure(f.route);
+        approachShown = PageSet.approach;
     }
 
     // The route's range of altitudes and the ready screen's figures.
