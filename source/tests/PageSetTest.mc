@@ -109,9 +109,9 @@ module PageSetTest {
     function loadKeepsOnePage(logger as Logger) as Boolean {
         try {
             for (var p = 0; p < PageSet.IDS.size(); p++) {
-                Application.Properties.setValue(PageSet.PREFIX + PageSet.IDS[p], false);
+                PageSet.keep(PageSet.PREFIX + PageSet.IDS[p], false);
             }
-            Application.Properties.setValue(PageSet.PREFIX + PageSet.F4, false);
+            PageSet.keep(PageSet.PREFIX + PageSet.F4, false);
             PageSet.load();
             Test.assertMessage(!PageSet.approach, "F4 off");
             Test.assertMessage(same(PageSet.places, [0] as Array<Number>), "page 1 kept on");

@@ -169,12 +169,18 @@ module PageSet {
         return true;
     }
 
-    // Every switch and the order, as the set is.
+    // Every switch and the order, as the set is; only what differs is written (each write is a write
+    // of the app's settings).
     function write() as Void {
         for (var p = 0; p < IDS.size(); p++) {
-            Application.Properties.setValue(PREFIX + IDS[p], places.indexOf(p) >= 0);
+            keep(PREFIX + IDS[p], places.indexOf(p) >= 0);
         }
-        Application.Properties.setValue(PREFIX + F4, approach);
-        Application.Properties.setValue(ORDER, order());
+        keep(PREFIX + F4, approach);
+        keep(ORDER, order());
+    }
+
+    function keep(key as String, value as Boolean or String) as Void {
+        var v = Application.Properties.getValue(key);
+        if (v == null || !v.equals(value)) { Application.Properties.setValue(key, value); }
     }
 }
