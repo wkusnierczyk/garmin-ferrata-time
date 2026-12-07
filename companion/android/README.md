@@ -56,4 +56,10 @@ FERRATA_UPLOAD_KEY_ALIAS=upload
 FERRATA_UPLOAD_KEY_PASSWORD=…
 ```
 
-With all four set, `./gradlew bundleRelease` makes a signed `app/build/outputs/bundle/release/app-release.aab` for the closed-testing track; without any of them the release build is unsigned, as in CI; with only some, the build stops and names the missing ones. The Play Console listing, the closed-testing track and its testers are the owner's.
+With all four set, `./gradlew bundleRelease` makes a signed `app/build/outputs/bundle/release/app-release.aab` for the closed-testing track; without any of them the release build is unsigned, as in CI. The passwords may be left out (both lines removed or blank): the bundle is then unsigned and the build prints the command to sign it, which asks for the password:
+
+```
+jarsigner -keystore /path/to/ferrata-upload.jks app/build/outputs/bundle/release/app-release.aab upload
+```
+
+Any other incomplete set stops the build and names what is missing. The Play Console listing, the closed-testing track and its testers are the owner's.
