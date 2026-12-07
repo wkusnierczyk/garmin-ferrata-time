@@ -43,22 +43,38 @@ class App extends Application.AppBase {
     // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
     // waiting delivered at once, and its hello and bye say whether it listens (Phone.take). The watch's
     // hello tells it the app is open, so it can send what changed: said at the start, then once a
-    // minute while the phone app does not listen (Phone.resend), on one timer for as long as the app
-    // runs, in case its Listen is tapped later or after a bye. No phone app, or no phone, is the usual
-    // case: the hello's failure is silent.
+    // minute while the phone app does not listen (Phone.resend), on one timer for as
+    // long as the app runs, in case its Listen is tapped later or after a bye. No phone app, or no
+    // phone, is the usual case: the hello's failure is silent.
     var helloTimer as Timer.Timer?;
 
     function phone() as Void {
         Phone.reset();
         Communications.registerForPhoneAppMessages(method(:onPhone));
+        startHello();
+    }
+
+    // The hello and its timer: not in the unit tests' build (test.jungle), whose runner starts the app
+    // around every test; there the twins below do nothing (the hello hung the simulator in CI).
+    (:phone)
+    function startHello() as Void {
         hello();
         var t = new Timer.Timer();
         t.start(method(:helloAgain), Phone.RESEND_MS, true);
         helloTimer = t;
     }
 
+    (:phone)
     function hello() as Void {
         Communications.transmit({"t" => "hello", "v" => 1}, null, new Hello());
+    }
+
+    (:nophone)
+    function startHello() as Void {
+    }
+
+    (:nophone)
+    function hello() as Void {
     }
 
     function helloAgain() as Void {
