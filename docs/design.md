@@ -21,6 +21,7 @@ A separate, feature-rich watch app (several screens) handles route choice, an ov
 
 | Path | Contents |
 |---|---|
+| `companion/android/` | The companion phone app for Android (#80), which plays the watch's sound cues: [its README](../companion/android/README.md) |
 | `design/DESIGN.md` | The design record: goals, face, app screens, data model, open questions, decisions |
 | `design/demo/index.html` | Self-contained interactive demo. Open it in a browser |
 | `design/demo/screenshots/` | Stills of every face layout and app screen |
