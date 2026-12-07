@@ -293,7 +293,9 @@ jobs:
         run: tools/android-version.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
 
       # No Gradle cache: the signed bundle is built from a clean state, with nothing restored from
-      # another run (Sleevesight's reasoning). keytool and jarsigner come with it.
+      # another run (Sleevesight's reasoning), and every file Gradle downloads into the job that
+      # holds the key is checked against companion/android/gradle/verification-metadata.xml
+      # (companion/android/README.md, Dependency verification). keytool and jarsigner come with it.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
         with:
           distribution: temurin

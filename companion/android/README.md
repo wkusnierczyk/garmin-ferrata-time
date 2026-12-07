@@ -34,7 +34,7 @@ The moments, defined in `Moment.kt` (not the mock-up's internal names): `head_of
 
 ## Build
 
-The Android SDK (compile SDK 37, which Gradle installs if missing) and JDK 21; Gradle comes from the wrapper.
+The Android SDK (compile SDK 37, which Gradle installs if missing) and JDK 21; Gradle comes from the wrapper. Every download is checked ([Dependency verification](#dependency-verification)).
 
 ```sh
 cd companion/android
@@ -44,6 +44,19 @@ cd companion/android
 ```
 
 Without `ANDROID_HOME` set, put the SDK's path in `local.properties` (`sdk.dir=/Users/<you>/Library/Android/sdk`; not committed). The debug build installs beside a release from Play, as `app.ferrata.debug`. CI (`.github/workflows/companion.yml`) builds, tests and lints it on Linux when anything under `companion/` changes, and keeps the debug APK as an artifact.
+
+## Dependency verification
+
+Gradle checks every file it downloads for the app, the plugins' and the tools' included, POMs and module metadata too, against `gradle/verification-metadata.xml` (#242): its SHA-256 checksum always, and its PGP signature against the keys in `gradle/verification-keyring.keys` wherever the publisher signs it. A checksum that does not match, a bad signature, or a file with neither a recorded checksum nor a signature by a key trusted for its group fails the build: on the owner's Mac, in CI, and in the release job, which holds the upload key. Builds read no key server. Each key is trusted only for the groups whose files it signed, never for a prefix such as `com.google.*`. Sources and Javadoc jars, which only an IDE downloads, are not checked. The set-up and its tooling are Sleevesight's (`wkusnierczyk/sleevesight`, `design/development.md`, *Dependencies*).
+
+After any change to a dependency or a plugin (`gradle/libs.versions.toml`, the Gradle wrapper, a new library), write both files again, from the repository's root:
+
+```sh
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ANDROID_HOME=~/Library/Android/sdk \
+  tools/refresh-android-dependency-verification.sh
+```
+
+It starts the metadata again from its settings, runs the tasks CI and the release run (`assembleDebug testDebugUnitTest lintDebug bundleRelease`) twice in an empty Gradle home, writing keys and checksums, then `tools/android-dependency-verification.py finish` narrows each key to the groups it signed, drops the keys no longer used, adds the checksums of the `aapt2` jars of the other platforms (Linux for CI) from Google's Maven, and turns the key servers off; a last build checks the result. It needs the network, key servers included, and takes a few minutes; on a failure it puts both files back. Review the diff before committing: a new trusted key or a key trusted for more groups, a file no longer signed, or a checksum that changed for a version that did not, which is never a bump: find out why first. Never turn the check off (`--dependency-verification`, `org.gradle.dependency.verification`) to get a build through.
 
 ## Signing
 

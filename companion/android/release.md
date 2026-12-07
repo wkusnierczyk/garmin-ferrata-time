@@ -21,7 +21,7 @@ A `v*` tag runs `.github/workflows/release.yml` ([Releases](../../docs/developme
 
 1. works out the version from the tag ([Versioning](#versioning)), and stops on a tag it cannot read;
 2. checks that the `UPLOAD_*` secrets of the `release` environment are set (the alias may be a repository variable instead, [step 2](#2-the-upload-key-and-the-secrets)), decodes the keystore into the runner's temporary directory, and opens it with the store password and the alias, so a wrong one is named before Gradle runs;
-3. builds `./gradlew bundleRelease`, shrunk by R8, from a clean state (no Gradle cache, no build cache), with the four `FERRATA_UPLOAD_*` properties ([Signing](README.md#signing)) and `FERRATA_VERSION_NAME` and `FERRATA_VERSION_CODE`, all as `ORG_GRADLE_PROJECT_*` variables, so nothing secret is on a command line;
+3. builds `./gradlew bundleRelease`, shrunk by R8, from a clean state (no Gradle cache, no build cache), with every download checked against `gradle/verification-metadata.xml` ([Dependency verification](README.md#dependency-verification)), with the four `FERRATA_UPLOAD_*` properties ([Signing](README.md#signing)) and `FERRATA_VERSION_NAME` and `FERRATA_VERSION_CODE`, all as `ORG_GRADLE_PROJECT_*` variables, so nothing secret is on a command line;
 4. removes the key, whatever happened before;
 5. checks that the bundle is signed (`tools/check-aab-signature.sh`: `jarsigner -verify`, whose output is read, since it passes an unsigned bundle, and one with entries added after signing, too), prints the signer's SHA-256, and, once the `UPLOAD_CERT_SHA256` variable is set, refuses any other signer;
 6. keeps the bundle and the R8 mapping as `FerrataAndroid-<version>.aab` and `FerrataAndroid-<version>-mapping.txt`.
