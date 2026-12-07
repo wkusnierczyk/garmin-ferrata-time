@@ -242,8 +242,12 @@ jobs:
     outputs:
       name: ${{ steps.version.outputs.name }}
       code: ${{ steps.version.outputs.code }}
+    # shell: bash spelled out, because only then does GitHub run it with -o pipefail: the default
+    # shell is bash -e alone, so a pipe's first command could fail, a refused tag in "Version from the
+    # tag" among them, and the step still pass.
     defaults:
       run:
+        shell: bash
         working-directory: companion/android
     steps:
       # No lfs: the phone app has no LFS files (companion.yml checks out without them too). No token
@@ -406,6 +410,10 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    # -o pipefail, as in the android job.
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Google Play setup
         id: setup
