@@ -1,0 +1,57 @@
+package io.github.wkusnierczyk.ferrata.protocol
+
+/**
+ * The messages between Ferrata on the watch and this app, through Garmin Connect's messaging
+ * (`Toybox.Communications` on the watch, the Connect IQ Mobile SDK here). Each is a dictionary
+ * with its type `t` and the format's version `v`; the SDK hands a Monkey C dictionary over as a
+ * `Map` with `String` keys, and numbers as `Integer` or `Long`.
+ *
+ * - watch to phone, hello: `{"t": "hello", "v": 1}`, when Ferrata starts on the watch.
+ * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment].
+ * - phone to watch, hello: `{"t": "hello", "v": 1}`, the answer to the watch's hello while the
+ *   app listens; the watch sends cues only once it has one (80.1), and lights F1's phone sign (80.5).
+ * - phone to watch, bye: `{"t": "bye", "v": 1}`, when the app stops listening (Stop, or after the
+ *   climb is saved or discarded), to the watches that said hello: the watch stops sending cues and
+ *   dims the sign until the next answer.
+ * - phone to watch, pages: `{"t": "pages", "v": 1, "list": [...]}`, the pages on, in order (#125;
+ *   the app's Pages screen comes later).
+ */
+sealed interface Message {
+    /** The watch's Ferrata has started. */
+    data object Hello : Message
+
+    /** A moment of the climb, to sound. */
+    data class Cue(val moment: Moment) : Message
+
+    /** Something this version cannot read: a newer format, an unknown type or moment, or junk. */
+    data class Unknown(val why: String) : Message
+}
+
+object Messages {
+    /** The format's version this app reads and writes. */
+    const val VERSION = 1
+
+    /** Reads one message the watch sent. */
+    fun parse(raw: Any?): Message {
+        val map = raw as? Map<*, *> ?: return Message.Unknown("not a dictionary: $raw")
+        val version = (map["v"] as? Number)?.toInt() ?: return Message.Unknown("no version: $raw")
+        if (version != VERSION) return Message.Unknown("version $version")
+        return when (val type = map["t"]) {
+            "hello" -> Message.Hello
+            "cue" -> {
+                val id = map["id"] as? String ?: return Message.Unknown("a cue with no id: $raw")
+                Moment.fromId(id)?.let { Message.Cue(it) } ?: Message.Unknown("unknown moment $id")
+            }
+            else -> Message.Unknown("unknown type $type")
+        }
+    }
+
+    /** The phone's hello: the answer to the watch's. */
+    fun hello(): Map<String, Any> = mapOf("t" to "hello", "v" to VERSION)
+
+    /** The phone's bye: it stops listening. */
+    fun bye(): Map<String, Any> = mapOf("t" to "bye", "v" to VERSION)
+
+    /** The pages on, in order, for the watch to keep (#125). Not sent yet. */
+    fun pages(list: List<String>): Map<String, Any> = mapOf("t" to "pages", "v" to VERSION, "list" to list)
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ferrata</string>
+    <string name="tagline">Your watch\'s sound cues, out loud on your phone while you climb.</string>
+    <string name="needs">What Ferrata needs</string>
+    <string name="no_permissions">No location or Bluetooth permission: Garmin Connect talks to the watch.</string>
+    <string name="channel_listening">Listening</string>
+    <string name="channel_listening_description">Shown while Ferrata listens to your watch during a climb.</string>
+    <string name="notification_title">Listening to your watch</string>
+    <string name="notification_text">Cues sound with the screen off. Stops after the climb is saved.</string>
+    <string name="test_sound">Test sound</string>
+    <string name="stop">Stop</string>
+</resources>

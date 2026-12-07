@@ -1,0 +1,50 @@
+# The companion phone app (#80, companion/android/): built and its JVM unit tests run, on Linux, only
+# when companion/ changes (owner, 2026-12-05), or the files its tests read (the two manifests and
+# the Makefile, whose app ids FerrataAppTest checks), on a push to main or a dev-* release branch and on a
+# pull request. The watch's build (build.yml) does not run it, and it does not run the watch's.
+#
+# The runner's Android SDK has the platforms and build tools; Gradle installs what is missing (the
+# compile SDK, 37) on its own. JDK 21, as on the owner's Mac. Gradle comes from the wrapper,
+# checked against its checksum (gradle-wrapper.properties).
+#
+# No signing: the debug APK is signed with Android's debug key, and uploaded for a tester to
+# sideload. The release build, signed with the owner's upload key, is the owner's
+# (companion/android/README.md, Signing).
+name: companion
+
+on:
+  push:
+    branches: [main, 'dev-*']
+    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, Makefile]
+  pull_request:
+    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, Makefile]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          lfs: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build the debug APK and run the unit tests
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: companion-android
+          path: |
+            companion/android/app/build/outputs/apk/debug/*.apk
+            companion/android/app/build/reports/
+          if-no-files-found: ignore

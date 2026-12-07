@@ -1,0 +1,169 @@
+package io.github.wkusnierczyk.ferrata
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings as AndroidSettings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.wkusnierczyk.ferrata.audio.CuePlayer
+import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.ui.AboutScreen
+import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
+import io.github.wkusnierczyk.ferrata.ui.FerrataTheme
+import io.github.wkusnierczyk.ferrata.ui.Notifications
+import io.github.wkusnierczyk.ferrata.ui.SetupScreen
+import io.github.wkusnierczyk.ferrata.watch.GarminConnect
+import io.github.wkusnierczyk.ferrata.watch.WatchLink
+
+/** The app's one activity: the setup checklist (first run), the climb screen, and About. */
+class MainActivity : ComponentActivity() {
+    private lateinit var tester: CuePlayer
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        tester = CuePlayer(this)
+        WatchLink.start(this)
+        setContent { FerrataTheme { App() } }
+    }
+
+    override fun onDestroy() {
+        tester.shutdown()
+        super.onDestroy()
+    }
+
+    private enum class Screen { SETUP, CLIMB, ABOUT }
+
+    @Composable
+    private fun App() {
+        val settings by FerrataApplication.settings.flow.collectAsStateWithLifecycle()
+        val link by WatchLink.state.collectAsStateWithLifecycle()
+        var notificationsAllowed by remember { mutableStateOf(notificationsAllowed()) }
+        var askedForNotifications by rememberSaveable { mutableStateOf(false) }
+        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            notificationsAllowed = it
+            askedForNotifications = true
+        }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            notificationsAllowed = notificationsAllowed()
+            WatchLink.start(this@MainActivity)
+        }
+        // The checklist comes back whenever Garmin Connect or the watch goes missing.
+        val missing = link.garminConnect in listOf(GarminConnect.NOT_INSTALLED, GarminConnect.UPGRADE_NEEDED) ||
+            (link.garminConnect == GarminConnect.READY && link.watches.isEmpty())
+        var screen by rememberSaveable {
+            mutableStateOf(if (settings.setupDone) Screen.CLIMB else Screen.SETUP)
+        }
+        val shown = if (missing && screen == Screen.CLIMB) Screen.SETUP else screen
+        BackHandler(enabled = shown == Screen.ABOUT) { screen = Screen.CLIMB }
+
+        val notifications = when {
+            notificationsAllowed -> Notifications.ALLOWED
+            askedForNotifications -> Notifications.REFUSED
+            else -> Notifications.NOT_ASKED
+        }
+        val askOrOpen = {
+            if (notifications == Notifications.NOT_ASKED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openNotificationSettings()
+            }
+        }
+        when (shown) {
+            Screen.SETUP -> SetupScreen(
+                link = link,
+                notifications = notifications,
+                onGetGarminConnect = { openPlayStore(GARMIN_CONNECT) },
+                onOpenGarminConnect = { openGarminConnect() },
+                onGetFerrata = { WatchLink.openStore() },
+                onNotifications = askOrOpen,
+                onContinue = {
+                    if (notifications == Notifications.NOT_ASKED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    FerrataApplication.settings.update { it.copy(setupDone = true) }
+                    screen = Screen.CLIMB
+                },
+                canContinue = !missing && link.garminConnect == GarminConnect.READY,
+            )
+            Screen.CLIMB -> ClimbScreen(
+                link = link,
+                settings = settings,
+                notifications = notifications,
+                onListen = { ListenService.start(this) },
+                onStop = { ListenService.stop(this) },
+                onSettings = { change -> FerrataApplication.settings.update(change) },
+                onTest = { moment -> test(moment) },
+                onNotifications = askOrOpen,
+                onAbout = { screen = Screen.ABOUT },
+            )
+            Screen.ABOUT -> AboutScreen(
+                version = BuildConfig.VERSION_NAME,
+                notifications = notifications,
+                onBack = { screen = Screen.CLIMB },
+                onCheckSetup = {
+                    WatchLink.start(this, force = true)
+                    screen = Screen.SETUP
+                },
+            )
+        }
+    }
+
+    /** The test buttons: a cue played here and now, on the chosen stream, style and volume. */
+    private fun test(moment: Moment) {
+        val now = FerrataApplication.settings.value
+        val outcome = if (now.volume == 0) {
+            "Silent: the volume is at 0"
+        } else {
+            tester.play(moment, now)
+            "Test: played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
+        }
+        WatchLink.recordTest(moment, outcome)
+    }
+
+    private fun notificationsAllowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun openNotificationSettings() {
+        startActivity(
+            Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName),
+        )
+    }
+
+    private fun openPlayStore(pkg: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, "market://details?id=$pkg".toUri()))
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$pkg".toUri()))
+        }
+    }
+
+    private fun openGarminConnect() {
+        val launch = packageManager.getLaunchIntentForPackage(GARMIN_CONNECT)
+        if (launch != null) startActivity(launch) else openPlayStore(GARMIN_CONNECT)
+    }
+
+    private companion object {
+        const val GARMIN_CONNECT = "com.garmin.android.apps.connectmobile"
+    }
+}
