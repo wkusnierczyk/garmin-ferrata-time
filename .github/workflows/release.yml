@@ -14,7 +14,8 @@
 # derived from it, major * 10000 + minor * 100 + patch (tools/android-version.sh), so it rises with
 # each release. The upload job, with no secret and no Gradle, sends it to Play's closed-testing track
 # through Workload Identity Federation once the owner has set Google's side up, and skips with a line
-# in the run's summary until then (companion/android/release.md). Only the upload job may ask for the
+# in the run's summary until then (companion/android/release.md). It runs in an environment of its
+# own, `play`, which takes the owner's approval. Only the upload job may ask for the
 # token that reaches Play, so the build's dependencies never run where it can be minted.
 #
 # The released apps are the ones tools/release-notes.py lists, which today is Ferrata alone, from
@@ -45,7 +46,8 @@
 #   - the environment. DEVELOPER_KEY and the UPLOAD_* secrets live in the `release` environment,
 #     whose only deployment rule admits v* tags. GitHub, not this file, then refuses the secrets to
 #     any job on any other ref, including a workflow added later by someone who did not read this
-#     comment; and Google gives the Play token only to a job of that environment;
+#     comment. Google gives the Play token only to the upload job, in the `play` environment, which
+#     waits for the owner's approval;
 #   - who can push a v* tag, which is now exactly who can sign a release. wkusnierczyk is the only
 #     account with write access to this repository, and a fork cannot push a tag here. Before adding
 #     a collaborator, add a tag ruleset restricting v* (docs/development.md, "Releases").
@@ -394,8 +396,15 @@ jobs:
   # bundle the android job built and sends it, with the repository's own script and curl. Only this
   # job has id-token: write, which lets it ask GitHub for an OIDC token that Google exchanges for an
   # access token to the Play Developer API valid 15 minutes (Workload Identity Federation): no Google
-  # key is stored anywhere. Google's side admits only a job of this repository in the `release`
-  # environment, hence the environment here, though the job reads none of its secrets.
+  # key is stored anywhere.
+  #
+  # Its own environment, `play`, not `release`: `play` holds no secret, has the owner as required
+  # reviewer and admits v* tags alone, and Google's condition admits only this workflow's job in it,
+  # on a v* tag, from this repository (companion/android/release.md). So a tag alone signs the
+  # bundles, and an upload to Play also takes the owner's approval of this job, once the bundle is
+  # built and attached to the draft release. GitHub creates an environment a workflow names but the
+  # repository lacks, unprotected; tools/check-play-environment.sh, the job's first check, refuses to
+  # upload unless `play` and the v* tag rulesets are set up.
   #
   # After the draft release, so that the bundle is attached there, for a hand upload, before anything
   # goes to Play. Inert until the owner has set Google's side up (companion/android/release.md): with
@@ -406,7 +415,7 @@ jobs:
     needs: [android, release]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: release
+    environment: play
     permissions:
       contents: read
       id-token: write
@@ -415,6 +424,20 @@ jobs:
       run:
         shell: bash
     steps:
+      # The scripts and the notes come from the tagged commit, not from the android job, so nothing
+      # the build ran can change what runs here. Only those paths are checked out (not in cone mode,
+      # which would add every file at the root).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/check-aab-signature.sh
+            /tools/check-play-environment.sh
+            /tools/play-upload.sh
+            /store/android/
+
       - name: Google Play setup
         id: setup
         env:
@@ -422,6 +445,7 @@ jobs:
           ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
           UPLOAD_CERT_SHA256: ${{ vars.UPLOAD_CERT_SHA256 }}
           VERSION_NAME: ${{ needs.android.outputs.name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$PROVIDER" ] || [ -z "$ACCOUNT" ]; then
             message="Google Play upload skipped: GCP_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT are not both set (companion/android/release.md). Upload FerrataAndroid-$VERSION_NAME.aab from the draft release in Play Console by hand."
@@ -436,21 +460,8 @@ jobs:
             echo "::error::The Google Play upload is set up but UPLOAD_CERT_SHA256 is not; set it to the upload certificate's SHA-256 (companion/android/release.md). FerrataAndroid-$VERSION_NAME.aab is on the draft release."
             exit 1
           fi
+          tools/check-play-environment.sh "$GITHUB_REPOSITORY" play
           echo "configured=true" >> "$GITHUB_OUTPUT"
-
-      # The scripts and the notes come from the tagged commit, not from the android job, so nothing
-      # the build ran can change what runs here. Only those paths are checked out (not in cone mode,
-      # which would add every file at the root).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        if: steps.setup.outputs.configured == 'true'
-        with:
-          lfs: false
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /tools/check-aab-signature.sh
-            /tools/play-upload.sh
-            /store/android/
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         if: steps.setup.outputs.configured == 'true'
