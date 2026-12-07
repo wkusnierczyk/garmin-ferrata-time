@@ -30,11 +30,12 @@ import io.github.wkusnierczyk.ferrata.ui.AboutScreen
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
 import io.github.wkusnierczyk.ferrata.ui.FerrataTheme
 import io.github.wkusnierczyk.ferrata.ui.Notifications
+import io.github.wkusnierczyk.ferrata.ui.PagesScreen
 import io.github.wkusnierczyk.ferrata.ui.SetupScreen
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
 import io.github.wkusnierczyk.ferrata.watch.WatchLink
 
-/** The app's one activity: the setup checklist (first run), the climb screen, and About. */
+/** The app's one activity: the setup checklist (first run), the climb screen, Pages, and About. */
 class MainActivity : ComponentActivity() {
     private lateinit var tester: CuePlayer
 
@@ -51,12 +52,13 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private enum class Screen { SETUP, CLIMB, ABOUT }
+    private enum class Screen { SETUP, CLIMB, PAGES, ABOUT }
 
     @Composable
     private fun App() {
         val settings by FerrataApplication.settings.flow.collectAsStateWithLifecycle()
         val link by WatchLink.state.collectAsStateWithLifecycle()
+        val pages by FerrataApplication.pages.flow.collectAsStateWithLifecycle()
         var notificationsAllowed by remember { mutableStateOf(notificationsAllowed()) }
         var askedForNotifications by rememberSaveable { mutableStateOf(false) }
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -74,7 +76,7 @@ class MainActivity : ComponentActivity() {
             mutableStateOf(if (settings.setupDone) Screen.CLIMB else Screen.SETUP)
         }
         val shown = if (missing && screen == Screen.CLIMB) Screen.SETUP else screen
-        BackHandler(enabled = shown == Screen.ABOUT) { screen = Screen.CLIMB }
+        BackHandler(enabled = shown == Screen.ABOUT || shown == Screen.PAGES) { screen = Screen.CLIMB }
 
         val notifications = when {
             notificationsAllowed -> Notifications.ALLOWED
@@ -108,13 +110,21 @@ class MainActivity : ComponentActivity() {
             Screen.CLIMB -> ClimbScreen(
                 link = link,
                 settings = settings,
+                pages = pages,
                 notifications = notifications,
                 onListen = { ListenService.start(this) },
                 onStop = { ListenService.stop(this) },
                 onSettings = { change -> FerrataApplication.settings.update(change) },
                 onTest = { moment -> test(moment) },
                 onNotifications = askOrOpen,
+                onPages = { screen = Screen.PAGES },
                 onAbout = { screen = Screen.ABOUT },
+            )
+            Screen.PAGES -> PagesScreen(
+                pages = pages,
+                link = link,
+                onChange = { list -> if (FerrataApplication.pages.change(list)) WatchLink.sendPages() },
+                onBack = { screen = Screen.CLIMB },
             )
             Screen.ABOUT -> AboutScreen(
                 version = BuildConfig.VERSION_NAME,
