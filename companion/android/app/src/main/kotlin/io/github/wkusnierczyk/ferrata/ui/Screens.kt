@@ -60,6 +60,7 @@ import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.R
 import io.github.wkusnierczyk.ferrata.SettingsState
 import io.github.wkusnierczyk.ferrata.Stream
+import io.github.wkusnierczyk.ferrata.pages.PagesState
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
 import io.github.wkusnierczyk.ferrata.watch.LinkState
@@ -203,20 +204,22 @@ private fun ItemRow(
 // ------------------------------------------------------------------------------------ climb
 
 /**
- * The climb screen (screen 2): cards for the watch, listening, the last cue, and the sounds. The
- * menu switches between Voice and Sounds and opens About.
+ * The climb screen (screen 2): cards for the watch, listening, the last cue, the sounds, and the
+ * watch's pages. The menu switches between Voice and Sounds and opens Pages and About.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClimbScreen(
     link: LinkState,
     settings: SettingsState,
+    pages: PagesState,
     notifications: Notifications,
     onListen: () -> Unit,
     onStop: () -> Unit,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
     onTest: (Moment) -> Unit,
     onNotifications: () -> Unit,
+    onPages: () -> Unit,
     onAbout: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -238,6 +241,10 @@ fun ClimbScreen(
                             )
                         }
                         HorizontalDivider()
+                        DropdownMenuItem(text = { Text("Pages") }, onClick = {
+                            menu = false
+                            onPages()
+                        })
                         DropdownMenuItem(text = { Text("About") }, onClick = {
                             menu = false
                             onAbout()
@@ -255,6 +262,7 @@ fun ClimbScreen(
             ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
             LastCueCard(link)
             SoundsCard(settings, onSettings, onTest)
+            PagesCard(pages, onPages)
             Spacer(Modifier.height(Gutter))
         }
     }
@@ -318,6 +326,21 @@ private fun ListenCard(
                 Text("Listen during the climb")
             }
         }
+    }
+}
+
+/** The watch's pages (#235): how many are on, whether the list waits to be sent, and Pages. */
+@Composable
+private fun PagesCard(pages: PagesState, onPages: () -> Unit) {
+    FerrataCard {
+        Text("PAGES ON THE WATCH", style = MaterialTheme.typography.labelMedium)
+        Text(pages.list.joinToString("  "), style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (pages.pending) "Waiting to go to the watch" else "On the watch, in this order",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FilledTonalButton(onClick = onPages, modifier = Modifier.fillMaxWidth()) { Text("Choose and order the pages") }
     }
 }
 
