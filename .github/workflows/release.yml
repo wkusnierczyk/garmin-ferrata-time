@@ -380,9 +380,9 @@ jobs:
             --verify-tag \
             --title "$GITHUB_REF_NAME" \
             --notes-file artifacts/notes.md \
-            artifacts/FerrataTime*-*.iq \
             "artifacts/FerrataAndroid-$ANDROID_NAME.aab" \
-            "artifacts/FerrataAndroid-$ANDROID_NAME-mapping.txt"
+            "artifacts/FerrataAndroid-$ANDROID_NAME-mapping.txt" \
+            artifacts/FerrataTime*-*.iq
           echo "Draft release $GITHUB_REF_NAME created. Review the notes and publish it."
 
   # The phone app's bundle to Google Play's closed-testing track (#242), adapted from Sleevesight's
