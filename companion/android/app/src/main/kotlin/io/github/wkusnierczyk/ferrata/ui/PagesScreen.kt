@@ -428,12 +428,16 @@ private fun ordinal(k: Int) = "$k" + when {
 
 // ------------------------------------------------------------------------------------ pictures
 
-/** The site's stills, decoded once each. */
+/**
+ * The site's stills, decoded once each at half their size (300 px to 150, about the row's picture
+ * at 3x), so all of them take about 3.4 MB.
+ */
 private object Stills {
     private val cache = LruCache<String, ImageBitmap>(Pages.ALL.size)
+    private val half = BitmapFactory.Options().apply { inSampleSize = 2 }
 
     fun load(context: Context, id: String): ImageBitmap? = cache[id] ?: runCatching {
-        context.assets.open(Pages.still(id)).use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
+        context.assets.open(Pages.still(id)).use { BitmapFactory.decodeStream(it, null, half) }?.asImageBitmap()
     }.getOrNull()?.also { cache.put(id, it) }
 }
 
