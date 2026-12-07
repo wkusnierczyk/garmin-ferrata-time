@@ -235,7 +235,11 @@ module PageSetTest {
             fl = v.flow as FlowMenus;
             fl.feed.start(:approachPoint);
             v.firstPageOnStart();
-            Test.assertMessage(!fl.approachShown && !v.flowOnScreen(), "F4 off: the pages have the screen");
+            // F4 off: not shown. (The flow's own screens, which a Feed.on view may show over the pages
+            // at the start, are not F4's: FlowTest covers them.)
+            Test.assertMessage(fl.onApproach() && !fl.approachShown, "F4 off: not shown; approachShown " + fl.approachShown
+                + ", on the approach " + fl.onApproach() + ", open " + fl.isOpen() + ", toast " + (fl.toast != null)
+                + ", calibrated " + (fl.calibrated != null) + ", phase " + fl.phase());
             Test.assertEqualMessage(v.page, PageSet.placeOf("14"), "on the first page on, page 14");
             v.nextPage(1);
             Test.assertEqualMessage(v.page, 4, "Down: page 5");
