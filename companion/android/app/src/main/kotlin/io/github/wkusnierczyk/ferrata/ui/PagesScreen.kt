@@ -295,7 +295,8 @@ private fun Section(title: String, detail: String, modifier: Modifier = Modifier
 /**
  * A page's row: its number among those on, its picture, its id and title, two lines of description,
  * and its switch. [moves] are TalkBack's actions; [lifted] while it is being moved. [gesture], the
- * hold to move, comes inside the tap, so a hold released without moving does not open the page.
+ * hold to move, comes inside the tap, so a hold released without moving does not open the page; the
+ * switch is outside both, so holding it neither lifts the row nor opens the page.
  */
 @Composable
 private fun PageRow(
@@ -315,45 +316,47 @@ private fun PageRow(
         color = if (lifted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
         shadowElevation = if (lifted) 6.dp else 0.dp,
     ) {
-        Row(
-            Modifier
-                .clickable(onClickLabel = "Open", onClick = onOpen)
-                .then(gesture)
-                .semantics {
-                    stateDescription = if (on) "On, ${ordinal(number ?: 0)} on the watch" else "Off"
-                    customActions = moves.map { (label, act) -> CustomAccessibilityAction(label) { act(); true } }
-                }
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                number?.toString() ?: "",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.width(if (number == null) 0.dp else 24.dp),
-            )
-            PagePicture(id, RowPicture)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(id, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text(page.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clickable(onClickLabel = "Open", onClick = onOpen)
+                    .then(gesture)
+                    .semantics {
+                        stateDescription = if (on) "On, ${ordinal(number ?: 0)} on the watch" else "Off"
+                        customActions = moves.map { (label, act) -> CustomAccessibilityAction(label) { act(); true } }
+                    }
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    page.summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    minLines = 2,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    number?.toString() ?: "",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(if (number == null) 0.dp else 24.dp),
                 )
+                PagePicture(id, RowPicture)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(id, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text(page.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        page.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        minLines = 2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(Modifier.width(8.dp))
             Switch(
                 checked = on,
                 onCheckedChange = onToggle,
-                modifier = Modifier.semantics { contentDescription = "${page.title} on the watch" },
+                modifier = Modifier.padding(end = 16.dp).semantics { contentDescription = "${page.title} on the watch" },
             )
         }
     }
