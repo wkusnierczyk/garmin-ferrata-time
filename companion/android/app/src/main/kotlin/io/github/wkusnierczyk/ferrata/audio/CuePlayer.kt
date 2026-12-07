@@ -20,8 +20,8 @@ import java.util.Locale
 /**
  * Plays a cue on the phone: its words through Android's text to speech with an offline English
  * voice (Voice), or its tone (Sounds), on the stream and at the share of its volume the settings
- * say. Each cue takes the audio focus for itself, letting music duck under it, and gives it back
- * when it has sounded. Voice falls back to the tone whenever speaking fails: no offline English
+ * say. The cues take the audio focus while any of them sounds, letting music duck under them, and
+ * give it back when the last has sounded ([FocusCount]). Voice falls back to the tone whenever speaking fails: no offline English
  * voice, the engine refusing the text, or an error while speaking. A cue that comes while the
  * engine is still starting waits for it, at most [INIT_WAIT_MS], then plays as a tone.
  *
@@ -44,7 +44,15 @@ class CuePlayer(context: Context) {
 
     private enum class Engine { STARTING, READY, UNAVAILABLE }
 
-    private class Speaking(val focus: AudioFocusRequest, val onSounded: () -> Unit, val onFailed: () -> Unit)
+    private class Speaking(val onSounded: () -> Unit, val onFailed: () -> Unit)
+
+    /** One focus request, with a listener of its own: Android keys the focus by the listener. */
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { }
+    private var focusRequest: AudioFocusRequest? = null
+    private val focus = FocusCount(
+        acquire = { focusRequest?.let { audio.requestAudioFocus(it) } },
+        abandon = { focusRequest?.let { audio.abandonAudioFocusRequest(it) } },
+    )
 
     init {
         startEngine()
@@ -137,17 +145,20 @@ class CuePlayer(context: Context) {
             )
             .build()
         val volume = settings.volume / 100f
-        // This cue's own focus, given back when it has sounded, whatever other cues do meanwhile.
-        val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(attributes)
-            .build()
-        audio.requestAudioFocus(focus)
+        // The first cue of a run takes the focus with its own stream's attributes.
+        if (focus.held == 0) {
+            focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(attributes)
+                .setOnAudioFocusChangeListener(focusListener, main)
+                .build()
+        }
+        val hold = focus.hold()
         val release = {
-            audio.abandonAudioFocusRequest(focus)
+            hold.release()
             done()
         }
         val tone = { playTone(moment.tone, attributes, volume, release) }
-        if (settings.style == CueStyle.VOICE && engine == Engine.READY) speak(moment, attributes, volume, focus, release, tone)
+        if (settings.style == CueStyle.VOICE && engine == Engine.READY) speak(moment, attributes, volume, release, tone)
         else tone()
     }
 
@@ -155,13 +166,12 @@ class CuePlayer(context: Context) {
         moment: Moment,
         attributes: AudioAttributes,
         volume: Float,
-        focus: AudioFocusRequest,
         release: () -> Unit,
         fallback: () -> Unit,
     ) {
         val engine = tts ?: return fallback()
         val id = "${moment.id}-${++utterances}"
-        speaking[id] = Speaking(focus, onSounded = release, onFailed = fallback)
+        speaking[id] = Speaking(onSounded = release, onFailed = fallback)
         engine.setAudioAttributes(attributes)
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
         if (engine.speak(moment.words, TextToSpeech.QUEUE_ADD, params, id) != TextToSpeech.SUCCESS) {
@@ -200,13 +210,12 @@ class CuePlayer(context: Context) {
 
     /** Stops speaking and gives back the focus of the cues cut short; their done callbacks do not run. */
     fun shutdown() {
-        val pending = speaking.values.toList()
         speaking.clear()
         waiting.clear()
         tts?.shutdown()
         tts = null
         engine = Engine.UNAVAILABLE
-        pending.forEach { audio.abandonAudioFocusRequest(it.focus) }
+        focus.releaseAll()
     }
 
     private companion object {
