@@ -1,0 +1,27 @@
+[versions]
+# The same versions as the owner's other Android app, so one Gradle cache serves both.
+agp = "9.4.1"
+kotlin = "2.4.21"
+androidx-compose-bom = "2026.09.00"
+androidx-activity = "1.13.0"
+androidx-lifecycle = "2.11.0"
+androidx-core = "1.18.0"
+# Garmin's Connect IQ Mobile SDK for Android: the watch's messages, through Garmin Connect.
+connectiq = "2.4.0"
+junit4 = "4.13.2"
+
+[libraries]
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "androidx-compose-bom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-material-icons = { module = "androidx.compose.material:material-icons-core" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
+connectiq = { module = "com.garmin.connectiq:ciq-companion-app-sdk", version.ref = "connectiq" }
+junit4 = { module = "junit:junit", version.ref = "junit4" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

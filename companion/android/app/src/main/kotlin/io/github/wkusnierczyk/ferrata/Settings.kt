@@ -1,0 +1,68 @@
+package io.github.wkusnierczyk.ferrata
+
+import android.content.Context
+import android.media.AudioAttributes
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** The stream the cues play on (80.2): the alarm by default, media and notification offered. */
+enum class Stream(val usage: Int, val label: String) {
+    ALARM(AudioAttributes.USAGE_ALARM, "Alarm"),
+    MEDIA(AudioAttributes.USAGE_MEDIA, "Media"),
+    NOTIFICATION(AudioAttributes.USAGE_NOTIFICATION_EVENT, "Notification"),
+}
+
+/** How the phone gives a cue (owner, 2026-12-07): spoken words, the default, or tones. */
+enum class CueStyle(val label: String) { VOICE("Voice"), SOUNDS("Sounds") }
+
+/** The app's own settings, kept in its preferences. None is on the watch: they are the phone's. */
+data class SettingsState(
+    /** 80.1 A: the phone app's own switch, apart from the watch's Sounds (#122). */
+    val playOnPhone: Boolean = true,
+    val stream: Stream = Stream.ALARM,
+    /** A share of the stream's volume, 0 to 100. */
+    val volume: Int = 80,
+    val style: CueStyle = CueStyle.VOICE,
+    /** The first-run checklist has been passed once. */
+    val setupDone: Boolean = false,
+)
+
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val state = MutableStateFlow(load())
+    val flow: StateFlow<SettingsState> = state.asStateFlow()
+    val value: SettingsState get() = state.value
+
+    private fun load() = SettingsState(
+        playOnPhone = prefs.getBoolean(PLAY, true),
+        stream = enumOr(prefs.getString(STREAM, null), Stream.ALARM),
+        volume = prefs.getInt(VOLUME, 80).coerceIn(0, 100),
+        style = enumOr(prefs.getString(STYLE, null), CueStyle.VOICE),
+        setupDone = prefs.getBoolean(SETUP, false),
+    )
+
+    fun update(change: (SettingsState) -> SettingsState) {
+        val new = change(state.value)
+        prefs.edit {
+            putBoolean(PLAY, new.playOnPhone)
+            putString(STREAM, new.stream.name)
+            putInt(VOLUME, new.volume)
+            putString(STYLE, new.style.name)
+            putBoolean(SETUP, new.setupDone)
+        }
+        state.value = new
+    }
+
+    private companion object {
+        const val PLAY = "play_on_phone"
+        const val STREAM = "stream"
+        const val VOLUME = "volume"
+        const val STYLE = "style"
+        const val SETUP = "setup_done"
+
+        inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+            enumValues<E>().firstOrNull { it.name == name } ?: default
+    }
+}

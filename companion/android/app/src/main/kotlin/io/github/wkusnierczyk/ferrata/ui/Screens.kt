@@ -1,0 +1,492 @@
+package io.github.wkusnierczyk.ferrata.ui
+
+import android.app.NotificationManager
+import android.media.AudioManager
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.wkusnierczyk.ferrata.CueStyle
+import io.github.wkusnierczyk.ferrata.R
+import io.github.wkusnierczyk.ferrata.SettingsState
+import io.github.wkusnierczyk.ferrata.Stream
+import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.watch.GarminConnect
+import io.github.wkusnierczyk.ferrata.watch.LinkState
+import java.text.DateFormat
+import java.util.Date
+
+enum class Notifications { ALLOWED, NOT_ASKED, REFUSED }
+
+/** The screen's cards: full width less 0.04 of the screen each side (the mock-up). */
+private val Gutter = 16.dp
+
+// ------------------------------------------------------------------------------------ setup
+
+/**
+ * The first run (screen 1): what the app needs, each with its fix: Garmin Connect, a watch paired
+ * there, Ferrata on it; then notifications, asked in context. Comes back when something goes missing.
+ */
+@Composable
+fun SetupScreen(
+    link: LinkState,
+    notifications: Notifications,
+    onGetGarminConnect: () -> Unit,
+    onOpenGarminConnect: () -> Unit,
+    onGetFerrata: () -> Unit,
+    onNotifications: () -> Unit,
+    onContinue: () -> Unit,
+    canContinue: Boolean,
+) {
+    Scaffold { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(Gutter),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.needs), style = MaterialTheme.typography.titleMedium)
+
+            val gcm = link.garminConnect
+            val gcmOk = gcm == GarminConnect.READY
+            Requirement(
+                ok = gcmOk,
+                unknown = gcm == GarminConnect.CHECKING,
+                title = "Garmin Connect",
+                detail = when (gcm) {
+                    GarminConnect.READY -> "Installed. Ferrata hears your watch through it"
+                    GarminConnect.UPGRADE_NEEDED -> "Needs an update. Ferrata hears your watch through it"
+                    GarminConnect.ERROR -> "Not answering. Open it once, then check again"
+                    GarminConnect.CHECKING -> "Checking…"
+                    GarminConnect.NOT_INSTALLED -> "Not installed. Ferrata hears your watch through it"
+                },
+                action = if (gcmOk || gcm == GarminConnect.CHECKING) null else "Get it" to onGetGarminConnect,
+            )
+            val watch = link.watches.firstOrNull { it.connected } ?: link.watches.firstOrNull()
+            Requirement(
+                ok = watch != null,
+                unknown = !gcmOk,
+                title = "A watch",
+                detail = if (!gcmOk) "Needs Garmin Connect first"
+                else watch?.let { "${it.name}, paired in Garmin Connect" } ?: "No watch paired in Garmin Connect",
+                action = if (gcmOk && watch == null) "Pair" to onOpenGarminConnect else null,
+            )
+            val ferrata = link.watches.firstOrNull { it.ferrata != null }
+            Requirement(
+                ok = ferrata != null,
+                unknown = !gcmOk || watch == null,
+                title = "Ferrata on the watch",
+                detail = when {
+                    !gcmOk || watch == null -> "Needs a watch first"
+                    ferrata != null -> "${ferrata.ferrata!!.label} on ${ferrata.name}"
+                    else -> "Not on ${watch.name} yet"
+                },
+                action = if (gcmOk && watch != null && ferrata == null) "Get it" to onGetFerrata else null,
+            )
+            NotificationsRow(notifications, onNotifications)
+            Text(
+                stringResource(R.string.no_permissions),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onContinue, enabled = canContinue, modifier = Modifier.fillMaxWidth()) {
+                Text("Continue")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Requirement(ok: Boolean, unknown: Boolean, title: String, detail: String, action: Pair<String, () -> Unit>?) {
+    val icon = if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning
+    val tint = when {
+        unknown -> MaterialTheme.colorScheme.outline
+        ok -> okColor()
+        else -> MaterialTheme.colorScheme.error
+    }
+    ItemRow(icon, tint, title, detail, action)
+}
+
+@Composable
+private fun NotificationsRow(notifications: Notifications, onClick: () -> Unit) {
+    when (notifications) {
+        Notifications.ALLOWED -> ItemRow(
+            Icons.Filled.CheckCircle, okColor(), "Notifications", "Allowed: you'll see when Ferrata listens", null,
+        )
+        Notifications.NOT_ASKED -> ItemRow(
+            Icons.Filled.Notifications, MaterialTheme.colorScheme.primary, "Notifications",
+            "To show when Ferrata listens, with a Stop button", "Allow" to onClick,
+        )
+        Notifications.REFUSED -> ItemRow(
+            Icons.Filled.Notifications, MaterialTheme.colorScheme.outline, "Notifications",
+            "Off: Ferrata still listens; its notice shows only under Active apps", "Settings" to onClick,
+        )
+    }
+}
+
+@Composable
+private fun ItemRow(
+    icon: ImageVector,
+    tint: androidx.compose.ui.graphics.Color,
+    title: String,
+    detail: String,
+    action: Pair<String, () -> Unit>?,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Icon(icon, contentDescription = null, tint = tint)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        action?.let { (label, onClick) -> TextButton(onClick = onClick) { Text(label) } }
+    }
+}
+
+// ------------------------------------------------------------------------------------ climb
+
+/**
+ * The climb screen (screen 2): cards for the watch, listening, the last cue, and the sounds. The
+ * menu switches between Voice and Sounds and opens About.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClimbScreen(
+    link: LinkState,
+    settings: SettingsState,
+    notifications: Notifications,
+    onListen: () -> Unit,
+    onStop: () -> Unit,
+    onSettings: ((SettingsState) -> SettingsState) -> Unit,
+    onTest: (Moment) -> Unit,
+    onNotifications: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Menu") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        CueStyle.entries.forEach { style ->
+                            DropdownMenuItem(
+                                text = { Text(style.label) },
+                                leadingIcon = { RadioButton(selected = settings.style == style, onClick = null) },
+                                onClick = {
+                                    onSettings { it.copy(style = style) }
+                                    menu = false
+                                },
+                            )
+                        }
+                        HorizontalDivider()
+                        DropdownMenuItem(text = { Text("About") }, onClick = {
+                            menu = false
+                            onAbout()
+                        })
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Gutter),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            WatchCard(link)
+            ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
+            LastCueCard(link)
+            SoundsCard(settings, onSettings, onTest)
+            Spacer(Modifier.height(Gutter))
+        }
+    }
+}
+
+@Composable
+private fun FerrataCard(content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) { Column(Modifier.padding(Gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() } }
+}
+
+@Composable
+private fun WatchCard(link: LinkState) {
+    val watch = link.watches.firstOrNull { it.running } ?: link.watches.firstOrNull { it.connected }
+        ?: link.watches.firstOrNull()
+    FerrataCard {
+        Text(watch?.name ?: "No watch", style = MaterialTheme.typography.titleMedium)
+        val (chip, detail) = when {
+            watch == null -> "No watch" to "Pair a watch in Garmin Connect"
+            watch.running -> "Connected" to "Ferrata is open on the watch"
+            watch.connected -> "Not running" to "Open Ferrata on the watch: cues start then"
+            else -> "Not reachable" to "Out of range or Bluetooth off. Cues resume when it's back"
+        }
+        Text(
+            chip,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (watch?.running == true) okColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(detail, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun ListenCard(
+    listening: Boolean,
+    notifications: Notifications,
+    onListen: () -> Unit,
+    onStop: () -> Unit,
+    onNotifications: () -> Unit,
+) {
+    FerrataCard {
+        Text(if (listening) "Listening" else "Not listening", style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (listening) "Cues sound with the screen off. Stops after the climb is saved."
+            else "Start before the climb: then cues sound with the screen off.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (listening) {
+            OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text("Stop listening") }
+            if (notifications != Notifications.ALLOWED) {
+                TextButton(onClick = onNotifications) {
+                    Text("Notifications are off: the Stop button is under Active apps in the shade.")
+                }
+            }
+        } else {
+            Button(onClick = onListen, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Listen during the climb")
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastCueCard(link: LinkState) {
+    val last = link.lastCue
+    FerrataCard {
+        if (last == null) {
+            Text("LAST CUE", style = MaterialTheme.typography.labelMedium)
+            Text("None yet", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "The watch sends one at the head offer, a landmark, a start, a pause, a save.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            return@FerrataCard
+        }
+        val kind = when (last.moment.kind) {
+            Moment.Kind.PROMPT -> "PROMPT"
+            Moment.Kind.NOTICE -> "NOTICE"
+            Moment.Kind.CONFIRMATION -> "CONFIRMATION"
+        }
+        val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(last.atMillis))
+        Text("LAST CUE · $kind · $at", style = MaterialTheme.typography.labelMedium)
+        Text(last.moment.words, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(last.outcome, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SoundsCard(
+    settings: SettingsState,
+    onSettings: ((SettingsState) -> SettingsState) -> Unit,
+    onTest: (Moment) -> Unit,
+) {
+    FerrataCard {
+        Text("Sounds", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Play cues on this phone", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "The watch's own Sounds is separate",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = settings.playOnPhone, onCheckedChange = { on -> onSettings { it.copy(playOnPhone = on) } })
+        }
+        Text(
+            "As ${settings.style.label.lowercase()}: change it in the menu.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // The slider moves freely and stores its value when let go.
+        var volume by remember(settings.volume) { mutableFloatStateOf(settings.volume.toFloat()) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Slider(
+                value = volume,
+                onValueChange = { volume = it },
+                onValueChangeFinished = { onSettings { it.copy(volume = volume.toInt()) } },
+                valueRange = 0f..100f,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text("${volume.toInt()} %", style = MaterialTheme.typography.labelLarge)
+        }
+        Text(
+            "A share of the phone's ${settings.stream.label.lowercase()} volume",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text("Play as", style = MaterialTheme.typography.titleSmall)
+        Stream.entries.forEach { stream ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().selectable(
+                    selected = settings.stream == stream,
+                    role = Role.RadioButton,
+                    onClick = { onSettings { it.copy(stream = stream) } },
+                ),
+            ) {
+                RadioButton(selected = settings.stream == stream, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stream.label)
+            }
+        }
+        streamNote(settings.stream)?.let { note ->
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(note, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { onTest(Moment.HEAD_OFFER) }, modifier = Modifier.weight(1f)) {
+                Text("Test prompt")
+            }
+            FilledTonalButton(onClick = { onTest(Moment.STARTED) }, modifier = Modifier.weight(1f)) {
+                Text("Test confirm")
+            }
+        }
+    }
+}
+
+/** What silent mode and Do Not Disturb do to the chosen stream (the mock-up's table), as now. */
+@Composable
+private fun streamNote(stream: Stream): String? {
+    val context = LocalContext.current
+    val dnd = context.getSystemService(NotificationManager::class.java)
+        .currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
+    val ringer = when (context.getSystemService(AudioManager::class.java).ringerMode) {
+        AudioManager.RINGER_MODE_SILENT -> "silent"
+        AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+        else -> null
+    }
+    return when (stream) {
+        Stream.ALARM -> when {
+            dnd -> "Do Not Disturb is on: alarms still sound, unless its Alarms are blocked."
+            ringer != null -> "The phone is on $ringer: alarms still sound."
+            else -> null
+        }
+        Stream.MEDIA ->
+            if (dnd) "Do Not Disturb is on: media sounds only if it allows Media. Earbuds take the sound."
+            else "With earbuds in, the cues go to the earbuds only."
+        Stream.NOTIFICATION -> when {
+            dnd -> "Do Not Disturb mutes notification sounds: the cues stay silent."
+            ringer != null -> "On $ringer, notification sounds are muted: the cues stay silent."
+            else -> "Silent mode and Do Not Disturb mute this stream."
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------ about
+
+/** About (screen 5): the version, what the app listens to, and the permissions it uses. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AboutScreen(version: String, notifications: Notifications, onBack: () -> Unit, onCheckSetup: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("About") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Gutter),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            AboutRow("Ferrata $version", "Closed testing")
+            AboutRow("Listens to", "Ferrata and Ferrata Demo on the watch, and their store betas")
+            AboutRow(
+                "Notifications",
+                when (notifications) {
+                    Notifications.ALLOWED -> "Allowed"
+                    Notifications.REFUSED -> "Off: the listening notice shows under Active apps"
+                    Notifications.NOT_ASKED -> "Not asked yet"
+                },
+            )
+            AboutRow("Listening in the background", "A foreground service (connected device) while listening")
+            AboutRow("Not used", "Location, Bluetooth, contacts, the internet")
+            OutlinedButton(onClick = onCheckSetup) { Text("Check the setup again") }
+        }
+    }
+}
+
+@Composable
+private fun AboutRow(title: String, detail: String) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

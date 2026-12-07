@@ -1,0 +1,133 @@
+package io.github.wkusnierczyk.ferrata
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import io.github.wkusnierczyk.ferrata.audio.CuePlayer
+import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.watch.WatchLink
+
+/**
+ * Listening during a climb (80.3, manual): a foreground service of type `connectedDevice`, started
+ * by the Listen button, so the watch's cues sound with the screen off and the app may take the
+ * audio focus from the background (Android 15 and later). Its notification holds Stop and a test.
+ * It stops itself once the climb is saved or discarded.
+ */
+class ListenService : Service() {
+    private lateinit var player: CuePlayer
+    private val settings get() = FerrataApplication.settings
+
+    override fun onCreate() {
+        super.onCreate()
+        player = CuePlayer(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stop()
+                return START_NOT_STICKY
+            }
+            ACTION_TEST -> {
+                if (!WatchLink.state.value.listening) return START_NOT_STICKY.also { stopSelf() }
+                play(Moment.HEAD_OFFER)
+                return START_NOT_STICKY
+            }
+        }
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            notification(),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0,
+        )
+        WatchLink.start(this)
+        WatchLink.cueHandler = { moment -> play(moment) }
+        WatchLink.setListening(true)
+        return START_NOT_STICKY
+    }
+
+    /** Plays a cue the watch sent; returns what it did, for the last-cue card. */
+    private fun play(moment: Moment): String {
+        val now = settings.value
+        val outcome = when {
+            !now.playOnPhone -> "Silent: cues are off on this phone"
+            now.volume == 0 -> "Silent: the volume is at 0"
+            else -> {
+                player.play(moment, now) { if (moment.endsClimb) stop() }
+                "Played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
+            }
+        }
+        if ((!now.playOnPhone || now.volume == 0) && moment.endsClimb) stop()
+        return outcome
+    }
+
+    private fun stop() {
+        WatchLink.setListening(false)
+        WatchLink.cueHandler = null
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        WatchLink.setListening(false)
+        WatchLink.cueHandler = null
+        player.shutdown()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun notification(): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.channel_listening), NotificationManager.IMPORTANCE_LOW).apply {
+                description = getString(R.string.channel_listening_description)
+                setSound(null, null)
+            },
+        )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, ListenService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val test = PendingIntent.getService(
+            this, 2, Intent(this, ListenService::class.java).setAction(ACTION_TEST), PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .addAction(0, getString(R.string.test_sound), test)
+            .addAction(0, getString(R.string.stop), stop)
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL = "listening"
+        private const val NOTIFICATION_ID = 1
+        private const val ACTION_STOP = "io.github.wkusnierczyk.ferrata.STOP"
+        private const val ACTION_TEST = "io.github.wkusnierczyk.ferrata.TEST"
+
+        /** Starts listening: from the app, on screen, as Android 12 and later require. */
+        fun start(context: Context) =
+            ContextCompat.startForegroundService(context, Intent(context, ListenService::class.java))
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, ListenService::class.java).setAction(ACTION_STOP))
+        }
+    }
+}

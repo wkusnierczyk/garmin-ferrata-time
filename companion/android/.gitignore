@@ -1,0 +1,11 @@
+# Gradle's and Android Studio's output and state, and the SDK's path on this machine.
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+# Signing keys never go in the repository: the owner signs releases (README.md, *Signing*).
+*.jks
+*.keystore
