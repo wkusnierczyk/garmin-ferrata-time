@@ -420,6 +420,7 @@ jobs:
         env:
           PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          UPLOAD_CERT_SHA256: ${{ vars.UPLOAD_CERT_SHA256 }}
           VERSION_NAME: ${{ needs.android.outputs.name }}
         run: |
           if [ -z "$PROVIDER" ] || [ -z "$ACCOUNT" ]; then
@@ -427,9 +428,15 @@ jobs:
             echo "::notice::$message"
             echo "$message" >> "$GITHUB_STEP_SUMMARY"
             echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          # Once uploads are on, the signer must be pinned: without UPLOAD_CERT_SHA256 the signature
+          # check only proves that some key signed the bundle.
+          if [ -z "$UPLOAD_CERT_SHA256" ]; then
+            echo "::error::The Google Play upload is set up but UPLOAD_CERT_SHA256 is not; set it to the upload certificate's SHA-256 (companion/android/release.md). FerrataAndroid-$VERSION_NAME.aab is on the draft release."
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       # The scripts and the notes come from the tagged commit, not from the android job, so nothing
       # the build ran can change what runs here. Only those paths are checked out (not in cone mode,
