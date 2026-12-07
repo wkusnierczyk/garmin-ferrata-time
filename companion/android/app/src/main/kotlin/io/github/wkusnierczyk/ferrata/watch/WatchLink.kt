@@ -1,0 +1,263 @@
+package io.github.wkusnierczyk.ferrata.watch
+
+import android.content.Context
+import android.util.Log
+import com.garmin.android.connectiq.ConnectIQ
+import com.garmin.android.connectiq.ConnectIQ.IQApplicationEventListener
+import com.garmin.android.connectiq.ConnectIQ.IQApplicationInfoListener
+import com.garmin.android.connectiq.ConnectIQ.IQDeviceEventListener
+import com.garmin.android.connectiq.ConnectIQ.IQMessageStatus
+import com.garmin.android.connectiq.ConnectIQ.IQSdkErrorStatus
+import com.garmin.android.connectiq.IQApp
+import com.garmin.android.connectiq.IQDevice
+import com.garmin.android.connectiq.IQDevice.IQDeviceStatus
+import io.github.wkusnierczyk.ferrata.protocol.FerrataApp
+import io.github.wkusnierczyk.ferrata.protocol.Message
+import io.github.wkusnierczyk.ferrata.protocol.Messages
+import io.github.wkusnierczyk.ferrata.protocol.Moment
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Whether Garmin Connect, through which the app hears the watch, is there to use. */
+enum class GarminConnect { CHECKING, READY, RECONNECTING, NOT_INSTALLED, UPGRADE_NEEDED, ERROR }
+
+/** What [WatchLink.start] does, from whether the SDK was started and how that went. Pure, tested. */
+enum class StartAction {
+    INITIALIZE, REINITIALIZE, REFRESH, WAIT;
+
+    companion object {
+        fun of(started: Boolean, state: GarminConnect, force: Boolean): StartAction = when {
+            !started -> INITIALIZE
+            state == GarminConnect.READY -> REFRESH
+            state == GarminConnect.CHECKING -> WAIT
+            state == GarminConnect.RECONNECTING -> if (force) REINITIALIZE else WAIT
+            else -> REINITIALIZE
+        }
+    }
+}
+
+/** A watch paired in Garmin Connect, as the app sees it. */
+data class Watch(
+    val id: Long,
+    val name: String,
+    val connected: Boolean,
+    /** Which of Ferrata's apps is on the watch; null when none is, or not known yet. */
+    val ferrata: FerrataApp? = null,
+    /** Ferrata on the watch said hello since the watch last connected: it is running. */
+    val running: Boolean = false,
+)
+
+/** The last cue the watch sent, and what the phone did with it. */
+data class LastCue(val moment: Moment, val atMillis: Long, val outcome: String)
+
+data class LinkState(
+    val garminConnect: GarminConnect = GarminConnect.CHECKING,
+    val watches: List<Watch> = emptyList(),
+    val listening: Boolean = false,
+    val lastCue: LastCue? = null,
+)
+
+/**
+ * The app's one link to the watch, for the process's life: the Connect IQ Mobile SDK, through
+ * Garmin Connect. It listens to every paired watch for Ferrata's messages (all four app ids),
+ * tracks which watch is connected and runs Ferrata, and answers Ferrata's hello while the app
+ * listens. Cues go to [cueHandler], which [ListenService] sets while it runs.
+ *
+ * The SDK calls back on the main thread; the state is read from there and from Compose.
+ */
+object WatchLink {
+    private const val TAG = "FerrataLink"
+
+    private val mutable = MutableStateFlow(LinkState())
+    val state: StateFlow<LinkState> = mutable.asStateFlow()
+
+    private var connectIQ: ConnectIQ? = null
+    private var devices: List<IQDevice> = emptyList()
+
+    /** The Ferrata app that last said hello on each watch, to answer when listening starts. */
+    private val greeted = mutableMapOf<Long, IQApp>()
+
+    /** Plays a cue; set while the app listens. Returns what it did, for the last-cue card. */
+    var cueHandler: ((Moment) -> String)? = null
+
+    /**
+     * Starts the SDK once, and again after an error; [force] (the setup's check) restarts it while
+     * it waits for Garmin Connect to come back too. A restart shuts the old start down first, so
+     * its message receiver and its binding to Garmin Connect never stack.
+     */
+    fun start(context: Context, force: Boolean = false) {
+        val ciq = connectIQ
+        when (StartAction.of(ciq != null, mutable.value.garminConnect, force)) {
+            StartAction.REFRESH -> return refresh()
+            StartAction.WAIT -> return
+            StartAction.REINITIALIZE -> runCatching { ciq?.shutdown(context.applicationContext) }
+            StartAction.INITIALIZE -> Unit
+        }
+        initialize(context.applicationContext)
+    }
+
+    private fun initialize(app: Context) {
+        mutable.update { it.copy(garminConnect = GarminConnect.CHECKING) }
+        val ciq = ConnectIQ.getInstance(app, ConnectIQ.IQConnectType.WIRELESS)
+        connectIQ = ciq
+        // The SDK's own "install Garmin Connect" dialog is off: the setup checklist says it instead.
+        ciq.initialize(app, false, object : ConnectIQ.ConnectIQListener {
+            override fun onSdkReady() {
+                mutable.update { it.copy(garminConnect = GarminConnect.READY) }
+                refresh()
+            }
+
+            // The instance is kept, so the next start shuts it down before initialising again.
+            override fun onInitializeError(status: IQSdkErrorStatus) {
+                Log.w(TAG, "Connect IQ: $status")
+                mutable.update {
+                    it.copy(
+                        garminConnect = when (status) {
+                            IQSdkErrorStatus.GCM_NOT_INSTALLED -> GarminConnect.NOT_INSTALLED
+                            IQSdkErrorStatus.GCM_UPGRADE_NEEDED -> GarminConnect.UPGRADE_NEEDED
+                            else -> GarminConnect.ERROR
+                        },
+                    )
+                }
+            }
+
+            // Garmin Connect went away (an update, a restart): the SDK binds again by itself and
+            // calls onSdkReady, so the instance stays and only the state changes.
+            override fun onSdkShutDown() {
+                mutable.update { it.copy(garminConnect = GarminConnect.RECONNECTING) }
+            }
+        })
+    }
+
+    /** Reads the paired watches again and listens to each. */
+    fun refresh() {
+        val ciq = connectIQ ?: return
+        if (mutable.value.garminConnect != GarminConnect.READY) return
+        val known = runCatching { ciq.knownDevices.orEmpty() }.getOrElse {
+            Log.w(TAG, "No devices", it)
+            emptyList()
+        }
+        runCatching { ciq.unregisterAllForEvents() }
+        devices = known
+        val previous = mutable.value.watches.associateBy { it.id }
+        mutable.update { state ->
+            state.copy(
+                watches = known.map { device ->
+                    val status = runCatching { ciq.getDeviceStatus(device) }.getOrNull() ?: device.status
+                    val old = previous[device.deviceIdentifier]
+                    Watch(
+                        id = device.deviceIdentifier,
+                        name = device.friendlyName ?: "Watch",
+                        connected = status == IQDeviceStatus.CONNECTED,
+                        ferrata = old?.ferrata,
+                        running = old?.running == true && status == IQDeviceStatus.CONNECTED,
+                    )
+                },
+            )
+        }
+        known.forEach { device -> listenTo(ciq, device) }
+    }
+
+    private fun listenTo(ciq: ConnectIQ, device: IQDevice) {
+        runCatching {
+            ciq.registerForDeviceEvents(device, deviceListener)
+            FerrataApp.entries.forEach { app -> ciq.registerForAppEvents(device, IQApp(app.id), appListener) }
+        }.onFailure { Log.w(TAG, "Not listening to ${device.friendlyName}", it) }
+        // Which Ferrata, if any, is on the watch: the public app first.
+        FerrataApp.entries.forEach { app ->
+            runCatching {
+                ciq.getApplicationInfo(app.id, device, object : IQApplicationInfoListener {
+                    override fun onApplicationInfoReceived(info: IQApp) = setWatch(device.deviceIdentifier) {
+                        if (it.ferrata == null || app.ordinal < it.ferrata.ordinal) it.copy(ferrata = app) else it
+                    }
+
+                    override fun onApplicationNotInstalled(id: String) = Unit
+                })
+            }
+        }
+    }
+
+    private val deviceListener = IQDeviceEventListener { device, status ->
+        setWatch(device.deviceIdentifier) {
+            val connected = status == IQDeviceStatus.CONNECTED
+            if (!connected) greeted.remove(device.deviceIdentifier)
+            it.copy(connected = connected, running = it.running && connected)
+        }
+    }
+
+    private val appListener = IQApplicationEventListener { device, app, messages, status ->
+        if (status != IQMessageStatus.SUCCESS) {
+            Log.w(TAG, "A message from ${device.friendlyName} failed: $status")
+            return@IQApplicationEventListener
+        }
+        messages.orEmpty().forEach { raw -> receive(device, app, Messages.parse(raw)) }
+    }
+
+    private fun receive(device: IQDevice, app: IQApp, message: Message) {
+        when (message) {
+            Message.Hello -> {
+                greeted[device.deviceIdentifier] = app
+                setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
+                if (mutable.value.listening) send(device, app, Messages.hello())
+            }
+            is Message.Cue -> {
+                setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
+                val handler = cueHandler
+                val outcome = if (mutable.value.listening && handler != null) {
+                    handler(message.moment)
+                } else {
+                    "Missed: the app wasn't listening"
+                }
+                mutable.update { it.copy(lastCue = LastCue(message.moment, System.currentTimeMillis(), outcome)) }
+            }
+            is Message.Unknown -> Log.i(TAG, "Ignored a message: ${message.why}")
+        }
+    }
+
+    /**
+     * Listening starts or stops ([ListenService]). The phone answers a hello only while it listens,
+     * so the watch sends cues only then (80.1). When listening starts, it answers the watches whose
+     * Ferrata said hello before (opened first, then the phone's Listen), as long as they stayed
+     * connected; otherwise the phone never sends first.
+     */
+    fun setListening(listening: Boolean) {
+        mutable.update { it.copy(listening = listening) }
+        if (!listening) return
+        mutable.value.watches.filter { it.running }.forEach { watch ->
+            val device = devices.firstOrNull { it.deviceIdentifier == watch.id } ?: return@forEach
+            greeted[watch.id]?.let { app -> send(device, app, Messages.hello()) }
+        }
+    }
+
+    /**
+     * Tells the watches whose Ferrata said hello that the phone stops listening, so their phone sign
+     * dims and they stop sending cues. Called before listening stops, by Stop or after the climb.
+     */
+    fun sayBye() {
+        greeted.forEach { (id, app) ->
+            devices.firstOrNull { it.deviceIdentifier == id }?.let { send(it, app, Messages.bye()) }
+        }
+    }
+
+    /** Records a cue the app played itself (the test buttons), for the last-cue card. */
+    fun recordTest(moment: Moment, outcome: String) =
+        mutable.update { it.copy(lastCue = LastCue(moment, System.currentTimeMillis(), outcome)) }
+
+    private fun send(device: IQDevice, app: IQApp, message: Any) {
+        val ciq = connectIQ ?: return
+        runCatching {
+            ciq.sendMessage(device, app, message) { _, _, status ->
+                if (status != IQMessageStatus.SUCCESS) Log.w(TAG, "Sending to ${device.friendlyName}: $status")
+            }
+        }.onFailure { Log.w(TAG, "Not sent", it) }
+    }
+
+    /** Opens Ferrata's page in the Connect IQ store, in Garmin Connect. */
+    fun openStore(): Boolean = runCatching { connectIQ?.openStore(FerrataApp.FERRATA.id) == true }.getOrDefault(false)
+
+    private fun setWatch(id: Long, change: (Watch) -> Watch) = mutable.update { state ->
+        state.copy(watches = state.watches.map { if (it.id == id) change(it) else it })
+    }
+}

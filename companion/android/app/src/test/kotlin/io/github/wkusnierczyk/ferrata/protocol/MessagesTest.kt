@@ -1,0 +1,47 @@
+package io.github.wkusnierczyk.ferrata.protocol
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MessagesTest {
+    @Test
+    fun `a hello is read`() {
+        assertEquals(Message.Hello, Messages.parse(hashMapOf<Any, Any>("t" to "hello", "v" to 1)))
+    }
+
+    @Test
+    fun `a cue is read for every moment`() {
+        Moment.entries.forEach { moment ->
+            val raw = hashMapOf<Any, Any>("t" to "cue", "v" to 1, "id" to moment.id)
+            assertEquals(Message.Cue(moment), Messages.parse(raw))
+        }
+    }
+
+    @Test
+    fun `a version as a Long is read too`() {
+        assertEquals(Message.Hello, Messages.parse(mapOf("t" to "hello", "v" to 1L)))
+    }
+
+    @Test
+    fun `what this version cannot read is unknown`() {
+        val cases = listOf(
+            null,
+            "hello",
+            listOf("cue", "prompt", "HEAD"),
+            mapOf("t" to "hello"),
+            mapOf("t" to "hello", "v" to 2),
+            mapOf("t" to "cue", "v" to 1),
+            mapOf("t" to "cue", "v" to 1, "id" to "lap"),
+            mapOf("t" to "battery", "v" to 1),
+        )
+        cases.forEach { assertTrue("$it", Messages.parse(it) is Message.Unknown) }
+    }
+
+    @Test
+    fun `the phone's messages carry their type and version`() {
+        assertEquals(mapOf("t" to "hello", "v" to 1), Messages.hello())
+        assertEquals(mapOf("t" to "bye", "v" to 1), Messages.bye())
+        assertEquals(mapOf("t" to "pages", "v" to 1, "list" to listOf("F4", "1")), Messages.pages(listOf("F4", "1")))
+    }
+}

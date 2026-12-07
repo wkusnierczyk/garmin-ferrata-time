@@ -1,0 +1,49 @@
+# Ferrata for Android
+
+[Ferrata Time](../../README.md) · [Documentation](../../README.md#documentation)
+
+The companion phone app of the Ferrata watch app (#80). In 0.3.0 it does one thing: it plays the watch's sound cues (#122) out loud on the phone, which is louder than the watch and usually in the pack. It is in closed testing on Google Play; the phone's battery on the watch (#81), a climbing partner (#82) and statistics (#59) come in later releases.
+
+## What it does
+
+- **Hears the watch through Garmin Connect.** Ferrata on the watch sends its messages with `Communications`; Garmin Connect carries them over Bluetooth to this app, which listens with Garmin's Connect IQ Mobile SDK (`com.garmin.connectiq:ciq-companion-app-sdk`). Garmin Connect must be installed and the watch paired in it. The app asks for no location or Bluetooth permission.
+- **Listens to four apps:** Ferrata and Ferrata Demo, and their store betas, each an app with its own id (`FerrataApp.kt`, checked against `manifest.xml`, `manifest-demo.xml` and the Makefile's `BETA_ID`s by `FerrataAppTest`).
+- **Listen, before the climb** (80.3): a button starts a foreground service (type `connectedDevice`) so the cues sound with the screen off; its notification holds Stop and a test. It stops by itself once the climb is saved or discarded.
+- **Answers the watch's hello** while listening; the watch sends cues only once it has that answer, and shows the phone sign on its ready screen, blue when the app answers (80.1, 80.5). The watch repeats its hello until it is answered; when listening stops, the app says bye.
+- **Voice or Sounds**, in the menu: the cue spoken as words (Android's text to speech with an offline English voice; the default), or played as a tone, the watch's tone an octave lower. Voice plays the tone instead whenever speaking fails (no offline, installed English voice, or an error), and a cue that comes while the speech engine starts waits for it up to 2 s.
+- **Its own sound switch** (80.1 A), apart from the watch's Sounds setting: the watch's setting says which moments sound, the phone's whether the phone plays them.
+- **The stream** (80.2): Alarm by default, which sounds on silent and through Do Not Disturb unless its alarms are blocked; Media and Notification offered. The volume is a share of the stream's.
+- **The look** (80.6): Material 3, light or dark as the phone is, in colours from Ferrata's orange.
+
+The screens are the mock-up's (`mocks/companion` in the workspace): the setup checklist (Garmin Connect, a watch, Ferrata on it, notifications), the climb screen (the watch, listening, the last cue, the sounds), and About.
+
+## The messages
+
+Each is a dictionary with its type `t` and the format's version `v` (`Messages.kt`; the moments in `Moment.kt`):
+
+| Way | Message | When |
+|---|---|---|
+| watch to phone | `{"t": "hello", "v": 1}` | Ferrata starts on the watch |
+| watch to phone | `{"t": "cue", "v": 1, "id": "<moment>"}` | a moment of the climb, to sound |
+| phone to watch | `{"t": "hello", "v": 1}` | the answer to the watch's hello, while the app listens; also when listening starts, to a watch whose Ferrata said hello before and stayed connected |
+| phone to watch | `{"t": "bye", "v": 1}` | the app stops listening (Stop, or by itself after the climb is saved or discarded), to the watches that said hello: the watch stops sending cues and dims its phone sign |
+| phone to watch | `{"t": "pages", "v": 1, "list": [...]}` | the pages on, in order (#125); not sent yet |
+
+The moments, defined in `Moment.kt` (not the mock-up's internal names): `head_offer`, `landmark`, `not_saved`, `auto_paused`, `auto_resumed`, `started`, `from_head`, `paused`, `continued`, `calibrated`, `ended`, `saved`, `discarded`. A message of another version, type or moment is ignored.
+
+## Build
+
+The Android SDK (compile SDK 37, which Gradle installs if missing) and JDK 21; Gradle comes from the wrapper.
+
+```sh
+cd companion/android
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # the JVM unit tests: the messages, the moments, the app ids, the tones
+./gradlew lintDebug
+```
+
+Without `ANDROID_HOME` set, put the SDK's path in `local.properties` (`sdk.dir=/Users/<you>/Library/Android/sdk`; not committed). The debug build installs beside a release from Play, as `io.github.wkusnierczyk.ferrata.debug`. CI (`.github/workflows/companion.yml`) builds, tests and lints it on Linux when anything under `companion/` changes, and keeps the debug APK as an artifact.
+
+## Signing
+
+No key is in the repository, and the build defines no release signing. `./gradlew assembleRelease` makes `app-release-unsigned.apk`; for Google Play, the owner builds the bundle (`./gradlew bundleRelease`) and signs it with the upload key, kept outside the repository, and Play App Signing signs what it delivers. The Play Console listing, the closed-testing track and its testers are the owner's.
