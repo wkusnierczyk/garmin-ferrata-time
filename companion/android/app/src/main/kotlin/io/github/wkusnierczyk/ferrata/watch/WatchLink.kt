@@ -11,6 +11,7 @@ import com.garmin.android.connectiq.ConnectIQ.IQSdkErrorStatus
 import com.garmin.android.connectiq.IQApp
 import com.garmin.android.connectiq.IQDevice
 import com.garmin.android.connectiq.IQDevice.IQDeviceStatus
+import io.github.wkusnierczyk.ferrata.FerrataApplication
 import io.github.wkusnierczyk.ferrata.protocol.FerrataApp
 import io.github.wkusnierczyk.ferrata.protocol.Message
 import io.github.wkusnierczyk.ferrata.protocol.Messages
@@ -63,7 +64,8 @@ data class LinkState(
  * The app's one link to the watch, for the process's life: the Connect IQ Mobile SDK, through
  * Garmin Connect. It listens to every paired watch for Ferrata's messages (all four app ids),
  * tracks which watch is connected and runs Ferrata, and answers Ferrata's hello while the app
- * listens. Cues go to [cueHandler], which [ListenService] sets while it runs.
+ * listens. Cues go to [cueHandler], which [ListenService] sets while it runs. The Pages screen's
+ * list goes the same way, to the watches that said hello, while the app listens ([sendPages]).
  *
  * The SDK calls back on the main thread; the state is read from there and from Compose.
  */
@@ -203,7 +205,10 @@ object WatchLink {
             Message.Hello -> {
                 greeted[device.deviceIdentifier] = app
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
-                if (mutable.value.listening) send(device, app, Messages.hello())
+                if (mutable.value.listening) {
+                    send(device, app, Messages.hello())
+                    sendPages(device, app)
+                }
             }
             is Message.Cue -> {
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
@@ -237,6 +242,24 @@ object WatchLink {
             val device = devices.firstOrNull { it.deviceIdentifier == watch.id } ?: return@forEach
             greeted[watch.id]?.let { app -> send(device, app, Messages.hello()) }
         }
+        sendPages()
+    }
+
+    /**
+     * Sends the Pages screen's list (#235) if it waits, to every watch whose Ferrata said hello, while
+     * the app listens; the first watch to take it ends the wait. Otherwise it waits for the next hello
+     * (or for listening to start), and the screen says so.
+     */
+    fun sendPages() {
+        if (!mutable.value.listening) return
+        greeted.forEach { (id, app) -> devices.firstOrNull { it.deviceIdentifier == id }?.let { sendPages(it, app) } }
+    }
+
+    private fun sendPages(device: IQDevice, app: IQApp) {
+        val pages = FerrataApplication.pages
+        if (!pages.value.pending) return
+        val list = pages.value.list
+        send(device, app, Messages.pages(list)) { pages.delivered(list) }
     }
 
     /**
@@ -253,11 +276,12 @@ object WatchLink {
     fun recordTest(moment: Moment, outcome: String) =
         mutable.update { it.copy(lastCue = LastCue(moment, System.currentTimeMillis(), outcome)) }
 
-    private fun send(device: IQDevice, app: IQApp, message: Any) {
+    /** Sends [message]; [sent] runs once Garmin Connect says the watch has it. */
+    private fun send(device: IQDevice, app: IQApp, message: Any, sent: () -> Unit = {}) {
         val ciq = connectIQ ?: return
         runCatching {
             ciq.sendMessage(device, app, message) { _, _, status ->
-                if (status != IQMessageStatus.SUCCESS) Log.w(TAG, "Sending to ${device.friendlyName}: $status")
+                if (status == IQMessageStatus.SUCCESS) sent() else Log.w(TAG, "Sending to ${device.friendlyName}: $status")
             }
         }.onFailure { Log.w(TAG, "Not sent", it) }
     }
