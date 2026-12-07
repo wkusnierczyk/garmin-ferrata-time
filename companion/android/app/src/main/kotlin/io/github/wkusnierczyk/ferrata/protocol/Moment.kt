@@ -6,7 +6,7 @@ import io.github.wkusnierczyk.ferrata.audio.Tone
  * The moments of a climb the watch sends the phone as cues (#122), in one place: their ids on the
  * wire (`{"t": "cue", "v": 1, "id": "<id>"}`), the words the phone speaks in Voice, and the tone it
  * plays in Sounds. The ids, words and tones are #122's mock-up's (`mocks/sound-cues`), with the
- * owner's picks of 2026-12-07; the watch's side (`source/`) uses the same ids.
+ * owner's picks of 2026-12-07; the watch sends the same ids (#125).
  *
  * Which moments sound at all is the watch's: its Sounds setting (On, Prompts only, Off) decides
  * what it sends. The phone plays every cue it is sent.
