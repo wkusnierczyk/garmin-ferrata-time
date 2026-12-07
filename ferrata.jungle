@@ -14,3 +14,7 @@ base.excludeAnnotations = $(base.excludeAnnotations);demo
 # Ferrata Demo records nothing, so its build and its store package carry none. Appended to the base
 # path, the default resources or replay.jungle's list, which the device-qualified folders follow.
 base.resourcePath = $(base.resourcePath);resources-ferrata
+
+# The pages' switches (#125), Garmin Connect's last settings: their own folder, after every other one
+# (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above.
+base.resourcePath = $(base.resourcePath);resources-pages

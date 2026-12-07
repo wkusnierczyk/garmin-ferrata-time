@@ -707,7 +707,8 @@ module AutoPauseTest {
             // The button as Delegate.onKey takes it (a test cannot make a KeyEvent), then, not taken,
             // as the system passes it on to onNextPage.
             if (!(v.flowOnScreen() && v.press(:down))) { del.onNextPage(); }
-            Test.assertMessage(fl.toast == null && v.page == 1, "Down: closed, the next page, once: " + v.page);
+            // The next page on (PageSet, #125): page 5 in the default set.
+            Test.assertMessage(fl.toast == null && v.page == PageSet.places[1], "Down: closed, the next page, once: " + v.page);
 
             viewUntil(v, 1300.0, false);
             FlowTest.text(fl.toast, "RESUMED", "RESUMED shows");

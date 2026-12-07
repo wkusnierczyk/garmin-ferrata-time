@@ -16,7 +16,8 @@ class View extends WatchUi.View {
     // the Ask list) or the page changes; counted down by the timer, not by the system clock, which wraps.
     const DOTS_MS = 2000;
 
-    // The place in the page cycle, from 0 (Pages.pageAt gives the page drawn).
+    // The place in the page cycle, from 0 (Pages.pageAt gives the page drawn): one of the pages on
+    // (PageSet), but for a test's.
     var page as Number = 0;
     // The section page 15 shows: -1 for the climber's, until the user steps with the chevrons. Reset
     // when the part shown changes (the approach or the ferrata), whose sections are others.
@@ -38,6 +39,7 @@ class View extends WatchUi.View {
     // test's view leaves a recording running in the simulator (review of #177).
     function initialize(routes as Array<RouteEntry>, last as Number, f as Feed?) {
         View.initialize();
+        page = PageSet.first();
         if (f != null) {
             feed = f;
             var fl = new FlowMenus(f);
@@ -154,21 +156,45 @@ class View extends WatchUi.View {
         FlowDraw.toast(d, fl);
     }
 
-    // Where this page sits among the others, as dots along the left edge (Pages.dotStep apart).
+    // Where this page sits among the pages on (PageSet, #125), as dots along the left edge
+    // (Pages.dotStep apart): one dot per page on, F4 not counted.
     function pageDots(d as Draw) as Void {
-        var n = Pages.COUNT, step = Pages.dotStep(n);
+        var n = dotCount(), at = dotAt(), step = Pages.dotStep(n);
         for (var i = 0; i < n; i++) {
             var a = Math.toRadians(180 + (i - (n - 1) / 2.0) * step);
             var x = 0.5 + 0.475962 * Math.cos(a), y = 0.5 - 0.475962 * Math.sin(a);
-            if (i == page) { d.dot(x, y, 0.009615, Graphics.COLOR_WHITE); } else { d.dot(x, y, 0.00601, 0x666666); }
+            if (i == at) { d.dot(x, y, 0.009615, Graphics.COLOR_WHITE); } else { d.dot(x, y, 0.00601, 0x666666); }
         }
     }
 
+    function dotCount() as Number {
+        return PageSet.places.size();
+    }
+
+    function dotAt() as Number {
+        return PageSet.indexOf(page);
+    }
+
+    // Up and Down: the next page on, or the one before, in their order (PageSet, #125), wrapping round;
+    // on the approach F4 while on (FlowMenus.stepPage). From a page that is off, the first page on.
     function nextPage(step as Number) as Void {
-        var fl = flow;
-        page = fl != null ? fl.stepPage(page, step, Pages.COUNT) : (page + step + Pages.COUNT) % Pages.COUNT;
+        var fl = flow, ps = PageSet.places, n = ps.size(), i = PageSet.indexOf(page);
+        if (i < 0) { i = 0; }
+        page = ps[fl != null ? fl.stepPage(i, step, n) : (i + step + n) % n];
         dotsMs = DOTS_MS;
         sel = -1;
+        WatchUi.requestUpdate();
+    }
+
+    // The pages on changed (Garmin Connect's settings or the phone app's list, #125): a page switched
+    // off gives way to the first page on, and with F4 off the approach's screen gives way to the pages.
+    function pagesChanged() as Void {
+        if (PageSet.indexOf(page) < 0) {
+            page = PageSet.first();
+            sel = -1;
+        }
+        var fl = flow;
+        if (fl != null && !PageSet.approach) { fl.approachShown = false; }
         WatchUi.requestUpdate();
     }
 
@@ -190,9 +216,9 @@ class View extends WatchUi.View {
         if (Climb.FERRATA != ferrataShown) {
             ferrataShown = Climb.FERRATA;
             sel = -1;
-            // Onto the ferrata, its first page (the flow mock). Not onto the approach: this runs only
-            // when the pages draw, after Up on F4 has already picked the last page (Codex, #124).
-            if (Climb.FERRATA) { page = 0; }
+            // Onto the ferrata, its first page on (the flow mock). Not onto the approach: this runs
+            // only when the pages draw, after Up on F4 has already picked the last page (Codex, #124).
+            if (Climb.FERRATA) { page = PageSet.first(); }
         }
         var f = feed;
         if (f != null && f.tracker != climbShown) {
@@ -201,14 +227,14 @@ class View extends WatchUi.View {
         }
     }
 
-    // A climb just started opens on the first page, its dots showing (the flow mock), whatever page the
-    // last climb, on this route or another (#141), ended on. On the approach the first page is under
-    // its own screen (F4).
+    // A climb just started opens on the first page on (PageSet), its dots showing (the flow mock),
+    // whatever page the last climb, on this route or another (#141), ended on. On the approach the first
+    // page is under its own screen (F4) while F4 is on.
     function firstPageOnStart() as Void {
         var f = feed;
         if (f == null || !f.climbing() || f.tracker == climbStarted) { return; }
         climbStarted = f.tracker;
-        page = 0;
+        page = PageSet.first();
         sel = -1;
         dotsMs = DOTS_MS;
     }

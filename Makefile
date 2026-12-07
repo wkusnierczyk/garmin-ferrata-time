@@ -50,12 +50,17 @@ endif
 # make replay, played in the sensors' place in the simulator. The app's, not the demo's. Its own .prg,
 # so it is never mistaken for the app; make sideload refuses it.
 ifeq ($(REPLAY),1)
-JUNGLE   := monkey.jungle;replay.jungle;$(APP_JUNGLE)
+BASE_JUNGLE := monkey.jungle;replay.jungle;$(APP_JUNGLE)
 OUTPUT   := $(APP)-replay.prg
 else
-JUNGLE   := monkey.jungle;$(APP_JUNGLE)
+BASE_JUNGLE := monkey.jungle;$(APP_JUNGLE)
 OUTPUT   := $(BUILD).prg
 endif
+# The phone app's hello (#125) is in every build but the unit tests', whose runner starts the app
+# around every test: phone.jungle, last, keeps it; test.jungle, in its place for make test, leaves it
+# out (the hello hung the simulator in CI).
+JUNGLE      := $(BASE_JUNGLE);phone.jungle
+TEST_JUNGLE := $(BASE_JUNGLE);test.jungle
 # Which store app make export packages for: public, the app's own listing under its manifest's id
 # (for the demo, the public demo to come), or beta, its store beta under BETA_ID. From the command
 # line only, for the reason DEMO is: VERSION is a common name for an environment variable, and one
@@ -446,7 +451,7 @@ test:
 	@test "$(REPLAY)" != 1 || test -f $(REPLAY_JSON) || { echo "No recording at $(REPLAY_JSON). Make one: make replay FIT=/path/to/track.fit"; exit 1; }
 	@$(MAKE) --no-print-directory sim
 	@echo "Building the unit tests for $(DEVICE)$(if $(filter 1,$(DEMO)), (Ferrata Demo))$(if $(filter 1,$(REPLAY)), (replay))..."
-	@$(MONKEYC) -f "$(JUNGLE)" -d $(DEVICE) -y "$(KEY)" -w --unit-test -o $(TEST_OUTPUT)
+	@$(MONKEYC) -f "$(TEST_JUNGLE)" -d $(DEVICE) -y "$(KEY)" -w --unit-test -o $(TEST_OUTPUT)
 	@echo "Running the unit tests in the simulator..."
 	@$(MONKEYDO) $(TEST_OUTPUT) $(DEVICE) -t 2>&1 | tee $(TEST_LOG); \
 	  grep -qE '^PASSED \(' $(TEST_LOG) || { echo "Unit tests did not report PASSED."; exit 1; }

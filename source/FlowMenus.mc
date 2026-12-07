@@ -138,7 +138,7 @@ class FlowMenus {
     // This climb: whether the head has been offered (once), and the landmarks the GPS prompted.
     var headOffered as Boolean = false;
     // On the approach, whether its own screen (F4) shows: it is the first page there, the pages after
-    // it (owner, 2026-11-26). A climb starts on it.
+    // it (owner, 2026-11-26). A climb starts on it while it is on (PageSet.approach, #125).
     var approachShown as Boolean = true;
     var prompted as Array<Number> = [] as Array<Number>;
     // The points a calibration quieted (#51): no prompt for them, but never prompted, so Calibrate does
@@ -165,6 +165,7 @@ class FlowMenus {
         feed = f;
         routes = [Routes.entry(f.route)] as Array<RouteEntry>;
         figure(f.route);
+        approachShown = PageSet.approach;
     }
 
     // The route's range of altitudes and the ready screen's figures.
@@ -225,7 +226,7 @@ class FlowMenus {
 
     function newClimb() as Void {
         headOffered = false;
-        approachShown = true;
+        approachShown = PageSet.approach;
         prompted = [] as Array<Number>;
         quieted = [] as Array<Number>;
         pausedAt = -1;
@@ -255,11 +256,12 @@ class FlowMenus {
     // On the approach, going or paused.
     function onApproach() as Boolean { return !Climb.FERRATA && feed.climbing(); }
 
-    // The page after page by step (1 or -1), of count. On the approach its own screen (F4) is the first
-    // page (owner, 2026-11-26): past either end of the pages comes to it (the page stays as it was,
-    // under it), and from it to the first or the last.
+    // The page after page by step (1 or -1), of count: the index among the pages on (PageSet, #125).
+    // On the approach its own screen (F4), while on, is the first page (owner, 2026-11-26): past either
+    // end of the pages comes to it (the page stays as it was, under it), and from it to the first or
+    // the last. With F4 off the pages wrap round there too.
     function stepPage(page as Number, step as Number, count as Number) as Number {
-        if (!onApproach()) { return (page + step + count) % count; }
+        if (!onApproach() || !PageSet.approach) { return (page + step + count) % count; }
         if (approachShown) {
             approachShown = false;
             return step > 0 ? 0 : count - 1;

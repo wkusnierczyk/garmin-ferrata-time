@@ -1,4 +1,7 @@
 using Toybox.Application;
+using Toybox.Communications;
+using Toybox.System;
+using Toybox.Timer;
 using Toybox.WatchUi;
 
 import Toybox.Lang;
@@ -27,6 +30,7 @@ class App extends Application.AppBase {
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Flow.loadAutoPause();
+        PageSet.load();
         Numbers.useDemoDestination();
         routes = Routes.load();
         last = Routes.last(routes);
@@ -34,6 +38,65 @@ class App extends Application.AppBase {
         var r = routes.size() > 0 ? Routes.open(routes[last]) : null;
         route = r;
         if (r != null) { Climb.use(r, :ferrata); }
+        phone();
+    }
+
+    // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
+    // waiting delivered at once, and its hello and bye say whether it listens (Phone.take). The watch's
+    // hello tells it the app is open, so it can send what changed: said at the start, then once a
+    // minute while the phone is connected and its app does not listen (Phone.due), on one timer for as
+    // long as the app runs, in case its Listen is tapped later or after a bye. No phone app, or no
+    // phone, is the usual case: the hello's failure is silent.
+    var helloTimer as Timer.Timer?;
+
+    function phone() as Void {
+        Phone.reset();
+        Communications.registerForPhoneAppMessages(method(:onPhone));
+        startHello();
+    }
+
+    // The hello and its timer: not in the unit tests' build (test.jungle), whose runner starts the app
+    // around every test; there the twins below do nothing (the hello hung the simulator in CI).
+    (:phone)
+    function startHello() as Void {
+        hello();
+        var t = new Timer.Timer();
+        t.start(method(:helloAgain), Phone.RESEND_MS, true);
+        helloTimer = t;
+    }
+
+    (:phone)
+    function hello() as Void {
+        Communications.transmit({"t" => "hello", "v" => 1}, null, new Hello());
+    }
+
+    (:nophone)
+    function startHello() as Void {
+    }
+
+    (:nophone)
+    function hello() as Void {
+    }
+
+    function helloAgain() as Void {
+        if (Phone.due(System.getDeviceSettings().phoneConnected)) { hello(); }
+    }
+
+    function stopHello() as Void {
+        var t = helloTimer;
+        if (t != null) { t.stop(); }
+        helloTimer = null;
+    }
+
+    function onPhone(msg as Communications.PhoneAppMessage) as Void {
+        if (Phone.take(msg.data)) {
+            Log.say("app", Phone.listening ? "phone listens" : "phone bye");
+            return;
+        }
+        if (!PageSet.fromPhone(msg.data)) { return; }
+        Log.say("app", "pages " + PageSet.order());
+        var v = view;
+        if (v != null) { v.pagesChanged(); }
     }
 
     // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
@@ -67,16 +130,21 @@ class App extends Application.AppBase {
     }
 
     // A setting changed on the phone: the grade scale (#58), page 20's rows at 0:00 (#68) and Auto
-    // Pause (#208), as their menus on the watch set them.
+    // Pause (#208), as their menus on the watch set them, and the pages on (#125), which only the phone
+    // sets.
     function onSettingsChanged() as Void {
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Flow.loadAutoPause();
+        PageSet.load();
+        var v = view;
+        if (v != null) { v.pagesChanged(); }
         WatchUi.requestUpdate();
     }
 
     // A climb not saved is kept and its activity saved (#54); the GPS let go.
     function onStop(state as Dictionary?) as Void {
+        stopHello();
         var v = view;
         if (v != null) {
             var f = v.feed;
@@ -101,4 +169,18 @@ class App extends Application.AppBase {
         return [v, new Delegate(v)];
     }
 
+}
+
+// The hello's outcome (App.phone): nothing to do either way.
+class Hello extends Communications.ConnectionListener {
+
+    function initialize() {
+        ConnectionListener.initialize();
+    }
+
+    function onComplete() as Void {
+    }
+
+    function onError() as Void {
+    }
 }

@@ -34,7 +34,7 @@ Ferrata comes with two real routes, the Daubenhorn above Leukerbad and the Sulzf
 
 ## Features
 
-During the climb, Up and Down move through the pages, each answering a different question ([Pages](docs/pages.md)). Every height and distance follows the watch's units, metres or feet.
+During the climb, Up and Down move through the pages that are on, each answering a different question ([Pages](docs/pages.md)). A default set is on (the approach's screen and pages 1, 5, 14, 28, 31, 32P and 37); turn others on or off in Garmin Connect's settings for Ferrata, and choose and order them with pictures in the Ferrata phone app, to come (#235). Every height and distance follows the watch's units, metres or feet.
 
 | Screenshot | Description |
 |-|:-|

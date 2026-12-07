@@ -1,0 +1,7 @@
+# The phone app's hello (#125, source/App.mc's (:phone) functions): in every build but the unit tests'.
+# The Makefile puts this file after the app's jungle for make build, make export and the replay build:
+#
+#   monkeyc -f "monkey.jungle;ferrata.jungle;phone.jungle" ...
+#
+# and test.jungle in its place for make test. APPEND, never replace: the earlier files' exclusions hold.
+base.excludeAnnotations = $(base.excludeAnnotations);nophone
