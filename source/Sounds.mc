@@ -15,9 +15,9 @@ import Toybox.Lang;
 //
 // The Sounds setting (the sounds property; the pause menu's Sounds row and the phone's setting): On,
 // every tone and cue; Prompts only, the prompts' (the head's offer, a landmark, NOT SAVED); Off, none.
-// It never mutes a vibration, which is the watch's own setting. Do Not Disturb silences the watch and
-// the phone; the watch's own tones off (tonesOn) silences only the watch, as does a watch without a
-// speaker (no playTone: the Venu 2 and 2S). The phone gets a cue only while its app listens
+// It never mutes a vibration, which is the watch's own setting. Do Not Disturb, the watch's own tones
+// off (tonesOn) and a watch without a speaker (no playTone: the Venu 2 and 2S) silence only the
+// watch: the phone decides by its own settings (owner, 2026-12-07). The phone gets a cue only while its app listens
 // (Phone.listening); the watch plays its own tone too (the mock-up plays both).
 module Sounds {
 
@@ -93,16 +93,17 @@ module Sounds {
     }
 
     // Whether the phone app is sent the moment's cue: every moment has a word on the phone (owner,
-    // 2026-12-07), sent while it listens, the setting allows, not in Do Not Disturb. SAVED and
-    // DISCARDED are sent whenever it listens: they end its listening (its Moment.endsClimb), so a
-    // silenced one goes as quiet (quiet), which the phone plays not.
-    function cueDue(m as Number, value as Number, dnd as Boolean, listening as Boolean) as Boolean {
-        return listening && (endsClimb(m) || (allowed(m, value) && !dnd));
+    // 2026-12-07), sent while it listens and the setting allows. The watch's Do Not Disturb mutes the
+    // watch's tones only; the phone decides by its own settings (owner, 2026-12-07). SAVED and
+    // DISCARDED are sent whenever it listens: they end its listening (its Moment.endsClimb), so one
+    // the setting silences goes as quiet (quiet), which the phone plays not.
+    function cueDue(m as Number, value as Number, listening as Boolean) as Boolean {
+        return listening && (endsClimb(m) || allowed(m, value));
     }
 
-    // Whether a cue sent goes quiet: one the setting or Do Not Disturb silences (SAVED or DISCARDED).
-    function quiet(m as Number, value as Number, dnd as Boolean) as Boolean {
-        return !allowed(m, value) || dnd;
+    // Whether a cue sent goes quiet: one the setting silences (SAVED or DISCARDED).
+    function quiet(m as Number, value as Number) as Boolean {
+        return !allowed(m, value);
     }
 
     // The moments after which the phone app stops listening.
@@ -137,7 +138,7 @@ module Sounds {
             }
             Attention.playTone({:toneProfile => profiles});
         }
-        if (cueDue(m, setting, dnd, Phone.listening)) { send(cue(m, quiet(m, setting, dnd))); }
+        if (cueDue(m, setting, Phone.listening)) { send(cue(m, quiet(m, setting))); }
     }
 
     // The cue's transmit: not in the unit tests' build (test.jungle), whose runner hangs on a transmit

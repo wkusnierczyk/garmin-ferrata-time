@@ -8,7 +8,7 @@ package io.github.wkusnierczyk.ferrata.protocol
  *
  * - watch to phone, hello: `{"t": "hello", "v": 1}`, when Ferrata starts on the watch.
  * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment]; with
- *   `"quiet": true` when the watch's Sounds setting or Do Not Disturb silences it, sent only for
+ *   `"quiet": true` when the watch's Sounds setting silences it, sent only for
  *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound.
  * - phone to watch, hello: `{"t": "hello", "v": 1}`, the answer to the watch's hello while the
  *   app listens; the watch sends cues only once it has one (80.1), and lights F1's phone sign (80.5).

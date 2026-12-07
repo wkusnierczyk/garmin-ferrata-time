@@ -4,8 +4,8 @@ import io.github.wkusnierczyk.ferrata.protocol.Moment
 
 /**
  * What [ListenService] does with a cue the watch sent: play it, or stay silent for the phone's own
- * settings (cues off, the volume at 0), or for the watch's (a quiet cue, #122: its Sounds setting or
- * Do Not Disturb silenced it). A quiet cue is not shown on the last-cue card either: it was meant
+ * settings (cues off, the volume at 0), or for the watch's (a quiet cue, #122: its Sounds setting
+ * silenced it). A quiet cue is not shown on the last-cue card either: it was meant
  * to be silent, not missed.
  */
 enum class CueAction(val outcome: String?) {

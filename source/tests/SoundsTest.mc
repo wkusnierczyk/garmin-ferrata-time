@@ -102,31 +102,32 @@ module SoundsTest {
     }
 
     // A cue only while the phone app listens, for every moment the setting allows (the phone speaks a
-    // word for each of the 13), never in Do Not Disturb; the watch's own tones do not matter to it.
-    // SAVED and DISCARDED, which end the phone's listening, are sent whenever it listens, quiet when
-    // the setting or Do Not Disturb silences them (the review of PR #239).
+    // word for each of the 13); the watch's Do Not Disturb and its own tones do not matter to it (owner,
+    // 2026-12-07: the phone decides by its own settings). SAVED and DISCARDED, which end the phone's
+    // listening, are sent whenever it listens, quiet when the setting silences them (the review of
+    // PR #239).
     (:test)
     function aCueOnlyWhileThePhoneListens(logger as Logger) as Boolean {
         for (var i = 0; i < ALL.size(); i++) {
             var m = ALL[i], id = Sounds.IDS[m], ends = m == Sounds.SAVED || m == Sounds.DISCARDED;
             Test.assertEqualMessage(Sounds.endsClimb(m), ends, id + ": ends the phone's listening");
-            Test.assertMessage(Sounds.cueDue(m, Sounds.ON, false, true), id + ": sent, On, listening");
-            Test.assertMessage(!Sounds.quiet(m, Sounds.ON, false), id + ": On: not quiet");
-            Test.assertMessage(!Sounds.cueDue(m, Sounds.ON, false, false), id + ": not while the phone does not listen");
-            Test.assertEqualMessage(Sounds.cueDue(m, Sounds.ON, true, true), ends, id + ": in Do Not Disturb, only the end's");
-            Test.assertEqualMessage(Sounds.cueDue(m, Sounds.OFF, false, true), ends, id + ": Off, only the end's");
-            Test.assertEqualMessage(Sounds.cueDue(m, Sounds.PROMPTS, false, true), Sounds.prompt(m) || ends, id + ": Prompts only");
+            Test.assertMessage(Sounds.cueDue(m, Sounds.ON, true), id + ": sent, On, listening");
+            Test.assertMessage(!Sounds.quiet(m, Sounds.ON), id + ": On: not quiet");
+            Test.assertMessage(!Sounds.cueDue(m, Sounds.ON, false), id + ": not while the phone does not listen");
+            Test.assertEqualMessage(Sounds.cueDue(m, Sounds.OFF, true), ends, id + ": Off, only the end's");
+            Test.assertEqualMessage(Sounds.quiet(m, Sounds.OFF), true, id + ": Off: quiet if sent");
+            Test.assertEqualMessage(Sounds.cueDue(m, Sounds.PROMPTS, true), Sounds.prompt(m) || ends, id + ": Prompts only");
+            Test.assertEqualMessage(Sounds.quiet(m, Sounds.PROMPTS), !Sounds.prompt(m), id + ": Prompts only: quiet unless a prompt");
         }
-        Test.assertMessage(Sounds.quiet(Sounds.SAVED, Sounds.PROMPTS, false), "SAVED under Prompts only: quiet");
-        Test.assertMessage(Sounds.quiet(Sounds.DISCARDED, Sounds.OFF, false), "DISCARDED under Off: quiet");
-        Test.assertMessage(Sounds.quiet(Sounds.SAVED, Sounds.ON, true), "SAVED in Do Not Disturb: quiet");
-        Test.assertMessage(!Sounds.quiet(Sounds.HEAD_OFFER, Sounds.PROMPTS, false), "a prompt under Prompts only: not quiet");
+        // Do Not Disturb mutes the watch's tone only: the cue's decision does not take it.
+        Test.assertMessage(!Sounds.toneDue(Sounds.SAVED, Sounds.ON, true, true) && Sounds.cueDue(Sounds.SAVED, Sounds.ON, true)
+            && !Sounds.quiet(Sounds.SAVED, Sounds.ON), "Do Not Disturb: no tone on the watch, the cue sent, not quiet");
         Phone.reset();
         Test.assertMessage(!Phone.listening, "the phone not listening at first");
         Phone.take({"t" => "hello", "v" => 1});
-        Test.assertMessage(Sounds.cueDue(Sounds.SAVED, Sounds.ON, false, Phone.listening), "after its hello");
+        Test.assertMessage(Sounds.cueDue(Sounds.SAVED, Sounds.ON, Phone.listening), "after its hello");
         Phone.take({"t" => "bye", "v" => 1});
-        Test.assertMessage(!Sounds.cueDue(Sounds.SAVED, Sounds.ON, false, Phone.listening), "none after its bye");
+        Test.assertMessage(!Sounds.cueDue(Sounds.SAVED, Sounds.ON, Phone.listening), "none after its bye");
         Phone.reset();
         return true;
     }
