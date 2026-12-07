@@ -1,5 +1,6 @@
 using Toybox.Application;
 using Toybox.Communications;
+using Toybox.Timer;
 using Toybox.WatchUi;
 
 import Toybox.Lang;
@@ -40,14 +41,40 @@ class App extends Application.AppBase {
     }
 
     // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
-    // waiting delivered at once; and a hello tells it the app is open, so it can send what changed.
-    // No phone app, or no phone, is the usual case: the hello's failure is silent.
+    // waiting delivered at once, and its hello says it listens (Phone.take). The watch's hello tells it
+    // the app is open, so it can send what changed: said at the start and again every 30 s for 2
+    // minutes until the phone's comes (Phone.resend), in case its Listen is tapped later. No phone app,
+    // or no phone, is the usual case: the hello's failure is silent.
+    var helloTimer as Timer.Timer?;
+
     function phone() as Void {
+        Phone.reset();
         Communications.registerForPhoneAppMessages(method(:onPhone));
+        hello();
+        var t = new Timer.Timer();
+        t.start(method(:helloAgain), Phone.RESEND_MS, true);
+        helloTimer = t;
+    }
+
+    function hello() as Void {
         Communications.transmit({"t" => "hello", "v" => 1}, null, new Hello());
     }
 
+    function helloAgain() as Void {
+        if (Phone.resend()) {
+            hello();
+            return;
+        }
+        var t = helloTimer;
+        if (t != null) { t.stop(); }
+        helloTimer = null;
+    }
+
     function onPhone(msg as Communications.PhoneAppMessage) as Void {
+        if (Phone.take(msg.data)) {
+            Log.say("app", "phone listens");
+            return;
+        }
         if (!PageSet.fromPhone(msg.data)) { return; }
         Log.say("app", "pages " + PageSet.order());
         var v = view;
