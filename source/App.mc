@@ -1,5 +1,6 @@
 using Toybox.Application;
 using Toybox.Communications;
+using Toybox.System;
 using Toybox.Timer;
 using Toybox.WatchUi;
 
@@ -43,7 +44,7 @@ class App extends Application.AppBase {
     // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
     // waiting delivered at once, and its hello and bye say whether it listens (Phone.take). The watch's
     // hello tells it the app is open, so it can send what changed: said at the start, then once a
-    // minute while the phone app does not listen (Phone.resend), on one timer for as
+    // minute while the phone is connected and its app does not listen (Phone.due), on one timer for as
     // long as the app runs, in case its Listen is tapped later or after a bye. No phone app, or no
     // phone, is the usual case: the hello's failure is silent.
     var helloTimer as Timer.Timer?;
@@ -78,7 +79,7 @@ class App extends Application.AppBase {
     }
 
     function helloAgain() as Void {
-        if (Phone.resend()) { hello(); }
+        if (Phone.due(System.getDeviceSettings().phoneConnected)) { hello(); }
     }
 
     function stopHello() as Void {

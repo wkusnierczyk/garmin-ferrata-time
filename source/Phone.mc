@@ -4,8 +4,9 @@ import Toybox.Lang;
 // with its own, {"t" => "hello", "v" => 1}, while its Listen service runs, and says it to a watch that
 // has said hello when Listen is tapped; {"t" => "bye", "v" => 1} says it stopped listening. A phone
 // hello, at any time, means the phone app listens, a bye that it does not; nothing shows it yet.
-// While it does not, the watch says its hello again every minute for as long as the app runs
-// (App.phone), in case Listen is tapped after Ferrata opens. Messages of a kind not known here are
+// While it does not, and the phone is connected, the watch says its hello again every minute for as
+// long as the app runs (App.phone), in case Listen is tapped after Ferrata opens; a disconnected
+// phone's app listens no longer. Messages of a kind not known here are
 // ignored.
 module Phone {
 
@@ -34,8 +35,13 @@ module Phone {
         return false;
     }
 
-    // Whether to say the hello again now (each RESEND_MS): while the phone app does not listen.
-    function resend() as Boolean {
+    // Each RESEND_MS: whether to say the hello again now. Not while the phone is disconnected, which
+    // also means its app no longer listens (a dropped link sends no bye); else while it does not listen.
+    function due(connected as Boolean) as Boolean {
+        if (!connected) {
+            listening = false;
+            return false;
+        }
         return !listening;
     }
 }
