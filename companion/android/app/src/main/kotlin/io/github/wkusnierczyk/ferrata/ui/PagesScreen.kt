@@ -81,6 +81,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -183,7 +184,8 @@ private fun PageLists(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val edge = with(LocalDensity.current) { 64.dp.toPx() }
-    val reorder = remember { Reorder(listState, scope, edge) }
+    val slop = LocalViewConfiguration.current.touchSlop
+    val reorder = remember { Reorder(listState, scope, edge, slop) }
     val current by rememberUpdatedState(pages.list)
     val commit by rememberUpdatedState(onChange)
     // While a row is lifted, the list as dragged; committed (and sent) when it is dropped.
@@ -223,9 +225,9 @@ private fun PageLists(
                     modifier = if (lifted) Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offset } else Modifier.animateItem(),
                     gesture = if (!movable) Modifier else Modifier.pointerInput(id) {
                                 detectDragGesturesAfterLongPress(
-                                    onDragStart = {
+                                    onDragStart = { at ->
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        reorder.start(id, current)
+                                        reorder.start(id, current, at.y)
                                     },
                                     onDrag = { change, amount ->
                                         change.consume()
@@ -519,11 +521,31 @@ private fun DrawnPage(id: String, modifier: Modifier) {
 // ------------------------------------------------------------------------------------ moving
 
 /**
- * A row lifted and moved: [list] is the list as dragged, [offset] how far the row is from where the
- * list puts it. Passing a neighbour's middle swaps the two; near the list's top or bottom edge
- * ([edge] px) the list scrolls by itself, faster the closer.
+ * How far the list scrolls by itself in a frame while a row is moved: only once the finger has
+ * moved, when the finger is within [edge] px of the list's top or bottom, faster the closer, and
+ * never past the ends of the pages that are on ([canUp], [canDown]). Pure, tested.
  */
-private class Reorder(private val listState: LazyListState, private val scope: CoroutineScope, private val edge: Float) {
+internal object AutoScroll {
+    fun step(finger: Float, start: Float, end: Float, edge: Float, moved: Boolean, canUp: Boolean, canDown: Boolean): Float =
+        when {
+            !moved -> 0f
+            canUp && finger < start + edge -> -(start + edge - finger).coerceAtMost(edge) / 4f
+            canDown && finger > end - edge -> (finger - end + edge).coerceAtMost(edge) / 4f
+            else -> 0f
+        }
+}
+
+/**
+ * A row lifted and moved: [list] is the list as dragged, [offset] how far the row is from where the
+ * list puts it, kept between the first and the last page on that can move. Passing a neighbour's
+ * middle swaps the two; near the list's top or bottom ([AutoScroll]) the list scrolls by itself.
+ */
+private class Reorder(
+    private val listState: LazyListState,
+    private val scope: CoroutineScope,
+    private val edge: Float,
+    private val slop: Float,
+) {
     var id by mutableStateOf<String?>(null)
         private set
     var list by mutableStateOf<List<String>?>(null)
@@ -532,15 +554,22 @@ private class Reorder(private val listState: LazyListState, private val scope: C
         private set
     private var scrolling: Job? = null
 
-    fun start(id: String, current: List<String>) {
+    /** Where in the row the finger holds it, and how far it has moved in all. */
+    private var grab = 0f
+    private var travel = 0f
+
+    fun start(id: String, current: List<String>, grabY: Float) {
         this.id = id
         list = current
         offset = 0f
+        grab = grabY
+        travel = 0f
         scrolling = scope.launch {
             while (true) {
                 val step = scrollStep()
                 if (step != 0f) {
                     offset += listState.scrollBy(step)
+                    clamp()
                     swap()
                 }
                 delay(16)
@@ -550,6 +579,8 @@ private class Reorder(private val listState: LazyListState, private val scope: C
 
     fun drag(dy: Float) {
         offset += dy
+        travel += kotlin.math.abs(dy)
+        clamp()
         swap()
     }
 
@@ -563,18 +594,39 @@ private class Reorder(private val listState: LazyListState, private val scope: C
         return dropped
     }
 
-    private fun lifted() = id?.let { k -> listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "on:$k" } }
+    private fun item(k: String) = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "on:$k" }
+
+    private fun lifted() = id?.let { item(it) }
+
+    /** The first and the last page on that a row can take the place of. */
+    private fun ends(): Pair<String, String>? {
+        val now = list ?: return null
+        val movable = now.filter { PageRules.movable(now, it) }
+        return if (movable.isEmpty()) null else movable.first() to movable.last()
+    }
+
+    private fun clamp() {
+        val me = lifted() ?: return
+        val (first, last) = ends() ?: return
+        item(first)?.let { offset = offset.coerceAtLeast((it.offset - me.offset).toFloat()) }
+        item(last)?.let { offset = offset.coerceAtMost((it.offset + it.size - me.offset - me.size).toFloat()) }
+    }
 
     private fun scrollStep(): Float {
         val me = lifted() ?: return 0f
+        val (first, last) = ends() ?: return 0f
         val info = listState.layoutInfo
-        val top = me.offset + offset
-        val bottom = top + me.size
-        return when {
-            top < info.viewportStartOffset + edge -> -(info.viewportStartOffset + edge - top).coerceAtMost(edge) / 4f
-            bottom > info.viewportEndOffset - edge -> (bottom - info.viewportEndOffset + edge).coerceAtMost(edge) / 4f
-            else -> 0f
-        }
+        val top = item(first)
+        val bottom = item(last)
+        return AutoScroll.step(
+            finger = me.offset + offset + grab,
+            start = info.viewportStartOffset.toFloat(),
+            end = info.viewportEndOffset.toFloat(),
+            edge = edge,
+            moved = travel > slop,
+            canUp = top == null || top.offset < info.viewportStartOffset,
+            canDown = bottom == null || bottom.offset + bottom.size > info.viewportEndOffset,
+        )
     }
 
     private fun swap() {
