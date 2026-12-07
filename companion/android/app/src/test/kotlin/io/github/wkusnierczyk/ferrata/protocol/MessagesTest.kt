@@ -19,6 +19,15 @@ class MessagesTest {
     }
 
     @Test
+    fun `a cue's quiet is read, false when absent or not a boolean`() {
+        val saved = hashMapOf<Any, Any>("t" to "cue", "v" to 1, "id" to "saved")
+        assertEquals(Message.Cue(Moment.SAVED, quiet = false), Messages.parse(saved))
+        assertEquals(Message.Cue(Moment.SAVED, quiet = true), Messages.parse(saved + ("quiet" to true)))
+        assertEquals(Message.Cue(Moment.SAVED, quiet = false), Messages.parse(saved + ("quiet" to false)))
+        assertEquals(Message.Cue(Moment.SAVED, quiet = false), Messages.parse(saved + ("quiet" to "yes")))
+    }
+
+    @Test
     fun `a version as a Long is read too`() {
         assertEquals(Message.Hello, Messages.parse(mapOf("t" to "hello", "v" to 1L)))
     }

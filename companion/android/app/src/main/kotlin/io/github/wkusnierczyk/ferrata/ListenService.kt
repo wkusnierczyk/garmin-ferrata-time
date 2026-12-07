@@ -40,7 +40,7 @@ class ListenService : Service() {
             }
             ACTION_TEST -> {
                 if (!WatchLink.state.value.listening) return START_NOT_STICKY.also { stopSelf() }
-                play(Moment.HEAD_OFFER)
+                play(Moment.HEAD_OFFER, quiet = false)
                 return START_NOT_STICKY
             }
         }
@@ -51,23 +51,25 @@ class ListenService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0,
         )
         WatchLink.start(this)
-        WatchLink.cueHandler = { moment -> play(moment) }
+        WatchLink.cueHandler = { moment, quiet -> play(moment, quiet) }
         WatchLink.setListening(true)
         return START_NOT_STICKY
     }
 
-    /** Plays a cue the watch sent; returns what it did, for the last-cue card. */
-    private fun play(moment: Moment): String {
+    /**
+     * Plays a cue the watch sent ([CueAction]); returns what it did, for the last-cue card, or null
+     * for a quiet one, not shown. The climb's end stops listening, played or not.
+     */
+    private fun play(moment: Moment, quiet: Boolean): String? {
         val now = settings.value
-        val outcome = when {
-            !now.playOnPhone -> "Silent: cues are off on this phone"
-            now.volume == 0 -> "Silent: the volume is at 0"
-            else -> {
-                player.play(moment, now) { if (moment.endsClimb) stop() }
-                "Played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
-            }
+        val action = CueAction.of(quiet, now.playOnPhone, now.volume)
+        val outcome = if (action == CueAction.PLAY) {
+            player.play(moment, now) { if (moment.endsClimb) stop() }
+            "Played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
+        } else {
+            action.outcome
         }
-        if ((!now.playOnPhone || now.volume == 0) && moment.endsClimb) stop()
+        if (action.stopsNow(moment)) stop()
         return outcome
     }
 

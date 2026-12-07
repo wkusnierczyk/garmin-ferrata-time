@@ -79,8 +79,11 @@ object WatchLink {
     /** The Ferrata app that last said hello on each watch, to answer when listening starts. */
     private val greeted = mutableMapOf<Long, IQApp>()
 
-    /** Plays a cue; set while the app listens. Returns what it did, for the last-cue card. */
-    var cueHandler: ((Moment) -> String)? = null
+    /**
+     * Plays a cue (its moment and whether it is quiet); set while the app listens. Returns what it
+     * did, for the last-cue card, or null for a quiet cue, which the card does not show.
+     */
+    var cueHandler: ((Moment, Boolean) -> String?)? = null
 
     /**
      * Starts the SDK once, and again after an error; [force] (the setup's check) restarts it while
@@ -206,11 +209,16 @@ object WatchLink {
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
                 val handler = cueHandler
                 val outcome = if (mutable.value.listening && handler != null) {
-                    handler(message.moment)
+                    handler(message.moment, message.quiet)
+                } else if (message.quiet) {
+                    null
                 } else {
                     "Missed: the app wasn't listening"
                 }
-                mutable.update { it.copy(lastCue = LastCue(message.moment, System.currentTimeMillis(), outcome)) }
+                // A quiet cue (#122) is silent by the watch's choice: neither played nor missed.
+                if (outcome != null) {
+                    mutable.update { it.copy(lastCue = LastCue(message.moment, System.currentTimeMillis(), outcome)) }
+                }
             }
             is Message.Unknown -> Log.i(TAG, "Ignored a message: ${message.why}")
         }

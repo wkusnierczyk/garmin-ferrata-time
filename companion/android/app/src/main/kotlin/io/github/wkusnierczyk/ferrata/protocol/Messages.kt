@@ -7,7 +7,9 @@ package io.github.wkusnierczyk.ferrata.protocol
  * `Map` with `String` keys, and numbers as `Integer` or `Long`.
  *
  * - watch to phone, hello: `{"t": "hello", "v": 1}`, when Ferrata starts on the watch.
- * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment].
+ * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment]; with
+ *   `"quiet": true` when the watch's Sounds setting or Do Not Disturb silences it, sent only for
+ *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound.
  * - phone to watch, hello: `{"t": "hello", "v": 1}`, the answer to the watch's hello while the
  *   app listens; the watch sends cues only once it has one (80.1), and lights F1's phone sign (80.5).
  * - phone to watch, bye: `{"t": "bye", "v": 1}`, when the app stops listening (Stop, or after the
@@ -20,8 +22,8 @@ sealed interface Message {
     /** The watch's Ferrata has started. */
     data object Hello : Message
 
-    /** A moment of the climb, to sound. */
-    data class Cue(val moment: Moment) : Message
+    /** A moment of the climb, to sound; [quiet], to play nothing (only its end of listening counts). */
+    data class Cue(val moment: Moment, val quiet: Boolean = false) : Message
 
     /** Something this version cannot read: a newer format, an unknown type or moment, or junk. */
     data class Unknown(val why: String) : Message
@@ -40,7 +42,8 @@ object Messages {
             "hello" -> Message.Hello
             "cue" -> {
                 val id = map["id"] as? String ?: return Message.Unknown("a cue with no id: $raw")
-                Moment.fromId(id)?.let { Message.Cue(it) } ?: Message.Unknown("unknown moment $id")
+                val quiet = map["quiet"] as? Boolean ?: false
+                Moment.fromId(id)?.let { Message.Cue(it, quiet) } ?: Message.Unknown("unknown moment $id")
             }
             else -> Message.Unknown("unknown type $type")
         }
