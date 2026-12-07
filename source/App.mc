@@ -41,10 +41,11 @@ class App extends Application.AppBase {
     }
 
     // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
-    // waiting delivered at once, and its hello says it listens (Phone.take). The watch's hello tells it
-    // the app is open, so it can send what changed: said at the start and again every 30 s for 2
-    // minutes until the phone's comes (Phone.resend), in case its Listen is tapped later. No phone app,
-    // or no phone, is the usual case: the hello's failure is silent.
+    // waiting delivered at once, and its hello and bye say whether it listens (Phone.take). The watch's
+    // hello tells it the app is open, so it can send what changed: said at the start, then once a
+    // minute while the phone app does not listen (Phone.resend), on one timer for as long as the app
+    // runs, in case its Listen is tapped later or after a bye. No phone app, or no phone, is the usual
+    // case: the hello's failure is silent.
     var helloTimer as Timer.Timer?;
 
     function phone() as Void {
@@ -61,18 +62,12 @@ class App extends Application.AppBase {
     }
 
     function helloAgain() as Void {
-        if (Phone.resend()) {
-            hello();
-            return;
-        }
-        var t = helloTimer;
-        if (t != null) { t.stop(); }
-        helloTimer = null;
+        if (Phone.resend()) { hello(); }
     }
 
     function onPhone(msg as Communications.PhoneAppMessage) as Void {
         if (Phone.take(msg.data)) {
-            Log.say("app", "phone listens");
+            Log.say("app", Phone.listening ? "phone listens" : "phone bye");
             return;
         }
         if (!PageSet.fromPhone(msg.data)) { return; }
