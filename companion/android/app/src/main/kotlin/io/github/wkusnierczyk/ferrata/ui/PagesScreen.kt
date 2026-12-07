@@ -142,7 +142,7 @@ fun PagesScreen(pages: PagesState, link: LinkState, onChange: (List<String>) -> 
     }
     detail?.let { id ->
         BackHandler { detail = null }
-        PageDetail(id, pages.list, onToggle = { toggle(id, it) }, onClose = { detail = null })
+        PageDetail(id, pages.list, snackbar, onToggle = { toggle(id, it) }, onClose = { detail = null })
         return
     }
     Scaffold(
@@ -359,10 +359,19 @@ private fun PageRow(
     }
 }
 
-/** A page's detail: the site's animation, its title and full text, and its switch. */
+/**
+ * A page's detail: the site's animation, its title and full text, and its switch; [snackbar] is the
+ * screen's, so a refusal shows here too.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PageDetail(id: String, list: List<String>, onToggle: (Boolean) -> Unit, onClose: () -> Unit) {
+private fun PageDetail(
+    id: String,
+    list: List<String>,
+    snackbar: SnackbarHostState,
+    onToggle: (Boolean) -> Unit,
+    onClose: () -> Unit,
+) {
     val page = Pages[id] ?: return
     val on = id in list
     Scaffold(
@@ -372,6 +381,7 @@ private fun PageDetail(id: String, list: List<String>, onToggle: (Boolean) -> Un
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") } },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
