@@ -15,16 +15,27 @@ if [ "$#" -ne 1 ]; then
 fi
 aab=$1
 
-# jarsigner -verify exits 0 on an unsigned bundle too ("jar is unsigned."), so its output is read.
-out=$(jarsigner -verify "$aab")
+# jarsigner -verify exits non-zero on a signature that does not match (an entry changed after
+# signing), and its output says why. It exits 0 on an unsigned bundle ("jar is unsigned."), and on a
+# signed one with entries added after signing ("This jar contains unsigned entries which have not
+# been integrity-checked."), so its output is read for both. Not -strict, which would also fail on
+# the upload certificate being self-signed, as upload certificates are.
+if ! out=$(jarsigner -verify "$aab" 2>&1); then
+  echo "$out"
+  echo "::error::jarsigner could not verify $aab"
+  exit 1
+fi
 echo "$out"
 case "$out" in
   *"jar verified."*) ;;
   *) echo "::error::$aab is not signed"; exit 1 ;;
 esac
+case "$out" in
+  *"unsigned entries"*) echo "::error::$aab has entries that are not signed"; exit 1 ;;
+esac
 
 normalize() { tr -d ': ' | tr '[:lower:]' '[:upper:]'; }
-actual=$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | normalize)
+actual=$(keytool -printcert -jarfile "$aab" 2>&1 | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | normalize)
 if [ "${#actual}" -ne 64 ]; then
   echo "::error::Could not read one SHA-256 fingerprint of the signer of $aab"
   exit 1
