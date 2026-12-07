@@ -65,7 +65,7 @@ data class LinkState(
  * Garmin Connect. It listens to every paired watch for Ferrata's messages (all four app ids),
  * tracks which watch is connected and runs Ferrata, and answers Ferrata's hello while the app
  * listens. Cues go to [cueHandler], which [ListenService] sets while it runs. The Pages screen's
- * list goes the same way, to the watches that said hello, while the app listens ([sendPages]).
+ * list goes the same way, to the watches whose Ferrata said hello, listening or not ([sendPages]).
  *
  * The SDK calls back on the main thread; the state is read from there and from Compose.
  */
@@ -205,10 +205,8 @@ object WatchLink {
             Message.Hello -> {
                 greeted[device.deviceIdentifier] = app
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
-                if (mutable.value.listening) {
-                    send(device, app, Messages.hello())
-                    sendPages(device, app)
-                }
+                if (mutable.value.listening) send(device, app, Messages.hello())
+                sendPages(device, app)
             }
             is Message.Cue -> {
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
@@ -242,16 +240,14 @@ object WatchLink {
             val device = devices.firstOrNull { it.deviceIdentifier == watch.id } ?: return@forEach
             greeted[watch.id]?.let { app -> send(device, app, Messages.hello()) }
         }
-        sendPages()
     }
 
     /**
-     * Sends the Pages screen's list (#235) if it waits, to every watch whose Ferrata said hello, while
-     * the app listens; the first watch to take it ends the wait. Otherwise it waits for the next hello
-     * (or for listening to start), and the screen says so.
+     * Sends the Pages screen's list (#235) if it waits, to every watch whose Ferrata said hello,
+     * whether the app listens or not (the watch takes it either way); the first watch to take it ends
+     * the wait. With none, it waits for the next hello, and the screen says so.
      */
     fun sendPages() {
-        if (!mutable.value.listening) return
         greeted.forEach { (id, app) -> devices.firstOrNull { it.deviceIdentifier == id }?.let { sendPages(it, app) } }
     }
 

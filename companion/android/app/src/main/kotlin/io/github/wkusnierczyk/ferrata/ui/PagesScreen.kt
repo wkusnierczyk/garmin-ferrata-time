@@ -121,7 +121,7 @@ private val RowPicture = 52.dp
  * the order Up and Down step through, and those off, in the site's groups. Hold a page on to lift it
  * and move it; TalkBack has Move up and Move down. A tap opens the page's detail, which plays the
  * site's animation. Restore puts back the default set. Every change goes to the watch while Ferrata
- * there has said hello and the app listens; otherwise it waits, and the screen says so.
+ * is open there (it has said hello); otherwise it waits for the next hello, and the screen says so.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -260,16 +260,16 @@ private fun PageLists(
     }
 }
 
-/** Whether the list is on the watch, or waits for Ferrata there and the app's listening. */
+/** Whether the list is on the watch, is being sent, or waits for Ferrata to open there. */
 @Composable
 private fun SyncRow(pages: PagesState, link: LinkState) {
-    val reachable = link.listening && link.watches.any { it.running }
+    val reachable = link.watches.any { it.running }
     val (icon, text, color) = when {
         !pages.pending -> Triple(Icons.Filled.CheckCircle, "On the watch", okColor())
         reachable -> Triple(Icons.AutoMirrored.Filled.Send, "Sending to the watch", MaterialTheme.colorScheme.onSurfaceVariant)
         else -> Triple(
             Icons.AutoMirrored.Filled.Send,
-            "Waiting: goes to the watch when Ferrata is open on it and this app listens",
+            "Waiting: goes to the watch when Ferrata opens on it",
             MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

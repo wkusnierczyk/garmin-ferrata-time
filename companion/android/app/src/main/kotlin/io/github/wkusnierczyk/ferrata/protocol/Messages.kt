@@ -16,8 +16,8 @@ package io.github.wkusnierczyk.ferrata.protocol
  *   climb is saved or discarded), to the watches that said hello: the watch stops sending cues and
  *   dims the sign until the next answer.
  * - phone to watch, pages: `{"t": "pages", "v": 1, "list": [...]}`, the pages on, in order, from
- *   the app's Pages screen (#235; the watch's side is #125's `PageSet.fromPhone`), while the app
- *   listens, to the watches that said hello; a list the watch has not taken goes at the next hello.
+ *   the app's Pages screen (#235; the watch's side is #125's `PageSet.fromPhone`), to the watches
+ *   whose Ferrata said hello, listening or not; a list the watch has not taken goes at the next hello.
  */
 sealed interface Message {
     /** The watch's Ferrata has started. */
