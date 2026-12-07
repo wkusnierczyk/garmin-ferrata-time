@@ -93,14 +93,28 @@ module Sounds {
     }
 
     // Whether the phone app is sent the moment's cue: every moment has a word on the phone (owner,
-    // 2026-12-07), sent while it listens, the setting allows, not in Do Not Disturb.
+    // 2026-12-07), sent while it listens, the setting allows, not in Do Not Disturb. SAVED and
+    // DISCARDED are sent whenever it listens: they end its listening (its Moment.endsClimb), so a
+    // silenced one goes as quiet (quiet), which the phone plays not.
     function cueDue(m as Number, value as Number, dnd as Boolean, listening as Boolean) as Boolean {
-        return listening && allowed(m, value) && !dnd;
+        return listening && (endsClimb(m) || (allowed(m, value) && !dnd));
     }
 
-    // The cue the phone app is sent.
-    function cue(m as Number) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType> {
-        return {"t" => "cue", "v" => 1, "id" => IDS[m]} as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>;
+    // Whether a cue sent goes quiet: one the setting or Do Not Disturb silences (SAVED or DISCARDED).
+    function quiet(m as Number, value as Number, dnd as Boolean) as Boolean {
+        return !allowed(m, value) || dnd;
+    }
+
+    // The moments after which the phone app stops listening.
+    function endsClimb(m as Number) as Boolean {
+        return m == SAVED || m == DISCARDED;
+    }
+
+    // The cue the phone app is sent, "quiet" => true when it is to play nothing.
+    function cue(m as Number, isQuiet as Boolean) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType> {
+        var d = {"t" => "cue", "v" => 1, "id" => IDS[m]} as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>;
+        if (isQuiet) { d["quiet"] = true; }
+        return d;
     }
 
     // The moment on the watch and the phone: the vibration (the watch's vibration setting decides it),
@@ -123,18 +137,18 @@ module Sounds {
             }
             Attention.playTone({:toneProfile => profiles});
         }
-        if (cueDue(m, setting, dnd, Phone.listening)) { send(m); }
+        if (cueDue(m, setting, dnd, Phone.listening)) { send(cue(m, quiet(m, setting, dnd))); }
     }
 
     // The cue's transmit: not in the unit tests' build (test.jungle), whose runner hangs on a transmit
     // (#125); there the twin below sends nothing. A failed send is not retried: a late cue would be
     // wrong.
     (:phone)
-    function send(m as Number) as Void {
-        Communications.transmit(cue(m), null, new Hello());
+    function send(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void {
+        Communications.transmit(c, null, new Hello());
     }
 
     (:nophone)
-    function send(m as Number) as Void {
+    function send(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void {
     }
 }
