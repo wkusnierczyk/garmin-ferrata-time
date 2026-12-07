@@ -121,8 +121,7 @@ class MainActivity : ComponentActivity() {
                 notifications = notifications,
                 onBack = { screen = Screen.CLIMB },
                 onCheckSetup = {
-                    WatchLink.start(this)
-                    WatchLink.refresh()
+                    WatchLink.start(this, force = true)
                     screen = Screen.SETUP
                 },
             )

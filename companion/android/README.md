@@ -9,8 +9,8 @@ The companion phone app of the Ferrata watch app (#80). In 0.3.0 it does one thi
 - **Hears the watch through Garmin Connect.** Ferrata on the watch sends its messages with `Communications`; Garmin Connect carries them over Bluetooth to this app, which listens with Garmin's Connect IQ Mobile SDK (`com.garmin.connectiq:ciq-companion-app-sdk`). Garmin Connect must be installed and the watch paired in it. The app asks for no location or Bluetooth permission.
 - **Listens to four apps:** Ferrata and Ferrata Demo, and their store betas, each an app with its own id (`FerrataApp.kt`, checked against `manifest.xml`, `manifest-demo.xml` and the Makefile's `BETA_ID`s by `FerrataAppTest`).
 - **Listen, before the climb** (80.3): a button starts a foreground service (type `connectedDevice`) so the cues sound with the screen off; its notification holds Stop and a test. It stops by itself once the climb is saved or discarded.
-- **Answers the watch's hello** while listening; the watch sends cues only once it has that answer, and shows the phone sign on its ready screen, blue when the app answers (80.1, 80.5).
-- **Voice or Sounds**, in the menu: the cue spoken as words (Android's text to speech with an offline English voice; the default), or played as a tone, the watch's tone an octave lower. Without an offline voice, Voice falls back to the tones.
+- **Answers the watch's hello** while listening; the watch sends cues only once it has that answer, and shows the phone sign on its ready screen, blue when the app answers (80.1, 80.5). The watch repeats its hello until it is answered; when listening stops, the app says bye.
+- **Voice or Sounds**, in the menu: the cue spoken as words (Android's text to speech with an offline English voice; the default), or played as a tone, the watch's tone an octave lower. Voice plays the tone instead whenever speaking fails (no offline, installed English voice, or an error), and a cue that comes while the speech engine starts waits for it up to 2 s.
 - **Its own sound switch** (80.1 A), apart from the watch's Sounds setting: the watch's setting says which moments sound, the phone's whether the phone plays them.
 - **The stream** (80.2): Alarm by default, which sounds on silent and through Do Not Disturb unless its alarms are blocked; Media and Notification offered. The volume is a share of the stream's.
 - **The look** (80.6): Material 3, light or dark as the phone is, in colours from Ferrata's orange.
@@ -26,9 +26,10 @@ Each is a dictionary with its type `t` and the format's version `v` (`Messages.k
 | watch to phone | `{"t": "hello", "v": 1}` | Ferrata starts on the watch |
 | watch to phone | `{"t": "cue", "v": 1, "id": "<moment>"}` | a moment of the climb, to sound |
 | phone to watch | `{"t": "hello", "v": 1}` | the answer to the watch's hello, while the app listens; also when listening starts, to a watch whose Ferrata said hello before and stayed connected |
+| phone to watch | `{"t": "bye", "v": 1}` | the app stops listening (Stop, or by itself after the climb is saved or discarded), to the watches that said hello: the watch stops sending cues and dims its phone sign |
 | phone to watch | `{"t": "pages", "v": 1, "list": [...]}` | the pages on, in order (#125); not sent yet |
 
-The moments: `head_offer`, `landmark`, `not_saved`, `auto_paused`, `auto_resumed`, `started`, `from_head`, `paused`, `continued`, `calibrated`, `ended`, `saved`, `discarded`. A message of another version, type or moment is ignored.
+The moments, defined in `Moment.kt` (not the mock-up's internal names): `head_offer`, `landmark`, `not_saved`, `auto_paused`, `auto_resumed`, `started`, `from_head`, `paused`, `continued`, `calibrated`, `ended`, `saved`, `discarded`. A message of another version, type or moment is ignored.
 
 ## Build
 

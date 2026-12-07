@@ -21,7 +21,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Whether Garmin Connect, through which the app hears the watch, is there to use. */
-enum class GarminConnect { CHECKING, READY, NOT_INSTALLED, UPGRADE_NEEDED, ERROR }
+enum class GarminConnect { CHECKING, READY, RECONNECTING, NOT_INSTALLED, UPGRADE_NEEDED, ERROR }
+
+/** What [WatchLink.start] does, from whether the SDK was started and how that went. Pure, tested. */
+enum class StartAction {
+    INITIALIZE, REINITIALIZE, REFRESH, WAIT;
+
+    companion object {
+        fun of(started: Boolean, state: GarminConnect, force: Boolean): StartAction = when {
+            !started -> INITIALIZE
+            state == GarminConnect.READY -> REFRESH
+            state == GarminConnect.CHECKING -> WAIT
+            state == GarminConnect.RECONNECTING -> if (force) REINITIALIZE else WAIT
+            else -> REINITIALIZE
+        }
+    }
+}
 
 /** A watch paired in Garmin Connect, as the app sees it. */
 data class Watch(
@@ -67,16 +82,23 @@ object WatchLink {
     /** Plays a cue; set while the app listens. Returns what it did, for the last-cue card. */
     var cueHandler: ((Moment) -> String)? = null
 
-    /** Starts the SDK once; again only after an error, from the setup's check. */
-    fun start(context: Context) {
-        val current = mutable.value.garminConnect
-        if (connectIQ != null && current != GarminConnect.NOT_INSTALLED && current != GarminConnect.ERROR &&
-            current != GarminConnect.UPGRADE_NEEDED
-        ) {
-            refresh()
-            return
+    /**
+     * Starts the SDK once, and again after an error; [force] (the setup's check) restarts it while
+     * it waits for Garmin Connect to come back too. A restart shuts the old start down first, so
+     * its message receiver and its binding to Garmin Connect never stack.
+     */
+    fun start(context: Context, force: Boolean = false) {
+        val ciq = connectIQ
+        when (StartAction.of(ciq != null, mutable.value.garminConnect, force)) {
+            StartAction.REFRESH -> return refresh()
+            StartAction.WAIT -> return
+            StartAction.REINITIALIZE -> runCatching { ciq?.shutdown(context.applicationContext) }
+            StartAction.INITIALIZE -> Unit
         }
-        val app = context.applicationContext
+        initialize(context.applicationContext)
+    }
+
+    private fun initialize(app: Context) {
         mutable.update { it.copy(garminConnect = GarminConnect.CHECKING) }
         val ciq = ConnectIQ.getInstance(app, ConnectIQ.IQConnectType.WIRELESS)
         connectIQ = ciq
@@ -87,9 +109,9 @@ object WatchLink {
                 refresh()
             }
 
+            // The instance is kept, so the next start shuts it down before initialising again.
             override fun onInitializeError(status: IQSdkErrorStatus) {
                 Log.w(TAG, "Connect IQ: $status")
-                connectIQ = null
                 mutable.update {
                     it.copy(
                         garminConnect = when (status) {
@@ -101,9 +123,10 @@ object WatchLink {
                 }
             }
 
+            // Garmin Connect went away (an update, a restart): the SDK binds again by itself and
+            // calls onSdkReady, so the instance stays and only the state changes.
             override fun onSdkShutDown() {
-                connectIQ = null
-                mutable.update { it.copy(garminConnect = GarminConnect.CHECKING) }
+                mutable.update { it.copy(garminConnect = GarminConnect.RECONNECTING) }
             }
         })
     }
@@ -205,6 +228,16 @@ object WatchLink {
         mutable.value.watches.filter { it.running }.forEach { watch ->
             val device = devices.firstOrNull { it.deviceIdentifier == watch.id } ?: return@forEach
             greeted[watch.id]?.let { app -> send(device, app, Messages.hello()) }
+        }
+    }
+
+    /**
+     * Tells the watches whose Ferrata said hello that the phone stops listening, so their phone sign
+     * dims and they stop sending cues. Called before listening stops, by Stop or after the climb.
+     */
+    fun sayBye() {
+        greeted.forEach { (id, app) ->
+            devices.firstOrNull { it.deviceIdentifier == id }?.let { send(it, app, Messages.bye()) }
         }
     }
 

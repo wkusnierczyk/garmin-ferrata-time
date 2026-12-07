@@ -41,6 +41,7 @@ class MessagesTest {
     @Test
     fun `the phone's messages carry their type and version`() {
         assertEquals(mapOf("t" to "hello", "v" to 1), Messages.hello())
+        assertEquals(mapOf("t" to "bye", "v" to 1), Messages.bye())
         assertEquals(mapOf("t" to "pages", "v" to 1, "list" to listOf("F4", "1")), Messages.pages(listOf("F4", "1")))
     }
 }

@@ -10,6 +10,9 @@ package io.github.wkusnierczyk.ferrata.protocol
  * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment].
  * - phone to watch, hello: `{"t": "hello", "v": 1}`, the answer to the watch's hello while the
  *   app listens; the watch sends cues only once it has one (80.1), and lights F1's phone sign (80.5).
+ * - phone to watch, bye: `{"t": "bye", "v": 1}`, when the app stops listening (Stop, or after the
+ *   climb is saved or discarded), to the watches that said hello: the watch stops sending cues and
+ *   dims the sign until the next answer.
  * - phone to watch, pages: `{"t": "pages", "v": 1, "list": [...]}`, the pages on, in order (#125;
  *   the app's Pages screen comes later).
  */
@@ -45,6 +48,9 @@ object Messages {
 
     /** The phone's hello: the answer to the watch's. */
     fun hello(): Map<String, Any> = mapOf("t" to "hello", "v" to VERSION)
+
+    /** The phone's bye: it stops listening. */
+    fun bye(): Map<String, Any> = mapOf("t" to "bye", "v" to VERSION)
 
     /** The pages on, in order, for the watch to keep (#125). Not sent yet. */
     fun pages(list: List<String>): Map<String, Any> = mapOf("t" to "pages", "v" to VERSION, "list" to list)

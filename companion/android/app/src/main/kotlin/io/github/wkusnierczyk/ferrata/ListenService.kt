@@ -72,15 +72,20 @@ class ListenService : Service() {
     }
 
     private fun stop() {
-        WatchLink.setListening(false)
-        WatchLink.cueHandler = null
+        endListening()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    override fun onDestroy() {
+    /** Says bye to the watches (the phone sign dims, cues stop), then stops listening. Once. */
+    private fun endListening() {
+        if (WatchLink.state.value.listening) WatchLink.sayBye()
         WatchLink.setListening(false)
         WatchLink.cueHandler = null
+    }
+
+    override fun onDestroy() {
+        endListening()
         player.shutdown()
         super.onDestroy()
     }

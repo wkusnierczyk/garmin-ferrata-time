@@ -102,16 +102,21 @@ fun SetupScreen(
             val gcmOk = gcm == GarminConnect.READY
             Requirement(
                 ok = gcmOk,
-                unknown = gcm == GarminConnect.CHECKING,
+                unknown = gcm == GarminConnect.CHECKING || gcm == GarminConnect.RECONNECTING,
                 title = "Garmin Connect",
                 detail = when (gcm) {
                     GarminConnect.READY -> "Installed. Ferrata hears your watch through it"
                     GarminConnect.UPGRADE_NEEDED -> "Needs an update. Ferrata hears your watch through it"
                     GarminConnect.ERROR -> "Not answering. Open it once, then check again"
                     GarminConnect.CHECKING -> "Checking…"
+                    GarminConnect.RECONNECTING -> "Restarting. Ferrata reconnects when it's back"
                     GarminConnect.NOT_INSTALLED -> "Not installed. Ferrata hears your watch through it"
                 },
-                action = if (gcmOk || gcm == GarminConnect.CHECKING) null else "Get it" to onGetGarminConnect,
+                action = when (gcm) {
+                    GarminConnect.NOT_INSTALLED, GarminConnect.UPGRADE_NEEDED -> "Get it" to onGetGarminConnect
+                    GarminConnect.ERROR -> "Open" to onOpenGarminConnect
+                    else -> null
+                },
             )
             val watch = link.watches.firstOrNull { it.connected } ?: link.watches.firstOrNull()
             Requirement(
