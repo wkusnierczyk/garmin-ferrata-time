@@ -72,6 +72,12 @@ on:
   push:
     tags: ['v*']
 
+# One release at a time: a second tag pushed while a run is going waits for it, and never cancels it,
+# which could stop the upload job between Play's edit and its commit, or a draft release half made.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 # Read-only by default. The bundle job adds pulling the private tester image, the one job that
 # creates the release widens it for itself, and the upload job adds id-token: write.
 permissions:
@@ -113,6 +119,25 @@ jobs:
         run: |
           tools/release-notes.py "$GITHUB_REF_NAME" -o notes.md -b bundles.json
           echo "bundles=$(cat bundles.json)" >> "$GITHUB_OUTPUT"
+
+      # The phone app's What's New for Play (companion/android/release.md, Release notes), optional,
+      # checked against Play's limit of 500 characters (after the trailing white space the upload
+      # trims) before anything is built, rather than refused by Play at the last step. The version
+      # is the one the android job builds, so a tag it refuses stops the release here too.
+      - name: Check the phone app's What's New
+        shell: bash
+        run: |
+          name=$(tools/android-version.sh "$GITHUB_REF_NAME" | sed -n 's/^name=//p')
+          notes="store/android/whats-new-$name.txt"
+          if [ ! -f "$notes" ]; then
+            echo "No $notes: the phone app's release on Play has no notes."
+            exit 0
+          fi
+          length=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read().rstrip()))' "$notes")
+          echo "$notes: $length characters"
+          if [ "$length" -gt 500 ]; then
+            echo "::error::$notes has $length characters; Play takes at most 500."; exit 1
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
@@ -274,23 +299,25 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # An unset secret reads as empty, and the build signs nothing without all four (with the
-      # passwords alone missing it even succeeds, unsigned), so each is checked by name here. The
-      # keystore is decoded into the runner's temporary directory, outside the checkout, and opened
-      # with the store password and alias before Gradle runs, so a wrong password or alias is named
-      # here rather than in a stack trace. keytool reads the password from the environment
+      # The alias is no secret, and as one GitHub masks its every appearance in the log (an alias
+      # "upload" hides the word throughout): a repository variable UPLOAD_KEY_ALIAS wins over the
+      # secret of that name. An unset secret reads as empty, and the build signs nothing without all
+      # four (with the passwords alone missing it even succeeds, unsigned), so each is checked by
+      # name here. The keystore is decoded into the runner's temporary directory, outside the
+      # checkout, and opened with the store password and alias before Gradle runs, so a wrong
+      # password or alias is named here rather than in a stack trace. keytool reads the password from the environment
       # (-storepass:env), never from its command line, and its listing goes to /dev/null.
       - name: Write the upload key
         working-directory: .
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
-          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_ALIAS: ${{ vars.UPLOAD_KEY_ALIAS || secrets.UPLOAD_KEY_ALIAS }}
           UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
           for name in UPLOAD_KEYSTORE_BASE64 UPLOAD_STORE_PASSWORD UPLOAD_KEY_ALIAS UPLOAD_KEY_PASSWORD; do
             test -n "${!name}" || {
-              echo "::error::The release environment's $name is empty (companion/android/release.md)."; exit 1; }
+              echo "::error::$name is empty: a secret of the release environment (the alias may be a repository variable instead; companion/android/release.md)."; exit 1; }
           done
           keystore="$RUNNER_TEMP/ferrata-upload.keystore"
           printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keystore" || {
@@ -307,7 +334,7 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_FERRATA_UPLOAD_STORE_FILE: ${{ runner.temp }}/ferrata-upload.keystore
           ORG_GRADLE_PROJECT_FERRATA_UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_FERRATA_UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_FERRATA_UPLOAD_KEY_ALIAS: ${{ vars.UPLOAD_KEY_ALIAS || secrets.UPLOAD_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_FERRATA_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
           ORG_GRADLE_PROJECT_FERRATA_VERSION_NAME: ${{ steps.version.outputs.name }}
           ORG_GRADLE_PROJECT_FERRATA_VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -346,6 +373,9 @@ jobs:
           path: ${{ runner.temp }}/android/
           if-no-files-found: error
 
+  # Waits for the phone app's bundle as for the watch's, so a release whose Android build fails gets
+  # no draft at all, and the watch's bundle stays in that run's artifacts until a fixed tag. One
+  # draft with every bundle, rather than a draft that the phone app's job amends.
   release:
     name: draft release
     needs: [version, bundle, android]

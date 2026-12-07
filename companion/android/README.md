@@ -64,7 +64,7 @@ jarsigner -keystore /path/to/ferrata-upload.jks app/build/outputs/bundle/release
 
 Any other incomplete set stops the build and names what is missing.
 
-The bundle for Play is not signed by hand: a release's tag builds and signs it in CI (#242). The release workflow (`.github/workflows/release.yml`) has the keystore and its passwords from the `release` environment's secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` and `UPLOAD_KEY_PASSWORD`, which only a `v*` tag's jobs can read, and passes them to the four properties as `ORG_GRADLE_PROJECT_FERRATA_UPLOAD_*` variables. It also passes the version, from the tag, as two more properties, which any build may take:
+The bundle for Play is not signed by hand: a release's tag builds and signs it in CI (#242). The release workflow (`.github/workflows/release.yml`) has the keystore and its passwords from the `release` environment's secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` and `UPLOAD_KEY_PASSWORD`, which only a `v*` tag's jobs can read (the alias, which is no secret, may be a repository variable instead), and passes them to the four properties as `ORG_GRADLE_PROJECT_FERRATA_UPLOAD_*` variables. It also passes the version, from the tag, as two more properties, which any build may take:
 
 | Property | Value | Default |
 |---|---|---|

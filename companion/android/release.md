@@ -20,13 +20,15 @@ A `v*` tag runs `.github/workflows/release.yml` ([Releases](../../docs/developme
 `phone app bundle` (the `android` job), in the `release` environment, after the version check:
 
 1. works out the version from the tag ([Versioning](#versioning)), and stops on a tag it cannot read;
-2. checks that the four `UPLOAD_*` secrets of the `release` environment are set, decodes the keystore into the runner's temporary directory, and opens it with the store password and the alias, so a wrong one is named before Gradle runs;
+2. checks that the `UPLOAD_*` secrets of the `release` environment are set (the alias may be a repository variable instead, [step 2](#2-the-upload-key-and-the-secrets)), decodes the keystore into the runner's temporary directory, and opens it with the store password and the alias, so a wrong one is named before Gradle runs;
 3. builds `./gradlew bundleRelease`, shrunk by R8, from a clean state (no Gradle cache, no build cache), with the four `FERRATA_UPLOAD_*` properties ([Signing](README.md#signing)) and `FERRATA_VERSION_NAME` and `FERRATA_VERSION_CODE`, all as `ORG_GRADLE_PROJECT_*` variables, so nothing secret is on a command line;
 4. removes the key, whatever happened before;
 5. checks that the bundle is signed (`tools/check-aab-signature.sh`: `jarsigner -verify`, whose output is read, since it passes an unsigned bundle, and one with entries added after signing, too), prints the signer's SHA-256, and, once the `UPLOAD_CERT_SHA256` variable is set, refuses any other signer;
 6. keeps the bundle and the R8 mapping as `FerrataAndroid-<version>.aab` and `FerrataAndroid-<version>-mapping.txt`.
 
-`draft release` attaches both to the draft GitHub release, beside the watch's `FerrataTime-<version>.iq`, and adds a line for them to the notes' list of bundles.
+`draft release` attaches both to the draft GitHub release, beside the watch's `FerrataTime-<version>.iq`, and adds a line for them to the notes' list of bundles. It waits for both bundles: a release whose phone app build fails gets no draft at all, and the watch's bundle stays in that run's artifacts until a fixed tag (a new patch version).
+
+One release runs at a time (the workflow's `concurrency` group `release`): a second tag pushed meanwhile waits, and never cancels the first.
 
 `Google Play upload` (the `upload` job), in the `play` environment, after the draft release, with `id-token: write`, no secret and no Gradle. It waits for the owner's approval, the environment's required reviewer, before it starts; approve it once the draft release looks right:
 
@@ -52,7 +54,7 @@ A build other than the release's, local or CI's, has `app/build.gradle.kts`'s de
 
 ## Release notes
 
-Play shows a release's *What's New* to its testers. The upload job sends `store/android/whats-new-<version>.txt` when the tagged commit has it (plain text, English, at most 500 characters, Play's limit), and no notes otherwise. It is optional: a release with no phone app changes needs none.
+Play shows a release's *What's New* to its testers. The upload job sends `store/android/whats-new-<version>.txt` when the tagged commit has it (plain text, English, at most 500 characters, Play's limit), and no notes otherwise. It is optional: a release with no phone app changes needs none. The version check, the workflow's first job, refuses a file over 500 characters (after the trailing white space the upload trims), before anything is built.
 
 ## One-time setup
 
@@ -97,13 +99,21 @@ tools/check-play-environment.sh wkusnierczyk/garmin-ferrata-time play   # ends "
 
 ### 2. The upload key and the secrets
 
-Done (2026-12-07): the `release` environment has `UPLOAD_KEYSTORE_BASE64` (the keystore, base64 on one line), `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` and `UPLOAD_KEY_PASSWORD`, beside the watch's `DEVELOPER_KEY`. To set them again, from where the keystore is:
+Done (2026-12-07): the `release` environment has `UPLOAD_KEYSTORE_BASE64` (the keystore, base64 on one line), `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` and `UPLOAD_KEY_PASSWORD`, beside the watch's `DEVELOPER_KEY`.
+
+The alias is no secret, and as a secret GitHub masks its every appearance in the run's log (an alias `upload` turns every "upload" in it into `***`). A repository variable `UPLOAD_KEY_ALIAS` wins over the secret, so move it there, typing the alias the secret holds:
+
+```sh
+gh variable set UPLOAD_KEY_ALIAS -R wkusnierczyk/garmin-ferrata-time --body '<the alias>'
+gh secret delete UPLOAD_KEY_ALIAS --env release -R wkusnierczyk/garmin-ferrata-time
+```
+
+To set the secrets again, from where the keystore is:
 
 ```sh
 base64 < ferrata-upload.jks | tr -d '\n' | gh secret set UPLOAD_KEYSTORE_BASE64 --env release -R wkusnierczyk/garmin-ferrata-time
 gh secret set UPLOAD_STORE_PASSWORD --env release -R wkusnierczyk/garmin-ferrata-time   # asks for the value
 gh secret set UPLOAD_KEY_PASSWORD --env release -R wkusnierczyk/garmin-ferrata-time
-gh secret set UPLOAD_KEY_ALIAS --env release -R wkusnierczyk/garmin-ferrata-time --body upload
 ```
 
 ### 3. The first bundle, by hand
