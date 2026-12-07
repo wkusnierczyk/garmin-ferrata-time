@@ -104,6 +104,7 @@ import androidx.core.graphics.drawable.toDrawable
 import io.github.wkusnierczyk.ferrata.pages.PageRules
 import io.github.wkusnierczyk.ferrata.pages.Pages
 import io.github.wkusnierczyk.ferrata.pages.PagesState
+import io.github.wkusnierczyk.ferrata.pages.PagesStatus
 import io.github.wkusnierczyk.ferrata.pages.Toggle
 import io.github.wkusnierczyk.ferrata.watch.LinkState
 import kotlinx.coroutines.CoroutineScope
@@ -263,11 +264,10 @@ private fun PageLists(
 /** Whether the list is on the watch, is being sent, or waits for Ferrata to open there. */
 @Composable
 private fun SyncRow(pages: PagesState, link: LinkState) {
-    val reachable = link.watches.any { it.running }
-    val (icon, text, color) = when {
-        !pages.pending -> Triple(Icons.Filled.CheckCircle, "On the watch", okColor())
-        reachable -> Triple(Icons.AutoMirrored.Filled.Send, "Sending to the watch", MaterialTheme.colorScheme.onSurfaceVariant)
-        else -> Triple(
+    val (icon, text, color) = when (PagesStatus.of(pages.pending, link.greeted.isNotEmpty())) {
+        PagesStatus.ON_WATCH -> Triple(Icons.Filled.CheckCircle, "On the watch", okColor())
+        PagesStatus.SENDING -> Triple(Icons.AutoMirrored.Filled.Send, "Sending to the watch", MaterialTheme.colorScheme.onSurfaceVariant)
+        PagesStatus.WAITING -> Triple(
             Icons.AutoMirrored.Filled.Send,
             "Waiting: goes to the watch when Ferrata opens on it",
             MaterialTheme.colorScheme.onSurfaceVariant,
