@@ -4,13 +4,14 @@ plugins {
 }
 
 android {
-    // The application id is permanent once the app is on Google Play (the owner's Play Console).
+    // The code's namespace; the application id below is the one on Google Play.
     namespace = "io.github.wkusnierczyk.ferrata"
     // Compose 1.12 needs API 37 to compile against; the target stays at what Play requires.
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.wkusnierczyk.ferrata"
+        // Google Play's id for the app (the owner's Play Console), permanent once a bundle is uploaded.
+        applicationId = "app.ferrata"
         minSdk = 26
         // Google Play requires API 36 for new apps since 31 August 2026.
         targetSdk = 36
@@ -28,10 +29,38 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The owner's upload key, from properties in ~/.gradle/gradle.properties (README.md, *Signing*);
+    // no key or password is in the repository. All four: the bundle is signed. The keystore and alias
+    // without the passwords: the bundle stays unsigned, for the owner to sign with jarsigner, which
+    // asks for the password. None: unsigned, as in CI. A blank value counts as not set.
+    val upload = listOf("STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+        .associateWith { providers.gradleProperty("FERRATA_UPLOAD_$it").orNull?.takeIf(String::isNotBlank) }
+    val missing = upload.filterValues { it == null }.keys
+    val keyOnly = missing == setOf("STORE_PASSWORD", "KEY_PASSWORD")
+    if (missing.size in 1 until upload.size && !keyOnly) {
+        throw GradleException("Upload signing: set all four FERRATA_UPLOAD_* properties, or only the " +
+            "store file and key alias; missing " + missing.joinToString { "FERRATA_UPLOAD_$it" })
+    }
+    if (keyOnly) {
+        logger.lifecycle("Upload signing: no passwords set, so the bundle is unsigned. Sign it with: " +
+            "jarsigner -keystore ${upload.getValue("STORE_FILE")} " +
+            "app/build/outputs/bundle/release/app-release.aab ${upload.getValue("KEY_ALIAS")}")
+    }
+    signingConfigs {
+        if (missing.isEmpty()) {
+            create("upload") {
+                storeFile = file(upload.getValue("STORE_FILE")!!)
+                storePassword = upload.getValue("STORE_PASSWORD")
+                keyAlias = upload.getValue("KEY_ALIAS")
+                keyPassword = upload.getValue("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
-        // No signing config here: the release is signed by the owner (README.md, *Signing*); no key
-        // is in the repository. The debug build is signed with Android's own debug key.
+        // The debug build is signed with Android's own debug key.
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
