@@ -25,6 +25,7 @@ Each is a dictionary with its type `t` and the format's version `v` (`Messages.k
 |---|---|---|
 | watch to phone | `{"t": "hello", "v": 1}` | Ferrata starts on the watch |
 | watch to phone | `{"t": "cue", "v": 1, "id": "<moment>"}` | a moment of the climb, to sound |
+| watch to phone | `{"t": "cue", "v": 1, "id": "<moment>", "quiet": true}` | `saved` or `discarded` when the watch's Sounds setting (Prompts only or Off) silences it (the watch's Do Not Disturb mutes only the watch): the app plays nothing and does not show it as missed, and stops listening as for any end of the climb. `quiet` is optional, false when absent |
 | phone to watch | `{"t": "hello", "v": 1}` | the answer to the watch's hello, while the app listens; also when listening starts, to a watch whose Ferrata said hello before and stayed connected |
 | phone to watch | `{"t": "bye", "v": 1}` | the app stops listening (Stop, or by itself after the climb is saved or discarded), to the watches that said hello: the watch stops sending cues and dims its phone sign |
 | phone to watch | `{"t": "pages", "v": 1, "list": [...]}` | the pages on, in order (#125); not sent yet |

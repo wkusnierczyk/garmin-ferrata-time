@@ -138,6 +138,8 @@ module FlowDraw {
             titleParts(d, [["ROWS", Flow.WHITE, true], [" at 0 " + Flow.unit(Widgets.feet()), Flow.GREY, false]]);
         } else if (id == :autoPause) {
             title(d, "AUTO PAUSE", Flow.WHITE);
+        } else if (id == :sounds) {
+            title(d, "SOUNDS", Flow.WHITE);
         } else {
             titleParts(d, [[id == :start ? "START" : (id == :end ? "END" : "CALIBRATE"), Flow.WHITE, true],
                 [" at", Flow.GREY, false]]);

@@ -1,0 +1,8 @@
+<!-- The Sounds setting's title and values (resources-sounds/settings, #122), as the pause menu's SOUNDS
+     has them. -->
+<resources>
+    <string id="SoundsTitle">Sounds</string>
+    <string id="SoundsOn">On</string>
+    <string id="SoundsPrompts">Prompts only</string>
+    <string id="SoundsOff">Off</string>
+</resources>

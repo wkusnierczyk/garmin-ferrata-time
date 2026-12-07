@@ -543,12 +543,14 @@ module RecorderTest {
         fl.open(fl.summaryMenu(), null);
         fl.press(:start);
         FlowTest.text(fl.toast, "NOT SAVED", "NOT SAVED shows");
+        Test.assertEqualMessage(fl.cues[fl.cues.size() - 1], Sounds.NOT_SAVED, "its cue (#122)");
         Test.assertEqualMessage(f.tracker.phase, Tracker.ENDED, "the climb kept");
         Test.assertMessage(fl.menu != null && (fl.menu as FlowMenu).id == :summary, "the summary kept");
         fl.press(:back);
         s.saves = true;
         fl.press(:start);
         FlowTest.text(fl.toast, "SAVED", "saved the second time");
+        Test.assertEqualMessage(fl.cues[fl.cues.size() - 1], Sounds.SAVED, "its cue");
         Test.assertEqualMessage(f.tracker.phase, Tracker.IDLE, "the ready screen");
         Test.assertEqualMessage(s.log.toString(), ["start", "stop", "save", "save"].toString(), "the session");
         return true;
