@@ -2,7 +2,8 @@
      an uncatchable error (playbook, reference/settings.md). A setting is a property here, a setting
      on the phone (resources/settings/settings.xml) and an item on the watch: page 20 or 21's menu for
      gradeScale (#58) and showZeroRows (#68), the pause menu for autoPause (#208), whose phone setting is
-     Ferrata's alone (resources-ferrata/settings). The pages' switches (#125) are on the phone only: the
+     Ferrata's alone (resources-ferrata/settings), and for sounds (#122), in both apps
+     (resources-sounds/settings). The pages' switches (#125) are on the phone only: the
      watch is for the climb (owner, 2026-12-06, #125's 125.6). -->
 <properties>
     <!-- The property table's marker, kept from before the app had settings. Not a setting: no
@@ -17,6 +18,10 @@
          first movement resumes it. Off by default: a slow traverse without a GPS fix would pause. Ferrata
          Demo, without sensors, declares it and never reads it as on (Feed.autoPauseOn). -->
     <property id="autoPause" type="boolean">false</property>
+    <!-- Sounds (#122): the climb's tones on the watch and the cues sent to the phone app, On (0), Prompts
+         only (1: the head's offer, a landmark, NOT SAVED) or Off (2); never the vibrations. On by
+         default (owner, 2026-12-07). Also the pause menu's Sounds row (source/Sounds.mc). -->
+    <property id="sounds" type="number">0</property>
     <!-- The pages Up and Down step through (#125): a switch per page, the default set on (F4 and pages 1,
          5, 14, 28, 31, 32P and 37; owner, 2026-12-06), set in Garmin Connect's settings or by the phone
          app's list (source/PageSet.mc). Not on the watch (125.6). -->

@@ -25,10 +25,18 @@ class UnitsFlow extends FlowMenus {
     // Auto Pause's (#208), the same.
     function keepAutoPause(on as Boolean) as Void { Flow.autoPause = on; }
 
-    // The buzzes (FlowMenus.buzz), counted, not felt: the vibration cannot be measured (#218).
+    // Sounds' (#122), the same.
+    function keepSounds(v as Number) as Void { Sounds.setting = v; }
+
+    // The cues (FlowMenus.cue, #122), the moments in turn, and the buzzes among them, counted, not
+    // felt or heard: neither the vibration nor the tone can be measured (#218).
+    var cues as Array<Number> = [] as Array<Number>;
     var buzzes as Number = 0;
 
-    function buzz() as Void { buzzes++; }
+    function cue(m as Number) as Void {
+        cues.add(m);
+        if (Sounds.VIBE[m] != Sounds.NO_VIBE) { buzzes++; }
+    }
 }
 
 // The climb flow follows the watch's units (#144): in feet every value it shows is converted, never

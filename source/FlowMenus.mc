@@ -1,4 +1,3 @@
-using Toybox.Attention;
 using Toybox.Math;
 
 import Toybox.Lang;
@@ -24,7 +23,7 @@ class FlowItem {
     }
 }
 
-// A menu: which one (:routes, :start, :paused, :autoPause, :calibrate, :landmarks, :end, :head, :summary,
+// A menu: which one (:routes, :start, :paused, :autoPause, :sounds, :calibrate, :landmarks, :end, :head, :summary,
 // :confirm, or pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and
 // :gradeScale), which also says its title (FlowDraw), its rows, the one selected, and the menu Back
 // returns to.
@@ -99,7 +98,7 @@ class FlowDetail {
 // The climb flow (design/real-functionality.md, section 5; the flow mock the owner picked from, #51):
 // the route list (#141), the ready screen, the menus the app draws, the altitude entry, the CALIBRATED
 // confirmation and the summary, driven by the buttons and acting on the climb through the feed. Pure
-// but for the buzz and the last route used (Routes), so the tests drive it by press(); FlowDraw draws
+// but for the cues (Sounds) and the last route used (Routes), so the tests drive it by press(); FlowDraw draws
 // it, the view passes it the keys.
 class FlowMenus {
 
@@ -316,7 +315,7 @@ class FlowMenus {
     }
 
     // Auto Pause paused or resumed the climb at this tick (Feed.auto; owner, 2026-12-03, Q89, #218): a
-    // buzz, then AUTO PAUSED in the pause symbol's blue or RESUMED in the rests', for TOAST_MS over the
+    // buzz (its cue, #122), then AUTO PAUSED in the pause symbol's blue or RESUMED in the rests', for TOAST_MS over the
     // screen as it is (the pages, the approach's, a menu open), as SAVED shows; then the pages, the
     // pause symbol at the top while paused, as any pause. One that follows another takes its place.
     // None when a prompt at the same tick paused the climb already (the climb no longer as Auto Pause
@@ -325,10 +324,10 @@ class FlowMenus {
         var a = feed.auto;
         feed.auto = null;
         if (a == :paused && feed.autoPaused()) {
-            buzz();
+            cue(Sounds.AUTO_PAUSED);
             showToast("AUTO PAUSED", Symbols.PAUSE);
         } else if (a == :resumed && feed.running()) {
-            buzz();
+            cue(Sounds.AUTO_RESUMED);
             showToast("RESUMED", Widgets.REST);
         } else {
             return;
@@ -390,9 +389,10 @@ class FlowMenus {
             open(summaryMenu(), null);
             return true;
         }
-        // Start over an auto pause resumes the climb (#208), as moving on does.
+        // Start over an auto pause resumes the climb (#208), as moving on does: continued by a press.
         if (key == :start && feed.autoPaused()) {
             feed.resume();
+            cue(Sounds.CONTINUED);
             return true;
         }
         // Start or Back during the climb pauses it and opens the menu; paused, reopens it. Back over an
@@ -401,7 +401,11 @@ class FlowMenus {
             // Paused near a point the GPS would prompt at, it counts as prompted, so Continue does not
             // buzz and pause again (the review of PR #172); on the ferrata, Calibrate selected.
             var near = feed.paused() || feed.demo ? -1 : feed.tracker.nearPoint(done());
-            if (!feed.paused() || feed.autoPaused()) { feed.pause(); }
+            // Paused by the press only when it was going: over an auto pause or a pause it is
+            // already paused.
+            var going = !feed.paused();
+            if (going || feed.autoPaused()) { feed.pause(); }
+            if (going) { cue(Sounds.PAUSED); }
             feed.recorder.menuOpened(true);
             var pm = pauseMenu();
             open(pm, null);
@@ -460,17 +464,22 @@ class FlowMenus {
             feed.start(id == :atHead ? :head : :approachPoint);
             // Calibrated at the head: none of the points near it prompts right after (#51).
             if (id == :atHead) { quietNear(); }
+            cue(Sounds.STARTED);
         } else if (id == :atAltitude || id == :calAltitude) {
             openEntry(m, id == :atAltitude);
         } else if (id == :continue) {
             // The pause menu's Continue resumes; Continue approach on the head's offer only closes it,
             // leaving an auto pause made under it as it is (the review of PR #212).
             menu = null;
-            if (m.id == :paused && feed.paused()) { feed.resume(); }
+            if (m.id == :paused && feed.paused()) {
+                feed.resume();
+                cue(Sounds.CONTINUED);
+            }
         } else if (id == :startAscent) {
             menu = null;
             feed.startAscent();
             quietNear();
+            cue(Sounds.FROM_HEAD);
         } else if (id == :calAt || id == :endAt) {
             // A point's details first (#121): Start there calibrates or ends.
             openDetail(it.point, id == :endAt);
@@ -481,11 +490,13 @@ class FlowMenus {
             // #177).
             if (!feed.save()) {
                 showToast("NOT SAVED", Widgets.RED);
+                cue(Sounds.NOT_SAVED);
                 return;
             }
             menu = null;
             newClimb();
             showToast("SAVED", Widgets.GREEN);
+            cue(Sounds.SAVED);
         } else if (id == :resume) {
             menu = null;
             feed.unend();
@@ -497,6 +508,7 @@ class FlowMenus {
             feed.discard();
             newClimb();
             showToast("DISCARDED", Widgets.RED);
+            cue(Sounds.DISCARDED);
         } else if (id == :no) {
             menu = m.parent;
         } else if (id == :resumeClimb) {
@@ -519,6 +531,12 @@ class FlowMenus {
             // Back to the pause menu, the climb still paused.
             menu = m.parent;
             keepAutoPause(id == :autoOn);
+        } else if (id == :soundsChoice) {
+            open(soundsMenu(), m);
+        } else if (id == :soundsOn || id == :soundsPrompts || id == :soundsOff) {
+            // Back to the pause menu, the climb still paused.
+            menu = m.parent;
+            keepSounds(id == :soundsOn ? Sounds.ON : (id == :soundsPrompts ? Sounds.PROMPTS : Sounds.OFF));
         }
     }
 
@@ -539,12 +557,14 @@ class FlowMenus {
             calibrated = dt.alt.toFloat();
             calibratedPoint = dt.point;
             calibratedName = null;
+            cue(Sounds.CALIBRATED);
         }
     }
 
     function endAt(point as Number) as Void {
         feed.end(point);
         open(summaryMenu(), null);
+        cue(Sounds.ENDED);
     }
 
     // The details of a point (-1: here), from the paused climb's place.
@@ -580,12 +600,14 @@ class FlowMenus {
             if (e.start) {
                 newClimb();
                 feed.startAt(m);
+                cue(Sounds.STARTED);
             } else {
                 feed.calibrateTo(m);
                 quietNear();
                 pausedAt = -1;
                 calibrated = m;
                 calibratedPoint = -1;
+                cue(Sounds.CALIBRATED);
             }
         }
     }
@@ -644,6 +666,9 @@ class FlowMenus {
 
     // Written to the autoPause property, the phone's setting too (#208); a test's flow keeps it itself.
     function keepAutoPause(on as Boolean) as Void { Flow.keepAutoPause(on); }
+
+    // Written to the sounds property, the phone's setting too (#122); a test's flow keeps it itself.
+    function keepSounds(v as Number) as Void { Sounds.keep(v); }
 
     function open(m as FlowMenu, parent as FlowMenu?) as Void {
         m.parent = parent;
@@ -832,7 +857,7 @@ class FlowMenus {
         return all;
     }
 
-    // The approach's GPS near the head (#113): a buzz and the offer of the head, without pausing, once
+    // The approach's GPS near the head (#113): a cue (#122) and the offer of the head, without pausing, once
     // a climb. Not while a menu is open (the trigger asks again). True when offered.
     function offerHead() as Boolean {
         if (phase() != Tracker.APPROACH || headOffered) { return false; }
@@ -841,12 +866,12 @@ class FlowMenus {
         headOffered = true;
         feed.changed = true;
         feed.recorder.prompted(feed.route.point("head"));
-        buzz();
+        cue(Sounds.HEAD_OFFER);
         open(headMenu(), null);
         return true;
     }
 
-    // The GPS near a known point (#52: a landmark, an exit or the top): a buzz, the climb paused and the
+    // The GPS near a known point (#52: a landmark, an exit or the top): a cue (#122), the climb paused and the
     // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open. True
     // when prompted.
     function nearLandmark(point as Number) as Boolean {
@@ -856,7 +881,7 @@ class FlowMenus {
         prompted.add(point);
         pausedAt = point;
         feed.recorder.prompted(point);
-        buzz();
+        cue(Sounds.LANDMARK);
         calibrated = null;
         feed.pause();
         var m = pauseMenu();
@@ -875,9 +900,9 @@ class FlowMenus {
         }
     }
 
-    function buzz() as Void {
-        if (Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(50, 300)]); }
-    }
+    // A moment of the climb (#122): its vibration, its tone and the phone's cue, as Sounds decides; a
+    // test's flow counts them instead.
+    function cue(m as Number) as Void { Sounds.play(m); }
 
     // ---------------------------------------------------------------- the menus
 
@@ -900,7 +925,8 @@ class FlowMenus {
 
     // On the approach: go on, onto the ferrata, or end here. On the ferrata: go on, calibrate, or end.
     // Then Auto Pause (#208), whose choice is the AUTO PAUSE menu (not in Ferrata Demo, which has no
-    // sensors to see a stop by). Either way Discard last, red as End (#158): it asks DISCARD? at once,
+    // sensors to see a stop by), and Sounds (#122), whose choice is the SOUNDS menu (in Ferrata Demo
+    // too, which makes the head's offer). Either way Discard last, red as End (#158): it asks DISCARD? at once,
     // as the summary's does.
     function pauseMenu() as FlowMenu {
         var rows = !Climb.FERRATA
@@ -909,6 +935,7 @@ class FlowMenus {
             : [new FlowItem(:continue, "Continue", Flow.WHITE), new FlowItem(:calibrate, "Calibrate", Flow.SYNC),
                 new FlowItem(:end, "End", Widgets.RED)] as Array<FlowItem>;
         if (!feed.demo) { rows.add(new FlowItem(:autoChoice, "Auto Pause", Flow.WHITE)); }
+        rows.add(new FlowItem(:soundsChoice, "Sounds", Flow.WHITE));
         rows.add(discardItem());
         return new FlowMenu(:paused, rows);
     }
@@ -919,6 +946,16 @@ class FlowMenus {
         var m = new FlowMenu(:autoPause, [new FlowItem(:autoOn, "On", Flow.WHITE),
             new FlowItem(:autoOff, "Off", Flow.WHITE)] as Array<FlowItem>);
         m.sel = Flow.autoPause ? 0 : 1;
+        return m;
+    }
+
+    // SOUNDS (#122): On, Prompts only or Off, on the one in use; Start on a row sets it and returns to
+    // the pause menu.
+    function soundsMenu() as FlowMenu {
+        var m = new FlowMenu(:sounds, [new FlowItem(:soundsOn, "On", Flow.WHITE),
+            new FlowItem(:soundsPrompts, "Prompts only", Flow.WHITE),
+            new FlowItem(:soundsOff, "Off", Flow.WHITE)] as Array<FlowItem>);
+        m.sel = Sounds.setting;
         return m;
     }
 

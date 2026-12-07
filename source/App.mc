@@ -30,6 +30,7 @@ class App extends Application.AppBase {
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Flow.loadAutoPause();
+        Sounds.load();
         PageSet.load();
         Numbers.useDemoDestination();
         routes = Routes.load();
@@ -129,13 +130,14 @@ class App extends Application.AppBase {
     function keptClimb() as Void {
     }
 
-    // A setting changed on the phone: the grade scale (#58), page 20's rows at 0:00 (#68) and Auto
-    // Pause (#208), as their menus on the watch set them, and the pages on (#125), which only the phone
-    // sets.
+    // A setting changed on the phone: the grade scale (#58), page 20's rows at 0:00 (#68), Auto Pause
+    // (#208) and Sounds (#122), as their menus on the watch set them, and the pages on (#125), which
+    // only the phone sets.
     function onSettingsChanged() as Void {
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Flow.loadAutoPause();
+        Sounds.load();
         PageSet.load();
         var v = view;
         if (v != null) { v.pagesChanged(); }
@@ -171,7 +173,8 @@ class App extends Application.AppBase {
 
 }
 
-// The hello's outcome (App.phone): nothing to do either way.
+// The outcome of a message to the phone app, the hello (App.phone) or a cue (Sounds.send): nothing to do
+// either way.
 class Hello extends Communications.ConnectionListener {
 
     function initialize() {

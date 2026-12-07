@@ -15,6 +15,10 @@ base.excludeAnnotations = $(base.excludeAnnotations);demo
 # path, the default resources or replay.jungle's list, which the device-qualified folders follow.
 base.resourcePath = $(base.resourcePath);resources-ferrata
 
+# Sounds (#122), both apps' setting: its own folder, so Garmin Connect shows it after Ferrata's Auto
+# Pause and before the pages' switches. Appended to the base path, as above.
+base.resourcePath = $(base.resourcePath);resources-sounds
+
 # The pages' switches (#125), Garmin Connect's last settings: their own folder, after every other one
 # (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above.
 base.resourcePath = $(base.resourcePath);resources-pages

@@ -456,6 +456,14 @@ module AutoPauseTest {
 
     function buzzes(f as FlowMenus) as Number { return (f as UnitsFlow).buzzes; }
 
+    // The flow's cues (#122), and the last one, -1 for none.
+    function cues(f as FlowMenus) as Array<Number> { return (f as UnitsFlow).cues; }
+
+    function last(f as FlowMenus) as Number {
+        var c = cues(f);
+        return c.size() > 0 ? c[c.size() - 1] : -1;
+    }
+
     // The toast drawn: its text in its colour over the whole screen shaded; FlowDraw.draw leaves the
     // pages the screen (the view draws them, then the toast), on the approach's screen it draws it.
     function toastDrawn(f as FlowMenus, want as String, colour as Number, pages as Boolean) as Void {
@@ -483,6 +491,7 @@ module AutoPauseTest {
             tickUntil(f, 1290.0, true);
             FlowTest.text(f.toast, "AUTO PAUSED", "AUTO PAUSED shows");
             Test.assertEqualMessage(buzzes(f), 1, "a buzz");
+            Test.assertMessage(FlowTest.same(cues(f), [Sounds.AUTO_PAUSED] as Array<Number>), "its cue (#122): " + cues(f));
             Test.assertMessage(f.menu == null && f.onScreen(), "no menu; the toast has the screen");
             toastDrawn(f, "AUTO PAUSED", Symbols.PAUSE, true);
             ticksOf(f, 2, 1290.0, 1000);
@@ -493,6 +502,7 @@ module AutoPauseTest {
             tickUntil(f, 1300.0, false);
             FlowTest.text(f.toast, "RESUMED", "RESUMED shows");
             Test.assertEqualMessage(buzzes(f), 2, "a buzz");
+            Test.assertMessage(FlowTest.same(cues(f), [Sounds.AUTO_PAUSED, Sounds.AUTO_RESUMED] as Array<Number>), "its cue: " + cues(f));
             toastDrawn(f, "RESUMED", Widgets.REST, true);
             ticks(f, 1, 1300.0);
             Test.assertMessage(f.toast == null && f.phase() == Tracker.ASCENT, "then the pages, the climb going");
@@ -549,6 +559,7 @@ module AutoPauseTest {
             ticks(f, 1, 1290.0);
             Test.assertMessage(f.phase() == Tracker.ASCENT && f.toast == null, "Start over the auto pause: no toast");
             Test.assertEqualMessage(buzzes(f), n, "no buzz at Start");
+            Test.assertEqualMessage(last(f), Sounds.CONTINUED, "continued by a press (#122)");
             tickUntil(f, 1300.0, true);
             ticks(f, 1, 1300.0);
             n = buzzes(f);
@@ -556,6 +567,7 @@ module AutoPauseTest {
             ticks(f, 1, 1300.0);
             Test.assertMessage(f.feed.paused() && !f.feed.autoPaused() && f.toast == null, "Back: the climber's pause, no toast");
             Test.assertEqualMessage(buzzes(f), n, "no buzz for either");
+            Test.assertEqualMessage(last(f), Sounds.AUTO_PAUSED, "Back over the auto pause: paused already, no cue of its own");
         } finally {
             Flow.autoPause = was;
         }
@@ -824,7 +836,7 @@ module AutoPauseTest {
         return true;
     }
 
-    // Ferrata Demo has no sensors: no Auto Pause, nor its row in the pause menu.
+    // Ferrata Demo has no sensors: no Auto Pause, nor its row in the pause menu; Sounds is there (#122).
     (:test)
     function notInTheDemo(logger as Logger) as Boolean {
         var was = Flow.autoPause;
@@ -834,7 +846,7 @@ module AutoPauseTest {
             f.feed.start(:head);
             Test.assertMessage(!f.feed.autoPauseOn(), "off in the demo");
             f.press(:start);
-            Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
+            Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :soundsChoice, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
         } finally {
             Flow.autoPause = was;
         }
