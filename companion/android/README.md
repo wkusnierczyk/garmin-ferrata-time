@@ -42,8 +42,17 @@ cd companion/android
 ./gradlew lintDebug
 ```
 
-Without `ANDROID_HOME` set, put the SDK's path in `local.properties` (`sdk.dir=/Users/<you>/Library/Android/sdk`; not committed). The debug build installs beside a release from Play, as `io.github.wkusnierczyk.ferrata.debug`. CI (`.github/workflows/companion.yml`) builds, tests and lints it on Linux when anything under `companion/` changes, and keeps the debug APK as an artifact.
+Without `ANDROID_HOME` set, put the SDK's path in `local.properties` (`sdk.dir=/Users/<you>/Library/Android/sdk`; not committed). The debug build installs beside a release from Play, as `app.ferrata.debug`. CI (`.github/workflows/companion.yml`) builds, tests and lints it on Linux when anything under `companion/` changes, and keeps the debug APK as an artifact.
 
 ## Signing
 
-No key is in the repository, and the build defines no release signing. `./gradlew assembleRelease` makes `app-release-unsigned.apk`; for Google Play, the owner builds the bundle (`./gradlew bundleRelease`) and signs it with the upload key, kept outside the repository, and Play App Signing signs what it delivers. The Play Console listing, the closed-testing track and its testers are the owner's.
+Google Play's id for the app is `app.ferrata` (the Kotlin code's namespace stays `io.github.wkusnierczyk.ferrata`). No key or password is in the repository. The owner keeps the upload key (Play App Signing signs what Play delivers) and points the build at it with four properties in `~/.gradle/gradle.properties`, outside the repository:
+
+```
+FERRATA_UPLOAD_STORE_FILE=/path/to/ferrata-upload.jks
+FERRATA_UPLOAD_STORE_PASSWORD=…
+FERRATA_UPLOAD_KEY_ALIAS=upload
+FERRATA_UPLOAD_KEY_PASSWORD=…
+```
+
+With all four set, `./gradlew bundleRelease` makes a signed `app/build/outputs/bundle/release/app-release.aab` for the closed-testing track; without them the release build is unsigned, as in CI. The Play Console listing, the closed-testing track and its testers are the owner's.

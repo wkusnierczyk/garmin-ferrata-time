@@ -4,13 +4,14 @@ plugins {
 }
 
 android {
-    // The application id is permanent once the app is on Google Play (the owner's Play Console).
+    // The code's namespace; the application id below is the one on Google Play.
     namespace = "io.github.wkusnierczyk.ferrata"
     // Compose 1.12 needs API 37 to compile against; the target stays at what Play requires.
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.wkusnierczyk.ferrata"
+        // Google Play's id for the app (the owner's Play Console), permanent once a bundle is uploaded.
+        applicationId = "app.ferrata"
         minSdk = 26
         // Google Play requires API 36 for new apps since 31 August 2026.
         targetSdk = 36
@@ -28,10 +29,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The owner's upload key, from four properties in ~/.gradle/gradle.properties (README.md,
+    // *Signing*); no key or password is in the repository. Without them the release is unsigned.
+    val upload = listOf("STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+        .associateWith { providers.gradleProperty("FERRATA_UPLOAD_$it").orNull }
+    signingConfigs {
+        if (upload.values.all { it != null }) {
+            create("upload") {
+                storeFile = file(upload.getValue("STORE_FILE")!!)
+                storePassword = upload.getValue("STORE_PASSWORD")
+                keyAlias = upload.getValue("KEY_ALIAS")
+                keyPassword = upload.getValue("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
-        // No signing config here: the release is signed by the owner (README.md, *Signing*); no key
-        // is in the repository. The debug build is signed with Android's own debug key.
+        // The debug build is signed with Android's own debug key.
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
