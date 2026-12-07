@@ -77,3 +77,7 @@ venu3s.resourcePath = $(venu3s.resourcePath);demo/resources-icon-70
 venu441mm.resourcePath = $(venu441mm.resourcePath);demo/resources-icon-54
 venu445mm.resourcePath = $(venu445mm.resourcePath);demo/resources-icon-65
 # END generated launcher icon mapping
+
+# The pages' switches (#125), Garmin Connect's last settings: their own folder, after every other one
+# (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above.
+base.resourcePath = $(base.resourcePath);resources-pages

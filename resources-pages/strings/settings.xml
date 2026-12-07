@@ -1,0 +1,54 @@
+<!-- The pages' switches' titles (resources-pages/settings, #125). -->
+<resources>
+    <!-- The phone's switches for the pages (#125), in the site's groups: a page's id and its title, as the
+         site and the phone app name it. -->
+    <string id="PagesDescription">The pages Up and Down step through. A page turned on takes its place among them in the app's order; the Ferrata phone app, to come (#235), will set the order.</string>
+    <string id="PagesGroupBefore">Pages: Before the climb</string>
+    <string id="PagesGroupRoute">Pages: The route</string>
+    <string id="PagesGroupGradesAhead">Pages: Grades ahead</string>
+    <string id="PagesGroupEdge">Pages: The route around the edge</string>
+    <string id="PagesGroupDoneLeft">Pages: Done and left</string>
+    <string id="PagesGroupPerGrade">Pages: Per grade</string>
+    <string id="PagesGroupTimeLight">Pages: Time, light and battery</string>
+    <string id="PagesGroupAhead">Pages: What is ahead</string>
+    <string id="PagesGroupPace">Pages: Pace and rests</string>
+    <string id="PageF4Title">F4 · Approach</string>
+    <string id="Page1Title">1 · Profile</string>
+    <string id="Page2Title">2 · Profile, close up</string>
+    <string id="Page3Title">3 · Front view</string>
+    <string id="Page4Title">4 · Front view, close up</string>
+    <string id="Page5Title">5 · Difficulty column</string>
+    <string id="Page6Title">6 · Column, metres to go</string>
+    <string id="Page7Title">7 · Ascent and column</string>
+    <string id="Page12Title">12 · Gauge by length</string>
+    <string id="Page13Title">13 · Gauge by ascent</string>
+    <string id="Page14Title">14 · Current grade</string>
+    <string id="Page15Title">15 · Section preview</string>
+    <string id="Page16Title">16 · Done</string>
+    <string id="Page17Title">17 · Distance done</string>
+    <string id="Page18Title">18 · Ascent done</string>
+    <string id="Page19Title">19 · Time done</string>
+    <string id="Page16LTitle">16L · Left</string>
+    <string id="Page17LTitle">17L · Distance left</string>
+    <string id="Page18LTitle">18L · Ascent left</string>
+    <string id="Page19LTitle">19L · Time left</string>
+    <string id="Page20Title">20 · Time per grade</string>
+    <string id="Page21Title">21 · Ascent per grade</string>
+    <string id="Page22Title">22 · Last departure</string>
+    <string id="Page23Title">23 · Last departure, from now</string>
+    <string id="Page24Title">24 · Daylight</string>
+    <string id="Page25Title">25 · Daylight, from now</string>
+    <string id="Page26Title">26 · Battery</string>
+    <string id="Page27Title">27 · Battery, from now</string>
+    <string id="Page28Title">28 · Next exit</string>
+    <string id="Page29Title">29 · Next rest</string>
+    <string id="Page30Title">30 · Next danger</string>
+    <string id="Page31Title">31 · To the top</string>
+    <string id="Page32PTitle">32P · Vertical speed</string>
+    <string id="Page32Title">32 · Against the guidebook</string>
+    <string id="Page33Title">33 · Against your last climb</string>
+    <string id="Page34Title">34 · Against a partner</string>
+    <string id="Page35Title">35 · Moving and resting</string>
+    <string id="Page36Title">36 · Moving and resting, large</string>
+    <string id="Page37Title">37 · Ahead in the hard grades</string>
+</resources>
