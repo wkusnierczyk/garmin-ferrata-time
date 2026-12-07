@@ -1,5 +1,6 @@
 package io.github.wkusnierczyk.ferrata.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -454,7 +455,10 @@ private fun PagePicture(id: String, size: Dp) {
     Box(round) { still?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) } }
 }
 
-/** The detail's picture: the site's animation (API 28 and later; the still before), or drawn. */
+/**
+ * The detail's picture: the site's animation (API 28 and later, unless Remove animations is on;
+ * the still otherwise), or drawn.
+ */
 @Composable
 private fun AnimatedPage(id: String) {
     val round = Modifier.fillMaxSize().clip(CircleShape).background(Color.Black)
@@ -487,8 +491,14 @@ private fun AnimatedPage(id: String) {
     }
 }
 
+/**
+ * Whether the detail plays the animation: from API 28 (`ImageDecoder`), and not with the system's
+ * Remove animations on (the animator duration scale at 0). Pure, tested.
+ */
+internal fun animates(sdk: Int, animatorsEnabled: Boolean) = sdk >= Build.VERSION_CODES.P && animatorsEnabled
+
 private fun animation(context: Context, id: String): Drawable? = runCatching {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    if (animates(Build.VERSION.SDK_INT, ValueAnimator.areAnimatorsEnabled()) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.assets, Pages.animation(id))).also {
             (it as? AnimatedImageDrawable)?.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
         }
