@@ -8,8 +8,8 @@
 # checked against its checksum (gradle-wrapper.properties).
 #
 # No signing: the debug APK is signed with Android's debug key, and uploaded for a tester to
-# sideload. The release build, signed with the owner's upload key, is the owner's
-# (companion/android/README.md, Signing).
+# sideload. The release bundle, signed with the upload key, is built by release.yml on a v* tag
+# (companion/android/release.md).
 name: companion
 
 on:

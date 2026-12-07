@@ -3,8 +3,19 @@
 # (wkusnierczyk/garmin-climber-time#6) and Matrix Time's (wkusnierczyk/garmin-matrix-time#110,
 # wkusnierczyk/garmin-matrix-time#216, wkusnierczyk/garmin-matrix-time#223,
 # wkusnierczyk/garmin-matrix-time#240). A v* tag push becomes a draft GitHub release with the signed
-# store bundle of each released app attached. The only place the real developer key is involved at
-# all. Releases 0.1.0 to 0.2.1 were tagged by hand, with the bundle exported locally.
+# store bundle of each released app attached, and the phone app's signed Google Play bundle beside
+# them. The only place the real developer key and the phone app's upload key are involved at all.
+# Releases 0.1.0 to 0.2.1 were tagged by hand, with the bundle exported locally.
+#
+# The phone app (companion/android/, #80; Play id app.ferrata) is released with every tag (#242),
+# from Sleevesight's release.yml (wkusnierczyk/sleevesight, design/release.md), in two jobs. The
+# android job builds the bundle with Gradle and signs it with the upload key, whose four UPLOAD_*
+# secrets are the `release` environment's; its versionName is the tag's and its versionCode is
+# derived from it, major * 10000 + minor * 100 + patch (tools/android-version.sh), so it rises with
+# each release. The upload job, with no secret and no Gradle, sends it to Play's closed-testing track
+# through Workload Identity Federation once the owner has set Google's side up, and skips with a line
+# in the run's summary until then (companion/android/release.md). Only the upload job may ask for the
+# token that reaches Play, so the build's dependencies never run where it can be minted.
 #
 # The released apps are the ones tools/release-notes.py lists, which today is Ferrata alone, from
 # manifest.xml. Ferrata Demo (#140), the same source under manifest-demo.xml, has only a store beta and
@@ -16,22 +27,25 @@
 # A tag is a code release of the repository, and each app's manifest carries its version. The release
 # whose tag equals a manifest's version gives that app a new version; a release that changes only the
 # tooling leaves the manifest where it was and still carries the bundle, at that earlier version. The
-# notes end with a list saying which. Uploading to the store is the owner's, and outside this workflow.
+# notes end with a list saying which, and with the phone app's bundle. Uploading to the Connect IQ
+# store is the owner's, and outside this workflow.
 #
 # Why the real key here, when build.yml signs with a throwaway. monkeyc signs, it does not
 # authenticate: it accepts any key, so for proving that the app compiles, a key made up on the spot
 # proves everything a real one would. A release artifact is different in kind. It is the file that
 # goes to the store, and the store identifies an app by the key it was signed with: signed with
 # anything else it is not an update of Ferrata, it is a different app that cannot be published over
-# it.
+# it. The same holds for the phone app: Play takes an update of app.ferrata only when it is signed
+# with the app's upload key.
 #
-# Three things keep that key away from everything but a release:
+# Three things keep those keys away from everything but a release:
 #
 #   - the trigger. This workflow runs on v* tag pushes and on nothing else -- no pull_request, no
 #     workflow_dispatch -- so no one else's branch reaches a job that holds it;
-#   - the environment. DEVELOPER_KEY lives in the `release` environment, whose only deployment rule
-#     admits v* tags. GitHub, not this file, then refuses the secret to any job on any other ref,
-#     including a workflow added later by someone who did not read this comment;
+#   - the environment. DEVELOPER_KEY and the UPLOAD_* secrets live in the `release` environment,
+#     whose only deployment rule admits v* tags. GitHub, not this file, then refuses the secrets to
+#     any job on any other ref, including a workflow added later by someone who did not read this
+#     comment; and Google gives the Play token only to a job of that environment;
 #   - who can push a v* tag, which is now exactly who can sign a release. wkusnierczyk is the only
 #     account with write access to this repository, and a fork cannot push a tag here. Before adding
 #     a collaborator, add a tag ruleset restricting v* (docs/development.md, "Releases").
@@ -39,22 +53,25 @@
 # .gitignore guards developer_key* as a second line of defence, not the mechanism.
 #
 # Every action here is pinned to a commit SHA, with the release trailing: a tag like v7 is a mutable
-# pointer, and a retarget would put new code into a job that has the signing key on its filesystem
-# and, in the last job, a contents: write token. build.yml pins actions/checkout to the same SHA; bump
-# them together. The artifact actions are not in build.yml: their SHAs are the ones Climber Time's
-# release.yml has run with.
+# pointer, and a retarget would put new code into a job that has a signing key on its filesystem,
+# a contents: write token, or the Play token. build.yml pins actions/checkout to the same SHA, and
+# companion.yml actions/setup-java; bump them together. The artifact actions are not in build.yml:
+# their SHAs are the ones Climber Time's release.yml has run with. google-github-actions/auth is
+# Sleevesight's, at the SHA its release.yml runs with.
 #
 # Publishing to the Connect IQ store stays manual. An upload publishes at once and moves the
 # listing's version irreversibly (Matrix Time lost 0.2.0 that way), so the release is a draft and the
-# last outward step a decision.
+# last outward step a decision. Play's closed testing is different: a release there reaches only the
+# testers, after Play's review, and the next replaces it, so the upload job sends it unasked.
+# Production stays the owner's, in Play Console.
 name: release
 
 on:
   push:
     tags: ['v*']
 
-# Read-only by default. The bundle job adds pulling the private tester image, and the one job that
-# creates the release widens it for itself.
+# Read-only by default. The bundle job adds pulling the private tester image, the one job that
+# creates the release widens it for itself, and the upload job adds id-token: write.
 permissions:
   contents: read
 
@@ -207,9 +224,125 @@ jobs:
           path: export/${{ matrix.app }}-${{ matrix.version }}.iq
           if-no-files-found: error
 
+  # The phone app (companion/android/, #80) for Google Play (#242): one signed bundle per release,
+  # whatever the release changes, as the watch's bundle is. Its own job on the runner, not in the
+  # tester image: Gradle and the runner's Android SDK, as companion.yml builds it, and the upload
+  # key rather than the developer key. In the `release` environment for the same reason as the
+  # watch's bundle job: the key's four secrets are the environment's, and GitHub gives them to a v*
+  # tag only. No id-token: the job that runs the build, and every dependency Gradle fetches, cannot
+  # ask for the token that reaches Play; only the upload job below can.
+  android:
+    name: phone app bundle
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    environment: release
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      code: ${{ steps.version.outputs.code }}
+    defaults:
+      run:
+        working-directory: companion/android
+    steps:
+      # No lfs: the phone app has no LFS files (companion.yml checks out without them too). No token
+      # kept in .git/config: nothing here pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          lfs: false
+          persist-credentials: false
+
+      # versionName is the tag without its v; versionCode is major * 10000 + minor * 100 + patch
+      # (v0.3.0 gives 300), so it rises with each release, as Play requires, with no counter to keep.
+      # tools/android-version.sh refuses a tag of another form, or a minor or patch above 99.
+      - name: Version from the tag
+        id: version
+        working-directory: .
+        run: tools/android-version.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      # No Gradle cache: the signed bundle is built from a clean state, with nothing restored from
+      # another run (Sleevesight's reasoning). keytool and jarsigner come with it.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # An unset secret reads as empty, and the build signs nothing without all four (with the
+      # passwords alone missing it even succeeds, unsigned), so each is checked by name here. The
+      # keystore is decoded into the runner's temporary directory, outside the checkout, and opened
+      # with the store password and alias before Gradle runs, so a wrong password or alias is named
+      # here rather than in a stack trace. keytool reads the password from the environment
+      # (-storepass:env), never from its command line, and its listing goes to /dev/null.
+      - name: Write the upload key
+        working-directory: .
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          for name in UPLOAD_KEYSTORE_BASE64 UPLOAD_STORE_PASSWORD UPLOAD_KEY_ALIAS UPLOAD_KEY_PASSWORD; do
+            test -n "${!name}" || {
+              echo "::error::The release environment's $name is empty (companion/android/release.md)."; exit 1; }
+          done
+          keystore="$RUNNER_TEMP/ferrata-upload.keystore"
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keystore" || {
+            rm -f "$keystore"
+            echo "::error::UPLOAD_KEYSTORE_BASE64 is not base64. Store base64 of the keystore file, as one line."; exit 1; }
+          chmod 600 "$keystore"
+          keytool -list -keystore "$keystore" -storepass:env UPLOAD_STORE_PASSWORD -alias "$UPLOAD_KEY_ALIAS" >/dev/null || {
+            echo "::error::The keystore does not open with UPLOAD_STORE_PASSWORD, or has no key UPLOAD_KEY_ALIAS."; exit 1; }
+
+      # The four FERRATA_UPLOAD_* properties of app/build.gradle.kts (README.md, Signing) and the two
+      # version properties, as ORG_GRADLE_PROJECT_* variables, which Gradle reads as project
+      # properties: nothing secret on a command line. GitHub masks the secrets in the log.
+      - name: Signed bundle
+        env:
+          ORG_GRADLE_PROJECT_FERRATA_UPLOAD_STORE_FILE: ${{ runner.temp }}/ferrata-upload.keystore
+          ORG_GRADLE_PROJECT_FERRATA_UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_FERRATA_UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_FERRATA_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_FERRATA_VERSION_NAME: ${{ steps.version.outputs.name }}
+          ORG_GRADLE_PROJECT_FERRATA_VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: ./gradlew --no-daemon --no-build-cache --console=plain bundleRelease
+
+      # if: always(), so a failed build does not leave the key behind for whatever steps this job
+      # grows later. The runner goes away with the job regardless.
+      - name: Remove the upload key
+        if: always()
+        working-directory: .
+        run: rm -f "$RUNNER_TEMP/ferrata-upload.keystore"
+
+      # jarsigner -verify passes an unsigned bundle too, so the script reads its output; it also
+      # prints the signer's SHA-256 and, once UPLOAD_CERT_SHA256 is set, refuses any other signer.
+      - name: Check the signature
+        env:
+          UPLOAD_CERT_SHA256: ${{ vars.UPLOAD_CERT_SHA256 }}
+        run: ../../tools/check-aab-signature.sh app/build/outputs/bundle/release/app-release.aab
+
+      # Named for the release as the watch's bundle is: FerrataAndroid-0.3.0.aab, and the R8 mapping
+      # beside it, FerrataAndroid-0.3.0-mapping.txt. Play Console reads the mapping from the bundle to
+      # deobfuscate crash reports; the copy is for retracing a stack trace locally.
+      - name: Name the bundle for the release
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          out="$RUNNER_TEMP/android"
+          mkdir -p "$out"
+          cp app/build/outputs/bundle/release/app-release.aab "$out/FerrataAndroid-$VERSION_NAME.aab"
+          cp app/build/outputs/mapping/release/mapping.txt "$out/FerrataAndroid-$VERSION_NAME-mapping.txt"
+          ls -l "$out"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: android-bundle
+          path: ${{ runner.temp }}/android/
+          if-no-files-found: error
+
   release:
     name: draft release
-    needs: [version, bundle]
+    needs: [version, bundle, android]
     runs-on: ubuntu-latest
     # The only job that writes anything, and the only one that widens the workflow's default. It
     # never sees the signing key: it attaches a file the previous job signed.
@@ -227,20 +360,132 @@ jobs:
       # GH_REPO, because this job does not check the repository out, and gh resolves its repository
       # from --repo, then GH_REPO, then the git remote -- never GITHUB_REPOSITORY. Without it every gh
       # release call here dies with "failed to determine base repo" (wkusnierczyk/garmin-matrix-time#110).
+      # The phone app's bundle closes the notes' list of bundles, which tools/release-notes.py
+      # writes for the watch's apps alone.
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          ANDROID_NAME: ${{ needs.android.outputs.name }}
+          ANDROID_CODE: ${{ needs.android.outputs.code }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             echo "::error::a release already exists for $GITHUB_REF_NAME."
             echo "::error::Delete it if it is an unwanted draft, then re-run this workflow."
             exit 1
           fi
+          echo "- \`FerrataAndroid-$ANDROID_NAME.aab\`: Ferrata for Android $ANDROID_NAME (version code $ANDROID_CODE), for Google Play, signed with the upload key, with its R8 mapping \`FerrataAndroid-$ANDROID_NAME-mapping.txt\`." >> artifacts/notes.md
           gh release create "$GITHUB_REF_NAME" \
             --draft \
             --verify-tag \
             --title "$GITHUB_REF_NAME" \
             --notes-file artifacts/notes.md \
-            artifacts/FerrataTime*-*.iq
+            artifacts/FerrataTime*-*.iq \
+            "artifacts/FerrataAndroid-$ANDROID_NAME.aab" \
+            "artifacts/FerrataAndroid-$ANDROID_NAME-mapping.txt"
           echo "Draft release $GITHUB_REF_NAME created. Review the notes and publish it."
+
+  # The phone app's bundle to Google Play's closed-testing track (#242), adapted from Sleevesight's
+  # upload job (wkusnierczyk/sleevesight, design/release.md). No secret and no Gradle: it checks the
+  # bundle the android job built and sends it, with the repository's own script and curl. Only this
+  # job has id-token: write, which lets it ask GitHub for an OIDC token that Google exchanges for an
+  # access token to the Play Developer API valid 15 minutes (Workload Identity Federation): no Google
+  # key is stored anywhere. Google's side admits only a job of this repository in the `release`
+  # environment, hence the environment here, though the job reads none of its secrets.
+  #
+  # After the draft release, so that the bundle is attached there, for a hand upload, before anything
+  # goes to Play. Inert until the owner has set Google's side up (companion/android/release.md): with
+  # GCP_WORKLOAD_IDENTITY_PROVIDER or PLAY_SERVICE_ACCOUNT unset, it says so in the run's summary and
+  # does nothing else. The first bundle of a new app goes through Play Console by hand regardless.
+  upload:
+    name: Google Play upload
+    needs: [android, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Google Play setup
+        id: setup
+        env:
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          VERSION_NAME: ${{ needs.android.outputs.name }}
+        run: |
+          if [ -z "$PROVIDER" ] || [ -z "$ACCOUNT" ]; then
+            message="Google Play upload skipped: GCP_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT are not both set (companion/android/release.md). Upload FerrataAndroid-$VERSION_NAME.aab from the draft release in Play Console by hand."
+            echo "::notice::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The scripts and the notes come from the tagged commit, not from the android job, so nothing
+      # the build ran can change what runs here. Only those paths are checked out (not in cone mode,
+      # which would add every file at the root).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: steps.setup.outputs.configured == 'true'
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/check-aab-signature.sh
+            /tools/play-upload.sh
+            /store/android/
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        if: steps.setup.outputs.configured == 'true'
+        with:
+          name: android-bundle
+          path: ${{ runner.temp }}/android
+
+      # For jarsigner and keytool; no Gradle.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        if: steps.setup.outputs.configured == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Again, on the bundle that goes to Play rather than where it was built.
+      - name: Check the signature
+        if: steps.setup.outputs.configured == 'true'
+        env:
+          UPLOAD_CERT_SHA256: ${{ vars.UPLOAD_CERT_SHA256 }}
+          VERSION_NAME: ${{ needs.android.outputs.name }}
+        run: tools/check-aab-signature.sh "$RUNNER_TEMP/android/FerrataAndroid-$VERSION_NAME.aab"
+
+      # No credentials file and no environment variables: the token is used by the next step only.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+        if: steps.setup.outputs.configured == 'true'
+        id: google
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 900s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      # PLAY_TRACK, alpha (Play's closed testing) when unset; PLAY_RELEASE_STATUS, completed when
+      # unset, or draft while Play still treats the app as a draft. The notes are
+      # store/android/whats-new-<version>.txt when the release has one, and none otherwise.
+      - name: Upload to Google Play
+        if: steps.setup.outputs.configured == 'true'
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          TRACK: ${{ vars.PLAY_TRACK || 'alpha' }}
+          STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          VERSION_NAME: ${{ needs.android.outputs.name }}
+          VERSION_CODE: ${{ needs.android.outputs.code }}
+        run: |
+          notes=()
+          if [ -f "store/android/whats-new-$VERSION_NAME.txt" ]; then
+            notes=("store/android/whats-new-$VERSION_NAME.txt")
+          fi
+          tools/play-upload.sh app.ferrata "$RUNNER_TEMP/android/FerrataAndroid-$VERSION_NAME.aab" \
+            "$VERSION_NAME" "$VERSION_CODE" "$TRACK" "$STATUS" "${notes[@]}"

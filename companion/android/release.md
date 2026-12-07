@@ -1,0 +1,141 @@
+# Releasing Ferrata for Android
+
+[Ferrata for Android](README.md) · [Releases](../../docs/development.md#releases)
+
+How the phone app (`app.ferrata` on Google Play) is built, signed and uploaded to Play's closed testing by the release workflow, and the one-time setup it needs outside the repository (#242). Adapted from Sleevesight's (`wkusnierczyk/sleevesight`, `design/release.md`).
+
+## Contents
+
+- [The workflow](#the-workflow)
+- [Versioning](#versioning)
+- [Release notes](#release-notes)
+- [One-time setup](#one-time-setup)
+- [Refusals from Play](#refusals-from-play)
+- [A lost or leaked upload key](#a-lost-or-leaked-upload-key)
+
+## The workflow
+
+A `v*` tag runs `.github/workflows/release.yml` ([Releases](../../docs/development.md#releases)). Beside the watch's jobs, it has two for the phone app, so that the build's dependencies never run where the token that reaches Play can be minted:
+
+`phone app bundle` (the `android` job), in the `release` environment, after the version check:
+
+1. works out the version from the tag ([Versioning](#versioning)), and stops on a tag it cannot read;
+2. checks that the four `UPLOAD_*` secrets of the `release` environment are set, decodes the keystore into the runner's temporary directory, and opens it with the store password and the alias, so a wrong one is named before Gradle runs;
+3. builds `./gradlew bundleRelease`, shrunk by R8, from a clean state (no Gradle cache, no build cache), with the four `FERRATA_UPLOAD_*` properties ([Signing](README.md#signing)) and `FERRATA_VERSION_NAME` and `FERRATA_VERSION_CODE`, all as `ORG_GRADLE_PROJECT_*` variables, so nothing secret is on a command line;
+4. removes the key, whatever happened before;
+5. checks that the bundle is signed (`tools/check-aab-signature.sh`: `jarsigner -verify`, whose output is read, since it passes an unsigned bundle too), prints the signer's SHA-256, and, once the `UPLOAD_CERT_SHA256` variable is set, refuses any other signer;
+6. keeps the bundle and the R8 mapping as `FerrataAndroid-<version>.aab` and `FerrataAndroid-<version>-mapping.txt`.
+
+`draft release` attaches both to the draft GitHub release, beside the watch's `FerrataTime-<version>.iq`, and adds a line for them to the notes' list of bundles.
+
+`Google Play upload` (the `upload` job), in the `release` environment, after the draft release, with `id-token: write`, no secret and no Gradle:
+
+7. stops at once, with a line in the run's summary, unless the variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `PLAY_SERVICE_ACCOUNT` are both set: until the owner has done the [Google side](#3-google-play-developer-api), the job is inert and the bundle is uploaded by hand from the draft release;
+8. checks out only `tools/check-aab-signature.sh`, `tools/play-upload.sh` and `store/android/` of the tagged commit, so nothing the build ran can change what runs here, and checks the signature again on the bundle that goes to Play;
+9. exchanges the job's GitHub OIDC token for a 15-minute access token to the Play Developer API (`google-github-actions/auth`, Workload Identity Federation): no Google key is stored anywhere;
+10. uploads the bundle with `tools/play-upload.sh`, in one edit of the Play Developer API (`androidpublisher` v3): it uploads the bundle, checks that Play read the `versionCode` the tag gives, sets the track to a release named for the version (`0.3.1`, not Play's `301 (0.3.1)`) with its notes, and commits. A failure discards the edit, so nothing reaches the track.
+
+The track is the variable `PLAY_TRACK`, `alpha` when unset: Play's closed testing track (*Test and release*, *Testing*, *Closed testing*, *Alpha*). The release's status is `PLAY_RELEASE_STATUS`, `completed` when unset, which rolls it out to the track's testers once Play has reviewed it, replacing the one before. Production is never uploaded by the workflow: a release is promoted to production in Play Console.
+
+The `release` environment's only deployment rule admits `v*` tags, so neither job runs on any other ref, and Google's condition (below) admits only a job of this repository in that environment.
+
+## Versioning
+
+The tag gives both versions, so a release needs no commit to bump them (`tools/android-version.sh`):
+
+- `versionName` is the tag without its `v`: `v0.3.1` gives `0.3.1`;
+- `versionCode` is `major × 10 000 + minor × 100 + patch`: `0.3.0` gives `300`, `1.2.3` gives `10203`.
+
+Play takes a bundle only with a `versionCode` higher than any before it. This one rises with the version and needs no counter, so releases go out in version order only, and minor and patch stay below 100 (the script refuses a tag that breaks this). A tag is never reused: when a bundle is refused, the next attempt is a new patch version. Every release carries a phone app bundle at the release's version, whether or not the phone app changed.
+
+A build other than the release's, local or CI's, has `app/build.gradle.kts`'s defaults: `versionCode` 1 and the `versionName` written there.
+
+## Release notes
+
+Play shows a release's *What's New* to its testers. The upload job sends `store/android/whats-new-<version>.txt` when the tagged commit has it (plain text, English, at most 500 characters, Play's limit), and no notes otherwise. It is optional: a release with no phone app changes needs none.
+
+## One-time setup
+
+None of this is in the repository, and none of it can be done from a pull request. The owner's.
+
+### 1. The upload key and the secrets
+
+Done (2026-12-07): the `release` environment has `UPLOAD_KEYSTORE_BASE64` (the keystore, base64 on one line), `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` and `UPLOAD_KEY_PASSWORD`, beside the watch's `DEVELOPER_KEY`. To set them again, from where the keystore is:
+
+```sh
+base64 < ferrata-upload.jks | tr -d '\n' | gh secret set UPLOAD_KEYSTORE_BASE64 --env release -R wkusnierczyk/garmin-ferrata-time
+gh secret set UPLOAD_STORE_PASSWORD --env release -R wkusnierczyk/garmin-ferrata-time   # asks for the value
+gh secret set UPLOAD_KEY_PASSWORD --env release -R wkusnierczyk/garmin-ferrata-time
+gh secret set UPLOAD_KEY_ALIAS --env release -R wkusnierczyk/garmin-ferrata-time --body upload
+```
+
+### 2. The first bundle, by hand
+
+The Play Developer API cannot create an app or take a new app's first bundle, so the first one goes through Play Console:
+
+1. Tag the release as usual ([Releases](../../docs/development.md#releases)). With the variables of step 3 not yet set, the upload job skips; the draft release has `FerrataAndroid-<version>.aab`.
+2. In Play Console, `app.ferrata`: *Test and release*, *Testing*, *Closed testing*, *Alpha* (or the closed track in use), *Create new release*. Keep *Use Google-generated key* for the app signing key (Play App Signing). Upload the `.aab` from the draft release, name the release for the version, and send it for review. The key that signed this first bundle becomes the app's upload key.
+3. *Test and release*, *App integrity*, *App signing*: copy the *Upload key certificate*'s SHA-256 fingerprint; it must equal the `Signer SHA-256` the `phone app bundle` job printed in *Check the signature*. Record it as a repository variable (a certificate's fingerprint is public), so that every later run fails on a bundle signed with any other key; colons and case do not matter:
+
+   ```sh
+   gh variable set UPLOAD_CERT_SHA256 -R wkusnierczyk/garmin-ferrata-time --body '<the SHA-256 fingerprint>'
+   ```
+
+### 3. Google Play Developer API
+
+Every bundle after the first is uploaded by the upload job, acting as a Google service account. GitHub and Google trust each other through Workload Identity Federation: the job's OIDC token, which names the repository and the environment, is exchanged for a short-lived access token. The condition reads the token's `repository_id` and `environment` claims: this repository's id is `1465205055` (`gh api repos/wkusnierczyk/garmin-ferrata-time --jq .id`), which a deleted and recreated repository of the same name would not have, and the environment is `release`.
+
+**What is reused from Sleevesight.** The Google Cloud project, `sleevesight-release` (number `906471957207`), can be reused: it costs nothing, and it already has the three APIs enabled. Its pool, provider and service account cannot. Sleevesight's service account is granted to every identity in its pool `sleevesight-release` whose environment is `release`, so a Ferrata provider added to that pool would let Ferrata's release jobs act as `sleevesight-release@…`, which may release Sleevesight; and granting that account `app.ferrata` would let either repository release the other's app. Ferrata gets a pool, a provider and a service account of its own in the same project. (A project of its own, `ferrata-release`, works the same way, with the three APIs enabled first; nothing below changes but `PROJECT`.)
+
+With `gcloud` signed in as the owner:
+
+```sh
+PROJECT=sleevesight-release
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')
+ACCOUNT=ferrata-release@$PROJECT.iam.gserviceaccount.com
+
+# Already enabled in this project; needed only in a new one.
+gcloud services enable androidpublisher.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project "$PROJECT"
+
+gcloud iam service-accounts create ferrata-release --project "$PROJECT" --display-name "Ferrata release"
+
+gcloud iam workload-identity-pools create ferrata-release --project "$PROJECT" --location global \
+  --display-name "Ferrata release"
+gcloud iam workload-identity-pools providers create-oidc ferrata --project "$PROJECT" --location global \
+  --workload-identity-pool ferrata-release --display-name GitHub \
+  --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping 'google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment' \
+  --attribute-condition "assertion.repository_id == '1465205055' && assertion.environment == 'release'"
+
+gcloud iam service-accounts add-iam-policy-binding "$ACCOUNT" --project "$PROJECT" \
+  --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/ferrata-release/attribute.environment/release"
+```
+
+The pool holds this one provider and serves only Ferrata's release: the binding grants the account to every identity in the pool whose environment is `release`, so a provider added to it later would widen that grant. The service account needs no role in the Cloud project; its rights are in Play Console.
+
+**Play Console.** *Users and permissions*, *Invite new users*: the account's address, `ferrata-release@sleevesight-release.iam.gserviceaccount.com`, with no account permissions, and under *App permissions* Ferrata (`app.ferrata`) only, with *Release apps to testing tracks*. Nothing else: not *Release to production*, and not Sleevesight.
+
+**The variables**, of the repository (public: neither grants anything outside the condition above). Set them only after the first bundle is in Play (step 2), since the upload job starts uploading the moment both are set:
+
+```sh
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -R wkusnierczyk/garmin-ferrata-time \
+  --body "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/ferrata-release/providers/ferrata"
+gh variable set PLAY_SERVICE_ACCOUNT -R wkusnierczyk/garmin-ferrata-time --body "$ACCOUNT"
+gh variable list -R wkusnierczyk/garmin-ferrata-time
+```
+
+Variables of the `release` environment (`--env release`) work too, and win over the repository's. Optional ones, unset by default: `PLAY_TRACK` (the track's id; `alpha` when unset) and `PLAY_RELEASE_STATUS` ([Refusals from Play](#refusals-from-play)).
+
+## Refusals from Play
+
+At the track update or the commit, Play may refuse with:
+
+- *Only releases with status draft may be created on draft app*: Play still treats the app as a draft, which it may do until a release has been reviewed. Set `PLAY_RELEASE_STATUS` to `draft` (`gh variable set PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time --body draft`) and re-run the upload job: the release is left, named and with its notes, as a draft in Play Console, to roll out there. Delete the variable once Play no longer lists the app as a draft (`gh variable delete PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time`).
+- *Changes cannot be sent for review automatically* (`changesNotSentForReview`): Play has rejected an earlier change, and until it is fixed, changes go for review only from Play Console. The run has discarded its edit; upload the bundle from the draft release by hand, as in step 2, and send it for review there.
+
+A version code Play has seen (a re-run after a successful upload) is refused too: the next attempt is a new patch version.
+
+## A lost or leaked upload key
+
+The app signing key stays with Google, so the upload key can be replaced: generate a new one, export its certificate (`keytool -export -rfc -keystore <new keystore> -alias upload -file upload_certificate.pem`), and request the reset in Play Console (*App integrity*, *App signing*, *Request upload key reset*). A leaked key's secrets are deleted at once (`gh secret delete <name> --env release -R wkusnierczyk/garmin-ferrata-time`), so no run signs with it while the reset is pending. Once Play has accepted the new key, set the four secrets again and `UPLOAD_CERT_SHA256` to the new certificate's fingerprint.

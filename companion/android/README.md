@@ -56,10 +56,19 @@ FERRATA_UPLOAD_KEY_ALIAS=upload
 FERRATA_UPLOAD_KEY_PASSWORD=…
 ```
 
-With all four set, `./gradlew bundleRelease` makes a signed `app/build/outputs/bundle/release/app-release.aab` for the closed-testing track; without any of them the release build is unsigned, as in CI. The passwords may be left out (both lines removed or blank): the bundle is then unsigned and the build prints the command to sign it, which asks for the password:
+With all four set, `./gradlew bundleRelease` makes a signed `app/build/outputs/bundle/release/app-release.aab`; without any of them the release build is unsigned, as in CI's builds of pull requests and branches. The passwords may be left out (both lines removed or blank): the bundle is then unsigned and the build prints the command to sign it, which asks for the password:
 
 ```
 jarsigner -keystore /path/to/ferrata-upload.jks app/build/outputs/bundle/release/app-release.aab upload
 ```
 
-Any other incomplete set stops the build and names what is missing. The Play Console listing, the closed-testing track and its testers are the owner's.
+Any other incomplete set stops the build and names what is missing.
+
+The bundle for Play is not signed by hand: a release's tag builds and signs it in CI (#242). The release workflow (`.github/workflows/release.yml`) has the keystore and its passwords from the `release` environment's secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` and `UPLOAD_KEY_PASSWORD`, which only a `v*` tag's jobs can read, and passes them to the four properties as `ORG_GRADLE_PROJECT_FERRATA_UPLOAD_*` variables. It also passes the version, from the tag, as two more properties, which any build may take:
+
+| Property | Value | Default |
+|---|---|---|
+| `FERRATA_VERSION_NAME` | the tag without its `v`: `0.3.1` | the `versionName` in `app/build.gradle.kts` |
+| `FERRATA_VERSION_CODE` | `major × 10 000 + minor × 100 + patch`: `301`; a positive whole number, or the build stops | `1` |
+
+It attaches the signed bundle and its R8 mapping to the release's draft on GitHub, as `FerrataAndroid-<version>.aab` and `FerrataAndroid-<version>-mapping.txt`, and, once the owner has set up Google's side, uploads it to Play's closed-testing track through Workload Identity Federation, with no key stored. The first bundle goes to Play by hand. How, and the one-time setup: [Releasing Ferrata for Android](release.md). The Play Console listing, the closed-testing track and its testers are the owner's.
