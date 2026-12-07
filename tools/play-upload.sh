@@ -19,6 +19,19 @@ fi
 package=$1 bundle=$2 version=$3 expected_code=$4 track=$5 status=$6 notes=${7:-}
 : "${PLAY_ACCESS_TOKEN:?PLAY_ACCESS_TOKEN is not set}"
 
+# The workflow uploads to testing tracks only: production is promoted in Play Console, by hand, and
+# the service account is not given the right to release there either. A track id is lower-case
+# letters, digits and hyphens; any other spelling of production (Production, " production") is
+# refused with it, so a typo in PLAY_TRACK cannot slip past.
+if ! [[ $track =~ ^[a-z0-9-]+$ ]]; then
+  echo "::error::Track '$track' is not a Play track id (PLAY_TRACK, companion/android/release.md)"
+  exit 2
+fi
+if [ "$track" = production ]; then
+  echo "::error::The release workflow does not upload to production; promote the release in Play Console (PLAY_TRACK, companion/android/release.md)"
+  exit 2
+fi
+
 # Checked before the edit is opened, so a mistyped PLAY_RELEASE_STATUS stops the run here rather
 # than at Play's refusal after the upload.
 case "$status" in

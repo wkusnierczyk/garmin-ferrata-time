@@ -486,7 +486,8 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      # PLAY_TRACK, alpha (Play's closed testing) when unset; PLAY_RELEASE_STATUS, completed when
+      # PLAY_TRACK, alpha (Play's closed testing) when unset, and never production, which
+      # tools/play-upload.sh refuses; PLAY_RELEASE_STATUS, completed when
       # unset, or draft while Play still treats the app as a draft. The notes are
       # store/android/whats-new-<version>.txt when the release has one, and none otherwise.
       - name: Upload to Google Play
