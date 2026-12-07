@@ -2,7 +2,7 @@
 
 [Ferrata Time](../../README.md) · [Documentation](../../README.md#documentation)
 
-The companion phone app of the Ferrata watch app (#80). In 0.3.0 it does one thing: it plays the watch's sound cues (#122) out loud on the phone, which is louder than the watch and usually in the pack. It is in closed testing on Google Play; the phone's battery on the watch (#81), a climbing partner (#82) and statistics (#59) come in later releases.
+The companion phone app of the Ferrata watch app (#80). In 0.3.0 it does two things: it plays the watch's sound cues (#122) out loud on the phone, which is louder than the watch and usually in the pack; and it chooses and orders the watch's pages (#235). It is in closed testing on Google Play; the phone's battery on the watch (#81), a climbing partner (#82) and statistics (#59) come in later releases.
 
 ## What it does
 
@@ -13,6 +13,7 @@ The companion phone app of the Ferrata watch app (#80). In 0.3.0 it does one thi
 - **Voice or Sounds**, in the menu: the cue spoken as words (Android's text to speech with an offline English voice; the default), or played as a tone, the watch's tone an octave lower. Voice plays the tone instead whenever speaking fails (no offline, installed English voice, or an error), and a cue that comes while the speech engine starts waits for it up to 2 s.
 - **Its own sound switch** (80.1 A), apart from the watch's Sounds setting: the watch's setting says which moments sound, the phone's whether the phone plays them.
 - **The stream** (80.2): Alarm by default, which sounds on silent and through Do Not Disturb unless its alarms are blocked; Media and Notification offered. The volume is a share of the stream's.
+- **Pages** (#235; the owner's picks 125.1 to 125.3), from the menu or the climb screen's card: which of the watch's pages Up and Down step through, and in what order. Two lists: *On the watch*, numbered (hold a page about half a second to lift it and move it; TalkBack has Move up and Move down), and *Off*, in the site's groups. Each row has the page's picture (the site's still, round), its number and title, two lines of description, and a switch; a tap opens the page's detail, which plays the site's animation (Android 9 and later; the still before). Nothing is locked: F4 stays first while on, turning off the last of pages 1 to 37 is refused, and a page turned on takes its place in the app's order among those on. Restore puts back the default set (F4, 1, 5, 14, 28, 31, 32P, 37). The list is kept on the phone and goes to the watch while Ferrata there has said hello and the app listens; otherwise it waits for the next hello, and the screen says which. The pictures are the site's own (`docs/stills`, `docs/gifs`), linked into the app's assets, about 2.7 MB of the APK; F4 has none and the site's 32P is page 32's (#236), so the app draws those two.
 - **The look** (80.6): Material 3, light or dark as the phone is, in colours from Ferrata's orange.
 
 The screens are the mock-up's (`mocks/companion` in the workspace): the setup checklist (Garmin Connect, a watch, Ferrata on it, notifications), the climb screen (the watch, listening, the last cue, the sounds), and About.
@@ -28,7 +29,7 @@ Each is a dictionary with its type `t` and the format's version `v` (`Messages.k
 | watch to phone | `{"t": "cue", "v": 1, "id": "<moment>", "quiet": true}` | `saved` or `discarded` when the watch's Sounds setting (Prompts only or Off) silences it (the watch's Do Not Disturb mutes only the watch): the app plays nothing and does not show it as missed, and stops listening as for any end of the climb. `quiet` is optional, false when absent |
 | phone to watch | `{"t": "hello", "v": 1}` | the answer to the watch's hello, while the app listens; also when listening starts, to a watch whose Ferrata said hello before and stayed connected |
 | phone to watch | `{"t": "bye", "v": 1}` | the app stops listening (Stop, or by itself after the climb is saved or discarded), to the watches that said hello: the watch stops sending cues and dims its phone sign |
-| phone to watch | `{"t": "pages", "v": 1, "list": [...]}` | the pages on, in order (#125); not sent yet |
+| phone to watch | `{"t": "pages", "v": 1, "list": [...]}` | the Pages screen's list, the ids of the pages on in order, F4 first while on (`"F4"`, `"1"` to `"37"`, `"16L"` to `"19L"`, `"32P"`), when it changes; while the app listens, to the watches that said hello; one not yet taken goes at the next hello (#235; the watch's side is #125's `PageSet.fromPhone`) |
 
 The moments, defined in `Moment.kt` (not the mock-up's internal names): `head_offer`, `landmark`, `not_saved`, `auto_paused`, `auto_resumed`, `started`, `from_head`, `paused`, `continued`, `calibrated`, `ended`, `saved`, `discarded`. A message of another version, type or moment is ignored.
 
@@ -39,7 +40,7 @@ The Android SDK (compile SDK 37, which Gradle installs if missing) and JDK 21; G
 ```sh
 cd companion/android
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # the JVM unit tests: the messages, the moments, the app ids, the tones
+./gradlew testDebugUnitTest    # the JVM unit tests: the messages, the moments, the app ids, the tones, the pages' rules
 ./gradlew lintDebug
 ```
 
