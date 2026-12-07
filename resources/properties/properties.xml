@@ -2,7 +2,8 @@
      an uncatchable error (playbook, reference/settings.md). A setting is a property here, a setting
      on the phone (resources/settings/settings.xml) and an item on the watch: page 20 or 21's menu for
      gradeScale (#58) and showZeroRows (#68), the pause menu for autoPause (#208), whose phone setting is
-     Ferrata's alone (resources-ferrata/settings). -->
+     Ferrata's alone (resources-ferrata/settings). The pages' switches (#125) are on the phone only: the
+     watch is for the climb (owner, 2026-12-06, #125's 125.6). -->
 <properties>
     <!-- The property table's marker, kept from before the app had settings. Not a setting: no
          settings.xml entry shows it. -->
@@ -16,4 +17,50 @@
          first movement resumes it. Off by default: a slow traverse without a GPS fix would pause. Ferrata
          Demo, without sensors, declares it and never reads it as on (Feed.autoPauseOn). -->
     <property id="autoPause" type="boolean">false</property>
+    <!-- The pages Up and Down step through (#125): a switch per page, the default set on (F4 and pages 1,
+         5, 14, 28, 31, 32P and 37; owner, 2026-12-06), set in Garmin Connect's settings or by the phone
+         app's list (source/PageSet.mc). Not on the watch (125.6). -->
+    <property id="pageF4" type="boolean">true</property>
+    <property id="page1" type="boolean">true</property>
+    <property id="page2" type="boolean">false</property>
+    <property id="page3" type="boolean">false</property>
+    <property id="page4" type="boolean">false</property>
+    <property id="page5" type="boolean">true</property>
+    <property id="page6" type="boolean">false</property>
+    <property id="page7" type="boolean">false</property>
+    <property id="page12" type="boolean">false</property>
+    <property id="page13" type="boolean">false</property>
+    <property id="page14" type="boolean">true</property>
+    <property id="page15" type="boolean">false</property>
+    <property id="page16" type="boolean">false</property>
+    <property id="page17" type="boolean">false</property>
+    <property id="page18" type="boolean">false</property>
+    <property id="page19" type="boolean">false</property>
+    <property id="page16L" type="boolean">false</property>
+    <property id="page17L" type="boolean">false</property>
+    <property id="page18L" type="boolean">false</property>
+    <property id="page19L" type="boolean">false</property>
+    <property id="page20" type="boolean">false</property>
+    <property id="page21" type="boolean">false</property>
+    <property id="page22" type="boolean">false</property>
+    <property id="page23" type="boolean">false</property>
+    <property id="page24" type="boolean">false</property>
+    <property id="page25" type="boolean">false</property>
+    <property id="page26" type="boolean">false</property>
+    <property id="page27" type="boolean">false</property>
+    <property id="page28" type="boolean">true</property>
+    <property id="page29" type="boolean">false</property>
+    <property id="page30" type="boolean">false</property>
+    <property id="page31" type="boolean">true</property>
+    <property id="page32P" type="boolean">true</property>
+    <property id="page32" type="boolean">false</property>
+    <property id="page33" type="boolean">false</property>
+    <property id="page34" type="boolean">false</property>
+    <property id="page35" type="boolean">false</property>
+    <property id="page36" type="boolean">false</property>
+    <property id="page37" type="boolean">true</property>
+    <!-- The pages on, in order: their ids with spaces, F4 first while on. Not a setting, so Connect does
+         not show it; the watch writes it (PageSet.load, PageSet.fromPhone), and a page switched on in
+         Connect takes its place in the app's order among the pages on. Empty: the app's order. -->
+    <property id="pageOrder" type="string"></property>
 </properties>

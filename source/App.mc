@@ -1,4 +1,5 @@
 using Toybox.Application;
+using Toybox.Communications;
 using Toybox.WatchUi;
 
 import Toybox.Lang;
@@ -27,6 +28,7 @@ class App extends Application.AppBase {
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Flow.loadAutoPause();
+        PageSet.load();
         Numbers.useDemoDestination();
         routes = Routes.load();
         last = Routes.last(routes);
@@ -34,6 +36,22 @@ class App extends Application.AppBase {
         var r = routes.size() > 0 ? Routes.open(routes[last]) : null;
         route = r;
         if (r != null) { Climb.use(r, :ferrata); }
+        phone();
+    }
+
+    // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
+    // waiting delivered at once; and a hello tells it the app is open, so it can send what changed.
+    // No phone app, or no phone, is the usual case: the hello's failure is silent.
+    function phone() as Void {
+        Communications.registerForPhoneAppMessages(method(:onPhone));
+        Communications.transmit({"t" => "hello", "v" => 1}, null, new Hello());
+    }
+
+    function onPhone(msg as Communications.PhoneAppMessage) as Void {
+        if (!PageSet.fromPhone(msg.data)) { return; }
+        Log.say("app", "pages " + PageSet.order());
+        var v = view;
+        if (v != null) { v.pagesChanged(); }
     }
 
     // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
@@ -67,11 +85,15 @@ class App extends Application.AppBase {
     }
 
     // A setting changed on the phone: the grade scale (#58), page 20's rows at 0:00 (#68) and Auto
-    // Pause (#208), as their menus on the watch set them.
+    // Pause (#208), as their menus on the watch set them, and the pages on (#125), which only the phone
+    // sets.
     function onSettingsChanged() as Void {
         Widgets.loadGradeScale();
         Numbers.loadShowZero();
         Flow.loadAutoPause();
+        PageSet.load();
+        var v = view;
+        if (v != null) { v.pagesChanged(); }
         WatchUi.requestUpdate();
     }
 
@@ -101,4 +123,18 @@ class App extends Application.AppBase {
         return [v, new Delegate(v)];
     }
 
+}
+
+// The hello's outcome (App.phone): nothing to do either way.
+class Hello extends Communications.ConnectionListener {
+
+    function initialize() {
+        ConnectionListener.initialize();
+    }
+
+    function onComplete() as Void {
+    }
+
+    function onError() as Void {
+    }
 }
