@@ -327,6 +327,7 @@ function pauseMenu() {
     { id: "ascent", label: "Start from head", colour: C.exit },
     { id: "endHere", label: "End here", colour: C.end },
     { id: "auto", label: "Auto Pause", colour: C.white },
+    { id: "sounds", label: "Sounds", colour: C.white },
     { id: "discardNow", label: "Discard", colour: C.end },
   ] };
   const ends = [{ id: "endTop", label: "Top", colour: C.end }];
@@ -337,6 +338,7 @@ function pauseMenu() {
     { id: "calibration", label: "Calibrate", colour: C.sync, submenu: syncMenu },
     { id: "ends", label: "End", colour: C.end, submenu: () => ({ title: "END", items: ends }) },
     { id: "auto", label: "Auto Pause", colour: C.white },
+    { id: "sounds", label: "Sounds", colour: C.white },
     { id: "discardNow", label: "Discard", colour: C.end },
   ] };
 }
@@ -783,7 +785,7 @@ const STEPS = [
   { ch: 3, btn: "back", before: () => { S.still = "w-28b"; }, say: "Backing off brings you to the screen you left." },
   { ch: 4, btn: "down", before: () => { onFerrata(TD - 40); for (const l of LANDMARKS) S.prompted.add(l.name); S.still = "w-14"; },
     say: "This screen tells you the current segment has difficulty B, and the next one, in 30 meters, is C. You are above 2710m, near the top" },
-  { ch: 4, btn: "start", say: "Press Start to pause the climb. You can select Continue, Calibrate, End, Auto Pause or Discard." },
+  { ch: 4, btn: "start", say: "Press Start to pause the climb. You can select Continue, Calibrate, End, Auto Pause, Sounds or Discard." },
   // Down twice, from Continue to End: the first press made before the step, the second shown.
   { ch: 4, btn: "down", before: () => press("down"), say: "Select END." },
   { ch: 4, btn: "start", say: "Select the end point: ferrata top, or the current altitude." },
