@@ -210,7 +210,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
         <p>Most ferratas start with a walk towards the head. The approach's own screen comes first, with the distance and time to the head, measured along the path by GPS. Other screens show the ferrata not started yet and the head as the next point. Within 50 m of the head the watch buzzes and offers to start the ferrata. Nothing happens until you confirm.</p>
         <div class="thumbs" data-thumbs="6,7"></div></div>
       <div class="idea"><h3>Pausing is safe</h3>
-        <p>You can pause the climb and open a menu to choose Continue, Calibrate, End, Auto Pause or Discard. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, turned off by default, pauses the activity by itself after 2 minutes standing still and resumes when you move off.</p>
+        <p>You can pause the climb and open a menu to choose Continue, Calibrate, End, Auto Pause, Sounds or Discard. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, turned off by default, pauses the activity by itself after 2 minutes standing still and resumes when you move off. Sounds, on by default, plays a rising tone when the watch asks you something and a short falling one when it confirms; Prompts only keeps the first, Off silences both, and the vibrations stay.</p>
         <div class="thumbs" data-thumbs="20"></div></div>
       <div class="idea"><h3>Landmarks call you</h3>
         <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Three more presses of Start confirm that you are there: the landmark, its details, then Start to calibrate.</p>
@@ -327,6 +327,7 @@ function pauseMenu() {
     { id: "ascent", label: "Start from head", colour: C.exit },
     { id: "endHere", label: "End here", colour: C.end },
     { id: "auto", label: "Auto Pause", colour: C.white },
+    { id: "sounds", label: "Sounds", colour: C.white },
     { id: "discardNow", label: "Discard", colour: C.end },
   ] };
   const ends = [{ id: "endTop", label: "Top", colour: C.end }];
@@ -337,6 +338,7 @@ function pauseMenu() {
     { id: "calibration", label: "Calibrate", colour: C.sync, submenu: syncMenu },
     { id: "ends", label: "End", colour: C.end, submenu: () => ({ title: "END", items: ends }) },
     { id: "auto", label: "Auto Pause", colour: C.white },
+    { id: "sounds", label: "Sounds", colour: C.white },
     { id: "discardNow", label: "Discard", colour: C.end },
   ] };
 }
@@ -783,7 +785,7 @@ const STEPS = [
   { ch: 3, btn: "back", before: () => { S.still = "w-28b"; }, say: "Backing off brings you to the screen you left." },
   { ch: 4, btn: "down", before: () => { onFerrata(TD - 40); for (const l of LANDMARKS) S.prompted.add(l.name); S.still = "w-14"; },
     say: "This screen tells you the current segment has difficulty B, and the next one, in 30 meters, is C. You are above 2710m, near the top" },
-  { ch: 4, btn: "start", say: "Press Start to pause the climb. You can select Continue, Calibrate, End, Auto Pause or Discard." },
+  { ch: 4, btn: "start", say: "Press Start to pause the climb. You can select Continue, Calibrate, End, Auto Pause, Sounds or Discard." },
   // Down twice, from Continue to End: the first press made before the step, the second shown.
   { ch: 4, btn: "down", before: () => press("down"), say: "Select END." },
   { ch: 4, btn: "start", say: "Select the end point: ferrata top, or the current altitude." },
