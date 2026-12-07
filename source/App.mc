@@ -81,6 +81,12 @@ class App extends Application.AppBase {
         if (Phone.resend()) { hello(); }
     }
 
+    function stopHello() as Void {
+        var t = helloTimer;
+        if (t != null) { t.stop(); }
+        helloTimer = null;
+    }
+
     function onPhone(msg as Communications.PhoneAppMessage) as Void {
         if (Phone.take(msg.data)) {
             Log.say("app", Phone.listening ? "phone listens" : "phone bye");
@@ -137,6 +143,7 @@ class App extends Application.AppBase {
 
     // A climb not saved is kept and its activity saved (#54); the GPS let go.
     function onStop(state as Dictionary?) as Void {
+        stopHello();
         var v = view;
         if (v != null) {
             var f = v.feed;
