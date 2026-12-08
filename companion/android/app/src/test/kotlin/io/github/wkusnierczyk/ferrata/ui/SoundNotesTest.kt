@@ -1,0 +1,93 @@
+package io.github.wkusnierczyk.ferrata.ui
+
+import android.media.AudioDeviceInfo
+import io.github.wkusnierczyk.ferrata.Stream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SoundNotesTest {
+    private val quiet = SoundState()
+    private val shokz = Headphones("OpenRun Pro")
+
+    @Test
+    fun `a phone with nothing on says nothing for alarm and media`() {
+        assertEquals(emptyList<String>(), SoundNotes.of(Stream.ALARM, quiet))
+        assertEquals(emptyList<String>(), SoundNotes.of(Stream.MEDIA, quiet))
+        assertEquals(listOf("Silent mode and Do Not Disturb mute this stream."), SoundNotes.of(Stream.NOTIFICATION, quiet))
+    }
+
+    @Test
+    fun `do not disturb is named for each stream, and wins over the ringer`() {
+        val dnd = SoundState(dnd = true, ringer = Ringer.SILENT)
+        assertEquals(listOf("Do Not Disturb is on: alarms still sound, unless its Alarms are blocked."), SoundNotes.of(Stream.ALARM, dnd))
+        assertEquals(listOf("Do Not Disturb is on: media sounds only if it allows Media."), SoundNotes.of(Stream.MEDIA, dnd))
+        assertEquals(listOf("Do Not Disturb mutes notification sounds: the cues stay silent."), SoundNotes.of(Stream.NOTIFICATION, dnd))
+    }
+
+    @Test
+    fun `silent and vibrate are named for alarm and notification`() {
+        val silent = SoundState(ringer = Ringer.SILENT)
+        val vibrate = SoundState(ringer = Ringer.VIBRATE)
+        assertEquals(listOf("The phone is on silent: alarms still sound."), SoundNotes.of(Stream.ALARM, silent))
+        assertEquals(listOf("On vibrate, notification sounds are muted: the cues stay silent."), SoundNotes.of(Stream.NOTIFICATION, vibrate))
+        assertEquals(emptyList<String>(), SoundNotes.of(Stream.MEDIA, silent))
+    }
+
+    @Test
+    fun `headphones are named for every stream, after the other note`() {
+        val state = SoundState(dnd = true, headphones = shokz)
+        Stream.entries.forEach { stream ->
+            val notes = SoundNotes.of(stream, state)
+            assertEquals(2, notes.size)
+            assertEquals("Headphones connected (OpenRun Pro): the cues play in them.", notes.last())
+        }
+        assertEquals(
+            listOf("Headphones connected: the cues play in them."),
+            SoundNotes.of(Stream.MEDIA, SoundState(headphones = Headphones(null))),
+        )
+    }
+
+    @Test
+    fun `no note mentions earbuds any more`() {
+        listOf(quiet, SoundState(dnd = true), SoundState(ringer = Ringer.SILENT)).forEach { state ->
+            Stream.entries.forEach { stream ->
+                SoundNotes.of(stream, state).forEach { assert(!it.contains("arbuds")) { it } }
+            }
+        }
+    }
+
+    @Test
+    fun `wired, usb and bluetooth outputs are headphones, the speaker and a call headset not`() {
+        assertNull(SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, "Pixel 8"))))
+        assertNull(SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, "OpenRun Pro"))))
+        listOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_HEARING_AID,
+        ).forEach { type ->
+            assertEquals(type.toString(), true, SoundNotes.headphones(listOf(Output(type, null))) != null)
+        }
+    }
+
+    @Test
+    fun `the name is a bluetooth or usb device's, never the jack's, and never blank`() {
+        val speaker = Output(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, "Pixel 8")
+        assertEquals(shokz, SoundNotes.headphones(listOf(speaker, Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "OpenRun Pro"))))
+        assertEquals(Headphones("USB-C Buds"), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_USB_HEADSET, "USB-C Buds"))))
+        assertEquals(Headphones(null), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_WIRED_HEADSET, "Pixel 8"))))
+        assertEquals(Headphones(null), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "  "))))
+    }
+
+    @Test
+    fun `a named device is preferred over the jack`() {
+        val outputs = listOf(
+            Output(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, null),
+            Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "OpenRun Pro"),
+        )
+        assertEquals(shokz, SoundNotes.headphones(outputs))
+    }
+}

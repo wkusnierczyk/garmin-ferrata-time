@@ -1,0 +1,70 @@
+package io.github.wkusnierczyk.ferrata.ui
+
+import android.annotation.SuppressLint
+import android.media.AudioDeviceInfo
+import io.github.wkusnierczyk.ferrata.Stream
+
+/** The phone's ringer, as the Sounds card names it; [label] is null for the normal ringer. */
+enum class Ringer(val label: String?) { NORMAL(null), VIBRATE("vibrate"), SILENT("silent") }
+
+/** Headphones the phone plays to; [name] is the device's product name when Android gives one. */
+data class Headphones(val name: String?)
+
+/** One of the phone's audio outputs: its `AudioDeviceInfo` type and product name. */
+data class Output(val type: Int, val name: String?)
+
+/** What the Sounds card's notes depend on, held as state and kept current while it is shown (#249). */
+data class SoundState(val dnd: Boolean = false, val ringer: Ringer = Ringer.NORMAL, val headphones: Headphones? = null)
+
+/**
+ * The Sounds card's notes: what silent mode and Do Not Disturb do to the chosen stream (the
+ * mock-up's table), and, for every stream, that connected headphones take the cues (owner,
+ * 2026-12-08: the cues play wherever the phone sends its output). Pure, so the JVM tests cover it.
+ */
+object SoundNotes {
+    fun of(stream: Stream, state: SoundState): List<String> {
+        val ringer = state.ringer.label
+        val note = when (stream) {
+            Stream.ALARM -> when {
+                state.dnd -> "Do Not Disturb is on: alarms still sound, unless its Alarms are blocked."
+                ringer != null -> "The phone is on $ringer: alarms still sound."
+                else -> null
+            }
+            Stream.MEDIA ->
+                if (state.dnd) "Do Not Disturb is on: media sounds only if it allows Media." else null
+            Stream.NOTIFICATION -> when {
+                state.dnd -> "Do Not Disturb mutes notification sounds: the cues stay silent."
+                ringer != null -> "On $ringer, notification sounds are muted: the cues stay silent."
+                else -> "Silent mode and Do Not Disturb mute this stream."
+            }
+        }
+        val headphones = state.headphones?.let { h ->
+            "Headphones connected${h.name?.let { " ($it)" } ?: ""}: the cues play in them."
+        }
+        return listOfNotNull(note, headphones)
+    }
+
+    // A call headset (Bluetooth SCO) is not here: the cues never go to it outside a call. The
+    // newer types are plain numbers on older Android, which then never lists them.
+    @SuppressLint("InlinedApi")
+    private val wired = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+
+    @SuppressLint("InlinedApi")
+    private val named = setOf(
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_HEARING_AID,
+    )
+
+    /**
+     * The headphones among the phone's [outputs], or null. A Bluetooth or USB device's name is kept
+     * (one with a name is preferred); the jack's is not, as Android gives it the phone's own.
+     */
+    fun headphones(outputs: List<Output>): Headphones? {
+        val found = outputs.filter { it.type in wired || it.type in named }
+        if (found.isEmpty()) return null
+        val name = found.filter { it.type in named }.firstNotNullOfOrNull { it.name?.trim()?.ifEmpty { null } }
+        return Headphones(name)
+    }
+}

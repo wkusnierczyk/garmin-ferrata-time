@@ -1,7 +1,15 @@
 package io.github.wkusnierczyk.ferrata.ui
 
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +64,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.R
 import io.github.wkusnierczyk.ferrata.SettingsState
@@ -426,7 +436,7 @@ private fun SoundsCard(
                 Text(stream.label)
             }
         }
-        streamNote(settings.stream)?.let { note ->
+        SoundNotes.of(settings.stream, rememberSoundState()).forEach { note ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -444,32 +454,51 @@ private fun SoundsCard(
     }
 }
 
-/** What silent mode and Do Not Disturb do to the chosen stream (the mock-up's table), as now. */
+/**
+ * Do Not Disturb, the ringer and the headphones, as state (#249): read when the screen resumes and
+ * kept current while it is shown, by a receiver for their broadcasts and an audio device callback,
+ * so the Sounds card's notes never go stale.
+ */
 @Composable
-private fun streamNote(stream: Stream): String? {
+private fun rememberSoundState(): SoundState {
     val context = LocalContext.current
+    var state by remember { mutableStateOf(readSoundState(context)) }
+    LifecycleResumeEffect(context) {
+        val refresh = { state = readSoundState(context) }
+        refresh()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = refresh()
+        }
+        val filter = IntentFilter().apply {
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val audio = context.getSystemService(AudioManager::class.java)
+        val devices = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = refresh()
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = refresh()
+        }
+        audio.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
+        onPauseOrDispose {
+            context.unregisterReceiver(receiver)
+            audio.unregisterAudioDeviceCallback(devices)
+        }
+    }
+    return state
+}
+
+private fun readSoundState(context: Context): SoundState {
     val dnd = context.getSystemService(NotificationManager::class.java)
         .currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
-    val ringer = when (context.getSystemService(AudioManager::class.java).ringerMode) {
-        AudioManager.RINGER_MODE_SILENT -> "silent"
-        AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
-        else -> null
+    val audio = context.getSystemService(AudioManager::class.java)
+    val ringer = when (audio.ringerMode) {
+        AudioManager.RINGER_MODE_SILENT -> Ringer.SILENT
+        AudioManager.RINGER_MODE_VIBRATE -> Ringer.VIBRATE
+        else -> Ringer.NORMAL
     }
-    return when (stream) {
-        Stream.ALARM -> when {
-            dnd -> "Do Not Disturb is on: alarms still sound, unless its Alarms are blocked."
-            ringer != null -> "The phone is on $ringer: alarms still sound."
-            else -> null
-        }
-        Stream.MEDIA ->
-            if (dnd) "Do Not Disturb is on: media sounds only if it allows Media. Earbuds take the sound."
-            else "With earbuds in, the cues go to the earbuds only."
-        Stream.NOTIFICATION -> when {
-            dnd -> "Do Not Disturb mutes notification sounds: the cues stay silent."
-            ringer != null -> "On $ringer, notification sounds are muted: the cues stay silent."
-            else -> "Silent mode and Do Not Disturb mute this stream."
-        }
-    }
+    val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { Output(it.type, it.productName?.toString()) }
+    return SoundState(dnd, ringer, SoundNotes.headphones(outputs))
 }
 
 // ------------------------------------------------------------------------------------ about
