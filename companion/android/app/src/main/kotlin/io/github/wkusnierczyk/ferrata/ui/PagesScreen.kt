@@ -650,8 +650,12 @@ private class Reorder(
         private set
     private var scrolling: Job? = null
 
-    /** Where in the row the finger holds it, and how far it has moved in all. */
-    private var grab = 0f
+    /**
+     * Where the finger is in the list's viewport, as dragged: not the clamped row's place, so a finger
+     * pushed on past F4's stop still reaches the top edge and scrolls F4 into view (Codex on #252);
+     * and how far it has moved in all.
+     */
+    private var finger = 0f
     private var travel = 0f
 
     /** Whether the row rests against F4, so it ticks once per contact. */
@@ -661,7 +665,7 @@ private class Reorder(
         this.id = id
         list = current
         offset = 0f
-        grab = grabY
+        finger = (item(id)?.offset ?: 0) + grabY
         travel = 0f
         against = false
         scrolling = scope.launch {
@@ -679,6 +683,7 @@ private class Reorder(
 
     fun drag(dy: Float) {
         offset += dy
+        finger += dy
         travel += kotlin.math.abs(dy)
         clamp()
         swap()
@@ -730,13 +735,13 @@ private class Reorder(
     }
 
     private fun scrollStep(): Float {
-        val me = lifted() ?: return 0f
+        lifted() ?: return 0f
         val (first, last) = ends() ?: return 0f
         val info = listState.layoutInfo
         val top = item(first)
         val bottom = item(last)
         return AutoScroll.step(
-            finger = me.offset + offset + grab,
+            finger = finger,
             start = info.viewportStartOffset.toFloat(),
             end = info.viewportEndOffset.toFloat(),
             edge = edge,
