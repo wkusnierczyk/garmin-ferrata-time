@@ -87,6 +87,13 @@ class PageRulesTest {
     }
 
     @Test
+    fun `F4 on is pinned first, and nothing else is`() {
+        assertTrue(PageRules.pinned(default, "F4"))
+        assertFalse(PageRules.pinned(default, "1"))
+        assertFalse(PageRules.pinned(default - "F4", "F4"))
+    }
+
+    @Test
     fun `a page off cannot move`() {
         assertEquals(default, PageRules.moveTo(default, "2", "1"))
         assertEquals(default, PageRules.moveBy(default, "2", -1))
