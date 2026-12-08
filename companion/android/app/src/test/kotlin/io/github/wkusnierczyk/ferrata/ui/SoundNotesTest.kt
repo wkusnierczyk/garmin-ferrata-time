@@ -36,12 +36,12 @@ class SoundNotesTest {
     }
 
     @Test
-    fun `headphones are named for every stream, after the other note`() {
+    fun `headphones or a named output are noted for every stream, after the other note`() {
         val state = SoundState(dnd = true, headphones = shokz)
         Stream.entries.forEach { stream ->
             val notes = SoundNotes.of(stream, state)
             assertEquals(2, notes.size)
-            assertEquals("Headphones connected (OpenRun Pro): the cues play in them.", notes.last())
+            assertEquals("Playing to OpenRun Pro: the cues play there.", notes.last())
         }
         assertEquals(
             listOf("Headphones connected: the cues play in them."),

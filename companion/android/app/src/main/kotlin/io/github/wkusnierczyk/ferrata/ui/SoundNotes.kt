@@ -7,7 +7,10 @@ import io.github.wkusnierczyk.ferrata.Stream
 /** The phone's ringer, as the Sounds card names it; [label] is null for the normal ringer. */
 enum class Ringer(val label: String?) { NORMAL(null), VIBRATE("vibrate"), SILENT("silent") }
 
-/** Headphones the phone plays to; [name] is the device's product name when Android gives one. */
+/**
+ * Headphones, or another Bluetooth or USB output, the phone plays to; [name] is the device's product
+ * name when Android gives one.
+ */
 data class Headphones(val name: String?)
 
 /** One of the phone's audio outputs: its `AudioDeviceInfo` type and product name. */
@@ -38,8 +41,11 @@ object SoundNotes {
                 else -> "Silent mode and Do Not Disturb mute this stream."
             }
         }
+        // A named Bluetooth or USB output may be a car kit or a speaker as well as headphones, and
+        // Android does not say which: it is named neutrally.
         val headphones = state.headphones?.let { h ->
-            "Headphones connected${h.name?.let { " ($it)" } ?: ""}: the cues play in them."
+            if (h.name != null) "Playing to ${h.name}: the cues play there."
+            else "Headphones connected: the cues play in them."
         }
         return listOfNotNull(note, headphones)
     }
