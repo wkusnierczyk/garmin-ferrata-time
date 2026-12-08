@@ -140,7 +140,12 @@ class View extends WatchUi.View {
     // The screen, through d (a test's records it): the flow's, or the page, the pause symbol while
     // paused, and Auto Pause's toast over them (#218).
     function draw(d as Draw, f as Feed, fl as FlowMenus) as Void {
-        if (FlowDraw.draw(d, fl)) { return; }
+        // The flow's screen; on the approach's own (F4) its dots too, under the toast, as on the pages (#244).
+        if (FlowDraw.screen(d, fl)) {
+            if (dotsMs > 0 && FlowDraw.onApproachScreen(fl)) { pageDots(d); }
+            FlowDraw.toast(d, fl);
+            return;
+        }
         followPart();
         Pages.selected = sel;
         Numbers.fromTracker(f.tracker, f.startPace());
@@ -157,22 +162,32 @@ class View extends WatchUi.View {
     }
 
     // Where this page sits among the pages on (PageSet, #125), as dots along the left edge
-    // (Pages.dotStep apart): one dot per page on, F4 not counted.
+    // (Pages.dotStep apart): one dot per page on, and on the approach F4 too while on, the first (#244).
     function pageDots(d as Draw) as Void {
         var n = dotCount(), at = dotAt(), step = Pages.dotStep(n);
         for (var i = 0; i < n; i++) {
             var a = Math.toRadians(180 + (i - (n - 1) / 2.0) * step);
             var x = 0.5 + 0.475962 * Math.cos(a), y = 0.5 - 0.475962 * Math.sin(a);
-            if (i == at) { d.dot(x, y, 0.009615, Graphics.COLOR_WHITE); } else { d.dot(x, y, 0.00601, 0x666666); }
+            if (i == at) { d.dot(x, y, Pages.DOT_LIT_R, Graphics.COLOR_WHITE); } else { d.dot(x, y, Pages.DOT_R, Pages.DOT_COLOUR); }
         }
     }
 
-    function dotCount() as Number {
-        return PageSet.places.size();
+    // Whether F4 is in the cycle: on the approach, while on (FlowMenus.stepPage).
+    function f4InCycle() as Boolean {
+        var fl = flow;
+        return fl != null && fl.onApproach() && PageSet.approach;
     }
 
+    function dotCount() as Number {
+        return PageSet.places.size() + (f4InCycle() ? 1 : 0);
+    }
+
+    // The lit dot: F4's, the first, while it is shown; else the page's, after F4's while in the cycle.
     function dotAt() as Number {
-        return PageSet.indexOf(page);
+        if (!f4InCycle()) { return PageSet.indexOf(page); }
+        if ((flow as FlowMenus).approachShown) { return 0; }
+        var i = PageSet.indexOf(page);
+        return i < 0 ? i : i + 1;
     }
 
     // Up and Down: the next page on, or the one before, in their order (PageSet, #125), wrapping round;

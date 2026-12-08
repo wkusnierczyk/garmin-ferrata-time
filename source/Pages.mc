@@ -91,6 +91,11 @@ module Pages {
         return place >= PARKED_FROM ? place + PARKED : place;
     }
 
+    // The page dots (View.pageDots): the lit one's radius, and the others' with their grey.
+    const DOT_LIT_R = 0.009615;
+    const DOT_R = 0.00601;
+    const DOT_COLOUR = 0x666666;
+
     // The page dots' spacing in degrees for n pages: 5, or closer where 5 would spread them past 180
     // (n - 1 over 36, as 38 pages are, #209), so they stay within 12 to 6 o'clock on the left edge.
     function dotStep(n as Number) as Float {

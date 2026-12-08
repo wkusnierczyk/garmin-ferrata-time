@@ -1,4 +1,6 @@
 using Toybox.Application;
+using Toybox.Graphics;
+using Toybox.System;
 
 import Toybox.Lang;
 import Toybox.Test;
@@ -247,6 +249,114 @@ module PageSetTest {
             Test.assertMessage(!fl.approachShown && v.page == PageSet.placeOf("14"), "Down: round to page 14, no F4");
             v.nextPage(-1);
             Test.assertMessage(!fl.approachShown && v.page == 4, "Up: page 5, no F4");
+        } finally {
+            (v.feed as Feed).stop();
+            PageSet.reset();
+        }
+        return true;
+    }
+
+    // A Draw that records the page dots it draws (View.pageDots): each dot's y, and which is lit.
+    class DotDraw extends Draw {
+        var ys as Array<Float> = [] as Array<Float>;
+        var lit as Number = -1;
+
+        function initialize(target as Graphics.Dc) { Draw.initialize(target); }
+
+        function dot(x as Numeric, y as Numeric, r as Numeric, c as Number) as Void {
+            if (r == Pages.DOT_LIT_R && c == Graphics.COLOR_WHITE) {
+                lit = ys.size();
+                ys.add(y.toFloat());
+            } else if (r == Pages.DOT_R && c == Pages.DOT_COLOUR) {
+                ys.add(y.toFloat());
+            }
+            Draw.dot(x, y, r, c);
+        }
+    }
+
+    function dotDraw() as DotDraw {
+        var w = System.getDeviceSettings().screenWidth;
+        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
+        return new DotDraw(bitmap.getDc());
+    }
+
+    // The view drawn with its dots showing: the dots drawn, and which is lit.
+    function drawnDots(v as View) as DotDraw {
+        var d = dotDraw();
+        v.dotsMs = v.DOTS_MS;
+        v.draw(d, v.feed as Feed, v.flow as FlowMenus);
+        return d;
+    }
+
+    // Every page shows its place as a dot, F4 too (#244): on the approach F4, while on, is one of the
+    // dots, the first, and draws them with its own lit; the pages after it are one further on. On the
+    // ferrata, where F4 is not in the cycle, and on the approach with F4 off, it is not counted.
+    (:test)
+    function f4HasItsDot(logger as Logger) as Boolean {
+        PageSet.reset();
+        var v = view(), fl = v.flow as FlowMenus;
+        try {
+            fl.feed.start(:approachPoint);
+            Test.assertMessage(fl.approachShown && v.flowOnScreen(), "F4 first");
+            Test.assertEqualMessage(v.dotCount(), 8, "F4 and the seven pages on");
+            Test.assertEqualMessage(v.dotAt(), 0, "F4's dot lit, the first");
+            var d = drawnDots(v);
+            Test.assertEqualMessage(d.ys.size(), 8, "F4 draws eight dots");
+            Test.assertEqualMessage(d.lit, 0, "the first lit");
+            Test.assertMessage(d.ys[0] < d.ys[7], "the first the top one");
+            v.nextPage(1);
+            Test.assertMessage(!fl.approachShown && v.page == 0, "Down: page 1");
+            Test.assertEqualMessage(v.dotAt(), 1, "page 1's dot the second");
+            d = drawnDots(v);
+            Test.assertMessage(d.ys.size() == 8 && d.lit == 1, "page 1 draws eight dots, the second lit: " + d.ys.size() + ", " + d.lit);
+            v.nextPage(-1);
+            Test.assertMessage(fl.approachShown && v.dotAt() == 0, "Up from page 1: F4, the first");
+            v.nextPage(-1);
+            Test.assertMessage(!fl.approachShown && v.page == Pages.AHEAD_PAGE, "Up from F4: page 37");
+            Test.assertEqualMessage(v.dotAt(), 7, "page 37's dot the last");
+            v.nextPage(1);
+            Test.assertMessage(fl.approachShown && v.dotAt() == 0, "Down from page 37: F4, the first");
+            // Auto Pause's toast over F4 (#218): the dots still drawn, under it.
+            fl.showToast("AUTO PAUSED", Flow.WHITE);
+            d = drawnDots(v);
+            Test.assertMessage(d.ys.size() == 8 && d.lit == 0, "under the toast eight dots, F4's lit: " + d.ys.size() + ", " + d.lit);
+            fl.closeToast();
+            // The pause menu over F4: no dots through it.
+            v.press(:start);
+            Test.assertMessage(fl.menu != null && fl.approachShown, "the pause menu over F4");
+            d = drawnDots(v);
+            Test.assertEqualMessage(d.ys.size(), 0, "no dots through the pause menu");
+            v.press(:back);
+            Test.assertMessage(fl.menu == null && fl.approachShown, "back on F4");
+            // F4's dots hide with the pages' (DOTS_MS).
+            d = dotDraw();
+            v.dotsMs = 0;
+            v.draw(d, v.feed as Feed, fl);
+            Test.assertEqualMessage(d.ys.size(), 0, "no dots once their time is out");
+
+            (v.feed as Feed).stop();
+
+            // On the ferrata F4 is not in the cycle: the pages' dots only.
+            v = view();
+            fl = v.flow as FlowMenus;
+            fl.feed.start(:head);
+            Test.assertEqualMessage(v.dotCount(), 7, "on the ferrata seven dots");
+            Test.assertEqualMessage(v.dotAt(), 0, "page 1's the first");
+            d = drawnDots(v);
+            Test.assertMessage(d.ys.size() == 7 && d.lit == 0, "seven drawn, the first lit: " + d.ys.size() + ", " + d.lit);
+            (v.feed as Feed).stop();
+
+            // F4 off: on the approach the pages' dots only.
+            PageSet.use(false, places(["14", "5"] as Array<String>));
+            v = view();
+            fl = v.flow as FlowMenus;
+            fl.feed.start(:approachPoint);
+            v.firstPageOnStart();
+            Test.assertMessage(fl.onApproach() && !fl.approachShown, "F4 off: not shown");
+            Test.assertEqualMessage(v.dotCount(), 2, "two dots");
+            Test.assertEqualMessage(v.dotAt(), 0, "page 14's the first");
+            d = drawnDots(v);
+            Test.assertMessage(d.ys.size() == 2 && d.lit == 0, "two drawn, page 14's lit: " + d.ys.size() + ", " + d.lit);
         } finally {
             (v.feed as Feed).stop();
             PageSet.reset();
