@@ -20,8 +20,18 @@ module FlowDraw {
     const TITLE_Y = 0.19;
     const TITLE = 0.087;
 
-    // Draws the flow's screen when it has one; false when the pages have the screen.
+    // Draws the flow's screen when it has one, and the toast over it; false when the pages have the
+    // screen.
     function draw(d as Draw, f as FlowMenus) as Boolean {
+        var drew = screen(d, f);
+        if (drew) { toast(d, f); }
+        return drew;
+    }
+
+    // The flow's screen, under the pause symbol while paused, but not the toast: the view draws the
+    // page dots over the approach's screen (F4, #244) between the two, as over the pages. A screen
+    // added here over the approach's must be added to onApproachScreen too, or the dots show through it.
+    function screen(d as Draw, f as FlowMenus) as Boolean {
         var drew = true;
         var dt = f.detail, e = f.entry, m = f.menu;
         if (dt != null) {
@@ -49,8 +59,15 @@ module FlowDraw {
             calibrated(d, f, c);
             drew = true;
         }
-        if (drew) { toast(d, f); }
         return drew;
+    }
+
+    // Whether the approach's own screen (F4) is what screen draws: no menu, entry, point's details or
+    // CALIBRATED over it. Mirrors screen's branches: keep the two in step.
+    function onApproachScreen(f as FlowMenus) as Boolean {
+        if (f.detail != null || f.entry != null || f.menu != null || f.calibrated != null) { return false; }
+        // onApproach is a climb started, so never the ready screen (IDLE).
+        return f.onApproach() && f.approachShown;
     }
 
     // The toast, if one shows, over the screen shaded: SAVED, DISCARDED or NOT SAVED over the flow's;
