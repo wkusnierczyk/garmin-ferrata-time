@@ -51,15 +51,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -436,7 +439,7 @@ private fun SoundsCard(
                 Text(stream.label)
             }
         }
-        SoundNotes.of(settings.stream, rememberSoundState()).forEach { note ->
+        SoundNotes.of(settings.stream, rememberSoundState(settings.stream)).forEach { note ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -455,16 +458,25 @@ private fun SoundsCard(
 }
 
 /**
- * Do Not Disturb, the ringer and the headphones, as state (#249): read when the screen starts and
- * kept current while it is visible (paused too, as in split screen or under a dialog), by a
- * receiver for their broadcasts and an audio device callback, so the Sounds card's notes never go
- * stale.
+ * Do Not Disturb, the ringer and the headphones, as state (#249), so the Sounds card's notes never
+ * go stale. Read when the screen starts, when [stream] changes, and whenever the window gets the
+ * focus back: Do Not Disturb is mostly switched in the quick settings, whose shade takes the focus
+ * while open, and the interruption filter's broadcast reaches only apps with Do Not Disturb access
+ * (Android 10 and later), which this app does not ask for. While the screen is visible (paused too,
+ * as in split screen or under a dialog), the ringer's broadcast, the interruption filter's where it
+ * comes, and an audio device callback keep it current.
  */
 @Composable
-private fun rememberSoundState(): SoundState {
+private fun rememberSoundState(stream: Stream): SoundState {
     val context = LocalContext.current
     var state by remember { mutableStateOf(readSoundState(context)) }
-    LifecycleStartEffect(context) {
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(windowInfo, context) {
+        snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
+            if (focused) state = readSoundState(context)
+        }
+    }
+    LifecycleStartEffect(context, stream) {
         val refresh = { state = readSoundState(context) }
         refresh()
         val receiver = object : BroadcastReceiver() {
