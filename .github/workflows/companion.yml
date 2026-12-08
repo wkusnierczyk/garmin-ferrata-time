@@ -1,7 +1,7 @@
 # The companion phone app (#80, companion/android/): built and its JVM unit tests run, on Linux, only
 # when companion/ changes (owner, 2026-12-05), or the files its tests read (the two manifests and
 # the Makefile, whose app ids FerrataAppTest checks; PageSet.mc and the site's pictures, which
-# PagesTest checks and the app bundles), on a push to main or a dev-* release branch and on a
+# PagesTest checks and the app bundles; Sounds.mc, whose tones MomentTest checks), on a push to main or a dev-* release branch and on a
 # pull request. The watch's build (build.yml) does not run it, and it does not run the watch's.
 #
 # The runner's Android SDK has the platforms and build tools; Gradle installs what is missing (the
@@ -18,9 +18,9 @@ name: companion
 on:
   push:
     branches: [main, 'dev-*']
-    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, Makefile, source/PageSet.mc, 'docs/stills/**', 'docs/gifs/**']
+    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, Makefile, source/PageSet.mc, source/Sounds.mc, 'docs/stills/**', 'docs/gifs/**']
   pull_request:
-    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, Makefile, source/PageSet.mc, 'docs/stills/**', 'docs/gifs/**']
+    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, Makefile, source/PageSet.mc, source/Sounds.mc, 'docs/stills/**', 'docs/gifs/**']
 
 permissions:
   contents: read

@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <!-- The listening notice with Stop (Android 13 and later ask the user). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A cue waiting for the watch's tone (#245) keeps the processor awake through the wait. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Android's text to speech, for Voice. -->
     <queries>
