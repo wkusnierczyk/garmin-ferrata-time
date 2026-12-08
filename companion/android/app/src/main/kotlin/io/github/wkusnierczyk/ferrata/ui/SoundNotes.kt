@@ -68,6 +68,13 @@ object SoundNotes {
     )
 
     /**
+     * The headphones the cues play to: those in the cue's [route] where Android gives it (Android 13
+     * and later, `getAudioDevicesForAttributes`), so a connected device the cues do not go to is not
+     * named; the [connected] outputs' otherwise.
+     */
+    fun playingTo(route: List<Output>?, connected: List<Output>): Headphones? = headphones(route ?: connected)
+
+    /**
      * The headphones among the phone's [outputs], or null. A Bluetooth or USB device's name is kept
      * (one with a name is preferred); the jack's is not, as Android gives it the phone's own.
      */

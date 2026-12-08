@@ -113,4 +113,27 @@ class SoundNotesTest {
         )
         assertEquals(shokz, SoundNotes.headphones(outputs))
     }
+
+    private val speaker = Output(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, "Pixel 8")
+    private val jack = Output(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, null)
+    private val bluetooth = Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "OpenRun Pro")
+
+    @Test
+    fun `with a route, only the devices the cues go to count`() {
+        assertNull(SoundNotes.playingTo(route = listOf(speaker), connected = listOf(speaker, bluetooth)))
+        assertEquals(Headphones(null), SoundNotes.playingTo(route = listOf(jack), connected = listOf(speaker, jack, bluetooth)))
+        assertEquals(shokz, SoundNotes.playingTo(route = listOf(bluetooth), connected = listOf(speaker, jack, bluetooth)))
+    }
+
+    @Test
+    fun `a route to the speaker and headphones both notes the headphones`() {
+        assertEquals(shokz, SoundNotes.playingTo(route = listOf(speaker, bluetooth), connected = listOf(speaker, bluetooth)))
+    }
+
+    @Test
+    fun `without a route, the connected outputs count`() {
+        assertEquals(shokz, SoundNotes.playingTo(route = null, connected = listOf(speaker, bluetooth)))
+        assertNull(SoundNotes.playingTo(route = null, connected = listOf(speaker)))
+        assertNull(SoundNotes.playingTo(route = emptyList(), connected = listOf(bluetooth)))
+    }
 }

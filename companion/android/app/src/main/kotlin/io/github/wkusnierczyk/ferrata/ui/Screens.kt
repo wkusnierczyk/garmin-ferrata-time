@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +74,7 @@ import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.R
 import io.github.wkusnierczyk.ferrata.SettingsState
 import io.github.wkusnierczyk.ferrata.Stream
+import io.github.wkusnierczyk.ferrata.audio.cueAttributes
 import io.github.wkusnierczyk.ferrata.pages.PagesState
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
@@ -439,7 +441,7 @@ private fun SoundsCard(
                 Text(stream.label)
             }
         }
-        SoundNotes.of(settings.stream, rememberSoundState(settings.stream)).forEach { note ->
+        SoundNotes.of(settings.stream, rememberSoundState(settings.stream, settings.style)).forEach { note ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -458,8 +460,8 @@ private fun SoundsCard(
 }
 
 /**
- * Do Not Disturb, the ringer and the headphones, as state (#249), so the Sounds card's notes never
- * go stale. Read when the screen starts, when [stream] changes, and whenever the window gets the
+ * Do Not Disturb, the ringer and the headphones the cues play to, as state (#249), so the Sounds
+ * card's notes never go stale. Read when the screen starts, when [stream] or [style] changes, and whenever the window gets the
  * focus back: Do Not Disturb is mostly switched in the quick settings, whose shade takes the focus
  * while open, and the interruption filter's broadcast reaches only apps with Do Not Disturb access
  * (Android 10 and later), which this app does not ask for. While the screen is visible (paused too,
@@ -467,17 +469,17 @@ private fun SoundsCard(
  * comes, and an audio device callback keep it current.
  */
 @Composable
-private fun rememberSoundState(stream: Stream): SoundState {
+private fun rememberSoundState(stream: Stream, style: CueStyle): SoundState {
     val context = LocalContext.current
-    var state by remember { mutableStateOf(readSoundState(context)) }
+    var state by remember { mutableStateOf(readSoundState(context, stream, style)) }
     val windowInfo = LocalWindowInfo.current
-    LaunchedEffect(windowInfo, context) {
+    LaunchedEffect(windowInfo, context, stream, style) {
         snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
-            if (focused) state = readSoundState(context)
+            if (focused) state = readSoundState(context, stream, style)
         }
     }
-    LifecycleStartEffect(context, stream) {
-        val refresh = { state = readSoundState(context) }
+    LifecycleStartEffect(context, stream, style) {
+        val refresh = { state = readSoundState(context, stream, style) }
         refresh()
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = refresh()
@@ -501,7 +503,7 @@ private fun rememberSoundState(stream: Stream): SoundState {
     return state
 }
 
-private fun readSoundState(context: Context): SoundState {
+private fun readSoundState(context: Context, stream: Stream, style: CueStyle): SoundState {
     val dnd = context.getSystemService(NotificationManager::class.java)
         .currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
     val audio = context.getSystemService(AudioManager::class.java)
@@ -510,8 +512,14 @@ private fun readSoundState(context: Context): SoundState {
         AudioManager.RINGER_MODE_VIBRATE -> Ringer.VIBRATE
         else -> Ringer.NORMAL
     }
-    val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { Output(it.type, it.productName?.toString()) }
-    return SoundState(dnd, ringer, SoundNotes.headphones(outputs))
+    fun output(device: AudioDeviceInfo) = Output(device.type, device.productName?.toString())
+    val route = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        audio.getAudioDevicesForAttributes(cueAttributes(stream, style)).map(::output)
+    } else {
+        null
+    }
+    val connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map(::output)
+    return SoundState(dnd, ringer, SoundNotes.playingTo(route, connected))
 }
 
 // ------------------------------------------------------------------------------------ about

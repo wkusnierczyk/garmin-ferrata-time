@@ -16,6 +16,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.SettingsState
+import io.github.wkusnierczyk.ferrata.Stream
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import java.util.Locale
 
@@ -160,13 +161,7 @@ class CuePlayer(context: Context) {
      * has sounded. The focus is taken now, so it covers the wait.
      */
     fun play(moment: Moment, settings: SettingsState, afterWatchTone: Boolean = true, done: () -> Unit = {}) {
-        val attributes = AudioAttributes.Builder()
-            .setUsage(settings.stream.usage)
-            .setContentType(
-                if (settings.style == CueStyle.VOICE) AudioAttributes.CONTENT_TYPE_SPEECH
-                else AudioAttributes.CONTENT_TYPE_SONIFICATION,
-            )
-            .build()
+        val attributes = cueAttributes(settings.stream, settings.style)
         val volume = settings.volume / 100f
         // The first cue of a run takes the focus with its own stream's attributes.
         if (focus.held == 0) {
@@ -281,3 +276,15 @@ object VoicePick {
             ?.index
     }
 }
+
+/**
+ * The attributes a cue plays with: the chosen stream's usage, and speech or a tone. The Sounds card
+ * asks Android where they route (#249).
+ */
+fun cueAttributes(stream: Stream, style: CueStyle): AudioAttributes = AudioAttributes.Builder()
+    .setUsage(stream.usage)
+    .setContentType(
+        if (style == CueStyle.VOICE) AudioAttributes.CONTENT_TYPE_SPEECH
+        else AudioAttributes.CONTENT_TYPE_SONIFICATION,
+    )
+    .build()
