@@ -68,11 +68,13 @@ The checks come before the push, since one made after it prevents nothing. The p
 | :-- | :-- |
 | `version check` | refuses a tag that is not on `main`, then runs the check above, with no SDK, and writes the notes |
 | `signed bundle` | `make export VERSION=public` in CI's image, signed with the developer key; `export/FerrataTime.iq` is renamed `FerrataTime-<version>.iq`, with the manifest's version, for the release |
-| `draft release` | a **draft** release for the tag, with that `CHANGELOG.md` section as its notes and the bundle attached |
+| `phone app bundle` | the phone app's `bundleRelease`, signed with its upload key, with the version from the tag; renamed `FerrataAndroid-<version>.aab`, with its R8 mapping ([Releasing Ferrata for Android](../companion/android/release.md)) |
+| `draft release` | a **draft** release for the tag, with that `CHANGELOG.md` section as its notes and the bundles attached |
+| `Google Play upload` | in the `play` environment, once the owner approves it: the phone app's bundle to Play's closed-testing track, through Workload Identity Federation; skips, saying so in the run's summary, until Google's side is set up |
 
-Nothing is uploaded to the store: publishing the draft and uploading the bundle are done by hand. The store publishes on upload, and its version field is free text, so type the manifest's version exactly and paste the *What's New*. The bundle's name is the release's alone: `make export` locally still writes `export/FerrataTime.iq`, and the store takes the file, not its name.
+Nothing is uploaded to the Connect IQ store: publishing the draft and uploading the watch's bundle are done by hand. The store publishes on upload, and its version field is free text, so type the manifest's version exactly and paste the *What's New*. The bundle's name is the release's alone: `make export` locally still writes `export/FerrataTime.iq`, and the store takes the file, not its name.
 
-The developer key is a secret of the `release` environment, `DEVELOPER_KEY`: the DER key (`developer_key`, not the PEM), base64-encoded; the workflow checks which one it got and says so. It is never a repository secret. The environment's only deployment rule admits `v*` tags, with no branch rule beside it, so GitHub refuses the secret to a job on any other ref, whatever workflow asks. Set up once, before the first tag the workflow builds, from the main checkout or a worktree (the key is beside the main checkout):
+The phone app's upload key is in the same environment, as four secrets `UPLOAD_*`; its setup, and Google Play's, are in [Releasing Ferrata for Android](../companion/android/release.md#one-time-setup). The developer key is a secret of the `release` environment, `DEVELOPER_KEY`: the DER key (`developer_key`, not the PEM), base64-encoded; the workflow checks which one it got and says so. It is never a repository secret. The environment's only deployment rule admits `v*` tags, with no branch rule beside it, so GitHub refuses the secret to a job on any other ref, whatever workflow asks. Set up once, before the first tag the workflow builds, from the main checkout or a worktree (the key is beside the main checkout):
 
 ```sh
 gh api -X PUT repos/wkusnierczyk/garmin-ferrata-time/environments/release --input - <<'JSON'

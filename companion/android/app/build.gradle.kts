@@ -15,8 +15,13 @@ android {
         minSdk = 26
         // Google Play requires API 36 for new apps since 31 August 2026.
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.3.0"
+        // The release workflow passes both from the tag (FERRATA_VERSION_NAME, FERRATA_VERSION_CODE;
+        // README.md, *Signing*); any other build keeps these.
+        versionCode = providers.gradleProperty("FERRATA_VERSION_CODE").orNull?.let {
+            it.toIntOrNull()?.takeIf { code -> code > 0 }
+                ?: throw GradleException("FERRATA_VERSION_CODE must be a positive whole number, not '$it'")
+        } ?: 1
+        versionName = providers.gradleProperty("FERRATA_VERSION_NAME").orNull ?: "0.3.0"
     }
 
     buildFeatures {

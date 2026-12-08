@@ -6,11 +6,13 @@
 #
 # The runner's Android SDK has the platforms and build tools; Gradle installs what is missing (the
 # compile SDK, 37) on its own. JDK 21, as on the owner's Mac. Gradle comes from the wrapper,
-# checked against its checksum (gradle-wrapper.properties).
+# checked against its checksum (gradle-wrapper.properties), and every file it downloads against
+# companion/android/gradle/verification-metadata.xml (companion/android/README.md, Dependency
+# verification).
 #
 # No signing: the debug APK is signed with Android's debug key, and uploaded for a tester to
-# sideload. The release build, signed with the owner's upload key, is the owner's
-# (companion/android/README.md, Signing).
+# sideload. The release bundle, signed with the upload key, is built by release.yml on a v* tag
+# (companion/android/release.md).
 name: companion
 
 on:
