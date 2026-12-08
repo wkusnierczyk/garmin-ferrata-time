@@ -53,6 +53,9 @@ object PageRules {
     /** Whether [id] can move: any page on but F4, which stays first. */
     fun movable(list: List<String>, id: String) = id != F4 && id in list
 
+    /** Whether [id] is pinned first: F4 while on (#250). Its row shows a pin, and a hold does not lift it. */
+    fun pinned(list: List<String>, id: String) = id == F4 && id in list
+
     /**
      * The list with [id] moved to where [target] is, the rows between shifting by one (a drag);
      * unchanged when either cannot move (F4 keeps its place, and nothing goes above it).
