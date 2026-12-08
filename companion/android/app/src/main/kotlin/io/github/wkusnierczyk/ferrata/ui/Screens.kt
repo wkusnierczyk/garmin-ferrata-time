@@ -1,7 +1,16 @@
 package io.github.wkusnierczyk.ferrata.ui
 
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,23 +52,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.R
 import io.github.wkusnierczyk.ferrata.SettingsState
 import io.github.wkusnierczyk.ferrata.Stream
+import io.github.wkusnierczyk.ferrata.audio.cueAttributes
 import io.github.wkusnierczyk.ferrata.pages.PagesState
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
@@ -426,7 +441,7 @@ private fun SoundsCard(
                 Text(stream.label)
             }
         }
-        streamNote(settings.stream)?.let { note ->
+        SoundNotes.of(settings.stream, rememberSoundState(settings.stream, settings.style)).forEach { note ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -444,32 +459,67 @@ private fun SoundsCard(
     }
 }
 
-/** What silent mode and Do Not Disturb do to the chosen stream (the mock-up's table), as now. */
+/**
+ * Do Not Disturb, the ringer and the headphones the cues play to, as state (#249), so the Sounds
+ * card's notes never go stale. Read when the screen starts, when [stream] or [style] changes, and whenever the window gets the
+ * focus back: Do Not Disturb is mostly switched in the quick settings, whose shade takes the focus
+ * while open, and the interruption filter's broadcast reaches only apps with Do Not Disturb access
+ * (Android 10 and later), which this app does not ask for. While the screen is visible (paused too,
+ * as in split screen or under a dialog), the ringer's broadcast, the interruption filter's where it
+ * comes, and an audio device callback keep it current.
+ */
 @Composable
-private fun streamNote(stream: Stream): String? {
+private fun rememberSoundState(stream: Stream, style: CueStyle): SoundState {
     val context = LocalContext.current
+    var state by remember { mutableStateOf(readSoundState(context, stream, style)) }
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(windowInfo, context, stream, style) {
+        snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
+            if (focused) state = readSoundState(context, stream, style)
+        }
+    }
+    LifecycleStartEffect(context, stream, style) {
+        val refresh = { state = readSoundState(context, stream, style) }
+        refresh()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = refresh()
+        }
+        val filter = IntentFilter().apply {
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val audio = context.getSystemService(AudioManager::class.java)
+        val devices = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = refresh()
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = refresh()
+        }
+        audio.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
+        onStopOrDispose {
+            context.unregisterReceiver(receiver)
+            audio.unregisterAudioDeviceCallback(devices)
+        }
+    }
+    return state
+}
+
+private fun readSoundState(context: Context, stream: Stream, style: CueStyle): SoundState {
     val dnd = context.getSystemService(NotificationManager::class.java)
         .currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
-    val ringer = when (context.getSystemService(AudioManager::class.java).ringerMode) {
-        AudioManager.RINGER_MODE_SILENT -> "silent"
-        AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
-        else -> null
+    val audio = context.getSystemService(AudioManager::class.java)
+    val ringer = when (audio.ringerMode) {
+        AudioManager.RINGER_MODE_SILENT -> Ringer.SILENT
+        AudioManager.RINGER_MODE_VIBRATE -> Ringer.VIBRATE
+        else -> Ringer.NORMAL
     }
-    return when (stream) {
-        Stream.ALARM -> when {
-            dnd -> "Do Not Disturb is on: alarms still sound, unless its Alarms are blocked."
-            ringer != null -> "The phone is on $ringer: alarms still sound."
-            else -> null
-        }
-        Stream.MEDIA ->
-            if (dnd) "Do Not Disturb is on: media sounds only if it allows Media. Earbuds take the sound."
-            else "With earbuds in, the cues go to the earbuds only."
-        Stream.NOTIFICATION -> when {
-            dnd -> "Do Not Disturb mutes notification sounds: the cues stay silent."
-            ringer != null -> "On $ringer, notification sounds are muted: the cues stay silent."
-            else -> "Silent mode and Do Not Disturb mute this stream."
-        }
+    fun output(device: AudioDeviceInfo) = Output(device.type, device.productName?.toString())
+    val route = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        audio.getAudioDevicesForAttributes(cueAttributes(stream, style)).map(::output)
+    } else {
+        null
     }
+    val connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map(::output)
+    return SoundState(dnd, ringer, SoundNotes.playingTo(route, connected))
 }
 
 // ------------------------------------------------------------------------------------ about
