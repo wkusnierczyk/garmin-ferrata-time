@@ -15,8 +15,9 @@ package io.github.wkusnierczyk.ferrata.protocol
  * - phone to watch, bye: `{"t": "bye", "v": 1}`, when the app stops listening (Stop, or after the
  *   climb is saved or discarded), to the watches that said hello: the watch stops sending cues and
  *   dims the sign until the next answer.
- * - phone to watch, pages: `{"t": "pages", "v": 1, "list": [...]}`, the pages on, in order (#125;
- *   the app's Pages screen comes later).
+ * - phone to watch, pages: `{"t": "pages", "v": 1, "list": [...]}`, the pages on, in order, from
+ *   the app's Pages screen (#235; the watch's side is #125's `PageSet.fromPhone`), to the watches
+ *   whose Ferrata said hello, listening or not; a list the watch has not taken goes at the next hello.
  */
 sealed interface Message {
     /** The watch's Ferrata has started. */
@@ -55,6 +56,6 @@ object Messages {
     /** The phone's bye: it stops listening. */
     fun bye(): Map<String, Any> = mapOf("t" to "bye", "v" to VERSION)
 
-    /** The pages on, in order, for the watch to keep (#125). Not sent yet. */
+    /** The pages on, in order, for the watch to keep (#125, #235): F4 first while on. */
     fun pages(list: List<String>): Map<String, Any> = mapOf("t" to "pages", "v" to VERSION, "list" to list)
 }
