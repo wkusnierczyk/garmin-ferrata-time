@@ -65,7 +65,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.R
 import io.github.wkusnierczyk.ferrata.SettingsState
@@ -455,15 +455,16 @@ private fun SoundsCard(
 }
 
 /**
- * Do Not Disturb, the ringer and the headphones, as state (#249): read when the screen resumes and
- * kept current while it is shown, by a receiver for their broadcasts and an audio device callback,
- * so the Sounds card's notes never go stale.
+ * Do Not Disturb, the ringer and the headphones, as state (#249): read when the screen starts and
+ * kept current while it is visible (paused too, as in split screen or under a dialog), by a
+ * receiver for their broadcasts and an audio device callback, so the Sounds card's notes never go
+ * stale.
  */
 @Composable
 private fun rememberSoundState(): SoundState {
     val context = LocalContext.current
     var state by remember { mutableStateOf(readSoundState(context)) }
-    LifecycleResumeEffect(context) {
+    LifecycleStartEffect(context) {
         val refresh = { state = readSoundState(context) }
         refresh()
         val receiver = object : BroadcastReceiver() {
@@ -480,7 +481,7 @@ private fun rememberSoundState(): SoundState {
             override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = refresh()
         }
         audio.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
-        onPauseOrDispose {
+        onStopOrDispose {
             context.unregisterReceiver(receiver)
             audio.unregisterAudioDeviceCallback(devices)
         }
