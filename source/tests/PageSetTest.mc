@@ -316,6 +316,18 @@ module PageSetTest {
             Test.assertEqualMessage(v.dotAt(), 7, "page 37's dot the last");
             v.nextPage(1);
             Test.assertMessage(fl.approachShown && v.dotAt() == 0, "Down from page 37: F4, the first");
+            // Auto Pause's toast over F4 (#218): the dots still drawn, under it.
+            fl.showToast("AUTO PAUSED", Flow.WHITE);
+            d = drawnDots(v);
+            Test.assertMessage(d.ys.size() == 8 && d.lit == 0, "under the toast eight dots, F4's lit: " + d.ys.size() + ", " + d.lit);
+            fl.closeToast();
+            // The pause menu over F4: no dots through it.
+            v.press(:start);
+            Test.assertMessage(fl.menu != null && fl.approachShown, "the pause menu over F4");
+            d = drawnDots(v);
+            Test.assertEqualMessage(d.ys.size(), 0, "no dots through the pause menu");
+            v.press(:back);
+            Test.assertMessage(fl.menu == null && fl.approachShown, "back on F4");
             // F4's dots hide with the pages' (DOTS_MS).
             d = dotDraw();
             v.dotsMs = 0;
@@ -343,6 +355,8 @@ module PageSetTest {
             Test.assertMessage(fl.onApproach() && !fl.approachShown, "F4 off: not shown");
             Test.assertEqualMessage(v.dotCount(), 2, "two dots");
             Test.assertEqualMessage(v.dotAt(), 0, "page 14's the first");
+            d = drawnDots(v);
+            Test.assertMessage(d.ys.size() == 2 && d.lit == 0, "two drawn, page 14's lit: " + d.ys.size() + ", " + d.lit);
         } finally {
             (v.feed as Feed).stop();
             PageSet.reset();
