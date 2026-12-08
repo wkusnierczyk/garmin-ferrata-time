@@ -72,10 +72,13 @@ on:
   push:
     tags: ['v*']
 
-# One release at a time: a second tag pushed while a run is going waits for it, and never cancels it,
-# which could stop the upload job between Play's edit and its commit, or a draft release half made.
+# One run per tag, never cancelled: a run stopped part-way could leave the upload job between Play's
+# edit and its commit, or a draft release half made. The group is the tag, not one for every release,
+# because GitHub keeps only one pending run per group: a third tag pushed while one runs and another
+# waits would cancel the waiting one. Runs of different tags may overlap; each upload waits for the
+# owner's approval of the `play` environment, so uploads go to Play in the order they are approved.
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 # Read-only by default. The bundle job adds pulling the private tester image, the one job that

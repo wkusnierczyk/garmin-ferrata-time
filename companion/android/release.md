@@ -48,7 +48,7 @@ The tag gives both versions, so a release needs no commit to bump them (`tools/a
 - `versionName` is the tag without its `v`: `v0.3.1` gives `0.3.1`;
 - `versionCode` is `major × 10 000 + minor × 100 + patch`: `0.3.0` gives `300`, `1.2.3` gives `10203`.
 
-Play takes a bundle only with a `versionCode` higher than any before it. This one rises with the version and needs no counter, so releases go out in version order only, and minor and patch stay below 100 (the script refuses a tag that breaks this). A tag is never reused: when a bundle is refused, the next attempt is a new patch version. Every release carries a phone app bundle at the release's version, whether or not the phone app changed.
+Play takes a bundle only with a `versionCode` higher than any before it. This one rises with the version and needs no counter, so releases go out in version order only (when two tags' upload jobs both wait for approval, approve the lower version first: Play would refuse it after the higher one), and minor and patch stay below 100 (the script refuses a tag that breaks this). A tag is never reused: when a bundle is refused, the next attempt is a new patch version. Every release carries a phone app bundle at the release's version, whether or not the phone app changed.
 
 A build other than the release's, local or CI's, has `app/build.gradle.kts`'s defaults: `versionCode` 1 and the `versionName` written there.
 
@@ -130,7 +130,7 @@ The Play Developer API cannot create an app or take a new app's first bundle, so
 
 ### 4. Google Play Developer API
 
-Every bundle after the first is uploaded by the upload job, acting as a Google service account. GitHub and Google trust each other through Workload Identity Federation: the job's OIDC token is exchanged for a short-lived access token. The account is granted to one principal, the token's subject (`sub`) for a job of this repository in the `play` environment, `repo:wkusnierczyk@2981661/garmin-ferrata-time@1465205055:environment:play`: the repository uses GitHub's immutable subject, with the owner's and the repository's ids, which a deleted and recreated repository of the same name would not have (`gh api repos/wkusnierczyk/garmin-ferrata-time/actions/oidc/customization/sub` shows `use_immutable_subject: true` and the prefix `repo:wkusnierczyk@2981661/garmin-ferrata-time@1465205055`). The provider's condition also requires the repository's id, the environment, a `v*` tag as the ref, and the release workflow at a `v*` tag as the job's workflow (`job_workflow_ref`), so no other workflow and no branch gets the token even in that environment.
+Every bundle after the first is uploaded by the upload job, acting as a Google service account. GitHub and Google trust each other through Workload Identity Federation: the job's OIDC token is exchanged for a short-lived access token. The account is granted to one principal, the token's subject (`sub`) for a job of this repository in the `play` environment, `repo:wkusnierczyk@2981661/garmin-ferrata-time@1465205055:environment:play`: the repository uses GitHub's immutable subject, with the owner's and the repository's ids, which a deleted and recreated repository of the same name would not have (`gh api repos/wkusnierczyk/garmin-ferrata-time/actions/oidc/customization/sub` shows `use_immutable_subject: true` and the prefix `repo:wkusnierczyk@2981661/garmin-ferrata-time@1465205055`). The provider's condition also requires the repository's id, the environment, a `v*` tag as the ref, and the release workflow at a `v*` tag as the run's workflow (`workflow_ref`), so no other workflow and no branch gets the token even in that environment. The condition reads `workflow_ref`, not `job_workflow_ref`: GitHub defines the latter for jobs that call a reusable workflow, and the upload job is defined in `release.yml` itself.
 
 **What is reused from Sleevesight.** The Google Cloud project, `sleevesight-release` (number `906471957207`), can be reused: it costs nothing, and it already has the three APIs enabled. Its pool, provider and service account cannot. Sleevesight's service account is granted to every identity in its pool `sleevesight-release` whose environment is `release`, so a Ferrata provider added to that pool would let Ferrata's release jobs act as `sleevesight-release@…`, which may release Sleevesight; and granting that account `app.ferrata` would let either repository release the other's app. Ferrata gets a pool, a provider and a service account of its own in the same project. (A project of its own, `ferrata-release`, works the same way, with the three APIs enabled first; nothing below changes but `PROJECT`.)
 
@@ -152,14 +152,14 @@ gcloud iam workload-identity-pools providers create-oidc ferrata --project "$PRO
   --workload-identity-pool ferrata-release --display-name GitHub \
   --issuer-uri https://token.actions.githubusercontent.com \
   --attribute-mapping 'google.subject=assertion.sub' \
-  --attribute-condition "assertion.repository_id == '1465205055' && assertion.environment == 'play' && assertion.ref.startsWith('refs/tags/v') && assertion.job_workflow_ref.startsWith('wkusnierczyk/garmin-ferrata-time/.github/workflows/release.yml@refs/tags/v')"
+  --attribute-condition "assertion.repository_id == '1465205055' && assertion.environment == 'play' && assertion.ref.startsWith('refs/tags/v') && assertion.workflow_ref.startsWith('wkusnierczyk/garmin-ferrata-time/.github/workflows/release.yml@refs/tags/v')"
 
 gcloud iam service-accounts add-iam-policy-binding "$ACCOUNT" --project "$PROJECT" \
   --role roles/iam.workloadIdentityUser \
   --member "principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/ferrata-release/subject/repo:wkusnierczyk@2981661/garmin-ferrata-time@1465205055:environment:play"
 ```
 
-The service account needs no role in the Cloud project; its rights are in Play Console. GitHub documents `job_workflow_ref` for a workflow run directly as `<owner>/<repo>/.github/workflows/<file>@<ref>` and does not say it changes with the immutable subject; if the first upload's *google-github-actions/auth* step is refused, compare the condition with the token's claims before loosening it.
+The service account needs no role in the Cloud project; its rights are in Play Console. GitHub documents `workflow_ref` as `<owner>/<repo>/.github/workflows/<file>@<ref>` and does not say it changes with the immutable subject; if the first upload's *google-github-actions/auth* step is refused, compare the condition with the token's claims before loosening it.
 
 **Play Console.** *Users and permissions*, *Invite new users*: the account's address, `ferrata-release@sleevesight-release.iam.gserviceaccount.com`, with no account permissions, and under *App permissions* Ferrata (`app.ferrata`) only, with *Release apps to testing tracks*. Nothing else: not *Release to production*, and not Sleevesight.
 
