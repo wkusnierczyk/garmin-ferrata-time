@@ -3,6 +3,7 @@ package io.github.wkusnierczyk.ferrata.ui
 import android.media.AudioDeviceInfo
 import io.github.wkusnierczyk.ferrata.Stream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -52,7 +53,7 @@ class SoundNotesTest {
     fun `no note mentions earbuds any more`() {
         listOf(quiet, SoundState(dnd = true), SoundState(ringer = Ringer.SILENT)).forEach { state ->
             Stream.entries.forEach { stream ->
-                SoundNotes.of(stream, state).forEach { assert(!it.contains("arbuds")) { it } }
+                SoundNotes.of(stream, state).forEach { assertFalse(it, it.contains("arbuds")) }
             }
         }
     }
@@ -80,6 +81,20 @@ class SoundNotesTest {
         assertEquals(Headphones("USB-C Buds"), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_USB_HEADSET, "USB-C Buds"))))
         assertEquals(Headphones(null), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_WIRED_HEADSET, "Pixel 8"))))
         assertEquals(Headphones(null), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "  "))))
+    }
+
+    @Test
+    fun `no outputs are no headphones`() {
+        assertNull(SoundNotes.headphones(emptyList()))
+    }
+
+    @Test
+    fun `of two named devices, the first Android lists is named`() {
+        val outputs = listOf(
+            Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "OpenRun Pro"),
+            Output(AudioDeviceInfo.TYPE_USB_HEADSET, "USB-C Buds"),
+        )
+        assertEquals(shokz, SoundNotes.headphones(outputs))
     }
 
     @Test
