@@ -40,7 +40,7 @@ class ListenService : Service() {
             }
             ACTION_TEST -> {
                 if (!WatchLink.state.value.listening) return START_NOT_STICKY.also { stopSelf() }
-                play(Moment.HEAD_OFFER, quiet = false)
+                play(Moment.HEAD_OFFER, quiet = false, afterWatchTone = false)
                 return START_NOT_STICKY
             }
         }
@@ -58,13 +58,14 @@ class ListenService : Service() {
 
     /**
      * Plays a cue the watch sent ([CueAction]); returns what it did, for the last-cue card, or null
-     * for a quiet one, not shown. The climb's end stops listening, played or not.
+     * for a quiet one, not shown. The climb's end stops listening, played or not. The notification's
+     * test ([afterWatchTone] false) sounds at once: no watch tone comes before it.
      */
-    private fun play(moment: Moment, quiet: Boolean): String? {
+    private fun play(moment: Moment, quiet: Boolean, afterWatchTone: Boolean = true): String? {
         val now = settings.value
         val action = CueAction.of(quiet, now.playOnPhone, now.volume)
         val outcome = if (action == CueAction.PLAY) {
-            player.play(moment, now) { if (moment.endsClimb) stop() }
+            player.play(moment, now, afterWatchTone) { if (moment.endsClimb) stop() }
             "Played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
         } else {
             action.outcome

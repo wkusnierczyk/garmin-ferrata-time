@@ -138,13 +138,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The test buttons: a cue played here and now, on the chosen stream, style and volume. */
+    /**
+     * The test buttons: a cue played here and now, on the chosen stream, style and volume; at once,
+     * as no watch tone comes before it.
+     */
     private fun test(moment: Moment) {
         val now = FerrataApplication.settings.value
         val outcome = if (now.volume == 0) {
             "Silent: the volume is at 0"
         } else {
-            tester.play(moment, now)
+            tester.play(moment, now, afterWatchTone = false)
             "Test: played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
         }
         WatchLink.recordTest(moment, outcome)

@@ -9,17 +9,27 @@ import io.github.wkusnierczyk.ferrata.protocol.Moment
  * moment with none sounds at once. The cues sound in the order they came: one arriving during
  * another's wait sounds after it, never before, then waits only what is left of its own time.
  *
+ * Whenever a cue starts waiting, [awake] is told `true` (the phone keeps its processor awake: with
+ * the screen off it could sleep through the wait and sound the word seconds late), and `false` once
+ * no cue waits any more: the last one waiting has sounded, or [clear] dropped them.
+ *
  * Pure, so the JVM tests drive it with their own clock: [now] in ms, [later] runs a block after a
- * delay. Used on the main thread.
+ * delay, [cancel] drops every block [later] has not yet run. Used on the main thread.
  */
-class AfterTone(private val now: () -> Long, private val later: (delayMs: Long, run: () -> Unit) -> Unit) {
+class AfterTone(
+    private val now: () -> Long,
+    private val later: (delayMs: Long, run: () -> Unit) -> Unit,
+    private val cancel: () -> Unit = {},
+    private val awake: (Boolean) -> Unit = {},
+) {
     private class Cue(val due: Long, val sound: () -> Unit)
 
     private val queue = ArrayDeque<Cue>()
     private var timerSet = false
     private var draining = false
+    private var keptAwake = false
 
-    /** Each [clear] starts a new one, so a timer set before it sounds nothing. */
+    /** Each [clear] starts a new one, so a timer set before it sounds nothing, even if not cancelled. */
     private var generation = 0
 
     /** Sounds [sound] [waitMs] from now, and not before the cues added before it. */
@@ -42,6 +52,9 @@ class AfterTone(private val now: () -> Long, private val later: (delayMs: Long, 
                             drain()
                         }
                     }
+                    // Told at every wait, so a timeout on the phone's side runs from the latest.
+                    keptAwake = true
+                    awake(true)
                     return
                 }
                 queue.removeFirst().sound()
@@ -49,17 +62,31 @@ class AfterTone(private val now: () -> Long, private val later: (delayMs: Long, 
         } finally {
             draining = false
         }
+        sleepAgain()
     }
 
-    /** Drops the cues still waiting; they never sound. */
+    private fun sleepAgain() {
+        if (!keptAwake) return
+        keptAwake = false
+        awake(false)
+    }
+
+    /** Drops the cues still waiting and their timers; they never sound. */
     fun clear() {
         queue.clear()
         timerSet = false
         generation++
+        cancel()
+        sleepAgain()
     }
 
     companion object {
-        /** The wait after the watch's tone: its longest (Failed, 0.48 s) and a little margin. */
+        /**
+         * The wait, counted from the cue's arrival on the phone: the watch's longest tone (Failed,
+         * 0.48 s) rounded up. The real margin is the cue's relay from the watch through Garmin
+         * Connect Mobile, which starts after the watch has started its tone; keep it at 0.5 s unless
+         * a word is heard over a tone on the phone.
+         */
         const val WATCH_TONE_MS = 500L
 
         fun waitMs(moment: Moment): Long = if (moment.watchTone) WATCH_TONE_MS else 0L

@@ -49,15 +49,25 @@ class MomentTest {
     /** The watch's source/Sounds.mc: TONES gives each moment's tone, NONE for none, in IDS' order. */
     @Test
     fun `watchTone is in step with the watch's TONES`() {
-        val source = generateSequence(File("").absoluteFile) { it.parentFile }
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, "source/Sounds.mc") }
-            .first { it.isFile }
-            .readText()
-        fun list(name: String) = Regex("""const $name = \[([^\]]*)\]""").find(source)!!.groupValues[1]
-            .split(',').map { it.trim().trim('"') }
+            .firstOrNull { it.isFile }
+        requireNotNull(file) { "source/Sounds.mc not found above ${File("").absolutePath}" }
+        // Comments out first, so a note inside a list is not read as an entry.
+        val source = file.readText().replace(Regex("//[^\n]*"), "")
+        fun list(name: String): List<String> {
+            val found = requireNotNull(Regex("""const $name = \[([^\]]*)\]""").find(source)) {
+                "no const $name in Sounds.mc"
+            }
+            return found.groupValues[1].split(',').map { it.trim().trim('"') }.filter { it.isNotEmpty() }
+        }
         val ids = list("IDS")
         val tones = list("TONES")
-        assertEquals(Moment.entries.map { it.id }, ids)
-        Moment.entries.forEachIndexed { i, m -> assertEquals(m.id, tones[i] != "NONE", m.watchTone) }
+        assertEquals("Sounds.mc's IDS are not the phone's moments", Moment.entries.map { it.id }, ids)
+        assertEquals("Sounds.mc's TONES and IDS differ in length", ids.size, tones.size)
+        Moment.entries.forEachIndexed { i, m ->
+            val says = "${m.id}: Sounds.mc's TONES says ${tones[i]}, Moment.watchTone ${m.watchTone}"
+            assertEquals(says, tones[i] != "NONE", m.watchTone)
+        }
     }
 }

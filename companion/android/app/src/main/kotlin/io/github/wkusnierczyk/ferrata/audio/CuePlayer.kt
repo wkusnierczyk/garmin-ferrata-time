@@ -9,6 +9,7 @@ import android.media.AudioTrack
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -57,10 +58,23 @@ class CuePlayer(context: Context) {
         abandon = { focusRequest?.let { audio.abandonAudioFocusRequest(it) } },
     )
 
+    /**
+     * Keeps the processor awake while a cue waits for the watch's tone, so a phone with its screen
+     * off does not sleep through the wait; at most [AWAKE_MS], should the release never come.
+     */
+    private val wakeLock = app.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ferrata:after-tone")
+        .apply { setReferenceCounted(false) }
+
+    /** The token of the waits' timers on [main], so [shutdown] removes them. */
+    private val waits = Any()
+
     /** Holds each cue back until the watch's own tone has sounded. */
     private val afterTone = AfterTone(
         now = { SystemClock.uptimeMillis() },
-        later = { ms, run -> main.postDelayed(run, ms) },
+        later = { ms, run -> main.postAtTime(run, waits, SystemClock.uptimeMillis() + ms) },
+        cancel = { main.removeCallbacksAndMessages(waits) },
+        awake = { on -> if (on) wakeLock.acquire(AWAKE_MS) else if (wakeLock.isHeld) wakeLock.release() },
     )
 
     init {
@@ -141,10 +155,11 @@ class CuePlayer(context: Context) {
     }
 
     /**
-     * Plays [moment] as [settings] say, after the watch's tone if it has one ([AfterTone]). [done]
-     * runs on the main thread once it has sounded. The focus is taken now, so it covers the wait.
+     * Plays [moment] as [settings] say, after the watch's tone if it has one ([AfterTone]); a test
+     * ([afterWatchTone] false) has no watch tone to wait for. [done] runs on the main thread once it
+     * has sounded. The focus is taken now, so it covers the wait.
      */
-    fun play(moment: Moment, settings: SettingsState, done: () -> Unit = {}) {
+    fun play(moment: Moment, settings: SettingsState, afterWatchTone: Boolean = true, done: () -> Unit = {}) {
         val attributes = AudioAttributes.Builder()
             .setUsage(settings.stream.usage)
             .setContentType(
@@ -165,7 +180,8 @@ class CuePlayer(context: Context) {
             hold.release()
             done()
         }
-        afterTone.add(AfterTone.waitMs(moment)) { sound(moment, settings.style, attributes, volume, release) }
+        val wait = if (afterWatchTone) AfterTone.waitMs(moment) else 0L
+        afterTone.add(wait) { sound(moment, settings.style, attributes, volume, release) }
     }
 
     /** Speaks or plays the cue now; Voice waits for an engine still starting, the cues in order. */
@@ -226,7 +242,7 @@ class CuePlayer(context: Context) {
     }
 
     /**
-     * Stops speaking, drops the cues still waiting, and gives back the focus of the cues cut short;
+     * Stops speaking, drops the cues still waiting (and lets the processor sleep), and gives back the focus of the cues cut short;
      * their done callbacks do not run.
      */
     fun shutdown() {
@@ -243,6 +259,7 @@ class CuePlayer(context: Context) {
         const val TAG = "FerrataCue"
         const val TAIL_MS = 150L
         const val INIT_WAIT_MS = 2_000L
+        const val AWAKE_MS = 1_500L
     }
 }
 

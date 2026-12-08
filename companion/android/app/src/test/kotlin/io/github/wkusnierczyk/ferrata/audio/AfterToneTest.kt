@@ -9,7 +9,16 @@ class AfterToneTest {
     private var clock = 0L
     private val timers = mutableListOf<Pair<Long, () -> Unit>>()
     private val sounded = mutableListOf<String>()
-    private val after = AfterTone(now = { clock }, later = { ms, run -> timers += (clock + ms) to run })
+    private val awake = mutableListOf<String>()
+    private var cancels = 0
+
+    /** [cancel] counts and leaves the timers be, so a stale one still fires, as on a phone it might. */
+    private val after = AfterTone(
+        now = { clock },
+        later = { ms, run -> timers += (clock + ms) to run },
+        cancel = { cancels++ },
+        awake = { on -> awake += "$on@$clock" },
+    )
 
     /** Moves the clock to [t], running the timers due by then in their order. */
     private fun advanceTo(t: Long) {
@@ -89,13 +98,57 @@ class AfterToneTest {
     }
 
     @Test
-    fun `a cue added while one sounds keeps its place`() {
-        val nested = AfterTone(now = { clock }, later = { ms, run -> timers += (clock + ms) to run })
-        nested.add(0) {
-            sounded += "first"
-            nested.add(0) { sounded += "nested" }
+    fun `a stale timer firing while a new wait is pending sounds nothing early`() {
+        add(Moment.LANDMARK)
+        advanceTo(100)
+        after.clear()
+        add(Moment.STARTED)
+        advanceTo(550)
+        assertEquals(emptyList<String>(), sounded)
+        advanceTo(600)
+        assertEquals(listOf("started@600"), sounded)
+        advanceTo(2_000)
+        assertEquals(listOf("started@600"), sounded)
+    }
+
+    @Test
+    fun `clearing cancels the timers`() {
+        add(Moment.LANDMARK)
+        after.clear()
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun `a cue added from inside one sounding goes behind the cues already queued`() {
+        add(Moment.SAVED)
+        after.add(0) {
+            sounded += "outer@$clock"
+            after.add(0) { sounded += "inner@$clock" }
         }
-        nested.add(0) { sounded += "later" }
-        assertEquals(listOf("first", "nested", "later"), sounded)
+        add(Moment.CONTINUED)
+        advanceTo(500)
+        assertEquals(listOf("saved@500", "outer@500", "continued@500", "inner@500"), sounded)
+    }
+
+    @Test
+    fun `the phone stays awake only while a cue waits`() {
+        add(Moment.PAUSED)
+        assertEquals(emptyList<String>(), awake)
+        add(Moment.STARTED)
+        assertEquals(listOf("true@0"), awake)
+        advanceTo(200)
+        add(Moment.CALIBRATED)
+        advanceTo(500)
+        assertEquals(listOf("true@0", "true@500"), awake)
+        advanceTo(700)
+        assertEquals(listOf("true@0", "true@500", "false@700"), awake)
+    }
+
+    @Test
+    fun `clearing lets the phone sleep, once`() {
+        add(Moment.LANDMARK)
+        after.clear()
+        after.clear()
+        assertEquals(listOf("true@0", "false@0"), awake)
     }
 }
