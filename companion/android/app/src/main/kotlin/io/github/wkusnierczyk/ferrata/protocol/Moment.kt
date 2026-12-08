@@ -20,20 +20,26 @@ enum class Moment(
     val words: String,
     /** What the phone plays in Sounds: the watch's tone for the moment, an octave lower (Tone). */
     val tone: Tone,
+    /**
+     * Whether the watch plays a tone of its own for the moment: the phone then sounds after it
+     * (#245, AfterTone). Kept in step with the watch's TONES in `source/Sounds.mc` (NONE for none);
+     * MomentTest checks the two agree.
+     */
+    val watchTone: Boolean,
 ) {
-    HEAD_OFFER("head_offer", Kind.PROMPT, "Ferrata head. Start the climb?", Tone.ASK),
-    LANDMARK("landmark", Kind.PROMPT, "Landmark near. Calibrate?", Tone.ASK),
-    NOT_SAVED("not_saved", Kind.PROMPT, "Not saved.", Tone.FAIL),
-    AUTO_PAUSED("auto_paused", Kind.NOTICE, "Auto paused.", Tone.TICK),
-    AUTO_RESUMED("auto_resumed", Kind.NOTICE, "Resumed.", Tone.TICK),
-    STARTED("started", Kind.CONFIRMATION, "Climb started.", Tone.DONE),
-    FROM_HEAD("from_head", Kind.CONFIRMATION, "Ferrata started.", Tone.DONE),
-    PAUSED("paused", Kind.CONFIRMATION, "Paused.", Tone.TICK),
-    CONTINUED("continued", Kind.CONFIRMATION, "Continued.", Tone.TICK),
-    CALIBRATED("calibrated", Kind.CONFIRMATION, "Calibrated.", Tone.DONE),
-    ENDED("ended", Kind.CONFIRMATION, "Ended.", Tone.DONE_CLOSING),
-    SAVED("saved", Kind.CONFIRMATION, "Saved.", Tone.DONE_CLOSING),
-    DISCARDED("discarded", Kind.CONFIRMATION, "Discarded.", Tone.DONE_LOW),
+    HEAD_OFFER("head_offer", Kind.PROMPT, "Ferrata head. Start the climb?", Tone.ASK, watchTone = true),
+    LANDMARK("landmark", Kind.PROMPT, "Landmark near. Calibrate?", Tone.ASK, watchTone = true),
+    NOT_SAVED("not_saved", Kind.PROMPT, "Not saved.", Tone.FAIL, watchTone = true),
+    AUTO_PAUSED("auto_paused", Kind.NOTICE, "Auto paused.", Tone.TICK, watchTone = false),
+    AUTO_RESUMED("auto_resumed", Kind.NOTICE, "Resumed.", Tone.TICK, watchTone = false),
+    STARTED("started", Kind.CONFIRMATION, "Climb started.", Tone.DONE, watchTone = true),
+    FROM_HEAD("from_head", Kind.CONFIRMATION, "Ferrata started.", Tone.DONE, watchTone = true),
+    PAUSED("paused", Kind.CONFIRMATION, "Paused.", Tone.TICK, watchTone = false),
+    CONTINUED("continued", Kind.CONFIRMATION, "Continued.", Tone.TICK, watchTone = false),
+    CALIBRATED("calibrated", Kind.CONFIRMATION, "Calibrated.", Tone.DONE, watchTone = true),
+    ENDED("ended", Kind.CONFIRMATION, "Ended.", Tone.DONE_CLOSING, watchTone = true),
+    SAVED("saved", Kind.CONFIRMATION, "Saved.", Tone.DONE_CLOSING, watchTone = true),
+    DISCARDED("discarded", Kind.CONFIRMATION, "Discarded.", Tone.DONE_LOW, watchTone = true),
     ;
 
     /** #122's groups: a prompt asks for an action, a notice says the app acted on its own. */

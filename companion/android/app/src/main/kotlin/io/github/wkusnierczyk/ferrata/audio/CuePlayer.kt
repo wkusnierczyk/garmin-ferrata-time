@@ -9,6 +9,7 @@ import android.media.AudioTrack
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -21,7 +22,9 @@ import java.util.Locale
  * Plays a cue on the phone: its words through Android's text to speech with an offline English
  * voice (Voice), or its tone (Sounds), on the stream and at the share of its volume the settings
  * say. The cues take the audio focus while any of them sounds, letting music duck under them, and
- * give it back when the last has sounded ([FocusCount]). Voice falls back to the tone whenever speaking fails: no offline English
+ * give it back when the last has sounded ([FocusCount]). A cue for a moment the watch plays a tone
+ * for sounds after that tone ([AfterTone], #245), the cues in the order they came; the focus is
+ * held through the wait. Voice falls back to the tone whenever speaking fails: no offline English
  * voice, the engine refusing the text, or an error while speaking. A cue that comes while the
  * engine is still starting waits for it, at most [INIT_WAIT_MS], then plays as a tone.
  *
@@ -52,6 +55,12 @@ class CuePlayer(context: Context) {
     private val focus = FocusCount(
         acquire = { focusRequest?.let { audio.requestAudioFocus(it) } },
         abandon = { focusRequest?.let { audio.abandonAudioFocusRequest(it) } },
+    )
+
+    /** Holds each cue back until the watch's own tone has sounded. */
+    private val afterTone = AfterTone(
+        now = { SystemClock.uptimeMillis() },
+        later = { ms, run -> main.postDelayed(run, ms) },
     )
 
     init {
@@ -131,12 +140,11 @@ class CuePlayer(context: Context) {
         return result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
     }
 
-    /** Plays [moment] as [settings] say. [done] runs on the main thread once it has sounded. */
+    /**
+     * Plays [moment] as [settings] say, after the watch's tone if it has one ([AfterTone]). [done]
+     * runs on the main thread once it has sounded. The focus is taken now, so it covers the wait.
+     */
     fun play(moment: Moment, settings: SettingsState, done: () -> Unit = {}) {
-        if (settings.style == CueStyle.VOICE && engine == Engine.STARTING) {
-            waiting += { play(moment, settings, done) }
-            return
-        }
         val attributes = AudioAttributes.Builder()
             .setUsage(settings.stream.usage)
             .setContentType(
@@ -157,8 +165,17 @@ class CuePlayer(context: Context) {
             hold.release()
             done()
         }
+        afterTone.add(AfterTone.waitMs(moment)) { sound(moment, settings.style, attributes, volume, release) }
+    }
+
+    /** Speaks or plays the cue now; Voice waits for an engine still starting, the cues in order. */
+    private fun sound(moment: Moment, style: CueStyle, attributes: AudioAttributes, volume: Float, release: () -> Unit) {
+        if (style == CueStyle.VOICE && engine == Engine.STARTING) {
+            waiting += { sound(moment, style, attributes, volume, release) }
+            return
+        }
         val tone = { playTone(moment.tone, attributes, volume, release) }
-        if (settings.style == CueStyle.VOICE && engine == Engine.READY) speak(moment, attributes, volume, release, tone)
+        if (style == CueStyle.VOICE && engine == Engine.READY) speak(moment, attributes, volume, release, tone)
         else tone()
     }
 
@@ -208,8 +225,12 @@ class CuePlayer(context: Context) {
         }, tone.durationMs + TAIL_MS)
     }
 
-    /** Stops speaking and gives back the focus of the cues cut short; their done callbacks do not run. */
+    /**
+     * Stops speaking, drops the cues still waiting, and gives back the focus of the cues cut short;
+     * their done callbacks do not run.
+     */
     fun shutdown() {
+        afterTone.clear()
         speaking.clear()
         waiting.clear()
         tts?.shutdown()
