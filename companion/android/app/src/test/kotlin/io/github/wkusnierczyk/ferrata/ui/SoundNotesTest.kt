@@ -66,8 +66,10 @@ class SoundNotesTest {
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
             AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_BROADCAST,
             AudioDeviceInfo.TYPE_HEARING_AID,
         ).forEach { type ->
             assertEquals(type.toString(), true, SoundNotes.headphones(listOf(Output(type, null))) != null)
@@ -81,6 +83,12 @@ class SoundNotesTest {
         assertEquals(Headphones("USB-C Buds"), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_USB_HEADSET, "USB-C Buds"))))
         assertEquals(Headphones(null), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_WIRED_HEADSET, "Pixel 8"))))
         assertEquals(Headphones(null), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "  "))))
+    }
+
+    @Test
+    fun `a usb dongle and an le audio broadcast give their names`() {
+        assertEquals(Headphones("USB-C DAC"), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_USB_DEVICE, "USB-C DAC"))))
+        assertEquals(Headphones("Auracast"), SoundNotes.headphones(listOf(Output(AudioDeviceInfo.TYPE_BLE_BROADCAST, "Auracast"))))
     }
 
     @Test

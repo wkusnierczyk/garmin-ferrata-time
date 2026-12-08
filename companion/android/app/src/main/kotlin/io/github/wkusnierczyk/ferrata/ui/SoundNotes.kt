@@ -58,8 +58,12 @@ object SoundNotes {
     @SuppressLint("InlinedApi")
     private val named = setOf(
         AudioDeviceInfo.TYPE_USB_HEADSET,
+        // An output-only USB-C dongle (no microphone), as well as a USB speaker or dock.
+        AudioDeviceInfo.TYPE_USB_DEVICE,
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
         AudioDeviceInfo.TYPE_BLE_HEADSET,
+        // LE Audio broadcast (Auracast), Android 13 and later.
+        AudioDeviceInfo.TYPE_BLE_BROADCAST,
         AudioDeviceInfo.TYPE_HEARING_AID,
     )
 
