@@ -19,6 +19,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +77,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -123,8 +125,10 @@ import kotlinx.coroutines.withContext
 private val RowPicture = 52.dp
 
 /**
- * Material's filled push pin (Apache 2.0), drawn here: the project takes only the core icons, and
- * the extended set is far too large for one icon (#250).
+ * Material's filled push pin, drawn here: the project takes only the core icons, and the extended set
+ * is far too large for one icon (#250). From `Icons.Filled.PushPin` (google/material-design-icons,
+ * `src/content/push_pin/materialicons/24px.svg`), Copyright 2024 The Android Open Source Project,
+ * Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0.
  */
 private val PushPin: ImageVector by lazy {
     ImageVector.Builder("PushPin", 24.dp, 24.dp, 24f, 24f).addPath(
@@ -133,6 +137,7 @@ private val PushPin: ImageVector by lazy {
                 "c0,1.66 -1.34,3 -3,3h0v2h5.97v7l1,1l1,-1v-7H19v-2h0C17.34,12 16,10.66 16,9z",
         ),
         fill = SolidColor(Color.Black),
+        pathFillType = PathFillType.EvenOdd,
     ).build()
 }
 
@@ -314,8 +319,9 @@ private fun Section(title: String, detail: String, modifier: Modifier = Modifier
 /**
  * A page's row: its number among those on, its picture, its id and title, two lines of description,
  * and its switch. [pinned] (F4 while on, #250): a pin before the switch, where the other rows have
- * nothing, and *Always first* as the first of the two lines, so the row keeps its height; it has no
- * hold. [moves] are TalkBack's actions; [lifted] while it is being moved. [gesture], the
+ * nothing, and *Always first* in the place of the description (two lines, so the row keeps its
+ * height; the description is in the detail); a hold on it lifts nothing and opens nothing, only
+ * buzzes a refusal. [moves] are TalkBack's actions; [lifted] while it is being moved. [gesture], the
  * hold to move, comes inside the tap, so a hold released without moving does not open the page; the
  * switch is outside both, so holding it neither lifts the row nor opens the page.
  */
@@ -333,6 +339,7 @@ private fun PageRow(
     gesture: Modifier = Modifier,
 ) {
     val page = Pages[id] ?: return
+    val haptic = LocalHapticFeedback.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = if (lifted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
@@ -342,11 +349,22 @@ private fun PageRow(
             Row(
                 Modifier
                     .weight(1f)
-                    .clickable(onClickLabel = "Open", onClick = onOpen)
+                    .then(
+                        if (!pinned) {
+                            Modifier.clickable(onClickLabel = "Open", onClick = onOpen)
+                        } else {
+                            Modifier.combinedClickable(
+                                onClickLabel = "Open",
+                                hapticFeedbackEnabled = false,
+                                onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.Reject) },
+                                onClick = onOpen,
+                            )
+                        },
+                    )
                     .then(gesture)
                     .semantics {
                         stateDescription = when {
-                            pinned -> "On, pinned first on the watch, shown on the approach"
+                            pinned -> "On, pinned first"
                             on -> "On, ${ordinal(number ?: 0)} on the watch"
                             else -> "Off"
                         }
@@ -369,21 +387,12 @@ private fun PageRow(
                         Spacer(Modifier.width(8.dp))
                         Text(page.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (pinned) {
-                        Text(
-                            "Always first: shown on the approach",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     Text(
-                        page.summary,
+                        if (pinned) "Always first: shown on the approach" else page.summary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minLines = if (pinned) 1 else 2,
-                        maxLines = if (pinned) 1 else 2,
+                        color = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        minLines = 2,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -603,18 +612,19 @@ internal object AutoScroll {
 /**
  * Where a lifted row stops: [offset] kept between [top], the place of the first page on that can
  * move, and [bottom], the last's (null while that row is off the screen). With F4 [pinned] above the
- * first, a row pushed up to [top] rests [against] F4 and ticks once (#250); the contact ends only
- * once the row is [release] px back down, so a finger shaking at F4 does not tick again. Pure,
- * tested.
+ * first (and on the screen), a row pushed up past [top], once the drag has [moved] more than the
+ * touch slop, rests [against] F4 and ticks once (#250): lifting the row right below F4 and holding
+ * still or moving sideways does not. The contact ends only once the row is [release] px back down,
+ * so a finger shaking at F4 does not tick again. Pure, tested.
  */
 internal object DragStop {
     data class Stop(val offset: Float, val against: Boolean, val tick: Boolean)
 
-    fun stop(offset: Float, top: Float?, bottom: Float?, pinned: Boolean, against: Boolean, release: Float): Stop {
+    fun stop(offset: Float, top: Float?, bottom: Float?, pinned: Boolean, moved: Boolean, against: Boolean, release: Float): Stop {
         var held = offset
         top?.let { held = held.coerceAtLeast(it) }
         bottom?.let { held = held.coerceAtMost(it) }
-        val now = pinned && top != null && (offset <= top || against && offset < top + release)
+        val now = pinned && top != null && (moved && offset < top || against && offset < top + release)
         return Stop(held, now, now && !against)
     }
 }
@@ -702,13 +712,21 @@ private class Reorder(
             offset,
             top = item(first)?.let { (it.offset - me.offset).toFloat() },
             bottom = item(last)?.let { (it.offset + it.size - me.offset - me.size).toFloat() },
-            pinned = list?.let { Pages.F4 in it } == true,
+            pinned = list?.let { Pages.F4 in it } == true && !f4Hidden(),
+            moved = travel > slop,
             against = against,
             release = slop,
         )
         offset = stop.offset
         against = stop.against
         if (stop.tick) tick()
+    }
+
+    /** Whether F4 is on but not wholly on the screen: the list then scrolls up to it before a tick. */
+    private fun f4Hidden(): Boolean {
+        if (list?.let { Pages.F4 in it } != true) return false
+        val f4 = item(Pages.F4) ?: return true
+        return f4.offset < listState.layoutInfo.viewportStartOffset
     }
 
     private fun scrollStep(): Float {
@@ -723,7 +741,7 @@ private class Reorder(
             end = info.viewportEndOffset.toFloat(),
             edge = edge,
             moved = travel > slop,
-            canUp = top == null || top.offset < info.viewportStartOffset,
+            canUp = top == null || top.offset < info.viewportStartOffset || f4Hidden(),
             canDown = bottom == null || bottom.offset + bottom.size > info.viewportEndOffset,
         )
     }

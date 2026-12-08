@@ -7,8 +7,14 @@ import org.junit.Test
 
 class DragStopTest {
     // The lifted row may go from -200 px (just below F4) to 300 px; contact ends 10 px back down.
-    private fun stop(offset: Float, against: Boolean = false, pinned: Boolean = true, top: Float? = -200f, bottom: Float? = 300f) =
-        DragStop.stop(offset, top, bottom, pinned, against, release = 10f)
+    private fun stop(
+        offset: Float,
+        against: Boolean = false,
+        pinned: Boolean = true,
+        moved: Boolean = true,
+        top: Float? = -200f,
+        bottom: Float? = 300f,
+    ) = DragStop.stop(offset, top, bottom, pinned, moved, against, release = 10f)
 
     @Test
     fun `the row stays between the first and the last page that can move`() {
@@ -24,8 +30,8 @@ class DragStopTest {
     }
 
     @Test
-    fun `reaching F4 ticks once`() {
-        val first = stop(-200f)
+    fun `pushing up past F4 ticks once`() {
+        val first = stop(-201f)
         assertTrue(first.against)
         assertTrue(first.tick)
         val pushed = stop(-250f, against = first.against)
@@ -34,11 +40,33 @@ class DragStopTest {
     }
 
     @Test
+    fun `resting at F4's place without a push does not tick`() {
+        // The row right below F4, lifted: it starts at the stop, and a still or sideways finger moves it 0 px.
+        assertFalse(stop(-200f).tick)
+        assertFalse(stop(-200f).against)
+    }
+
+    @Test
+    fun `a push before the drag has passed the slop does not tick`() {
+        assertFalse(stop(-205f, moved = false).tick)
+        assertFalse(stop(-205f, moved = false).against)
+    }
+
+    @Test
     fun `a finger shaking at F4 does not tick again`() {
         val shaken = stop(-195f, against = true)
         assertTrue(shaken.against)
         assertFalse(shaken.tick)
+        val still = stop(-200f, against = true)
+        assertTrue(still.against)
+        assertFalse(still.tick)
         assertFalse(stop(-195f, against = false).tick)
+    }
+
+    @Test
+    fun `the contact ends once the row is back down by the release`() {
+        assertTrue(stop(-190.5f, against = true).against)
+        assertFalse(stop(-190f, against = true).against)
     }
 
     @Test
@@ -63,7 +91,7 @@ class DragStopTest {
     }
 
     @Test
-    fun `with F4 off the screen there is nothing to touch`() {
+    fun `with the first page that can move off the screen there is nothing to touch`() {
         assertFalse(stop(-900f, top = null).against)
         assertFalse(stop(-900f, against = true, top = null).against)
     }
