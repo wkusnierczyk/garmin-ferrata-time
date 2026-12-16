@@ -132,16 +132,16 @@ The Play Developer API cannot create an app or take a new app's first bundle, so
 
 Every bundle after the first is uploaded by the upload job, acting as a Google service account. GitHub and Google trust each other through Workload Identity Federation: the job's OIDC token is exchanged for a short-lived access token. The account is granted to one principal, the token's subject (`sub`) for a job of this repository in the `play` environment, `repo:wkusnierczyk@2981661/garmin-ferrata-time@1465205055:environment:play`: the repository uses GitHub's immutable subject, with the owner's and the repository's ids, which a deleted and recreated repository of the same name would not have (`gh api repos/wkusnierczyk/garmin-ferrata-time/actions/oidc/customization/sub` shows `use_immutable_subject: true` and the prefix `repo:wkusnierczyk@2981661/garmin-ferrata-time@1465205055`). The provider's condition also requires the repository's id, the environment, a `v*` tag as the ref, and the release workflow at a `v*` tag as the run's workflow (`workflow_ref`), so no other workflow and no branch gets the token even in that environment. The condition reads `workflow_ref`, not `job_workflow_ref`: GitHub defines the latter for jobs that call a reusable workflow, and the upload job is defined in `release.yml` itself.
 
-**What is reused from Sleevesight.** The Google Cloud project, `sleevesight-release` (number `906471957207`), can be reused: it costs nothing, and it already has the three APIs enabled. Its pool, provider and service account cannot. Sleevesight's service account is granted to every identity in its pool `sleevesight-release` whose environment is `release`, so a Ferrata provider added to that pool would let Ferrata's release jobs act as `sleevesight-release@…`, which may release Sleevesight; and granting that account `app.ferrata` would let either repository release the other's app. Ferrata gets a pool, a provider and a service account of its own in the same project. (A project of its own, `ferrata-release`, works the same way, with the three APIs enabled first; nothing below changes but `PROJECT`.)
+**A project of its own.** Ferrata's Google Cloud project is `ferrata-release` (number `822820595193`), set up on 2026-12-16, with the three APIs enabled and nothing else: no billing, no roles. Sleevesight's project, `sleevesight-release`, could have held Ferrata's pool and account too, but never Sleevesight's own pool, provider or service account: Sleevesight's account is granted to every identity in its pool whose environment is `release`, so a Ferrata provider in that pool would let Ferrata's release jobs act as an account that may release Sleevesight, and granting that account `app.ferrata` would let either repository release the other's app. A project of Ferrata's own keeps the two apart by name as well (owner, 2026-12-16).
 
-With `gcloud` signed in as the owner:
+As run, with `gcloud` signed in as the owner (Cloud Shell, [shell.cloud.google.com](https://shell.cloud.google.com), has it signed in already):
 
 ```sh
-PROJECT=sleevesight-release
+PROJECT=ferrata-release
+gcloud projects create "$PROJECT" --name "Ferrata release"
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')
 ACCOUNT=ferrata-release@$PROJECT.iam.gserviceaccount.com
 
-# Already enabled in this project; needed only in a new one.
 gcloud services enable androidpublisher.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project "$PROJECT"
 
 gcloud iam service-accounts create ferrata-release --project "$PROJECT" --display-name "Ferrata release"
@@ -161,14 +161,15 @@ gcloud iam service-accounts add-iam-policy-binding "$ACCOUNT" --project "$PROJEC
 
 The service account needs no role in the Cloud project; its rights are in Play Console. GitHub documents `workflow_ref` as `<owner>/<repo>/.github/workflows/<file>@<ref>` and does not say it changes with the immutable subject; if the first upload's *google-github-actions/auth* step is refused, compare the condition with the token's claims before loosening it.
 
-**Play Console.** *Users and permissions*, *Invite new users*: the account's address, `ferrata-release@sleevesight-release.iam.gserviceaccount.com`, with no account permissions, and under *App permissions* Ferrata (`app.ferrata`) only, with *Release apps to testing tracks*. Nothing else: not *Release to production*, and not Sleevesight.
+**Play Console.** *Users and permissions* is on the developer account's home page, not inside an app: *Invite new users*, the account's address, `ferrata-release@ferrata-release.iam.gserviceaccount.com`, with no account permissions; *Add app*, Ferrata (`app.ferrata`) only, with *View app information (read-only)* under *App access* (the base the other permissions need) and *Release apps to testing tracks* under *Releases*. Nothing else: not *Admin*, not *Release to production, exclude devices, and use Play App Signing*, not *Manage testing tracks and edit tester lists*, and not Sleevesight. A service account needs no acceptance. Invited on 2026-12-16.
 
 **The variables**, of the repository (public: neither grants anything outside the condition above). Set them last: only once step 1's environment and ruleset exist and the first bundle is in Play (step 3), with `UPLOAD_CERT_SHA256` set, since the upload job starts uploading, after its approval, the moment both are set:
 
 ```sh
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -R wkusnierczyk/garmin-ferrata-time \
-  --body "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/ferrata-release/providers/ferrata"
-gh variable set PLAY_SERVICE_ACCOUNT -R wkusnierczyk/garmin-ferrata-time --body "$ACCOUNT"
+  --body "projects/822820595193/locations/global/workloadIdentityPools/ferrata-release/providers/ferrata"
+gh variable set PLAY_SERVICE_ACCOUNT -R wkusnierczyk/garmin-ferrata-time \
+  --body "ferrata-release@ferrata-release.iam.gserviceaccount.com"
 gh variable list -R wkusnierczyk/garmin-ferrata-time
 ```
 
