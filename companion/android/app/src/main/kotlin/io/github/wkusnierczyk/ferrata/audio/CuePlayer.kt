@@ -18,6 +18,9 @@ import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.SettingsState
 import io.github.wkusnierczyk.ferrata.Stream
 import io.github.wkusnierczyk.ferrata.protocol.Moment
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 /**
@@ -26,9 +29,12 @@ import java.util.Locale
  * say. The cues take the audio focus while any of them sounds, letting music duck under them, and
  * give it back when the last has sounded ([FocusCount]). A cue for a moment the watch plays a tone
  * for sounds after that tone ([AfterTone], #245), the cues in the order they came; the focus is
- * held through the wait. Voice falls back to the tone whenever speaking fails: no offline English
- * voice, the engine refusing the text, or an error while speaking. A cue that comes while the
- * engine is still starting waits for it, at most [INIT_WAIT_MS], then plays as a tone.
+ * held through the wait. Voice falls back to the tone whenever speaking fails: no installed English
+ * voice that synthesises on the phone, the engine refusing the text, or an error while speaking. A
+ * cue that comes while the engine is still starting waits for it, at most [INIT_WAIT_MS], then plays
+ * as a tone. While there is no voice, a Voice cue plays its tone and the engine is tried again for
+ * the next one ([VoiceRetry]); [recheckVoice] tries at once. [voice] says which, for the Sounds card,
+ * and each cue reports the style it sounded in, for the last-cue card.
  *
  * Called on the main thread; the engine's callbacks are brought back to it.
  */
@@ -38,7 +44,22 @@ class CuePlayer(context: Context) {
     private val main = Handler(Looper.getMainLooper())
 
     private var tts: TextToSpeech? = null
-    private var engine = Engine.STARTING
+    private val voiceState = MutableStateFlow(Voice.STARTING)
+
+    /** Whether Voice can speak: the Sounds card says when it cannot. */
+    val voice: StateFlow<Voice> = voiceState.asStateFlow()
+
+    private var engine: Voice = Voice.STARTING
+        set(value) {
+            field = value
+            voiceState.value = value
+        }
+
+    /** When a Voice cue may start the engine again while there is no voice. */
+    private val voiceRetry = VoiceRetry(now = { SystemClock.elapsedRealtime() })
+
+    /** Set by [shutdown]: the engine is never started again. */
+    private var closed = false
     private var utterances = 0
 
     /** The cues being spoken, by utterance id: what to do once each has sounded, or has failed. */
@@ -46,8 +67,6 @@ class CuePlayer(context: Context) {
 
     /** Cues that came while the engine was starting, played once it is ready or after the wait. */
     private val waiting = mutableListOf<() -> Unit>()
-
-    private enum class Engine { STARTING, READY, UNAVAILABLE }
 
     /** One focus request, with a listener of its own: Android keys the focus by the listener. */
     private val focusListener = AudioManager.OnAudioFocusChangeListener { }
@@ -84,13 +103,13 @@ class CuePlayer(context: Context) {
     }
 
     private fun startEngine() {
-        engine = Engine.STARTING
+        engine = Voice.STARTING
         lateinit var created: TextToSpeech
         created = TextToSpeech(app) { status ->
             main.post {
                 if (tts !== created) return@post
-                engine = if (status == TextToSpeech.SUCCESS && configureVoice()) Engine.READY else Engine.UNAVAILABLE
-                if (engine != Engine.READY) Log.w(TAG, "No offline English voice: cues play as tones")
+                engine = if (status == TextToSpeech.SUCCESS && configureVoice()) Voice.READY else Voice.UNAVAILABLE
+                if (engine == Voice.READY) voiceRetry.reset() else Log.w(TAG, "No offline English voice: cues play as tones")
                 flushWaiting()
             }
         }
@@ -112,8 +131,8 @@ class CuePlayer(context: Context) {
         tts = created
         // Not ready in time: the waiting cues play as tones; a later start still makes it READY.
         main.postDelayed({
-            if (tts === created && engine == Engine.STARTING) {
-                engine = Engine.UNAVAILABLE
+            if (tts === created && engine == Voice.STARTING) {
+                engine = Voice.UNAVAILABLE
                 flushWaiting()
             }
         }, INIT_WAIT_MS)
@@ -130,10 +149,27 @@ class CuePlayer(context: Context) {
      * ([Utterances.takeRestart]), so an engine that keeps failing is not restarted in a loop.
      */
     private fun restartEngine() {
-        if (engine == Engine.STARTING || tts == null || !speaking.takeRestart()) return
+        if (engine == Voice.STARTING || tts == null || !speaking.takeRestart()) return
         tts?.shutdown()
         startEngine()
         speaking.failAll()
+    }
+
+    /**
+     * Looks for a voice again now, while there is none: when the app comes back to the front, as a
+     * voice may have been installed meanwhile.
+     */
+    fun recheckVoice() {
+        if (closed || engine != Voice.UNAVAILABLE) return
+        tts?.shutdown()
+        startEngine()
+    }
+
+    /** After a Voice cue played as its tone for want of a voice: the engine again, as [voiceRetry] allows. */
+    private fun retryVoice() {
+        if (closed || engine != Voice.UNAVAILABLE || !voiceRetry.take()) return
+        tts?.shutdown()
+        startEngine()
     }
 
     private fun flushWaiting() {
@@ -147,19 +183,25 @@ class CuePlayer(context: Context) {
     }
 
     /**
-     * Picks an English voice that is installed and needs no network: the phone may have none in the
-     * mountains, and the words go to no server. With none, Voice is unavailable and each cue plays its
-     * tone; the engine's own default for a language is never used, as it may synthesise over the network.
+     * Picks an English voice that is installed, needs no network and is not synthesised by a server
+     * ([VoicePick]): the phone may have no network in the mountains, and the words go to no server.
+     * With none, Voice is unavailable and each cue plays its tone; the engine's own default for a
+     * language is never used, as it may synthesise over the network.
      */
     private fun configureVoice(): Boolean {
         val engine = tts ?: return false
         val voices = runCatching { engine.voices.orEmpty().toList() }.getOrDefault(emptyList())
+        // A voice synthesised by a server, even one that does not need the network connected. The
+        // constant is deprecated as a request parameter; voices still list it among their features.
+        @Suppress("DEPRECATION")
+        val serverSynthesis = TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS
         val pick = VoicePick.best(
             voices.map {
                 VoicePick.Candidate(
                     locale = it.locale,
                     needsNetwork = it.isNetworkConnectionRequired,
                     notInstalled = it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED),
+                    networkSynthesis = it.features.orEmpty().contains(serverSynthesis),
                 )
             },
             Locale.getDefault(),
@@ -171,8 +213,16 @@ class CuePlayer(context: Context) {
      * Plays [moment] as [settings] say, after the watch's tone if it has one ([AfterTone]); a test
      * ([afterWatchTone] false) has no watch tone to wait for. [done] runs on the main thread once it
      * has sounded, unless [shutdown] came first. The focus is taken now, so it covers the wait.
+     * [played] runs on the main thread with the style the cue sounds in once that is known: again with
+     * Sounds should a word fail and its tone play instead. It may run before [play] returns.
      */
-    fun play(moment: Moment, settings: SettingsState, afterWatchTone: Boolean = true, done: () -> Unit = {}) {
+    fun play(
+        moment: Moment,
+        settings: SettingsState,
+        afterWatchTone: Boolean = true,
+        played: (CueStyle) -> Unit = {},
+        done: () -> Unit = {},
+    ) {
         val attributes = cueAttributes(settings.stream, settings.style)
         val volume = settings.volume / 100f
         // The first cue of a run takes the focus with its own stream's attributes.
@@ -184,18 +234,35 @@ class CuePlayer(context: Context) {
         }
         val release = focus.hold(then = done)::release
         val wait = if (afterWatchTone) AfterTone.waitMs(moment) else 0L
-        afterTone.add(wait) { sound(moment, settings.style, attributes, volume, release) }
+        afterTone.add(wait) { sound(moment, settings.style, attributes, volume, release, played) }
     }
 
+    /** The style a cue chosen as [chosen] would sound in now. */
+    fun styleNow(chosen: CueStyle): CueStyle = styleFor(chosen, engine)
+
     /** Speaks or plays the cue now; Voice waits for an engine still starting, the cues in order. */
-    private fun sound(moment: Moment, style: CueStyle, attributes: AudioAttributes, volume: Float, release: () -> Unit) {
-        if (style == CueStyle.VOICE && engine == Engine.STARTING) {
-            waiting += { sound(moment, style, attributes, volume, release) }
+    private fun sound(
+        moment: Moment,
+        style: CueStyle,
+        attributes: AudioAttributes,
+        volume: Float,
+        release: () -> Unit,
+        played: (CueStyle) -> Unit,
+    ) {
+        if (style == CueStyle.VOICE && engine == Voice.STARTING) {
+            waiting += { sound(moment, style, attributes, volume, release, played) }
             return
         }
-        val tone = { playTone(moment.tone, attributes, volume, release) }
-        if (style == CueStyle.VOICE && engine == Engine.READY) speak(moment, attributes, volume, release, tone)
-        else tone()
+        val tone = {
+            played(CueStyle.SOUNDS)
+            playTone(moment.tone, attributes, volume, release)
+        }
+        if (style == CueStyle.VOICE && engine == Voice.READY) {
+            speak(moment, attributes, volume, release, tone) { played(CueStyle.VOICE) }
+        } else {
+            tone()
+            if (style == CueStyle.VOICE) retryVoice()
+        }
     }
 
     private fun speak(
@@ -204,6 +271,7 @@ class CuePlayer(context: Context) {
         volume: Float,
         release: () -> Unit,
         fallback: () -> Unit,
+        spoken: () -> Unit,
     ) {
         val engine = tts ?: return fallback()
         val id = "${moment.id}-${++utterances}"
@@ -217,6 +285,7 @@ class CuePlayer(context: Context) {
             restartLater(engine)
             return
         }
+        spoken()
         // Should the engine die or hang without calling back, the word still fails in time, gives back
         // its focus and restarts the engine; a watchdog for a word already finished does nothing.
         val due = SystemClock.uptimeMillis() + speaking.watchdogIn(moment.words)
@@ -262,7 +331,8 @@ class CuePlayer(context: Context) {
         waiting.clear()
         tts?.shutdown()
         tts = null
-        engine = Engine.UNAVAILABLE
+        closed = true
+        engine = Voice.UNAVAILABLE
         focus.releaseAll()
     }
 
@@ -275,11 +345,16 @@ class CuePlayer(context: Context) {
 }
 
 /**
- * Which voice speaks: English, offline and installed; the phone's own English, else US, else UK. None
- * (null) leaves Voice unavailable: the cues play as tones.
+ * Which voice speaks: English, installed, needing no network and not synthesised by a server; the
+ * phone's own English, else US, else UK. None (null) leaves Voice unavailable: the cues play as tones.
  */
 object VoicePick {
-    data class Candidate(val locale: Locale, val needsNetwork: Boolean, val notInstalled: Boolean)
+    data class Candidate(
+        val locale: Locale,
+        val needsNetwork: Boolean,
+        val notInstalled: Boolean,
+        val networkSynthesis: Boolean = false,
+    )
 
     /** The index of the best candidate, or null when none will do. */
     fun best(candidates: List<Candidate>, default: Locale): Int? {
@@ -290,7 +365,7 @@ object VoicePick {
             else -> 3
         }
         return candidates.withIndex()
-            .filter { (_, c) -> c.locale.language == "en" && !c.needsNetwork && !c.notInstalled }
+            .filter { (_, c) -> c.locale.language == "en" && !c.needsNetwork && !c.notInstalled && !c.networkSynthesis }
             .minByOrNull { (_, c) -> rank(c.locale) }
             ?.index
     }

@@ -65,8 +65,11 @@ class ListenService : Service() {
         val now = settings.value
         val action = CueAction.of(quiet, now.playOnPhone, now.volume)
         val outcome = if (action == CueAction.PLAY) {
-            player.play(moment, now, afterWatchTone) { if (moment.endsClimb) stop() }
-            "Played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
+            val line = PlayedLine({ playedOutcome(it, now.stream, now.volume) }) { from, to ->
+                WatchLink.reviseLastCue(moment, from, to)
+            }
+            player.play(moment, now, afterWatchTone, played = line::played) { if (moment.endsClimb) stop() }
+            line.first(player.styleNow(now.style))
         } else {
             action.outcome
         }

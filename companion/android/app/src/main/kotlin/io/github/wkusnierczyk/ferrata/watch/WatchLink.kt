@@ -300,6 +300,16 @@ object WatchLink {
         }
     }
 
+    /**
+     * Replaces the last-cue card's line [from] with [to] while the card still shows [moment] with it:
+     * the style a cue sounded in, once known ([io.github.wkusnierczyk.ferrata.PlayedLine]).
+     */
+    fun reviseLastCue(moment: Moment, from: String, to: String) =
+        mutable.update { state ->
+            val last = state.lastCue
+            if (last != null && last.moment == moment && last.outcome == from) state.copy(lastCue = last.copy(outcome = to)) else state
+        }
+
     /** Records a cue the app played itself (the test buttons), for the last-cue card. */
     fun recordTest(moment: Moment, outcome: String) =
         mutable.update { it.copy(lastCue = LastCue(moment, System.currentTimeMillis(), outcome)) }

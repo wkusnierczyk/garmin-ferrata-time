@@ -136,4 +136,13 @@ class SoundNotesTest {
         assertNull(SoundNotes.playingTo(route = null, connected = listOf(speaker)))
         assertNull(SoundNotes.playingTo(route = emptyList(), connected = listOf(bluetooth)))
     }
+
+    @Test
+    fun `no voice for Voice is said first`() {
+        assertEquals(listOf(SoundNotes.NO_VOICE), SoundNotes.of(Stream.ALARM, quiet, noVoice = true))
+        assertEquals(
+            listOf(SoundNotes.NO_VOICE, "Silent mode and Do Not Disturb mute this stream."),
+            SoundNotes.of(Stream.NOTIFICATION, quiet, noVoice = true),
+        )
+    }
 }

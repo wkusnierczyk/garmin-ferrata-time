@@ -65,9 +65,12 @@ class MainActivity : ComponentActivity() {
             notificationsAllowed = it
             askedForNotifications = true
         }
+        val voice by tester.voice.collectAsStateWithLifecycle()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             notificationsAllowed = notificationsAllowed()
             WatchLink.start(this@MainActivity)
+            // A voice may have been installed meanwhile, in Android's text-to-speech settings.
+            tester.recheckVoice()
         }
         // The checklist comes back whenever Garmin Connect or the watch goes missing.
         val missing = link.garminConnect in listOf(GarminConnect.NOT_INSTALLED, GarminConnect.UPGRADE_NEEDED) ||
@@ -110,6 +113,7 @@ class MainActivity : ComponentActivity() {
             Screen.CLIMB -> ClimbScreen(
                 link = link,
                 settings = settings,
+                voice = voice,
                 pages = pages,
                 notifications = notifications,
                 onListen = { ListenService.start(this) },
@@ -147,8 +151,11 @@ class MainActivity : ComponentActivity() {
         val outcome = if (now.volume == 0) {
             "Silent: the volume is at 0"
         } else {
-            tester.play(moment, now, afterWatchTone = false)
-            "Test: played as ${now.style.label.lowercase()}, ${now.stream.label.lowercase()} at ${now.volume} %"
+            val line = PlayedLine({ playedOutcome(it, now.stream, now.volume, test = true) }) { from, to ->
+                WatchLink.reviseLastCue(moment, from, to)
+            }
+            tester.play(moment, now, afterWatchTone = false, played = line::played)
+            line.first(tester.styleNow(now.style))
         }
         WatchLink.recordTest(moment, outcome)
     }
