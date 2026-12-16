@@ -44,6 +44,11 @@ backup=
 restore() {
   status=$?
   if [ "$status" -ne 0 ] && [ -n "$backup" ]; then
+    # What finish found, if the failure came after it: the files it was about are put back below.
+    if [ -s "$backup/notes" ]; then
+      echo "Found before the failure:" >&2
+      cat "$backup/notes" >&2
+    fi
     # Each file it can, one failed copy not stopping the others (set -e holds in the trap too).
     lost=()
     for file in "${files[@]}"; do

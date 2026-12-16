@@ -93,10 +93,23 @@ def test_third_checksum_is_reported_and_the_others_kept():
     assert len(changed) == 1 and changed[0].startswith(f"{NAME}-2.4.21.pom: {THIRD}")
 
 
-def test_also_trust_gradle_wrote_is_kept():
+def test_also_trust_gradle_wrote_is_kept_and_reported():
     text, _, changed = verification.carry_over(metadata(sha256(CENTRAL, [OTHER])), PREVIOUS)
     assert text == metadata(sha256(CENTRAL, sorted([PORTAL, OTHER])))
     assert changed == []
+    assert verification.new_also_trusts(text, PREVIOUS) == [f"{NAME}-2.4.21.pom: {OTHER}"]
+
+
+def test_also_trust_gradle_wrote_elsewhere_is_reported():
+    current = metadata(sha256(CENTRAL), other=sha256(OTHER, [THIRD]))
+    text, _, _ = verification.carry_over(current, PREVIOUS)
+    assert verification.new_also_trusts(text, PREVIOUS) == [f"{NAME}-2.4.21.pom: {THIRD}"]
+
+
+def test_carried_over_also_trust_is_not_reported():
+    for current in (metadata(sha256(CENTRAL)), metadata(sha256(PORTAL))):
+        text, _, _ = verification.carry_over(current, PREVIOUS)
+        assert verification.new_also_trusts(text, PREVIOUS) == []
 
 
 def test_no_previous_changes_nothing():

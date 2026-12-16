@@ -7,15 +7,15 @@ build logic's TestKit cache, which Ferrata does not have.
   reset   Keeps `gradle/verification-metadata.xml`'s configuration (the settings, the trusted
           artifacts) and drops its keys and entries, with the key servers on, for Gradle to write
           the rest again.
-  finish [--previous FILE] [--notes FILE]
+  finish --previous FILE [--notes FILE]
           Narrows each trusted key to the groups it signed (and fails on a key trusted for a group
           none of whose files it signed), drops the keyring's keys the metadata no longer names, adds the
           checksums of the `aapt2` jars of the platforms the refresh did not run on, carries over the
           `<also-trust>` checksums of the metadata before the reset (`--previous`), reports each plugin
           marker that a plugin repository serves with bytes nothing trusts, and turns the key servers
-          off. What needs a look (an `<also-trust>` dropped, a checksum changed for an unchanged
-          version, a marker not trusted or not checked) is also written to `--notes`, for the refresh
-          to repeat at its end.
+          off. What needs a look (an `<also-trust>` dropped or written by Gradle in this refresh, a
+          checksum changed for an unchanged version, a marker not trusted or not checked) is also
+          written to `--notes`, for the refresh to repeat at its end.
 
 Gradle's regular-expression trust (`^com[.]google($|([.].*))`) lets a key sign any group under a
 prefix, so a key that signs one library would be trusted for every other publisher's under it, for
@@ -297,6 +297,20 @@ def carry_over(text, previous):
     return text, sorted(key[3] for key in set(trusted) - found), changed
 
 
+def new_also_trusts(text, previous):
+    """Each `<also-trust>` of [text] that [previous] did not trust for the same artifact: Gradle writes
+    a second checksum it saw for a file as one, so a refresh whose two builds got different copies
+    adds one nobody inspected."""
+    trusted = also_trusted(previous)
+    found = []
+    for _, group, name, version, body, _ in re.findall(COMPONENT, text, flags=re.S):
+        for _, file, sha, _ in re.findall(ARTIFACT, body, flags=re.S):
+            for value in re.findall(r'<also-trust value="([0-9a-f]+)"', sha):
+                if value not in trusted.get((group, name, version, file), ()):
+                    found.append(f"{file}: {value}")
+    return found
+
+
 def untrusted_markers(text):
     """Each plugin marker that a plugin repository serves with a checksum the metadata does not trust,
     or that could not be checked there."""
@@ -363,6 +377,7 @@ def finish(text, previous, notes):
         fail("keys trusted for groups none of whose files they signed: " + "; ".join(unbacked))
     text, added = aapt2(text)
     text, lost, changed = carry_over(text, previous)
+    unexpected = new_also_trusts(text, previous)
     untrusted = untrusted_markers(text)
     if text.count(KEYRING_FORMAT) != 1:
         fail(f"no {KEYRING_FORMAT.strip()} line to put the key-server setting after")
@@ -377,6 +392,7 @@ def finish(text, previous, notes):
     attention = (
         [f"Also-trust dropped, the artifact no longer recorded with a checksum: {name}" for name in lost]
         + [f"Checksum changed for an unchanged version: {line}. Find out why before committing." for line in changed]
+        + [f"Also-trust written by this refresh, not inspected: {line}. Inspect it or remove it." for line in unexpected]
         + untrusted
     )
     for line in attention:
@@ -391,15 +407,14 @@ def main():
     steps = parser.add_subparsers(dest="step", required=True)
     steps.add_parser("reset")
     finish_step = steps.add_parser("finish")
-    finish_step.add_argument("--previous", type=pathlib.Path, help="the metadata before the reset")
+    finish_step.add_argument("--previous", type=pathlib.Path, required=True, help="the metadata before the reset")
     finish_step.add_argument("--notes", type=pathlib.Path, help="where to write what needs a look")
     arguments = parser.parse_args()
     text = METADATA.read_text(encoding="utf-8")
     if arguments.step == "reset":
         text = reset(text)
     else:
-        previous = arguments.previous.read_text(encoding="utf-8") if arguments.previous else ""
-        text = finish(text, previous, arguments.notes)
+        text = finish(text, arguments.previous.read_text(encoding="utf-8"), arguments.notes)
     METADATA.write_text(text, encoding="utf-8")
 
 
