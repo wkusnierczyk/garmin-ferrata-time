@@ -146,7 +146,11 @@ class CuePlayer(context: Context) {
         main.post { speaking.finish(utteranceId ?: return@post, failed) }
     }
 
-    /** Picks an English voice that needs no network: the phone may have none in the mountains. */
+    /**
+     * Picks an English voice that is installed and needs no network: the phone may have none in the
+     * mountains, and the words go to no server. With none, Voice is unavailable and each cue plays its
+     * tone; the engine's own default for a language is never used, as it may synthesise over the network.
+     */
     private fun configureVoice(): Boolean {
         val engine = tts ?: return false
         val voices = runCatching { engine.voices.orEmpty().toList() }.getOrDefault(emptyList())
@@ -159,10 +163,8 @@ class CuePlayer(context: Context) {
                 )
             },
             Locale.getDefault(),
-        )
-        if (pick != null) return engine.setVoice(voices[pick]) == TextToSpeech.SUCCESS
-        val result = engine.setLanguage(Locale.US)
-        return result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+        ) ?: return false
+        return engine.setVoice(voices[pick]) == TextToSpeech.SUCCESS
     }
 
     /**
@@ -272,7 +274,10 @@ class CuePlayer(context: Context) {
     }
 }
 
-/** Which voice speaks: English, offline and installed; the phone's own English, else US, else UK. */
+/**
+ * Which voice speaks: English, offline and installed; the phone's own English, else US, else UK. None
+ * (null) leaves Voice unavailable: the cues play as tones.
+ */
 object VoicePick {
     data class Candidate(val locale: Locale, val needsNetwork: Boolean, val notInstalled: Boolean)
 

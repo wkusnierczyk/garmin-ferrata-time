@@ -21,6 +21,15 @@ class VoicePickTest {
     }
 
     @Test
+    fun `no voice listed, or only voices that need the network, leaves Voice unavailable`() {
+        // configureVoice() then reports the engine unavailable and every cue plays its tone: it never
+        // falls back to the engine's default for a language, which may synthesise over the network.
+        assertNull(VoicePick.best(emptyList(), Locale.US))
+        assertNull(VoicePick.best(listOf(voice(Locale.US, network = true), voice(Locale.UK, network = true)), Locale.US))
+        assertNull(VoicePick.best(listOf(voice(Locale.US, network = true, notInstalled = true)), Locale.UK))
+    }
+
+    @Test
     fun `the phone's own English comes first`() {
         val voices = listOf(voice(Locale.US), voice(Locale.of("en", "AU")), voice(Locale.UK))
         assertEquals(1, VoicePick.best(voices, Locale.of("en", "AU")))
