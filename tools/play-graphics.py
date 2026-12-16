@@ -17,8 +17,12 @@ Screenshots are not made here: Play's need the phone (store/android/play-console
 
 python3 tools/play-graphics.py [<out-dir>]     (make play-graphics)
 
-Needs Playwright and Pillow (pip install playwright pillow, in a virtual environment) and Google
-Chrome or Playwright's Chromium, as tools/store-graphics.py.
+Needs Pillow and Playwright at tools/requirements.txt's versions (pip install -r tools/requirements.txt,
+in a virtual environment) and that Playwright's own Chromium (python -m playwright install chromium).
+It uses that Chromium alone, never an installed Google Chrome: a pinned Playwright pins its browser
+build, so the images come out the same on every machine, while Chrome updates itself and its
+rendering of the face and the antialiasing with it. (tools/store-graphics.py prefers Chrome, for the
+site's mocks, which tools/site-gifs.py renders in Chrome too.)
 """
 import io
 import os
@@ -117,13 +121,11 @@ p.sub { font-weight: 500; font-size: 21px; opacity: .85; }
 
 
 def launch(p):
-    """Google Chrome, else Playwright's own Chromium, else a one-line reason to stop."""
-    for kwargs in ({"channel": "chrome"}, {}):
-        try:
-            return p.chromium.launch(**kwargs)
-        except Exception:
-            pass
-    sys.exit("no browser for Playwright: install Google Chrome, or run playwright install chromium")
+    """Playwright's own Chromium, of the pinned version, else a one-line reason to stop."""
+    try:
+        return p.chromium.launch()
+    except Exception as e:
+        sys.exit(f"no Chromium for this Playwright ({e.__class__.__name__}): python -m playwright install chromium")
 
 
 def render(html, size, work, Image, sync_playwright):
@@ -154,7 +156,7 @@ def main(argv):
         from playwright.sync_api import sync_playwright
     except ImportError as e:
         sys.exit(f"tools/play-graphics.py needs Playwright and Pillow ({e.name} is missing): "
-                 "pip install playwright pillow, in a virtual environment")
+                 "pip install -r tools/requirements.txt, in a virtual environment")
     out = (pathlib.Path(argv[1]) if len(argv) == 2 else OUT).resolve()
     background = color("launcher_background")
     # The launcher shows the middle 72 of the adaptive icon's 108 units; the outer 18 on each side are
