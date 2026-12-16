@@ -10,7 +10,8 @@ import org.junit.Test
 class UtterancesTest {
     private val calls = mutableListOf<String>()
     private val focus = FocusCount(acquire = { calls += "acquire" }, abandon = { calls += "abandon" })
-    private val words = Utterances()
+    private var clock = 0L
+    private val words = Utterances(now = { clock })
 
     /**
      * A cue spoken as [id], holding the focus as [CuePlayer] does: released once it has sounded, or
@@ -114,6 +115,57 @@ class UtterancesTest {
             val ms = Utterances.watchdogMs(it.words)
             assertTrue(it.id, ms in 10_000L..20_000L)
         }
+    }
+
+    @Test
+    fun `a watchdog that fails a word says so, one for a word already finished does not`() {
+        speak("a")
+        speak("b")
+        words.finish("a", failed = false)
+        assertFalse(words.finish("a", failed = true))
+        assertTrue(words.finish("b", failed = true))
+    }
+
+    @Test
+    fun `the watchdogs count along the engine's queue`() {
+        speak("a")
+        assertEquals(10_000L, words.watchdogIn(""))
+        speak("b")
+        assertEquals(20_600L, words.watchdogIn("abc"))
+        clock = 5_000
+        speak("c")
+        assertEquals(25_600L, words.watchdogIn(""))
+        clock = 40_000
+        speak("d")
+        assertEquals(10_000L, words.watchdogIn(""))
+    }
+
+    @Test
+    fun `the watchdogs count afresh once the engine's queue is empty, restarted or cleared`() {
+        speak("a")
+        words.watchdogIn("")
+        words.finish("a", failed = false)
+        speak("b")
+        assertEquals(10_000L, words.watchdogIn(""))
+        words.failAll()
+        speak("c")
+        assertEquals(10_000L, words.watchdogIn(""))
+        words.clear()
+        speak("d")
+        assertEquals(10_000L, words.watchdogIn(""))
+    }
+
+    @Test
+    fun `a spent restart comes back after a minute, not before, and once`() {
+        clock = 1_000
+        assertTrue(words.takeRestart())
+        clock = 1_000 + Utterances.RESTART_GAP_MS - 1
+        assertFalse(words.takeRestart())
+        clock = 1_000 + Utterances.RESTART_GAP_MS
+        assertTrue(words.takeRestart())
+        assertFalse(words.takeRestart())
+        clock += Utterances.RESTART_GAP_MS - 1
+        assertFalse(words.takeRestart())
     }
 
     @Test

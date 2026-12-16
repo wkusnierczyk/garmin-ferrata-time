@@ -42,7 +42,7 @@ class CuePlayer(context: Context) {
     private var utterances = 0
 
     /** The cues being spoken, by utterance id: what to do once each has sounded, or has failed. */
-    private val speaking = Utterances()
+    private val speaking = Utterances(now = { SystemClock.elapsedRealtime() })
 
     /** Cues that came while the engine was starting, played once it is ready or after the wait. */
     private val waiting = mutableListOf<() -> Unit>()
@@ -68,7 +68,7 @@ class CuePlayer(context: Context) {
     /** The token of the waits' timers on [main], so [shutdown] removes them. */
     private val waits = Any()
 
-    /** The token of the words' watchdogs on [main] ([Utterances.watchdogMs]), so [shutdown] removes them. */
+    /** The token of the words' watchdogs on [main] ([Utterances.watchdogIn]), so [shutdown] removes them. */
     private val watchdogs = Any()
 
     /** Holds each cue back until the watch's own tone has sounded. */
@@ -215,10 +215,10 @@ class CuePlayer(context: Context) {
             restartLater(engine)
             return
         }
-        // Should the engine die without calling back, the word still fails in time and gives back its
-        // focus; a watchdog for a word already finished does nothing.
-        val due = SystemClock.uptimeMillis() + Utterances.watchdogMs(moment.words)
-        main.postAtTime({ speaking.finish(id, failed = true) }, watchdogs, due)
+        // Should the engine die or hang without calling back, the word still fails in time, gives back
+        // its focus and restarts the engine; a watchdog for a word already finished does nothing.
+        val due = SystemClock.uptimeMillis() + speaking.watchdogIn(moment.words)
+        main.postAtTime({ if (speaking.finish(id, failed = true)) restartLater(engine) }, watchdogs, due)
     }
 
     private fun playTone(tone: Tone, attributes: AudioAttributes, volume: Float, release: () -> Unit) {
