@@ -13,7 +13,9 @@
 #    adds a checksum for every other file.
 # 3. tools/android-dependency-verification.py finish: each trusted key narrowed to the groups it
 #    signed, the keyring's keys the metadata no longer names dropped, the checksums of the aapt2
-#    jars of the platforms this run is not on, and the key servers off.
+#    jars of the platforms this run is not on, the <also-trust> checksums of the plugin markers put
+#    back from the metadata as it was (#257), each plugin marker a plugin repository serves with
+#    bytes nothing trusts reported, and the key servers off.
 # 4. The same tasks once more, now checking against what was written, with the key servers off.
 #
 # On a failure, the verification files are put back as they were. It needs the network: Maven
@@ -63,7 +65,7 @@ cd companion/android
   --write-verification-metadata sha256 "${tasks[@]}"
 cd ../..
 
-python3 -I tools/android-dependency-verification.py finish
+python3 -I tools/android-dependency-verification.py finish "$backup/verification-metadata.xml"
 
 (cd companion/android && ./gradlew --no-daemon --console=plain --no-build-cache --rerun-tasks "${tasks[@]}")
 
