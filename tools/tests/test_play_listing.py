@@ -5,6 +5,7 @@ Play refuses a title over 30 characters, a short description over 80 and a full 
 4000; it counts characters, not bytes. The texts are plain, so no markup counts towards them.
 """
 import importlib.util
+import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -49,7 +50,9 @@ def test_icon_is_the_launcher_icons_drawing():
     paths = [p.get(android + "pathData") for p in drawable.iter("path")]
     assert [p.get("d") for p in svg.iter(ns + "path")] == paths
     group = svg.find(ns + "g")
-    assert group.get("transform") == "translate(21 21) scale(1.375 1.375)"
+    source = drawable.find("group")
+    a = {k: source.get(android + k) for k in ("translateX", "translateY", "scaleX", "scaleY")}
+    assert group.get("transform") == f"translate({a['translateX']} {a['translateY']}) scale({a['scaleX']} {a['scaleY']})"
 
 
 def test_unknown_drawable_element_is_refused(tmp_path):
@@ -67,3 +70,21 @@ def test_group_rotation_is_refused(tmp_path):
                       '<group android:rotation="45"><path android:pathData="M0,0"/></group></vector>')
     with pytest.raises(SystemExit, match="rotation"):
         graphics().vector_to_svg(vector)
+
+
+@pytest.mark.parametrize("name, size", [("icon-512.png", (512, 512)), ("feature-1024x500.png", (1024, 500))])
+def test_graphics_are_plays_sizes(name, size):
+    data = (STORE / "graphics" / name).read_bytes()
+    if data.startswith(b"version https://git-lfs"):
+        # CI's checkout of the tools' job leaves the images as Git LFS pointers.
+        pytest.skip(f"{name} is a Git LFS pointer here (git lfs pull fetches it)")
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{name} is not a PNG"
+    assert struct.unpack(">II", data[16:24]) == size
+
+
+@pytest.mark.parametrize("value", ["#80B04019", "@color/other", ""])
+def test_colour_not_plain_rgb_is_refused(tmp_path, value):
+    colors = tmp_path / "colors.xml"
+    colors.write_text(f'<resources><color name="c">{value}</color></resources>')
+    with pytest.raises(SystemExit, match="not #RRGGBB"):
+        graphics().color("c", colors)

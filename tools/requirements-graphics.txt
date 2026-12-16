@@ -1,0 +1,6 @@
+# What tools/play-graphics.py (make play-graphics) needs, beyond Python 3; apart from
+# tools/requirements.txt so that CI, which runs the tools' tests, does not install them.
+# pip install -r tools/requirements-graphics.txt (in a virtual environment), then, once per machine,
+# the browser of this Playwright version: python -m playwright install chromium.
+Pillow==13.0.0
+playwright==1.66.0

@@ -17,16 +17,17 @@ Screenshots are not made here: Play's need the phone (store/android/play-console
 
 python3 tools/play-graphics.py [<out-dir>]     (make play-graphics)
 
-Needs Pillow and Playwright at tools/requirements.txt's versions (pip install -r tools/requirements.txt,
-in a virtual environment) and that Playwright's own Chromium (python -m playwright install chromium).
+Needs Pillow and Playwright at tools/requirements-graphics.txt's versions (pip install -r
+tools/requirements-graphics.txt, in a virtual environment) and that Playwright's own Chromium (python -m playwright install chromium).
 It uses that Chromium alone, never an installed Google Chrome: a pinned Playwright pins its browser
-build, so the images come out the same on every machine, while Chrome updates itself and its
+build, so the images come out the same on every machine of the same platform, while Chrome updates itself and its
 rendering of the face and the antialiasing with it. (tools/store-graphics.py prefers Chrome, for the
 site's mocks, which tools/site-gifs.py renders in Chrome too.)
 """
 import io
 import os
 import pathlib
+import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -48,10 +49,14 @@ SUBLINE = "The phone app for Ferrata on Garmin watches"
 
 
 def color(name, colors=COLORS):
-    """A colour of values/colors.xml, as #RRGGBB."""
+    """A colour of values/colors.xml, as #RRGGBB or #RGB; any other form (with alpha, or a reference
+    to another colour) is refused rather than drawn wrong."""
     for c in ET.parse(colors).getroot().iter("color"):
         if c.get("name") == name:
-            return c.text.strip()
+            value = (c.text or "").strip()
+            if not re.fullmatch(r"#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})", value):
+                sys.exit(f"{colors}: colour {name} is {value!r}, not #RRGGBB or #RGB")
+            return value
     sys.exit(f"{colors}: no colour {name}")
 
 
@@ -107,8 +112,8 @@ FEATURE_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: "Manrope"; font-weight: 400 800; src: url("{fonts}/Manrope-400-800.woff2") format("woff2"); }
 html, body { margin: 0; width: {w}px; height: {h}px; overflow: hidden; }
 body { background: radial-gradient(ellipse at 30% 40%, #c24a1f 0%, {bg} 65%); color: #ffffff;
-  font-family: "Manrope"; display: flex; align-items: center; gap: 2%; padding: 0 7% 0 3%; box-sizing: border-box; }
-.mark { width: 44%; flex: none; }
+  font-family: "Manrope"; display: flex; align-items: center; gap: 2%; padding: 0 7%; box-sizing: border-box; }
+.mark { width: 38%; flex: none; }
 .mark svg { display: block; width: 100%; }
 .words { display: flex; flex-direction: column; gap: 14px; }
 h1 { margin: 0; font-weight: 800; font-size: 86px; letter-spacing: .12em; line-height: 1; }
@@ -156,7 +161,7 @@ def main(argv):
         from playwright.sync_api import sync_playwright
     except ImportError as e:
         sys.exit(f"tools/play-graphics.py needs Playwright and Pillow ({e.name} is missing): "
-                 "pip install -r tools/requirements.txt, in a virtual environment")
+                 "pip install -r tools/requirements-graphics.txt, in a virtual environment")
     out = (pathlib.Path(argv[1]) if len(argv) == 2 else OUT).resolve()
     background = color("launcher_background")
     # The launcher shows the middle 72 of the adaptive icon's 108 units; the outer 18 on each side are
