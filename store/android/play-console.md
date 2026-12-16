@@ -4,8 +4,18 @@
 
 The answers for Play Console's *App content* and the store listing of `app.ferrata` (#258), for the owner to enter. Each is checked against the app as of 0.4.0: `companion/android/app/src/main/AndroidManifest.xml`, the merged manifest of the release build (`app/build/intermediates/merged_manifests/release/`), and the code that stores or sends anything (`Settings.kt`, `pages/PageStore.kt`, `watch/WatchLink.kt`). Change this file with the app: a new permission, a new place data goes, or a library that brings either, changes the answers below and the [privacy policy](../../docs/privacy.html).
 
+## Owner's choices
+
+Pending, to fill in before the listing goes out; the texts here and the privacy policy follow the answers:
+
+- **The developer's name** as the Play listing shows it. The privacy policy's footer says "Ferrata is developed by wkusnierczyk"; Play expects the policy to name the developer as the listing does.
+- **The contact email** Play requires on the listing (*Store settings*, *Contact details*). The policy's contact is the GitHub issues page, which needs a GitHub account; once there is an address, the policy can name it too ("Questions: open an issue on GitHub, or write to the contact address on the Play listing"), if the owner wants that.
+
+The other picks (the title's wording, the category, the target age, Android's backup) are where they come up below.
+
 ## Contents
 
+- [Owner's choices](#owners-choices)
 - [The facts the answers rest on](#the-facts-the-answers-rest-on)
 - [Privacy policy](#privacy-policy)
 - [App access](#app-access)
@@ -26,11 +36,11 @@ The answers for Play Console's *App content* and the store listing of `app.ferra
 - **What is stored**, in two private `SharedPreferences` files on the phone: `settings` (play on the phone, the stream, the volume, Voice or Sounds, the setup checklist passed) and `pages` (the list, and whether the watch has yet to take it). The manifest leaves `android:allowBackup` at its default, on, so Android's own backup may copy both to the user's Google account backup, which the developer cannot reach.
 - **What it reads from the phone,** used on the phone only: whether Garmin Connect is installed, whether notifications are allowed, the ringer mode, Do Not Disturb, the audio outputs (for the Sounds card's notes), and the text-to-speech voices (only an installed English voice that needs no network is used; with none, Voice is unavailable and each cue plays its tone, never the engine's default for a language, which may synthesise over the network; the words spoken are the moments' fixed words).
 - **No ads, analytics, crash reporting or account.** The logs (`Log.w`) go to the phone's own log only.
-- **What leaves the user's devices, and not through this app:** the climbs the watch app saves sync from the watch to the user's Garmin account through Garmin Connect (Garmin's app and Garmin's policy); this app never sees them. Android's backup, when the user has it on, may copy the app's two preference files to the user's Google account. The developer receives nothing either way: the policy promises that, and no more.
+- **What leaves the user's devices, and not through this app:** the climbs the watch app saves sync from the watch to the user's Garmin account through Garmin Connect (Garmin's app and Garmin's policy); this app never sees them. Android's backup, when the user has it on, may copy the app's two preference files to the user's Google account. Google Play and Garmin's store give every developer statistics and crash reports under their own policies. The apps themselves send the developer nothing: the policy promises that, and no more.
 
 ## Privacy policy
 
-*App content*, *Privacy policy*: `https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html` (the site's `docs/privacy.html`; live once this change reaches `main`). It covers the phone app and the watch app. Its contact is the repository's issues page; Play also shows the store listing's contact email ([Store listing](#store-listing)).
+*App content*, *Privacy policy*: `https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html` (the site's `docs/privacy.html`; live once this change reaches `main`). It covers the phone app and the watch app. Its contact is the repository's issues page; Play also shows the store listing's contact email ([Store listing](#store-listing), and [Owner's choices](#owners-choices)).
 
 ## App access
 
@@ -53,7 +63,7 @@ The IARC questionnaire:
 | Users interact or exchange content (chat, user content, sharing) | No | nothing goes between users |
 | Shares the user's current physical location with other users | No | the app has no location access |
 | Allows purchase of digital goods | No | |
-| Unrestricted internet access (a browser, search) | No | no internet; the setup checklist opens Garmin Connect's Play page in the Play Store app, nothing else |
+| Unrestricted internet access (a browser, search) | No | no internet; the setup checklist opens Garmin Connect's Play page, in the Play Store app, or in the browser on a phone without it; nothing else |
 | Is the app a web browser or search engine | No | |
 
 Expected result: Everyone (ESRB), PEGI 3, USK 0, IARC 3+.
@@ -78,15 +88,16 @@ Play counts as *collected* only data transmitted off the user's device, and as *
 | Messages (email, SMS, other in-app messages) | No | No | the watch's messages are the app's own protocol, not messages between people, and are used on the phone only |
 | Photos and videos, Audio files, Files and docs | No | No | no access to any; the app plays sound, records none |
 | Calendar, Contacts | No | No | no access |
-| App activity (interactions, search, installed apps, other user content, other actions) | No | No | the settings and the page list stay on the phone; the page list goes to the user's own watch at the user's own action, through Garmin Connect, never to the developer or a third party; whether Garmin Connect is installed is checked on the phone only |
+| App activity (interactions, search, installed apps, other user content, other actions) | No | No | the settings stay on the phone; the page list goes through Garmin Connect to the user's own watch only, at the user's own action, never to the developer or a third party; whether Garmin Connect is installed is checked on the phone only |
 | Web browsing | No | No | no browser, no internet |
-| App info and performance (crash logs, diagnostics, other) | No | No | no crash reporting or analytics; logs stay in the phone's own log |
+| App info and performance (crash logs, diagnostics, other) | No | No | no crash reporting or analytics of the app's own; logs stay in the phone's own log (Play's Android vitals: below) |
 | Device or other IDs | No | No | the watch's identifier from Garmin Connect is held in memory on the phone only; the app reads no phone identifier and no advertising id |
 
-Two transfers happen on the user's devices that are not this app's, and neither makes an answer above *Yes*:
+Three transfers happen that are not this app's, and none makes an answer above *Yes*:
 
 - **The watch's activities.** The climb the watch app saves goes from the watch to Garmin Connect, and from there to the user's Garmin account, by Garmin's own sync, as every activity does. This app neither reads nor sends it (it receives only a cue's moment), and the watch app is not this Play listing. Play counts as collected only what *the app* transmits off the device.
-- **Android's backup.** When the user has it on, Android may copy the app's two preference files to the user's Google account. That is Android's feature, under the user's account and settings; the developer cannot reach the backup. Play's help treats data a user stores in their own cloud account, which the app never collects or accesses, as not collected by the app.
+- **Android's backup.** When the user has it on, Android may copy the app's two preference files to the user's Google account. That is Android's feature, under the user's account and settings: the app neither transmits nor can access it.
+- **The stores' statistics.** Google Play gives the developer install statistics and, in Android vitals, crashes and ANRs from phones whose owners share usage and diagnostics with Google; Garmin's Connect IQ store gives downloads and the watch app's crash reports. Google and Garmin gather these under their own policies, for every app; the app has no code that gathers or sends them, and the privacy policy says they exist.
 
 **Open for the owner:** turning the backup off (`android:allowBackup="false"`, and `dataExtractionRules` for Android 12 and later) would make "on the phone only" true without that sentence, at the cost of the settings and the page list not coming back on a new phone. The policy and these answers are right either way.
 
@@ -136,4 +147,4 @@ None for location, Bluetooth, contacts, microphone, camera, storage or the inter
 
 Until they are taken, the listing cannot be published; closed testing needs the listing complete too.
 
-**Store settings:** category *Sports* (climbing; *Health & Fitness* is where Garmin Connect is, and would fit too: the owner's pick), tags as Play offers them. **Contact details:** Play requires an email address on the listing; the privacy policy gives the issues page instead, and the email is the owner's choice of address.
+**Store settings:** category *Sports* (climbing; *Health & Fitness* is where Garmin Connect is, and would fit too: the owner's pick), tags as Play offers them. **Contact details:** Play requires an email address on the listing ([Owner's choices](#owners-choices)).
