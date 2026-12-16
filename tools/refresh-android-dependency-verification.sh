@@ -27,8 +27,10 @@
 # Usage: tools/refresh-android-dependency-verification.sh
 set -euo pipefail
 
-cd "$(git rev-parse --show-toplevel)"
-files=(companion/android/gradle/verification-metadata.xml companion/android/gradle/verification-keyring.keys)
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+# Absolute, so restore() finds them from whatever directory a failure leaves the shell in.
+files=("$root/companion/android/gradle/verification-metadata.xml" "$root/companion/android/gradle/verification-keyring.keys")
 tasks=(assembleDebug testDebugUnitTest lintDebug bundleRelease)
 
 # An empty Gradle home, deleted at the end: with the owner's warm cache Gradle resolves less than a
@@ -45,10 +47,16 @@ done
 restore() {
   status=$?
   if [ "$status" -ne 0 ]; then
+    # Each file it can, one failed copy not stopping the others (set -e holds in the trap too).
+    lost=()
     for file in "${files[@]}"; do
-      if [ -f "$backup/$(basename "$file")" ]; then cp "$backup/$(basename "$file")" "$file"; fi
+      if [ -f "$backup/$(basename "$file")" ] && ! cp "$backup/$(basename "$file")" "$file"; then lost+=("$file"); fi
     done
-    echo "Failed: ${files[*]} put back as they were." >&2
+    if [ "${#lost[@]}" -eq 0 ]; then
+      echo "Failed: ${files[*]} put back as they were." >&2
+    else
+      echo "Failed, and not put back: ${lost[*]}; restore them with git checkout." >&2
+    fi
   fi
   rm -rf "$backup" "$GRADLE_USER_HOME"
 }
@@ -56,14 +64,16 @@ trap restore EXIT
 
 python3 -I tools/android-dependency-verification.py reset
 
-cd companion/android
 # --rerun-tasks: a task up to date from an earlier build resolves nothing, and its files would go
-# unrecorded. No build cache, for the same reason.
-./gradlew --no-daemon --console=plain --no-build-cache --rerun-tasks \
-  --write-verification-metadata pgp,sha256 --export-keys "${tasks[@]}"
-./gradlew --no-daemon --console=plain --no-build-cache --rerun-tasks \
-  --write-verification-metadata sha256 "${tasks[@]}"
-cd ../..
+# unrecorded. No build cache, for the same reason. In a subshell, as the last build is, so the script
+# stays at the root whatever fails.
+(
+  cd companion/android
+  ./gradlew --no-daemon --console=plain --no-build-cache --rerun-tasks \
+    --write-verification-metadata pgp,sha256 --export-keys "${tasks[@]}"
+  ./gradlew --no-daemon --console=plain --no-build-cache --rerun-tasks \
+    --write-verification-metadata sha256 "${tasks[@]}"
+)
 
 python3 -I tools/android-dependency-verification.py finish "$backup/verification-metadata.xml"
 
