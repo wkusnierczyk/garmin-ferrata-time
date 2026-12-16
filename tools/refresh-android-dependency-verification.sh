@@ -55,7 +55,10 @@ restore() {
     if [ "${#lost[@]}" -eq 0 ]; then
       echo "Failed: ${files[*]} put back as they were." >&2
     else
-      echo "Failed, and not put back: ${lost[*]}; restore them with git checkout." >&2
+      # The backup stays: it may hold changes git does not have.
+      echo "Failed, and not put back: ${lost[*]}; copy them back from $backup." >&2
+      rm -rf "$GRADLE_USER_HOME"
+      return
     fi
   fi
   rm -rf "$backup" "$GRADLE_USER_HOME"
