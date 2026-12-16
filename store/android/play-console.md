@@ -24,8 +24,9 @@ The answers for Play Console's *App content* and the store listing of `app.ferra
 - **What comes from the watch:** Ferrata's hello and its cues, each a moment of the climb (`{"t": "cue", "v": 1, "id": "started"}`; `README.md`, *The messages*). From Garmin Connect: the paired watches' identifiers, names and connection state, and whether Ferrata is on each. All held in memory, shown on screen, never stored.
 - **What goes to the watch:** the hello's answer, a bye, and the page list (`{"t": "pages", "v": 1, "list": [...]}`), only to the user's own watch, and only for what the user did: listening, or changing the pages.
 - **What is stored**, in two private `SharedPreferences` files on the phone: `settings` (play on the phone, the stream, the volume, Voice or Sounds, the setup checklist passed) and `pages` (the list, and whether the watch has yet to take it). The manifest leaves `android:allowBackup` at its default, on, so Android's own backup may copy both to the user's Google account backup, which the developer cannot reach.
-- **What it reads from the phone,** used on the phone only: whether Garmin Connect is installed, whether notifications are allowed, the ringer mode, Do Not Disturb, the audio outputs (for the Sounds card's notes), and the text-to-speech voices (an English voice that needs no network is picked; the words spoken are the moments' fixed words).
+- **What it reads from the phone,** used on the phone only: whether Garmin Connect is installed, whether notifications are allowed, the ringer mode, Do Not Disturb, the audio outputs (for the Sounds card's notes), and the text-to-speech voices (only an installed English voice that needs no network is used; with none, Voice is unavailable and each cue plays its tone, never the engine's default for a language, which may synthesise over the network; the words spoken are the moments' fixed words).
 - **No ads, analytics, crash reporting or account.** The logs (`Log.w`) go to the phone's own log only.
+- **What leaves the user's devices, and not through this app:** the climbs the watch app saves sync from the watch to the user's Garmin account through Garmin Connect (Garmin's app and Garmin's policy); this app never sees them. Android's backup, when the user has it on, may copy the app's two preference files to the user's Google account. The developer receives nothing either way: the policy promises that, and no more.
 
 ## Privacy policy
 
@@ -82,7 +83,10 @@ Play counts as *collected* only data transmitted off the user's device, and as *
 | App info and performance (crash logs, diagnostics, other) | No | No | no crash reporting or analytics; logs stay in the phone's own log |
 | Device or other IDs | No | No | the watch's identifier from Garmin Connect is held in memory on the phone only; the app reads no phone identifier and no advertising id |
 
-Android's backup of the app's two preference files, when the user has backup on, is Android's and Google's, under the user's account and settings, not the app's: Play's help treats data a user stores in their own cloud account, which the app never collects or accesses, as not collected by the app.
+Two transfers happen on the user's devices that are not this app's, and neither makes an answer above *Yes*:
+
+- **The watch's activities.** The climb the watch app saves goes from the watch to Garmin Connect, and from there to the user's Garmin account, by Garmin's own sync, as every activity does. This app neither reads nor sends it (it receives only a cue's moment), and the watch app is not this Play listing. Play counts as collected only what *the app* transmits off the device.
+- **Android's backup.** When the user has it on, Android may copy the app's two preference files to the user's Google account. That is Android's feature, under the user's account and settings; the developer cannot reach the backup. Play's help treats data a user stores in their own cloud account, which the app never collects or accesses, as not collected by the app.
 
 **Open for the owner:** turning the backup off (`android:allowBackup="false"`, and `dataExtractionRules` for Android 12 and later) would make "on the phone only" true without that sentence, at the cost of the settings and the page list not coming back on a new phone. The policy and these answers are right either way.
 

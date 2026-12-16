@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ferrata Privacy</title>
 <link rel="icon" href="data:,">
-<meta name="description" content="What Ferrata, the Garmin watch app, and Ferrata for Android, its phone app, read, keep and send: nothing about you leaves your watch and your phone.">
+<meta name="description" content="What Ferrata, the Garmin watch app, and Ferrata for Android, its phone app, read, keep and send. Their developer receives nothing from either.">
 <style>
 /* The site's look (index.html): its faces, docs/fonts/, and its colours, light and dark. Nothing is
    fetched from elsewhere. */
@@ -58,7 +58,8 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
   <header>
     <div class="eyebrow">Ferrata · Privacy</div>
     <h1>Privacy</h1>
-    <p class="lede">Ferrata, the Garmin watch app for via ferratas, and Ferrata for Android, its phone app, collect nothing about you. They show no ads, have no account, and send nothing to their developer or to anyone else.</p>
+    <p class="lede">The developer of Ferrata, the Garmin watch app for via ferratas, and of Ferrata for Android, its phone app, receives nothing from either: no data about you, no analytics, no crash reports. Neither app shows ads or has an account.</p>
+    <p>Two things do leave your devices, through Garmin's and Android's own features rather than the apps': each climb you save on the watch syncs to your Garmin account through Garmin Connect, under <a href="https://www.garmin.com/privacy/">Garmin's privacy policy</a>, as every activity does; and if Android's backup is on, Android may copy the phone app's settings to your backup in your Google account. The details are below.</p>
     <p class="muted">Updated 16 December 2026.</p>
     <nav aria-label="On this page"><a href="#phone">The phone app</a><a href="#watch">The watch app</a><a href="#contact">Contact</a><a href="./">Ferrata</a></nav>
   </header>
@@ -83,7 +84,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <p>Both are in the app's private storage on the phone. Uninstalling the app, or clearing its storage, deletes them. If Android's own backup is on, Android may copy them to your backup in your Google account, as it does for any app; the developer has no access to it.</p>
 
     <h3>What it sends</h3>
-    <p>Only to your watch, through Garmin Connect: its answer to the watch's hello, a goodbye when it stops listening, and the page list. Nothing goes anywhere else. The app has no permission to use the internet, and has no analytics, no crash reporting, no ads and no account. Cues are spoken by the phone's own text-to-speech engine, with a voice that needs no network; the words are fixed ones, the same for everyone.</p>
+    <p>Only to your watch, through Garmin Connect: its answer to the watch's hello, a goodbye when it stops listening, and the page list. The app sends nothing anywhere else: it has no permission to use the internet, and has no analytics, no crash reporting, no ads and no account. Cues are spoken by the phone's own text-to-speech engine, only with an installed English voice that needs no network; with none installed, the cue plays its tone instead. The words are fixed ones, the same for everyone.</p>
 
     <h3>Permissions</h3>
     <div class="table"><table>
@@ -103,7 +104,8 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <p>Ferrata on the watch reads the watch's altitude and GPS position during a climb, to place you on the route. They stay on the watch, and in the activity it saves.</p>
     <ul>
       <li><b>On the watch</b>, it keeps the route you used last, the climb in progress (so a climb can carry on after the app is closed), and the times of your previous climb of each route, to compare against.</li>
-      <li><b>Each climb</b> you save becomes a Garmin activity (Mountaineering), with what the watch records for any activity, such as the track and the altitude, and a few figures of Ferrata's own: the section and your place on the route, the altitude calibrations, how often menus were opened and the time on each page. Garmin Connect syncs it to your Garmin account like any other activity, under <a href="https://www.garmin.com/privacy/">Garmin's privacy policy</a>. The developer receives none of it.</li>
+      <li><b>Each climb</b> you save becomes a Garmin activity (Mountaineering), with what the watch records for any activity, such as the track and the altitude, and a few figures of Ferrata's own: the section and your place on the route, the altitude calibrations, how often menus were opened and the time on each page. Garmin Connect syncs it to your Garmin account like any other activity, under Garmin's privacy policy. The developer receives none of it.</li>
+      <li><b>A climb cut short:</b> if the watch closes Ferrata in the middle of a climb, the activity so far is saved then, and the climb you resume becomes a new activity. Discarding the resumed climb later does not delete the one already saved; delete that one in Garmin Connect.</li>
       <li><b>Its settings</b> are kept by the watch and by Garmin Connect, as for every Connect IQ app.</li>
       <li><b>To the phone app</b> it sends its hello and the cues, and nothing else; it takes the page list from it.</li>
     </ul>
