@@ -24,10 +24,11 @@ turned on in the settings or on the phone.
   saved. The two offers now vibrate twice (once before). A setting, in Garmin Connect's settings
   and the pause menu: On (the default), Prompts only, or Off. (#122)
 * The Ferrata phone app for Android (for testers, through Google Play's closed testing): while it
-  listens during a climb it speaks the watch's cues, or plays tones, on the phone, after the watch's own tone, through
-  the phone's speaker or wherever its sound goes, headphones included. It has its own switch for the
-  cues, plays them as an alarm by default (or as media or a notification), and says on its Sounds
-  card what silent mode, Do Not Disturb and connected headphones do to them. (#80, #245, #249)
+  listens during a climb it speaks the watch's cues, or plays tones, on the phone, after the watch's
+  own tone, through the phone's speaker or wherever its sound goes, headphones included. It has its
+  own switch for the cues, plays them as an alarm by default (or as media or a notification), and
+  says on its Sounds card what silent mode, Do Not Disturb and connected headphones do to them.
+  (#80, #245, #249)
 * The phone app's Pages screen: choose which pages Up and Down step through, and in what order, with
   each page's picture and description; the watch takes the list over Garmin Connect. F4, the
   approach's screen, is pinned first. (#235, #250)
