@@ -41,4 +41,24 @@ class FocusCountTest {
         focus.releaseAll()
         assertEquals(listOf("acquire", "abandon"), calls)
     }
+
+    @Test
+    fun `a cue's done runs once, when its hold is released`() {
+        var done = 0
+        val hold = focus.hold { done++ }
+        assertEquals(0, done)
+        hold.release()
+        hold.release()
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `a cue still sounding at shutdown never runs its done`() {
+        var done = 0
+        val hold = focus.hold { done++ }
+        focus.releaseAll()
+        hold.release()
+        assertEquals(0, done)
+        assertEquals(listOf("acquire", "abandon"), calls)
+    }
 }
