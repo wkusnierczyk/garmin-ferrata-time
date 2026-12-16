@@ -260,11 +260,11 @@ def main(argv):
         big = hero(app, shots, work)
         images[f"{name}Hero.png"] = big
         images[f"{name}Hero-small.png"] = big.resize(HERO_SMALL, Image.Resampling.LANCZOS)
-        for name, image in images.items():
-            image.save(work / name, format="PNG", optimize=True)
-        for name, image in images.items():
-            os.replace(work / name, out / name)
-            shown = out / name
+        for file, image in images.items():
+            image.save(work / file, format="PNG", optimize=True)
+        for file, image in images.items():
+            os.replace(work / file, out / file)
+            shown = out / file
             print(f"{shown.relative_to(ROOT) if shown.is_relative_to(ROOT) else shown}  {image.size[0]} x {image.size[1]}")
 
 

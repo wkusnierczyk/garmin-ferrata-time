@@ -123,10 +123,11 @@ def test_manifest_ahead_of_tag(tree):
     tree.refused("v0.1.0", "manifest.xml (0.2.0) is ahead of the tag (0.1.0)")
 
 
-def test_demo_manifest_ahead_of_tag(tree):
-    tree.write("manifest.xml", MANIFEST.format(version="0.1.0"))
-    tree.remove("store/lite/whats-new-0.2.0.txt")
-    tree.refused("v0.1.0", "manifest-demo.xml (0.2.0) is ahead of the tag (0.1.0)")
+@pytest.mark.parametrize("manifest", ["manifest.xml", "manifest-demo.xml"])
+def test_manifests_at_different_versions(tree, manifest):
+    # make check-manifests holds the two apps' versions equal: one behind is refused, not carried over.
+    tree.write(manifest, MANIFEST.format(version="0.1.0"))
+    tree.refused("v0.2.0", "the manifests carry different versions", f"{manifest} 0.1.0")
 
 
 def test_manifest_without_version(tree):
@@ -201,11 +202,12 @@ def test_carried_over_version_needs_no_whats_new(tree):
     assert tree.bundles() == [dict(FERRATA, version="0.1.0", new=False), dict(DEMO, version="0.1.0", new=False)]
 
 
-@pytest.mark.parametrize("manifest, store", [("manifest.xml", "lite"), ("manifest-demo.xml", "demo")])
-def test_forgotten_manifest_bump(tree, manifest, store):
-    # Everything written for 0.2.0, the manifest left at 0.1.0: not "carried over".
-    tree.write(manifest, MANIFEST.format(version="0.1.0"))
-    tree.refused("v0.2.0", f"store/{store}/whats-new-0.2.0.txt exists, but {manifest} is at 0.1.0, not 0.2.0")
+def test_forgotten_manifest_bump(tree):
+    # Everything written for 0.2.0, the manifests left at 0.1.0: not "carried over".
+    for manifest in ("manifest.xml", "manifest-demo.xml"):
+        tree.write(manifest, MANIFEST.format(version="0.1.0"))
+    tree.refused("v0.2.0", "store/lite/whats-new-0.2.0.txt exists, but manifest.xml is at 0.1.0, not 0.2.0",
+                 "store/demo/whats-new-0.2.0.txt exists, but manifest-demo.xml is at 0.1.0, not 0.2.0")
 
 
 # A heading that is not a dated section, after the release's own, ends its notes.

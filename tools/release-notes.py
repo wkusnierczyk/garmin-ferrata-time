@@ -146,8 +146,15 @@ def parse(version, where):
 
 def released_editions(version):
     """Return the editions with a new version at `version`, which may be none,
-    refusing a manifest ahead of it."""
+    refusing a manifest ahead of it, or manifests at different versions."""
     tagged = parse(version, 'tag')
+    # One source, two apps: make check-manifests holds manifest-demo.xml to
+    # manifest.xml's version, so both get a new version at a tag or neither does.
+    declared = {manifest: manifest_version(manifest) for manifest in MANIFESTS.values()}
+    if len(set(declared.values())) > 1:
+        fail('the manifests carry different versions ('
+             + ', '.join(f'{m} {v}' for m, v in declared.items())
+             + '); give them the same version (make check-manifests)')
     released = []
     for edition, manifest in MANIFESTS.items():
         declared = manifest_version(manifest)
