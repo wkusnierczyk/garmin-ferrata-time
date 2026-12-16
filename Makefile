@@ -84,7 +84,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 .PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
   check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
-  check-release
+  play-graphics check-release
 
 all: build
 
@@ -432,6 +432,13 @@ site-gifs:
 ## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [MOCKS SITE_PYTHON]
 store-graphics:
 	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
+
+# The phone app's Google Play listing images (#258): tools/play-graphics.py renders the 512 x 512
+# icon and the 1024 x 500 feature graphic from the app's launcher icon resources into
+# store/android/graphics/. The screenshots are the phone's, not made here.
+## Render the phone app's Play icon and feature graphic into store/android/graphics/ [SITE_PYTHON]
+play-graphics:
+	"$(SITE_PYTHON)" tools/play-graphics.py
 
 ## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
 ## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json

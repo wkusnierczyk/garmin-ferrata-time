@@ -1,0 +1,135 @@
+# Ferrata for Android in Play Console
+
+[Ferrata for Android](../../companion/android/README.md) · [Releasing Ferrata for Android](../../companion/android/release.md)
+
+The answers for Play Console's *App content* and the store listing of `app.ferrata` (#258), for the owner to enter. Each is checked against the app as of 0.4.0: `companion/android/app/src/main/AndroidManifest.xml`, the merged manifest of the release build (`app/build/intermediates/merged_manifests/release/`), and the code that stores or sends anything (`Settings.kt`, `pages/PageStore.kt`, `watch/WatchLink.kt`). Change this file with the app: a new permission, a new place data goes, or a library that brings either, changes the answers below and the [privacy policy](../../docs/privacy.html).
+
+## Contents
+
+- [The facts the answers rest on](#the-facts-the-answers-rest-on)
+- [Privacy policy](#privacy-policy)
+- [App access](#app-access)
+- [Ads](#ads)
+- [Content rating](#content-rating)
+- [Target audience and content](#target-audience-and-content)
+- [Data safety](#data-safety)
+- [Other declarations](#other-declarations)
+- [Permissions](#permissions)
+- [Store listing](#store-listing)
+
+## The facts the answers rest on
+
+- **No internet.** Neither the app's manifest nor any library's asks for `INTERNET`; the merged manifest has none. The app cannot send anything off the phone itself.
+- **The watch, through Garmin Connect.** Garmin's Connect IQ Mobile SDK (`ciq-companion-app-sdk`) talks to Garmin Connect, another app on the same phone, which carries the messages to and from the watch over Bluetooth. The SDK adds a `<queries>` entry for Garmin Connect's package and the service Garmin Connect binds to (`IQGarminBindingService`), and no permission.
+- **What comes from the watch:** Ferrata's hello and its cues, each a moment of the climb (`{"t": "cue", "v": 1, "id": "started"}`; `README.md`, *The messages*). From Garmin Connect: the paired watches' identifiers, names and connection state, and whether Ferrata is on each. All held in memory, shown on screen, never stored.
+- **What goes to the watch:** the hello's answer, a bye, and the page list (`{"t": "pages", "v": 1, "list": [...]}`), only to the user's own watch, and only for what the user did: listening, or changing the pages.
+- **What is stored**, in two private `SharedPreferences` files on the phone: `settings` (play on the phone, the stream, the volume, Voice or Sounds, the setup checklist passed) and `pages` (the list, and whether the watch has yet to take it). The manifest leaves `android:allowBackup` at its default, on, so Android's own backup may copy both to the user's Google account backup, which the developer cannot reach.
+- **What it reads from the phone,** used on the phone only: whether Garmin Connect is installed, whether notifications are allowed, the ringer mode, Do Not Disturb, the audio outputs (for the Sounds card's notes), and the text-to-speech voices (an English voice that needs no network is picked; the words spoken are the moments' fixed words).
+- **No ads, analytics, crash reporting or account.** The logs (`Log.w`) go to the phone's own log only.
+
+## Privacy policy
+
+*App content*, *Privacy policy*: `https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html` (the site's `docs/privacy.html`; live once this change reaches `main`). It covers the phone app and the watch app. Its contact is the repository's issues page; Play also shows the store listing's contact email ([Store listing](#store-listing)).
+
+## App access
+
+*All functionality is available without any special access.* There is no login, membership or code. The app does need a Garmin watch with Ferrata (or Ferrata Demo) and Garmin Connect to do anything beyond its setup checklist; Play's form has no field for that, and the full description says it.
+
+## Ads
+
+*No, my app does not contain ads.*
+
+## Content rating
+
+The IARC questionnaire:
+
+| Question | Answer | Why |
+|:-|:-|:-|
+| Category | the category for everything else (*All other app types* in the form as of 2026; a utility: not a game, not social or communication, not reference, news or education, not entertainment) | it plays a watch's cues and sets its pages |
+| Violence, fear, sexuality, nudity, language, crude humour | No, to every question | the app shows text, its settings and the site's pictures of the watch's pages |
+| Controlled substances (drugs, alcohol, tobacco) | No | |
+| Gambling, simulated gambling | No | |
+| Users interact or exchange content (chat, user content, sharing) | No | nothing goes between users |
+| Shares the user's current physical location with other users | No | the app has no location access |
+| Allows purchase of digital goods | No | |
+| Unrestricted internet access (a browser, search) | No | no internet; the setup checklist opens Garmin Connect's Play page in the Play Store app, nothing else |
+| Is the app a web browser or search engine | No | |
+
+Expected result: Everyone (ESRB), PEGI 3, USK 0, IARC 3+.
+
+## Target audience and content
+
+- **Target age groups:** *18 and over*. Via ferrata climbing is an adult mountain activity, and leaving out the groups under 13 keeps the app outside the Families policy, which an app for this audience gains nothing from. 13 to 17 could be ticked too, without the Families policy; the owner's pick.
+- **Could the app unintentionally appeal to children:** No.
+
+## Data safety
+
+**Does your app collect or share any of the required user data types?** *No.* Play's form then skips the questions on encryption in transit and deletion requests, and the listing shows *No data collected* and *No data shared with third parties*.
+
+Play counts as *collected* only data transmitted off the user's device, and as *shared* data transferred to another party, with exceptions including a transfer the user starts and expects (Play's *Data safety* help, *Understand data collection* and *Data sharing exceptions*). Each type Play lists:
+
+| Play's data type | Collected | Shared | Why |
+|:-|:-|:-|:-|
+| Location (approximate, precise) | No | No | no location permission; the watch's GPS stays on the watch and in the user's Garmin activity, which goes from the watch to Garmin Connect, never through this app |
+| Personal info (name, email, ids, address, phone, race, beliefs, orientation, other) | No | No | no account, no form |
+| Financial info | No | No | no purchases |
+| Health and fitness | No | No | the app receives only which moment of the climb it is; the activity, heart rate included, goes from the watch to Garmin Connect, not to this app |
+| Messages (email, SMS, other in-app messages) | No | No | the watch's messages are the app's own protocol, not messages between people, and are used on the phone only |
+| Photos and videos, Audio files, Files and docs | No | No | no access to any; the app plays sound, records none |
+| Calendar, Contacts | No | No | no access |
+| App activity (interactions, search, installed apps, other user content, other actions) | No | No | the settings and the page list stay on the phone; the page list goes to the user's own watch at the user's own action, through Garmin Connect, never to the developer or a third party; whether Garmin Connect is installed is checked on the phone only |
+| Web browsing | No | No | no browser, no internet |
+| App info and performance (crash logs, diagnostics, other) | No | No | no crash reporting or analytics; logs stay in the phone's own log |
+| Device or other IDs | No | No | the watch's identifier from Garmin Connect is held in memory on the phone only; the app reads no phone identifier and no advertising id |
+
+Android's backup of the app's two preference files, when the user has backup on, is Android's and Google's, under the user's account and settings, not the app's: Play's help treats data a user stores in their own cloud account, which the app never collects or accesses, as not collected by the app.
+
+**Open for the owner:** turning the backup off (`android:allowBackup="false"`, and `dataExtractionRules` for Android 12 and later) would make "on the phone only" true without that sentence, at the cost of the settings and the page list not coming back on a new phone. The policy and these answers are right either way.
+
+## Other declarations
+
+*App content* asks a few more; all *No* or not applicable:
+
+- **Advertising ID:** *No*, the app does not use an advertising ID (the merged manifest has no `com.google.android.gms.permission.AD_ID`).
+- **Government apps:** No. **Financial features:** none. **Health apps:** no health features (the app plays a climbing watch app's cues; it reads no health data). **News apps:** No.
+- **Foreground service permissions** (Play asks it of every app targeting Android 14 or later with a foreground service type): declare `FOREGROUND_SERVICE_CONNECTED_DEVICE`, task type *Connected device* (*Interactions with external devices that require a Bluetooth, NFC, IR, USB or network connection*, the type Play lists wearables under). Description, to paste: *While the user has Ferrata listen during a climb (the Listen during the climb button), a foreground service keeps the app receiving the climb's cues from the user's Garmin watch, through the Garmin Connect app, and plays them on the phone with the screen off. The user starts it; it shows a notification with Stop, and stops by itself when the climb is saved or discarded on the watch.* Play asks for a **video** link showing the task: a short screen recording of the phone (the button tapped, the notification, the screen off, a cue heard after the watch's tone), uploaded unlisted (YouTube or Drive); this needs the owner's phone and watch.
+
+## Permissions
+
+From `AndroidManifest.xml`; no library adds one Play shows the user (the androidx `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is the app's own, signature-level, for its internal receivers).
+
+| Permission | Asked of the user | Why |
+|:-|:-|:-|
+| `FOREGROUND_SERVICE` | No | the listening service (80.3), which keeps the cues sounding with the screen off |
+| `FOREGROUND_SERVICE_CONNECTED_DEVICE` | No | the service's type, `connectedDevice`: the watch is the connected device ([Other declarations](#other-declarations)) |
+| `CHANGE_NETWORK_STATE` | No | Android 14 requires a `connectedDevice` service to hold one of a few permissions (Bluetooth's, the network's, NFC's, USB's and the like); this is the one that asks nothing. The app changes no network, and it gives no internet access |
+| `POST_NOTIFICATIONS` | Yes, on Android 13 and later | the notice while listening, with Stop and a test sound; refused, the notice shows under Active apps and the app still works |
+| `WAKE_LOCK` | No | a partial wake lock of at most 1.5 s while a cue waits for the watch's own tone (#245), so the word is not late with the screen off |
+
+None for location, Bluetooth, contacts, microphone, camera, storage or the internet.
+
+## Store listing
+
+*Grow users*, *Store presence*, *Main store listing*, in English (United States), from this directory:
+
+| Field | Limit | Source |
+|:-|:-|:-|
+| App name | 30 | [`title.txt`](title.txt) |
+| Short description | 80 | [`short-description.txt`](short-description.txt) |
+| Full description | 4000 | [`description.txt`](description.txt) |
+| App icon | 512 x 512 PNG, up to 1 MB | [`graphics/icon-512.png`](graphics/icon-512.png) |
+| Feature graphic | 1024 x 500 PNG or JPEG, no transparency | [`graphics/feature-1024x500.png`](graphics/feature-1024x500.png) |
+| Phone screenshots | 2 to 8, PNG or JPEG, 9:16 (or 16:9), each side 320 to 3840 px | not yet: from the owner's phone, below |
+
+`tools/tests/test_play_listing.py` keeps the texts within Play's limits. `make play-graphics` renders both images again from the app's launcher icon (`tools/play-graphics.py`); rerun it whenever the launcher icon changes.
+
+**Screenshots** (the owner's phone, a release or debug build, light theme, with a watch connected and Ferrata open on it, so the screens show real state; the status bar tidy):
+
+1. **The climb screen, listening:** after Listen during the climb, with the watch, the last cue (a cue played, say *Landmark*) and the pages card showing.
+2. **The Sounds card:** Voice chosen, the stream and the volume, with its notes (for instance headphones connected, or Do Not Disturb on).
+3. **Pages:** the list *On the watch* with F4 pinned first and a few pages on, their pictures showing.
+4. Optional: a page's detail with its animation; the notification while listening, with Stop.
+
+Until they are taken, the listing cannot be published; closed testing needs the listing complete too.
+
+**Store settings:** category *Sports* (climbing; *Health & Fitness* is where Garmin Connect is, and would fit too: the owner's pick), tags as Play offers them. **Contact details:** Play requires an email address on the listing; the privacy policy gives the issues page instead, and the email is the owner's choice of address.
