@@ -1,0 +1,9 @@
+Ferrata Demo shows Ferrata, a watch app for climbing via ferratas, at work before you take it up a real one. It plays a climb on a made-up via ferrata, from the approach to the top, on Ferrata's own pages and menus, so you can see at home what the app shows on the wall and how it behaves there.
+
+The climb plays by itself, in a few minutes: the approach, then the ferrata section by section, walls slowly and walks quickly, at the pace of a climber who tires as they go. Move between the pages with the Up and Down buttons, as in Ferrata. They show the route's profile with the climber's place on it and the grade of each section; a front view with the current grade in a box, the next grade above it and the altitude below; the time and the height climbed in each grade; the height and distance climbed and the time taken against the whole route; and the time to the top at the climber's pace. A short set of pages is on at first; turn the others on, or off, in Garmin Connect's settings. Grades are named A to F or K1 to K6, as you choose.
+
+Start at the head of the ferrata or on the approach, calibrate the altitude at a landmark, pause, and end the climb, through the same menus as in Ferrata. On watches with a speaker, the demo plays Ferrata's tones when it offers a landmark or when a climb starts, is calibrated or ends; Sounds can be set to prompts only, or off.
+
+Ferrata Demo reads no sensors and records nothing: the route, the climber, the times and the altitude are made up, and no activity is saved to Garmin Connect. Its one permission, Communications, is for the Ferrata phone app; the demo is complete without it.
+
+Ferrata itself is the app for real climbs: it follows your climb from the watch's altitude and GPS position on real routes, and saves each climb as a Mountaineering activity in Garmin Connect.
