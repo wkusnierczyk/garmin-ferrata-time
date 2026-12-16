@@ -8,4 +8,4 @@ Choose how the cues sound: Voice, a word in an offline English voice installed o
 
 Choose and order the watch's pages. The Pages screen shows each of Ferrata's pages with its picture, from the route's profile to the time to the top, and a tap opens it with its animation. Turn pages on or off and hold one to move it: Up and Down on the watch step through them in that order. The list goes to the watch while Ferrata is open there, or the next time it opens while the phone app runs.
 
-The app asks for no location, Bluetooth, contacts or internet permission. It sends its developer nothing: no analytics or crash reports of its own, no ads, no account. Its settings stay on the phone (and in Android's backup, if that is on), and the page list goes only to your watch.
+The app asks for no location, Bluetooth, contacts or internet permission. It sends its developer nothing: no analytics or crash reports of its own, no ads, no account. Its settings and the page list never leave the phone, but for the page list going to your watch.

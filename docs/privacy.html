@@ -59,12 +59,12 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <div class="eyebrow">Ferrata · Privacy</div>
     <h1>Privacy</h1>
     <p class="lede">Neither Ferrata, the Garmin watch app for via ferratas, nor Ferrata for Android, its phone app, sends its developer anything: no data about you, and no analytics or crash reports of their own. Neither app shows ads or has an account.</p>
-    <p>What does leave your devices goes through Garmin's, Google's and Android's own features, under their policies, not through the apps:</p>
+    <p>What does leave your devices goes through Garmin's and Google's own services, under their policies, not through the apps:</p>
     <ul>
       <li>each climb you save on the watch syncs to your Garmin account through Garmin Connect, as every activity does, under <a href="https://www.garmin.com/privacy/">Garmin's privacy policy</a>;</li>
-      <li>if Android's backup is on, Android may copy the phone app's settings to your backup in your Google account;</li>
       <li>as for every app, Google Play and Garmin's Connect IQ store give developers aggregate statistics, such as installs, and reports of crashes, which they gather under their own policies (Android's from phones whose owners share usage and diagnostics).</li>
     </ul>
+    <p>The phone app's settings and page list never leave the phone, but for the page list going to your watch: the app is not backed up, and not copied to a new phone.</p>
     <p>The details are below.</p>
     <p class="muted">Updated 16 December 2026.</p>
     <nav aria-label="On this page"><a href="#phone">The phone app</a><a href="#watch">The watch app</a><a href="#contact">Contact</a><a href="./">Ferrata</a></nav>
@@ -87,7 +87,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
       <li><b>Its settings</b>: whether the phone plays the cues, the sound stream, the volume, Voice or Sounds, and whether the setup checklist has been passed once.</li>
       <li><b>The page list</b>: which of the watch's pages are on, in what order, and whether the watch has yet to take it.</li>
     </ul>
-    <p>Both are in the app's private storage on the phone. Uninstalling the app, or clearing its storage, deletes them. If Android's own backup is on, Android may copy them to your backup in your Google account, as it does for any app; the developer has no access to it.</p>
+    <p>Both are in the app's private storage on the phone, and nowhere else: the app turns off Android's backup and the copy to a new phone for all its files, so a new phone starts from the defaults. Uninstalling the app, or clearing its storage, deletes them.</p>
 
     <h3>What it sends</h3>
     <p>Only to your watch, through Garmin Connect: its answer to the watch's hello, a goodbye when it stops listening, and the page list. The app sends nothing anywhere else: it has no permission to use the internet, and has no analytics or crash reporting of its own, no ads and no account. Cues are spoken by the phone's own text-to-speech engine, only with an installed English voice that needs no network; with none installed, the cue plays its tone instead. The words are fixed ones, the same for everyone.</p>
@@ -120,7 +120,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
 
   <section id="contact" aria-labelledby="contact-h">
     <h2 id="contact-h">Contact</h2>
-    <p>Questions about this page, or about the apps: open an issue on <a href="https://github.com/wkusnierczyk/garmin-ferrata-time/issues">GitHub</a>. A change to this page changes its date above, and the repository keeps every earlier version.</p>
+    <p>Questions about privacy, this page or the apps: write to <a href="mailto:ferrata@flowout.fit">ferrata@flowout.fit</a>, or open an issue on <a href="https://github.com/wkusnierczyk/garmin-ferrata-time/issues">GitHub</a>. A change to this page changes its date above, and the repository keeps every earlier version.</p>
   </section>
 
   <footer><span>Ferrata is developed by wkusnierczyk.</span>

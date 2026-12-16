@@ -6,12 +6,15 @@ The answers for Play Console's *App content* and the store listing of `app.ferra
 
 ## Owner's choices
 
-Pending, to fill in before the listing goes out; the texts here and the privacy policy follow the answers:
+Decided by the owner (2026-12-16, on #262); the texts here and the privacy policy follow them:
 
-- **The developer's name** as the Play listing shows it. The privacy policy's footer says "Ferrata is developed by wkusnierczyk"; Play expects the policy to name the developer as the listing does.
-- **The contact email** Play requires on the listing (*Store settings*, *Contact details*). The policy's contact is the GitHub issues page, which needs a GitHub account; once there is an address, the policy can name it too ("Questions: open an issue on GitHub, or write to the contact address on the Play listing"), if the owner wants that.
+- **The developer's name:** *wkusnierczyk*, as the privacy policy's footer says; the Play listing's developer name is the same.
+- **The contact email:** `ferrata@flowout.fit`, on the listing (*Store settings*, *Contact details*) and in the privacy policy as the privacy contact, with the GitHub issues page as the second channel. **The mailbox must exist and receive mail before the listing is submitted**: Play shows the address to every user, and its review may write to it.
+- **Android's backup: off.** The manifest sets `android:allowBackup="false"` (Android 11 and before), and `android:dataExtractionRules` (`res/xml/data_extraction_rules.xml`, Android 12 and later) excludes every file from the cloud backup and from the transfer to a new phone; `android:fullBackupContent="false"` too. The settings and the page list never leave the phone, but for the page list going to the watch; a new phone starts from the defaults.
+- **Category:** *Sports*.
+- **Target audience:** 13 and over ([Target audience and content](#target-audience-and-content)).
 
-The other picks (the title's wording, the category, the target age, Android's backup) are where they come up below.
+The title's wording is still the owner's pick among the drafts.
 
 ## Contents
 
@@ -33,14 +36,14 @@ The other picks (the title's wording, the category, the target age, Android's ba
 - **The watch, through Garmin Connect.** Garmin's Connect IQ Mobile SDK (`ciq-companion-app-sdk`) talks to Garmin Connect, another app on the same phone, which carries the messages to and from the watch over Bluetooth. The SDK adds a `<queries>` entry for Garmin Connect's package and the service Garmin Connect binds to (`IQGarminBindingService`), and no permission.
 - **What comes from the watch:** Ferrata's hello and its cues, each a moment of the climb (`{"t": "cue", "v": 1, "id": "started"}`; `README.md`, *The messages*). From Garmin Connect: the paired watches' identifiers, names and connection state, and whether Ferrata is on each. All held in memory, shown on screen, never stored.
 - **What goes to the watch:** the hello's answer, a bye, and the page list (`{"t": "pages", "v": 1, "list": [...]}`), only to the user's own watch, and only for what the user did: listening, or changing the pages.
-- **What is stored**, in two private `SharedPreferences` files on the phone: `settings` (play on the phone, the stream, the volume, Voice or Sounds, the setup checklist passed) and `pages` (the list, and whether the watch has yet to take it). The manifest leaves `android:allowBackup` at its default, on, so Android's own backup may copy both to the user's Google account backup, which the developer cannot reach.
+- **What is stored**, in two private `SharedPreferences` files on the phone: `settings` (play on the phone, the stream, the volume, Voice or Sounds, the setup checklist passed) and `pages` (the list, and whether the watch has yet to take it). Neither is backed up nor transferred to a new phone: `android:allowBackup="false"` and the data extraction rules exclude every file.
 - **What it reads from the phone,** used on the phone only: whether Garmin Connect is installed, whether notifications are allowed, the ringer mode, Do Not Disturb, the audio outputs (for the Sounds card's notes), and the text-to-speech voices (only an installed English voice that needs no network is used; with none, Voice is unavailable and each cue plays its tone, never the engine's default for a language, which may synthesise over the network; the words spoken are the moments' fixed words).
 - **No ads, analytics, crash reporting or account.** The logs (`Log.w`) go to the phone's own log only.
-- **What leaves the user's devices, and not through this app:** the climbs the watch app saves sync from the watch to the user's Garmin account through Garmin Connect (Garmin's app and Garmin's policy); this app never sees them. Android's backup, when the user has it on, may copy the app's two preference files to the user's Google account. Google Play and Garmin's store give every developer statistics and crash reports under their own policies. The apps themselves send the developer nothing: the policy promises that, and no more.
+- **What leaves the user's devices, and not through this app:** the climbs the watch app saves sync from the watch to the user's Garmin account through Garmin Connect (Garmin's app and Garmin's policy); this app never sees them. Google Play and Garmin's store give every developer statistics and crash reports under their own policies. The apps themselves send the developer nothing: the policy promises that, and no more.
 
 ## Privacy policy
 
-*App content*, *Privacy policy*: `https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html` (the site's `docs/privacy.html`; live once this change reaches `main`). It covers the phone app and the watch app. Its contact is the repository's issues page; Play also shows the store listing's contact email ([Store listing](#store-listing), and [Owner's choices](#owners-choices)).
+*App content*, *Privacy policy*: `https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html` (the site's `docs/privacy.html`; live once this change reaches `main`). It covers the phone app and the watch app. Its contacts are `ferrata@flowout.fit`, the listing's contact email too, and the repository's issues page ([Owner's choices](#owners-choices)).
 
 ## App access
 
@@ -70,8 +73,9 @@ Expected result: Everyone (ESRB), PEGI 3, USK 0, IARC 3+.
 
 ## Target audience and content
 
-- **Target age groups:** *18 and over*. Via ferrata climbing is an adult mountain activity, and leaving out the groups under 13 keeps the app outside the Families policy, which an app for this audience gains nothing from. 13 to 17 could be ticked too, without the Families policy; the owner's pick.
-- **Could the app unintentionally appeal to children:** No.
+- **Target age groups:** *13–15*, *16–17* and *18 and over* (owner, 2026-12-16): teenagers climb via ferratas too. No group under 13, so Play's Families policy does not apply, and the app is not in *Designed for Families*.
+- **Could the store listing unintentionally appeal to children** (Play asks it when no group under 13 is chosen): *No*. The app is a sports utility for a Garmin watch app, with no characters, games or play, and its listing shows the app's screens, the icon and plain text; nothing in it is aimed at children.
+- **The app is not designed for children**, and nothing about the teen groups changes the other answers: no ads, no data collected or shared, no user-to-user interaction, no purchases, and the content rating's *Everyone* (PEGI 3) covers 13 and over. Should Play ask anything more for the teen groups, the facts above answer it.
 
 ## Data safety
 
@@ -93,13 +97,10 @@ Play counts as *collected* only data transmitted off the user's device, and as *
 | App info and performance (crash logs, diagnostics, other) | No | No | no crash reporting or analytics of the app's own; logs stay in the phone's own log (Play's Android vitals: below) |
 | Device or other IDs | No | No | the watch's identifier from Garmin Connect is held in memory on the phone only; the app reads no phone identifier and no advertising id |
 
-Three transfers happen that are not this app's, and none makes an answer above *Yes*:
+Two transfers happen that are not this app's, and neither makes an answer above *Yes*:
 
 - **The watch's activities.** The climb the watch app saves goes from the watch to Garmin Connect, and from there to the user's Garmin account, by Garmin's own sync, as every activity does. This app neither reads nor sends it (it receives only a cue's moment), and the watch app is not this Play listing. Play counts as collected only what *the app* transmits off the device.
-- **Android's backup.** When the user has it on, Android may copy the app's two preference files to the user's Google account. That is Android's feature, under the user's account and settings: the app neither transmits nor can access it.
 - **The stores' statistics.** Google Play gives the developer install statistics and, in Android vitals, crashes and ANRs from phones whose owners share usage and diagnostics with Google; Garmin's Connect IQ store gives downloads and the watch app's crash reports. Google and Garmin gather these under their own policies, for every app; the app has no code that gathers or sends them, and the privacy policy says they exist.
-
-**Open for the owner:** turning the backup off (`android:allowBackup="false"`, and `dataExtractionRules` for Android 12 and later) would make "on the phone only" true without that sentence, at the cost of the settings and the page list not coming back on a new phone. The policy and these answers are right either way.
 
 ## Other declarations
 
@@ -147,4 +148,4 @@ None for location, Bluetooth, contacts, microphone, camera, storage or the inter
 
 Until they are taken, the listing cannot be published; closed testing needs the listing complete too.
 
-**Store settings:** category *Sports* (climbing; *Health & Fitness* is where Garmin Connect is, and would fit too: the owner's pick), tags as Play offers them. **Contact details:** Play requires an email address on the listing ([Owner's choices](#owners-choices)).
+**Store settings:** category *Sports* (owner, 2026-12-16), tags as Play offers them. **Contact details:** email `ferrata@flowout.fit`, which must exist before the listing is submitted ([Owner's choices](#owners-choices)); no phone number; website `https://wkusnierczyk.github.io/garmin-ferrata-time/`.
