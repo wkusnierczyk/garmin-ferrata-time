@@ -12,6 +12,34 @@ Issue numbers in parentheses point at
 [the tracker](https://github.com/wkusnierczyk/garmin-ferrata-time/issues), where the reasoning behind
 each change is recorded in full.
 
+## 0.3.0 -- 2026-12-16
+
+Ferrata gets a companion phone app and sound cues, and opens with a short set of pages, the rest
+turned on in the settings or on the phone.
+
+### Added
+
+* Sound cues: the watch plays a tone (on watches with a speaker) when it offers Start from head or
+  a landmark, when a climb starts, is calibrated, ended, saved or discarded, and when it was not
+  saved. The two offers now vibrate twice (once before). A setting, in Garmin Connect's settings
+  and the pause menu: On (the default), Prompts only, or Off. (#122)
+* The Ferrata phone app for Android (for testers, through Google Play's closed testing): while it
+  listens during a climb it speaks the watch's cues, or plays tones, on the phone, after the watch's
+  own tone, through the phone's speaker or wherever its sound goes, headphones included. It has its
+  own switch for the cues, plays them as an alarm by default (or as media or a notification), and
+  says on its Sounds card what silent mode, Do Not Disturb and connected headphones do to them.
+  (#80, #245, #249)
+* The phone app's Pages screen: choose which pages Up and Down step through, and in what order, with
+  each page's picture and description; the watch takes the list over Garmin Connect. F4, the
+  approach's screen, is pinned first. (#235, #250)
+
+### Changed
+
+* A default set of pages: F4 and pages 1, 5, 14, 28, 31, 32P and 37 are on, the rest off. Each page
+  has a switch in Garmin Connect's settings, and the phone app sets them too; Up and Down step
+  through the pages on, in their order, and at least one page always stays on. (#125)
+* The page dots count F4 on the approach, and F4 shows them as the other pages do. (#244)
+
 ## 0.2.1 -- 2026-12-03
 
 Auto Pause announces itself, pages 3 and 4 read top-down like pages 12 to 14, and Ferrata gets a
