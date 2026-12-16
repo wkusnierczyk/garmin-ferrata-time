@@ -1,5 +1,7 @@
 // Ferrata's companion app for Android (#80): plays the watch's cues (#122) on the phone.
 pluginManagement {
+    // tools/android-dependency-verification.py's PLUGIN_REPOSITORIES lists these, in this order, to
+    // check each plugin marker's copies (#257): keep the two in step.
     repositories {
         google()
         mavenCentral()
