@@ -42,14 +42,12 @@ class CuePlayer(context: Context) {
     private var utterances = 0
 
     /** The cues being spoken, by utterance id: what to do once each has sounded, or has failed. */
-    private val speaking = mutableMapOf<String, Speaking>()
+    private val speaking = Utterances(now = { SystemClock.elapsedRealtime() })
 
     /** Cues that came while the engine was starting, played once it is ready or after the wait. */
     private val waiting = mutableListOf<() -> Unit>()
 
     private enum class Engine { STARTING, READY, UNAVAILABLE }
-
-    private class Speaking(val onSounded: () -> Unit, val onFailed: () -> Unit)
 
     /** One focus request, with a listener of its own: Android keys the focus by the listener. */
     private val focusListener = AudioManager.OnAudioFocusChangeListener { }
@@ -69,6 +67,9 @@ class CuePlayer(context: Context) {
 
     /** The token of the waits' timers on [main], so [shutdown] removes them. */
     private val waits = Any()
+
+    /** The token of the words' watchdogs on [main] ([Utterances.watchdogIn]), so [shutdown] removes them. */
+    private val watchdogs = Any()
 
     /** Holds each cue back until the watch's own tone has sounded. */
     private val afterTone = AfterTone(
@@ -102,9 +103,10 @@ class CuePlayer(context: Context) {
             override fun onError(utteranceId: String?) = onError(utteranceId, TextToSpeech.ERROR)
 
             override fun onError(utteranceId: String?, errorCode: Int) {
-                // The engine itself failed: start it again for the next cue.
-                if (errorCode == TextToSpeech.ERROR_SERVICE) main.post { restartEngine() }
                 finish(utteranceId, failed = true)
+                // The engine itself failed: start it again for the next cue, once this cue has fallen
+                // back to its tone. A late error from an engine already replaced restarts nothing.
+                if (errorCode == TextToSpeech.ERROR_SERVICE) restartLater(created)
             }
         })
         tts = created
@@ -117,10 +119,21 @@ class CuePlayer(context: Context) {
         }, INIT_WAIT_MS)
     }
 
+    /** Restarts [failed] on the main thread, unless it has been replaced since. */
+    private fun restartLater(failed: TextToSpeech) {
+        main.post { if (tts === failed) restartEngine() }
+    }
+
+    /**
+     * Starts a fresh engine. The old engine's words end with it and call back no more: each plays its
+     * tone instead, then gives back its focus (#248). Once, then not again until a word has sounded
+     * ([Utterances.takeRestart]), so an engine that keeps failing is not restarted in a loop.
+     */
     private fun restartEngine() {
-        if (engine == Engine.STARTING || tts == null) return
+        if (engine == Engine.STARTING || tts == null || !speaking.takeRestart()) return
         tts?.shutdown()
         startEngine()
+        speaking.failAll()
     }
 
     private fun flushWaiting() {
@@ -130,10 +143,7 @@ class CuePlayer(context: Context) {
     }
 
     private fun finish(utteranceId: String?, failed: Boolean) {
-        main.post {
-            val cue = speaking.remove(utteranceId ?: return@post) ?: return@post
-            if (failed) cue.onFailed() else cue.onSounded()
-        }
+        main.post { speaking.finish(utteranceId ?: return@post, failed) }
     }
 
     /** Picks an English voice that needs no network: the phone may have none in the mountains. */
@@ -158,7 +168,7 @@ class CuePlayer(context: Context) {
     /**
      * Plays [moment] as [settings] say, after the watch's tone if it has one ([AfterTone]); a test
      * ([afterWatchTone] false) has no watch tone to wait for. [done] runs on the main thread once it
-     * has sounded. The focus is taken now, so it covers the wait.
+     * has sounded, unless [shutdown] came first. The focus is taken now, so it covers the wait.
      */
     fun play(moment: Moment, settings: SettingsState, afterWatchTone: Boolean = true, done: () -> Unit = {}) {
         val attributes = cueAttributes(settings.stream, settings.style)
@@ -170,11 +180,7 @@ class CuePlayer(context: Context) {
                 .setOnAudioFocusChangeListener(focusListener, main)
                 .build()
         }
-        val hold = focus.hold()
-        val release = {
-            hold.release()
-            done()
-        }
+        val release = focus.hold(then = done)::release
         val wait = if (afterWatchTone) AfterTone.waitMs(moment) else 0L
         afterTone.add(wait) { sound(moment, settings.style, attributes, volume, release) }
     }
@@ -199,13 +205,20 @@ class CuePlayer(context: Context) {
     ) {
         val engine = tts ?: return fallback()
         val id = "${moment.id}-${++utterances}"
-        speaking[id] = Speaking(onSounded = release, onFailed = fallback)
+        speaking.add(id, onSounded = release, onFailed = fallback)
         engine.setAudioAttributes(attributes)
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
         if (engine.speak(moment.words, TextToSpeech.QUEUE_ADD, params, id) != TextToSpeech.SUCCESS) {
             speaking.remove(id)
             fallback()
+            // The engine may have died without a word (its process killed): start it again.
+            restartLater(engine)
+            return
         }
+        // Should the engine die or hang without calling back, the word still fails in time, gives back
+        // its focus and restarts the engine; a watchdog for a word already finished does nothing.
+        val due = SystemClock.uptimeMillis() + speaking.watchdogIn(moment.words)
+        main.postAtTime({ if (speaking.finish(id, failed = true)) restartLater(engine) }, watchdogs, due)
     }
 
     private fun playTone(tone: Tone, attributes: AudioAttributes, volume: Float, release: () -> Unit) {
@@ -242,6 +255,7 @@ class CuePlayer(context: Context) {
      */
     fun shutdown() {
         afterTone.clear()
+        main.removeCallbacksAndMessages(watchdogs)
         speaking.clear()
         waiting.clear()
         tts?.shutdown()
