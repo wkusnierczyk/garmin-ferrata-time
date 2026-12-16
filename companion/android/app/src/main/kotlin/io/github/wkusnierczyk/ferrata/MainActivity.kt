@@ -25,6 +25,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wkusnierczyk.ferrata.audio.CuePlayer
+import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
+import io.github.wkusnierczyk.ferrata.audio.VoiceStatus
+import io.github.wkusnierczyk.ferrata.audio.shownVoice
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.ui.AboutScreen
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
@@ -42,7 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        tester = CuePlayer(this)
+        tester = CuePlayer(this, VoiceOwner.TEST)
         WatchLink.start(this)
         setContent { FerrataTheme { App() } }
     }
@@ -65,12 +68,15 @@ class MainActivity : ComponentActivity() {
             notificationsAllowed = it
             askedForNotifications = true
         }
-        val voice by tester.voice.collectAsStateWithLifecycle()
+        val voices by VoiceStatus.settled.collectAsStateWithLifecycle()
+        // The listening service's voice while it listens: its cues are the climb's.
+        val voice = shownVoice(voices[VoiceOwner.TEST], voices[VoiceOwner.LISTEN], link.listening)
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             notificationsAllowed = notificationsAllowed()
             WatchLink.start(this@MainActivity)
-            // A voice may have been installed meanwhile, in Android's text-to-speech settings.
-            tester.recheckVoice()
+            // A voice may have been installed meanwhile, in Android's text-to-speech settings: every
+            // live player looks again, the listening service's too.
+            VoiceStatus.recheckAll()
         }
         // The checklist comes back whenever Garmin Connect or the watch goes missing.
         val missing = link.garminConnect in listOf(GarminConnect.NOT_INSTALLED, GarminConnect.UPGRADE_NEEDED) ||
@@ -148,16 +154,17 @@ class MainActivity : ComponentActivity() {
      */
     private fun test(moment: Moment) {
         val now = FerrataApplication.settings.value
+        val id = WatchLink.newCueId()
         val outcome = if (now.volume == 0) {
             "Silent: the volume is at 0"
         } else {
             val line = PlayedLine({ playedOutcome(it, now.stream, now.volume, test = true) }) { from, to ->
-                WatchLink.reviseLastCue(moment, from, to)
+                WatchLink.reviseLastCue(id, from, to)
             }
             tester.play(moment, now, afterWatchTone = false, played = line::played)
             line.first(tester.styleNow(now.style))
         }
-        WatchLink.recordTest(moment, outcome)
+        WatchLink.recordTest(moment, outcome, id)
     }
 
     private fun notificationsAllowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

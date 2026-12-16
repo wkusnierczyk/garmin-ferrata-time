@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.wkusnierczyk.ferrata.audio.CuePlayer
+import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.watch.WatchLink
 
@@ -29,7 +30,7 @@ class ListenService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        player = CuePlayer(this)
+        player = CuePlayer(this, VoiceOwner.LISTEN)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -51,7 +52,7 @@ class ListenService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0,
         )
         WatchLink.start(this)
-        WatchLink.cueHandler = { moment, quiet -> play(moment, quiet) }
+        WatchLink.cueHandler = { moment, quiet, id -> play(moment, quiet, id = id) }
         WatchLink.setListening(true)
         return START_NOT_STICKY
     }
@@ -59,14 +60,15 @@ class ListenService : Service() {
     /**
      * Plays a cue the watch sent ([CueAction]); returns what it did, for the last-cue card, or null
      * for a quiet one, not shown. The climb's end stops listening, played or not. The notification's
-     * test ([afterWatchTone] false) sounds at once: no watch tone comes before it.
+     * test ([afterWatchTone] false) sounds at once: no watch tone comes before it, and its outcome is
+     * not recorded ([id] null), so nothing on the card is revised for it.
      */
-    private fun play(moment: Moment, quiet: Boolean, afterWatchTone: Boolean = true): String? {
+    private fun play(moment: Moment, quiet: Boolean, afterWatchTone: Boolean = true, id: Long? = null): String? {
         val now = settings.value
         val action = CueAction.of(quiet, now.playOnPhone, now.volume)
         val outcome = if (action == CueAction.PLAY) {
             val line = PlayedLine({ playedOutcome(it, now.stream, now.volume) }) { from, to ->
-                WatchLink.reviseLastCue(moment, from, to)
+                if (id != null) WatchLink.reviseLastCue(id, from, to)
             }
             player.play(moment, now, afterWatchTone, played = line::played) { if (moment.endsClimb) stop() }
             line.first(player.styleNow(now.style))

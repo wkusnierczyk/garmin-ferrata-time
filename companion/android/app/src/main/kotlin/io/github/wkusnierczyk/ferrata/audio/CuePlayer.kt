@@ -18,9 +18,6 @@ import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.SettingsState
 import io.github.wkusnierczyk.ferrata.Stream
 import io.github.wkusnierczyk.ferrata.protocol.Moment
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 /**
@@ -33,26 +30,25 @@ import java.util.Locale
  * voice that synthesises on the phone, the engine refusing the text, or an error while speaking. A
  * cue that comes while the engine is still starting waits for it, at most [INIT_WAIT_MS], then plays
  * as a tone. While there is no voice, a Voice cue plays its tone and the engine is tried again for
- * the next one ([VoiceRetry]); [recheckVoice] tries at once. [voice] says which, for the Sounds card,
- * and each cue reports the style it sounded in, for the last-cue card.
+ * the next one ([VoiceRetry]); [recheckVoice] tries at once, for every live player when the app comes
+ * back to the front ([VoiceStatus.recheckAll]). Each player publishes the voice it settles on to
+ * [VoiceStatus] under its [owner], for the Sounds card, and each cue reports the style it sounded in,
+ * for the last-cue card.
  *
  * Called on the main thread; the engine's callbacks are brought back to it.
  */
-class CuePlayer(context: Context) {
+class CuePlayer(context: Context, private val owner: VoiceOwner) {
     private val app = context.applicationContext
     private val audio = app.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
 
     private var tts: TextToSpeech? = null
-    private val voiceState = MutableStateFlow(Voice.STARTING)
-
-    /** Whether Voice can speak: the Sounds card says when it cannot. */
-    val voice: StateFlow<Voice> = voiceState.asStateFlow()
-
+    /** Whether Voice can speak; each settled state goes to [VoiceStatus], which the Sounds card reads. */
     private var engine: Voice = Voice.STARTING
         set(value) {
             field = value
-            voiceState.value = value
+            if (!closed) VoiceStatus.settle(owner, value)
+            if (value == Voice.UNAVAILABLE) voiceRetry.unavailable()
         }
 
     /** When a Voice cue may start the engine again while there is no voice. */
@@ -60,6 +56,11 @@ class CuePlayer(context: Context) {
 
     /** Set by [shutdown]: the engine is never started again. */
     private var closed = false
+
+    /** While the cues that waited for the engine are played: no retry from within ([retryVoice]). */
+    private var flushing = false
+
+    private val stopRecheck = VoiceStatus.onRecheck { recheckVoice() }
     private var utterances = 0
 
     /** The cues being spoken, by utterance id: what to do once each has sounded, or has failed. */
@@ -167,7 +168,7 @@ class CuePlayer(context: Context) {
 
     /** After a Voice cue played as its tone for want of a voice: the engine again, as [voiceRetry] allows. */
     private fun retryVoice() {
-        if (closed || engine != Voice.UNAVAILABLE || !voiceRetry.take()) return
+        if (closed || flushing || engine != Voice.UNAVAILABLE || !voiceRetry.take()) return
         tts?.shutdown()
         startEngine()
     }
@@ -175,7 +176,12 @@ class CuePlayer(context: Context) {
     private fun flushWaiting() {
         val queued = waiting.toList()
         waiting.clear()
-        queued.forEach { it() }
+        flushing = true
+        try {
+            queued.forEach { it() }
+        } finally {
+            flushing = false
+        }
     }
 
     private fun finish(utteranceId: String?, failed: Boolean) {
@@ -183,10 +189,12 @@ class CuePlayer(context: Context) {
     }
 
     /**
-     * Picks an English voice that is installed, needs no network and is not synthesised by a server
-     * ([VoicePick]): the phone may have no network in the mountains, and the words go to no server.
-     * With none, Voice is unavailable and each cue plays its tone; the engine's own default for a
-     * language is never used, as it may synthesise over the network.
+     * Picks one of the voices the engine lists: English, installed, and by what the engine reports
+     * needing no network and doing no network synthesis ([VoicePick]); the phone may have no network
+     * in the mountains, and the words should go to no server. With none, Voice is unavailable and each
+     * cue plays its tone: the choice is never left to the engine by a language (`setLanguage`), which
+     * may pick a voice that synthesises over the network. The voice chosen, its name and features,
+     * goes to the log at debug level, to check on a phone which one it is.
      */
     private fun configureVoice(): Boolean {
         val engine = tts ?: return false
@@ -206,7 +214,9 @@ class CuePlayer(context: Context) {
             },
             Locale.getDefault(),
         ) ?: return false
-        return engine.setVoice(voices[pick]) == TextToSpeech.SUCCESS
+        val voice = voices[pick]
+        Log.d(TAG, "Voice ${voice.name}, ${voice.locale}, features ${voice.features.orEmpty().sorted()}")
+        return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
 
     /**
@@ -333,6 +343,8 @@ class CuePlayer(context: Context) {
         tts = null
         closed = true
         engine = Voice.UNAVAILABLE
+        VoiceStatus.clear(owner)
+        stopRecheck()
         focus.releaseAll()
     }
 

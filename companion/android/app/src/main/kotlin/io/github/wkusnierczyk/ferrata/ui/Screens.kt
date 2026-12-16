@@ -228,7 +228,7 @@ private fun ItemRow(
 fun ClimbScreen(
     link: LinkState,
     settings: SettingsState,
-    voice: Voice,
+    voice: Voice?,
     pages: PagesState,
     notifications: Notifications,
     onListen: () -> Unit,
@@ -389,7 +389,7 @@ private fun LastCueCard(link: LinkState) {
 @Composable
 private fun SoundsCard(
     settings: SettingsState,
-    voice: Voice,
+    voice: Voice?,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
     onTest: (Moment) -> Unit,
 ) {
