@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ferrata Privacy</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="What Ferrata, the Garmin watch app, and Ferrata for Android, its phone app, read, keep and send: nothing about you leaves your watch and your phone.">
+<style>
+/* The site's look (index.html): its faces, docs/fonts/, and its colours, light and dark. Nothing is
+   fetched from elsewhere. */
+@font-face { font-family: "Manrope"; font-weight: 400 800; font-display: swap; src: url(fonts/Manrope-400-800-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Manrope"; font-weight: 400 800; font-display: swap; src: url(fonts/Manrope-400-800.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  --bg: #eef1ee; --surface: #f8faf8; --fg: #142021; --muted: #55625f; --line: #cfd7d2;
+  --accent: #b04019;
+  --body: "Manrope", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1413; --surface: #161d1c; --fg: #e5ebe8; --muted: #9aa7a3; --line: #28312f;
+  --accent: #ff7a4a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1413; --surface: #161d1c; --fg: #e5ebe8; --muted: #9aa7a3; --line: #28312f;
+  --accent: #ff7a4a; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 17px/1.55 var(--body); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px; overflow-x: clip; }
+main { max-width: 760px; margin: 0 auto; display: grid; gap: 48px; }
+section { display: grid; gap: 14px; min-width: 0; }
+h1, h2, h3 { font-family: var(--body); text-wrap: balance; margin: 0; }
+h1 { font-weight: 700; font-size: clamp(34px, 6.2vw, 56px); line-height: 1; letter-spacing: -.02em; text-transform: uppercase; }
+h2 { font-weight: 700; font-size: clamp(22px, 3.4vw, 28px); line-height: 1.1; text-transform: uppercase; letter-spacing: -.01em; }
+h3 { font-weight: 700; font-size: 19px; line-height: 1.25; margin-top: 6px; }
+p, ul { margin: 0; max-width: 65ch; }
+ul { padding-left: 1.2em; display: grid; gap: 6px; }
+.eyebrow { font: 600 14px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 19px; }
+.muted { color: var(--muted); }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+header { display: grid; gap: 18px; }
+header nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 600 15px var(--body); letter-spacing: .06em; text-transform: uppercase; }
+header nav a { text-decoration: none; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+header nav a:hover { color: var(--fg); border-color: var(--fg); }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); }
+th { font-weight: 700; white-space: nowrap; }
+td code, p code { font-size: 14px; overflow-wrap: anywhere; }
+footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <div class="eyebrow">Ferrata · Privacy</div>
+    <h1>Privacy</h1>
+    <p class="lede">Ferrata, the Garmin watch app for via ferratas, and Ferrata for Android, its phone app, collect nothing about you. They show no ads, have no account, and send nothing to their developer or to anyone else.</p>
+    <p class="muted">Updated 16 December 2026.</p>
+    <nav aria-label="On this page"><a href="#phone">The phone app</a><a href="#watch">The watch app</a><a href="#contact">Contact</a><a href="./">Ferrata</a></nav>
+  </header>
+
+  <section id="phone" aria-labelledby="phone-h">
+    <h2 id="phone-h">The phone app</h2>
+    <p>Ferrata for Android plays the watch's sound cues out loud on the phone during a climb, and chooses and orders the pages the watch shows. It talks to the watch only through Garmin Connect, Garmin's app on the same phone, which carries the messages over Bluetooth.</p>
+
+    <h3>What it reads</h3>
+    <ul>
+      <li><b>The watch's messages</b>, through Garmin Connect: Ferrata's hello when it opens on the watch, and each cue, which says only which moment of the climb it is (a climb started, a landmark offered, the climb saved and the like).</li>
+      <li><b>From Garmin Connect</b>: the watches paired in it, their names, whether each is connected, and whether Ferrata is on it, to show on the climb screen.</li>
+      <li><b>From the phone</b>: whether Garmin Connect is installed and notifications are allowed, for the setup checklist; the phone's silent mode, Do Not Disturb and where its sound goes (such as headphones), for the notes on the Sounds card; and its text-to-speech voices, to pick an offline English one.</li>
+    </ul>
+    <p>All of it is used on the phone, while the app runs, and none of it is kept, except as below.</p>
+
+    <h3>What it keeps</h3>
+    <ul>
+      <li><b>Its settings</b>: whether the phone plays the cues, the sound stream, the volume, Voice or Sounds, and whether the setup checklist has been passed once.</li>
+      <li><b>The page list</b>: which of the watch's pages are on, in what order, and whether the watch has yet to take it.</li>
+    </ul>
+    <p>Both are in the app's private storage on the phone. Uninstalling the app, or clearing its storage, deletes them. If Android's own backup is on, Android may copy them to your backup in your Google account, as it does for any app; the developer has no access to it.</p>
+
+    <h3>What it sends</h3>
+    <p>Only to your watch, through Garmin Connect: its answer to the watch's hello, a goodbye when it stops listening, and the page list. Nothing goes anywhere else. The app has no permission to use the internet, and has no analytics, no crash reporting, no ads and no account. Cues are spoken by the phone's own text-to-speech engine, with a voice that needs no network; the words are fixed ones, the same for everyone.</p>
+
+    <h3>Permissions</h3>
+    <div class="table"><table>
+      <thead><tr><th>Permission</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_CONNECTED_DEVICE</code></td><td>While you have it listen during a climb, the app runs as a foreground service for a connected device, the watch, so the cues sound with the screen off. It stops when you tap Stop, or by itself once the climb is saved or discarded.</td></tr>
+        <tr><td><code>CHANGE_NETWORK_STATE</code></td><td>Android requires a service for a connected device to hold one of a few permissions; this is the one that asks you nothing. The app does not change any network, and it gives no access to the internet.</td></tr>
+        <tr><td><code>POST_NOTIFICATIONS</code></td><td>The notice shown while the app listens, with Stop and a test sound. Android 13 and later ask you; the app works without it, with Stop under Active apps.</td></tr>
+        <tr><td><code>WAKE_LOCK</code></td><td>Keeps the phone's processor awake for at most a second and a half, while a cue waits for the watch's own tone to sound first, so the word is not late with the screen off.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The app asks for no location, Bluetooth, contacts, microphone, camera, storage or internet permission.</p>
+  </section>
+
+  <section id="watch" aria-labelledby="watch-h">
+    <h2 id="watch-h">The watch app</h2>
+    <p>Ferrata on the watch reads the watch's altitude and GPS position during a climb, to place you on the route. They stay on the watch, and in the activity it saves.</p>
+    <ul>
+      <li><b>On the watch</b>, it keeps the route you used last, the climb in progress (so a climb can carry on after the app is closed), and the times of your previous climb of each route, to compare against.</li>
+      <li><b>Each climb</b> you save becomes a Garmin activity (Mountaineering), with what the watch records for any activity, such as the track and the altitude, and a few figures of Ferrata's own: the section and your place on the route, the altitude calibrations, how often menus were opened and the time on each page. Garmin Connect syncs it to your Garmin account like any other activity, under <a href="https://www.garmin.com/privacy/">Garmin's privacy policy</a>. The developer receives none of it.</li>
+      <li><b>Its settings</b> are kept by the watch and by Garmin Connect, as for every Connect IQ app.</li>
+      <li><b>To the phone app</b> it sends its hello and the cues, and nothing else; it takes the page list from it.</li>
+    </ul>
+    <p>Ferrata Demo, which plays a made-up climb, reads no sensors and records nothing.</p>
+  </section>
+
+  <section id="contact" aria-labelledby="contact-h">
+    <h2 id="contact-h">Contact</h2>
+    <p>Questions about this page, or about the apps: open an issue on <a href="https://github.com/wkusnierczyk/garmin-ferrata-time/issues">GitHub</a>. A change to this page changes its date above, and the repository keeps every earlier version.</p>
+  </section>
+
+  <footer><span>Ferrata is developed by wkusnierczyk.</span>
+    <span><a href="https://github.com/wkusnierczyk/garmin-ferrata-time">wkusnierczyk/garmin-ferrata-time</a> on GitHub · MIT License</span></footer>
+</main>
+
+</body>
+</html>
