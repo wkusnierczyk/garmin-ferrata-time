@@ -235,42 +235,47 @@ def aapt2(text):
 # Plugin markers.
 
 SHA256 = r'([ \t]*)<sha256 value="([0-9a-f]+)"([^>]*?)(/>|>\n(.*?)[ \t]*</sha256>)\n'
+COMPONENT = r'(<component group="([^"]+)" name="([^"]+)" version="([^"]+)">\n)(.*?)(</component>)'
+ARTIFACT = r'(<artifact name="([^"]+)">\n)(.*?)(</artifact>)'
 
 
 def also_trusted(previous):
-    """Each artifact of the metadata [previous] that has `<also-trust>` checksums, to every checksum
-    trusted for it."""
+    """Each artifact (group, name, version, file) of the metadata [previous] that has `<also-trust>`
+    checksums, to every checksum trusted for it."""
     trusted = {}
-    for name, sha in re.findall(r'<artifact name="([^"]+)">\n(.*?)</artifact>', previous, flags=re.S):
-        match = re.search(SHA256, sha, flags=re.S)
-        extra = re.findall(r'<also-trust value="([0-9a-f]+)"', (match and match.group(5)) or "")
-        if extra:
-            trusted[name] = {match.group(2), *extra}
+    for _, group, name, version, body, _ in re.findall(COMPONENT, previous, flags=re.S):
+        for _, file, sha, _ in re.findall(ARTIFACT, body, flags=re.S):
+            match = re.search(SHA256, sha, flags=re.S)
+            extra = re.findall(r'<also-trust value="([0-9a-f]+)"', (match and match.group(5)) or "")
+            if extra:
+                trusted[(group, name, version, file)] = {match.group(2), *extra}
     return trusted
 
 
 def carry_over(text, previous):
     """Puts back the `<also-trust>` checksums of [previous] into each artifact still recorded.
-    Returns the text and the names of the artifacts whose ones were dropped."""
+    Returns the text and the files of the artifacts whose ones were dropped."""
     trusted = also_trusted(previous)
     found = set()
 
-    def artifact(match):
-        name, body = match.group(1), match.group(2)
-        if name not in trusted:
-            return match.group(0)
-        found.add(name)
+    def component(match):
+        def artifact(entry):
+            key = (match.group(2), match.group(3), match.group(4), entry.group(2))
+            if key not in trusted:
+                return entry.group(0)
+            found.add(key)
 
-        def sha256(entry):
-            indent, value, attributes = entry.group(1), entry.group(2), entry.group(3)
-            extra = sorted(trusted[name] - {value})
-            inner = "".join(f'{indent}   <also-trust value="{v}"/>\n' for v in extra)
-            return f'{indent}<sha256 value="{value}"{attributes}>\n{inner}{indent}</sha256>\n'
+            def sha256(sha):
+                indent, value, attributes = sha.group(1), sha.group(2), sha.group(3)
+                inner = "".join(f'{indent}   <also-trust value="{v}"/>\n' for v in sorted(trusted[key] - {value}))
+                return f'{indent}<sha256 value="{value}"{attributes}>\n{inner}{indent}</sha256>\n'
 
-        return f'<artifact name="{name}">\n' + re.sub(SHA256, sha256, body, count=1, flags=re.S) + "</artifact>"
+            return entry.group(1) + re.sub(SHA256, sha256, entry.group(3), count=1, flags=re.S) + entry.group(4)
 
-    text = re.sub(r'<artifact name="([^"]+)">\n(.*?)</artifact>', artifact, text, flags=re.S)
-    return text, sorted(set(trusted) - found)
+        return match.group(1) + re.sub(ARTIFACT, artifact, match.group(5), flags=re.S) + match.group(6)
+
+    text = re.sub(COMPONENT, component, text, flags=re.S)
+    return text, sorted(key[3] for key in set(trusted) - found)
 
 
 def untrusted_markers(text):
