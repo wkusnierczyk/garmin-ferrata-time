@@ -7,13 +7,15 @@ build logic's TestKit cache, which Ferrata does not have.
   reset   Keeps `gradle/verification-metadata.xml`'s configuration (the settings, the trusted
           artifacts) and drops its keys and entries, with the key servers on, for Gradle to write
           the rest again.
-  finish [previous]
+  finish [--previous FILE] [--notes FILE]
           Narrows each trusted key to the groups it signed (and fails on a key trusted for a group
           none of whose files it signed), drops the keyring's keys the metadata no longer names, adds the
           checksums of the `aapt2` jars of the platforms the refresh did not run on, carries over the
-          `<also-trust>` checksums of [previous] (the metadata before the reset), reports each plugin
+          `<also-trust>` checksums of the metadata before the reset (`--previous`), reports each plugin
           marker that a plugin repository serves with bytes nothing trusts, and turns the key servers
-          off.
+          off. What needs a look (an `<also-trust>` dropped, a checksum changed for an unchanged
+          version, a marker not trusted or not checked) is also written to `--notes`, for the refresh
+          to repeat at its end.
 
 Gradle's regular-expression trust (`^com[.]google($|([.].*))`) lets a key sign any group under a
 prefix, so a key that signs one library would be trusted for every other publisher's under it, for
@@ -33,6 +35,7 @@ The file is edited as text, in the layout Gradle writes, so no XML library is ne
 """
 
 import base64
+import argparse
 import hashlib
 import os
 import pathlib
@@ -47,7 +50,8 @@ KEYRING = REPO / "companion/android/gradle/verification-keyring.keys"
 CACHES = [pathlib.Path(os.environ.get("GRADLE_USER_HOME", pathlib.Path.home() / ".gradle"))]
 AAPT2_PLATFORMS = ["linux", "osx", "windows"]
 GOOGLE_MAVEN = "https://dl.google.com/dl/android/maven2"
-# The repositories settings.gradle.kts resolves plugins from, in its order.
+# The repositories companion/android/settings.gradle.kts resolves plugins from, in its order; keep
+# the two in step.
 PLUGIN_REPOSITORIES = [GOOGLE_MAVEN, "https://repo.maven.apache.org/maven2", "https://plugins.gradle.org/m2"]
 KEY_SERVERS_OFF = '      <key-servers enabled="false"/>\n'
 KEYRING_FORMAT = "      <keyring-format>armored</keyring-format>\n"
@@ -190,19 +194,28 @@ def narrow(text, signed):
 # aapt2.
 
 
-def sha256_of(url, missing_ok=False):
-    """The SHA-256 of the file at [url]; None if [missing_ok] and the server answers 404."""
+def download(url):
+    """The HTTP status of [url] ("000" when no answer came) and, on a 200, its file's SHA-256."""
     with tempfile.TemporaryDirectory() as directory:
         target = pathlib.Path(directory) / "download"
-        status = subprocess.run(
-            ["curl", "-sSL", "--proto", "=https", "-o", str(target), "-w", "%{http_code}", url],
-            check=True, capture_output=True, text=True,
-        ).stdout
-        if missing_ok and status == "404":
-            return None
-        if status != "200":
-            sys.exit(f"{url}: HTTP {status}")
-        return hashlib.sha256(target.read_bytes()).hexdigest()
+        # stdout only: curl's own message, on a failure, goes through to the terminal.
+        result = subprocess.run(
+            ["curl", "-sSL", "--proto", "=https", "--connect-timeout", "20", "--max-time", "120",
+             "--retry", "3", "-o", str(target), "-w", "%{http_code}", url],
+            stdout=subprocess.PIPE, text=True,
+        )
+        status = result.stdout.strip() or "000"
+        if result.returncode != 0 or status != "200":
+            return status, None
+        return status, hashlib.sha256(target.read_bytes()).hexdigest()
+
+
+def sha256_of(url):
+    """The SHA-256 of the file at [url]; any other answer than a 200 stops the refresh."""
+    status, digest = download(url)
+    if digest is None:
+        sys.exit(f"{url}: HTTP {status}")
+    return digest
 
 
 def aapt2(text):
@@ -253,33 +266,40 @@ def also_trusted(previous):
 
 
 def carry_over(text, previous):
-    """Puts back the `<also-trust>` checksums of [previous] into each artifact still recorded.
-    Returns the text and the files of the artifacts whose ones were dropped."""
+    """Puts back the `<also-trust>` checksums of [previous] into each artifact still recorded with a
+    `<sha256>`, beside any Gradle wrote. Returns the text, the files of the artifacts whose ones were
+    dropped, and each artifact recorded now with a checksum none of [previous]'s trusted."""
     trusted = also_trusted(previous)
-    found = set()
+    found, changed = set(), []
 
     def component(match):
         def artifact(entry):
             key = (match.group(2), match.group(3), match.group(4), entry.group(2))
             if key not in trusted:
                 return entry.group(0)
-            found.add(key)
 
             def sha256(sha):
                 indent, value, attributes = sha.group(1), sha.group(2), sha.group(3)
-                inner = "".join(f'{indent}   <also-trust value="{v}"/>\n' for v in sorted(trusted[key] - {value}))
+                if value not in trusted[key]:
+                    changed.append(f"{key[3]}: {value}, trusted before: {', '.join(sorted(trusted[key]))}")
+                written = set(re.findall(r'<also-trust value="([0-9a-f]+)"', sha.group(5) or ""))
+                inner = "".join(f'{indent}   <also-trust value="{v}"/>\n' for v in sorted((trusted[key] | written) - {value}))
                 return f'{indent}<sha256 value="{value}"{attributes}>\n{inner}{indent}</sha256>\n'
 
-            return entry.group(1) + re.sub(SHA256, sha256, entry.group(3), count=1, flags=re.S) + entry.group(4)
+            body, count = re.subn(SHA256, sha256, entry.group(3), count=1, flags=re.S)
+            if count:
+                found.add(key)
+            return entry.group(1) + body + entry.group(4)
 
         return match.group(1) + re.sub(ARTIFACT, artifact, match.group(5), flags=re.S) + match.group(6)
 
     text = re.sub(COMPONENT, component, text, flags=re.S)
-    return text, sorted(key[3] for key in set(trusted) - found)
+    return text, sorted(key[3] for key in set(trusted) - found), changed
 
 
 def untrusted_markers(text):
-    """Each plugin marker that a plugin repository serves with a checksum the metadata does not trust."""
+    """Each plugin marker that a plugin repository serves with a checksum the metadata does not trust,
+    or that could not be checked there."""
     found = []
     components = re.findall(r'<component group="([^"]+)" name="([^"]+[.]gradle[.]plugin)" version="([^"]+)">\n(.*?)</component>', text, flags=re.S)
     for group, name, version, body in components:
@@ -287,9 +307,16 @@ def untrusted_markers(text):
         sha = re.search(rf'<artifact name="{re.escape(pom)}">\n(.*?)</artifact>', body, flags=re.S)
         trusted = set(re.findall(r'value="([0-9a-f]{64})"', sha.group(1))) if sha else set()
         for repository in PLUGIN_REPOSITORIES:
-            digest = sha256_of(f"{repository}/{group.replace('.', '/')}/{name}/{version}/{pom}", missing_ok=True)
-            if digest and digest not in trusted:
-                found.append(f"{pom} from {repository}: {digest}")
+            status, digest = download(f"{repository}/{group.replace('.', '/')}/{name}/{version}/{pom}")
+            if status == "404":
+                continue
+            if digest is None:
+                found.append(f"Plugin marker could not be checked: {pom} from {repository} (HTTP {status}).")
+            elif digest not in trusted:
+                found.append(
+                    f"Plugin marker not trusted from every repository: {pom} from {repository}: {digest}. "
+                    "Inspect it; if equivalent, add an <also-trust> (README, Dependency verification)."
+                )
     return found
 
 
@@ -328,14 +355,14 @@ def prune_keyring(text):
     return dropped
 
 
-def finish(text, previous):
+def finish(text, previous, notes):
     signed = signed_groups(text)
     text, report = narrow(text, signed)
     unbacked = unsigned_trusts(text, signed)
     if unbacked:
         fail("keys trusted for groups none of whose files they signed: " + "; ".join(unbacked))
     text, added = aapt2(text)
-    text, lost = carry_over(text, previous)
+    text, lost, changed = carry_over(text, previous)
     untrusted = untrusted_markers(text)
     if text.count(KEYRING_FORMAT) != 1:
         fail(f"no {KEYRING_FORMAT.strip()} line to put the key-server setting after")
@@ -347,22 +374,32 @@ def finish(text, previous):
         print(f"Trust narrowed: {line}")
     for name in added:
         print(f"Checksum added: {name}")
-    for name in lost:
-        print(f"Also-trust dropped, the artifact no longer recorded: {name}")
-    for line in untrusted:
-        print(f"Plugin marker not trusted from every repository: {line}. Inspect it; if equivalent, add an <also-trust> (README, Dependency verification).")
+    attention = (
+        [f"Also-trust dropped, the artifact no longer recorded with a checksum: {name}" for name in lost]
+        + [f"Checksum changed for an unchanged version: {line}. Find out why before committing." for line in changed]
+        + untrusted
+    )
+    for line in attention:
+        print(line)
+    if notes:
+        pathlib.Path(notes).write_text("".join(f"{line}\n" for line in attention), encoding="utf-8")
     return text
 
 
 def main():
-    if not (sys.argv[1:2] == ["reset"] and len(sys.argv) == 2 or sys.argv[1:2] == ["finish"] and len(sys.argv) <= 3):
-        sys.exit(f"usage: {sys.argv[0]} reset | finish [previous-metadata]")
+    parser = argparse.ArgumentParser(description="Edits the phone app's dependency verification files.")
+    steps = parser.add_subparsers(dest="step", required=True)
+    steps.add_parser("reset")
+    finish_step = steps.add_parser("finish")
+    finish_step.add_argument("--previous", type=pathlib.Path, help="the metadata before the reset")
+    finish_step.add_argument("--notes", type=pathlib.Path, help="where to write what needs a look")
+    arguments = parser.parse_args()
     text = METADATA.read_text(encoding="utf-8")
-    if sys.argv[1] == "reset":
+    if arguments.step == "reset":
         text = reset(text)
     else:
-        previous = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8") if len(sys.argv) == 3 else ""
-        text = finish(text, previous)
+        previous = arguments.previous.read_text(encoding="utf-8") if arguments.previous else ""
+        text = finish(text, previous, arguments.notes)
     METADATA.write_text(text, encoding="utf-8")
 
 

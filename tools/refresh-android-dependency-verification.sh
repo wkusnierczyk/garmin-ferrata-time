@@ -15,7 +15,7 @@
 #    signed, the keyring's keys the metadata no longer names dropped, the checksums of the aapt2
 #    jars of the platforms this run is not on, the <also-trust> checksums of the plugin markers put
 #    back from the metadata as it was (#257), each plugin marker a plugin repository serves with
-#    bytes nothing trusts reported, and the key servers off.
+#    bytes nothing trusts reported, and the key servers off. What needs a look is repeated at the end.
 # 4. The same tasks once more, now checking against what was written, with the key servers off.
 #
 # On a failure, the verification files are put back as they were. It needs the network: Maven
@@ -39,14 +39,11 @@ tasks=(assembleDebug testDebugUnitTest lintDebug bundleRelease)
 # downloads. It also downloads Gradle itself and every dependency, so a refresh takes minutes.
 GRADLE_USER_HOME=$(mktemp -d)
 export GRADLE_USER_HOME
+backup=
 
-backup=$(mktemp -d)
-for file in "${files[@]}"; do
-  if [ -f "$file" ]; then cp "$file" "$backup/"; fi
-done
 restore() {
   status=$?
-  if [ "$status" -ne 0 ]; then
+  if [ "$status" -ne 0 ] && [ -n "$backup" ]; then
     # Each file it can, one failed copy not stopping the others (set -e holds in the trap too).
     lost=()
     for file in "${files[@]}"; do
@@ -61,9 +58,15 @@ restore() {
       return
     fi
   fi
-  rm -rf "$backup" "$GRADLE_USER_HOME"
+  rm -rf ${backup:+"$backup"} "$GRADLE_USER_HOME"
 }
+# Set before anything else can fail, so no temporary directory is left behind.
 trap restore EXIT
+
+backup=$(mktemp -d)
+for file in "${files[@]}"; do
+  if [ -f "$file" ]; then cp "$file" "$backup/"; fi
+done
 
 python3 -I tools/android-dependency-verification.py reset
 
@@ -78,8 +81,13 @@ python3 -I tools/android-dependency-verification.py reset
     --write-verification-metadata sha256 "${tasks[@]}"
 )
 
-python3 -I tools/android-dependency-verification.py finish "$backup/verification-metadata.xml"
+python3 -I tools/android-dependency-verification.py finish \
+  --previous "$backup/verification-metadata.xml" --notes "$backup/notes"
 
 (cd companion/android && ./gradlew --no-daemon --console=plain --no-build-cache --rerun-tasks "${tasks[@]}")
 
 echo "Done: review the changes to ${files[*]}."
+if [ -s "$backup/notes" ]; then
+  echo "Look at these first:"
+  cat "$backup/notes"
+fi
