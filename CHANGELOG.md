@@ -19,12 +19,12 @@ turned on in the settings or on the phone.
 
 ### Added
 
-* Sound cues: the watch plays a tone (on watches with a speaker), and vibrates where it asks you
-  something, when it offers Start from head or a landmark, when a climb starts, is calibrated,
-  ended, saved or discarded, and when it was not saved. A setting, on the phone and in the pause menu: On (the default), Prompts
-  only, or Off. (#122)
-* The Ferrata phone app for Android (for testers, through Google Play's closed testing): while it listens during a
-  climb it speaks the watch's cues, or plays tones, on the phone, after the watch's own tone, through
+* Sound cues: the watch plays a tone (on watches with a speaker) when it offers Start from head or
+  a landmark, when a climb starts, is calibrated, ended, saved or discarded, and when it was not
+  saved. The two offers now vibrate twice (once before). A setting, in Garmin Connect's settings
+  and the pause menu: On (the default), Prompts only, or Off. (#122)
+* The Ferrata phone app for Android (for testers, through Google Play's closed testing): while it
+  listens during a climb it speaks the watch's cues, or plays tones, on the phone, after the watch's own tone, through
   the phone's speaker or wherever its sound goes, headphones included. It has its own switch for the
   cues, plays them as an alarm by default (or as media or a notification), and says on its Sounds
   card what silent mode, Do Not Disturb and connected headphones do to them. (#80, #245, #249)
