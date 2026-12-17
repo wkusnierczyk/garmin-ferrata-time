@@ -11,13 +11,6 @@ class BatteryFeedTest {
     private val pushed = mutableListOf<Pair<Long, Map<String, Any>>>()
     private var watches = true
 
-    /**
-     * The phone's uptime, which stands still while the phone sleeps: a timer counting it (a
-     * `Handler`) would never fall due below. The feed's timer, as `AlarmManager`'s
-     * `ELAPSED_REALTIME_WAKEUP`, takes a time on the elapsed clock, [now], which sleep does not stop.
-     */
-    private val uptime = 0L
-
     /** An alarm run by [advance] on the elapsed clock: one pending at most. */
     private val timer = object : BatteryFeed.Timer {
         var due: Long? = null
@@ -75,14 +68,28 @@ class BatteryFeedTest {
     }
 
     @Test
-    fun `the timer is set on the elapsed clock, so a sleeping phone still sends`() {
+    fun `the timer is set at a time on the feed's elapsed clock, not after a delay`() {
         now = 7 * minute
         feed.setListening(true)
         assertEquals(22 * minute, timer.due)
-        // The phone asleep for an hour: the elapsed clock moves on, uptime stands still.
         advance(60 * minute)
-        assertEquals(0L, uptime)
         assertEquals(listOf(7L, 22L, 37L, 52L, 67L).map { it * minute }, pushed.map { it.first })
+    }
+
+    @Test
+    fun `with no watch left, the timer stops until one says hello`() {
+        feed.setListening(true)
+        assertEquals(1, pushed.size)
+        watches = false
+        advance(15 * minute)
+        assertEquals(null, timer.due)
+        advance(3 * 60 * minute)
+        assertEquals(1, pushed.size)
+        watches = true
+        assertEquals(80, feed.answer()?.get("charge"))
+        assertEquals(now + 15 * minute, timer.due)
+        advance(15 * minute)
+        assertEquals(2, pushed.size)
     }
 
     @Test
@@ -145,10 +152,12 @@ class BatteryFeedTest {
         watches = false
         feed.setListening(true)
         assertTrue(pushed.isEmpty())
+        assertEquals(null, timer.due)
         watches = true
         now += minute
         feed.broadcast(Reading(80, plugged = false))
         assertEquals(listOf(minute), pushed.map { it.first })
+        assertEquals(16 * minute, timer.due)
     }
 
     @Test
