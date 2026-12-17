@@ -90,14 +90,17 @@ module SoundsTest {
         for (var i = 0; i < ALL.size(); i++) {
             Test.assertEqualMessage(Sounds.IDS[ALL[i]], want[i], "moment " + i);
         }
-        var c = Sounds.cue(Sounds.FROM_HEAD, false);
+        var c = Sounds.cue(Sounds.FROM_HEAD, false, false);
         Test.assertEqualMessage(c.size(), 3, "t, v and id");
         Test.assertMessage("cue".equals(c["t"] as Object?), "t");
         Test.assertMessage((c["v"] as Number) == 1, "v");
         Test.assertMessage("from_head".equals(c["id"] as Object?), "id");
-        c = Sounds.cue(Sounds.SAVED, true);
+        c = Sounds.cue(Sounds.SAVED, true, false);
         Test.assertEqualMessage(c.size(), 4, "a quiet one: and quiet");
         Test.assertMessage((c["quiet"] as Boolean) == true, "quiet");
+        c = Sounds.cue(Sounds.FROM_HEAD, false, true);
+        Test.assertEqualMessage(c.size(), 4, "with a spoken cue after it (#231): and joined");
+        Test.assertMessage((c["joined"] as Boolean) == true, "joined");
         return true;
     }
 

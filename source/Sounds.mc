@@ -111,16 +111,19 @@ module Sounds {
         return m == SAVED || m == DISCARDED;
     }
 
-    // The cue the phone app is sent, "quiet" => true when it is to play nothing.
-    function cue(m as Number, isQuiet as Boolean) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType> {
+    // The cue the phone app is sent, "quiet" => true when it is to play nothing; "joined" => true when a
+    // spoken cue (#231, Spoken) follows it for the same moment, whose words the phone says in place of
+    // its tone (231.5 A).
+    function cue(m as Number, isQuiet as Boolean, joined as Boolean) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType> {
         var d = {"t" => "cue", "v" => 1, "id" => IDS[m]} as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>;
         if (isQuiet) { d["quiet"] = true; }
+        if (joined) { d["joined"] = true; }
         return d;
     }
 
     // The moment on the watch and the phone: the vibration (the watch's vibration setting decides it),
-    // the tone, the cue.
-    function play(m as Number) as Void {
+    // the tone, the cue; joined when a spoken cue follows it (cue).
+    function play(m as Number, joined as Boolean) as Void {
         var s = System.getDeviceSettings();
         var dnd = (s has :doNotDisturb) ? s.doNotDisturb : false;
         var v = VIBE[m];
@@ -138,7 +141,7 @@ module Sounds {
             }
             Attention.playTone({:toneProfile => profiles});
         }
-        if (cueDue(m, setting, Phone.listening)) { send(cue(m, quiet(m, setting))); }
+        if (cueDue(m, setting, Phone.listening)) { send(cue(m, quiet(m, setting), joined)); }
     }
 
     // The cue's transmit: not in the unit tests' build (test.jungle), whose runner hangs on a transmit

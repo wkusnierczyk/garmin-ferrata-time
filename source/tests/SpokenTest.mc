@@ -154,9 +154,41 @@ module SpokenTest {
         Climb.use(r, :ferrata);
         Test.assertEqualMessage(climb(0.0, 1.5, false), "next 3 300 first @0 | exit 30 last @70 | danger 30 @110 | top 30 @270 | end @300",
             "half again slower: 1.2 minutes apart");
-        // The top and the end within the minute: one breath.
+        // The end is said at the top only, never ahead of it, even within the minute (#231's review).
         Climb.use(route([[3, 100, 2]] as Array<Array<Number> >, [] as Array<Array>), :ferrata);
-        Test.assertEqualMessage(climb(0.0, 1.0, false), "next 3 100 first @0 | top 30, end @70", "a short last stretch");
+        Test.assertEqualMessage(climb(0.0, 1.0, false), "next 3 100 first @0 | top 30 @70 | end @100", "a short last stretch");
+        return true;
+    }
+
+    // Only a grade change joins a point at its place beyond the minute: two points 10 m apart, two
+    // minutes of climbing apart, go apart (#231's review).
+    (:test)
+    function onlyAGradeChangeJoinsAPoint(logger as Logger) as Boolean {
+        Climb.use(route([[3, 100, 20], [3, 100, 20]] as Array<Array<Number> >, [["danger", 100], ["danger", 110]] as Array<Array>), :ferrata);
+        Test.assertEqualMessage(climb(0.0, 1.0, false), "next 3 200 first @0 | danger 30 @70 | danger 30 @80 | top 30 @170 | end @200",
+            "two dangers");
+        Climb.use(route([[3, 100, 20], [5, 100, 20]] as Array<Array<Number> >, [["danger", 100]] as Array<Array>), :ferrata);
+        Test.assertEqualMessage(climb(0.0, 1.0, false), "next 3 100 first @0 | danger 30, next 5 100 @70 | top 30 @170 | end @200",
+            "a danger where the grade changes: one phrase");
+        return true;
+    }
+
+    // A climb resumed (#54) says nothing it said before: the moments said go with the climb kept.
+    (:test)
+    function aResumeSaysNothingAgain(logger as Logger) as Boolean {
+        var r = route([[3, 100, 10], [5, 100, 10], [7, 100, 10]] as Array<Array<Number> >, [] as Array<Array>);
+        Climb.use(r, :ferrata);
+        Spoken.check(0.0, 1.0);
+        Test.assertEqualMessage(text(Spoken.check(80.0, 1.0) as Dictionary), "next 5 100", "the C, 20 m before it");
+        var kept = Spoken.done();
+        Test.assertEqualMessage(kept.toString(), [0, 1].toString(), "the moments said");
+        Climb.use(r, :ferrata);
+        Spoken.restore(kept);
+        Test.assertEqualMessage(Spoken.done().toString(), kept.toString(), "kept before the build too");
+        Test.assertMessage(Spoken.check(85.0, 1.0) == null, "resumed at 85 m: the C not again");
+        Test.assertEqualMessage(text(Spoken.check(180.0, 1.0) as Dictionary), "next 7 100", "the D in its time");
+        Climb.use(r, :ferrata);
+        Test.assertEqualMessage(text(Spoken.check(85.0, 1.0) as Dictionary), "next 5 100", "without the list it would be");
         return true;
     }
 
@@ -192,7 +224,8 @@ module SpokenTest {
     }
 
     // In the flow: sent at the tick on the ferrata while the climb goes, the phone listening and asking,
-    // Sounds On; none while paused, nor under Prompts only; no sound and no buzz on the watch.
+    // Sounds On; none while paused, nor under Prompts only; never through the #122 moments' sounds
+    // (play), so no sound and no buzz on the watch.
     (:test)
     function sentFromTheFlow(logger as Logger) as Boolean {
         Phone.reset();
@@ -213,7 +246,64 @@ module SpokenTest {
         f.tick(1000);
         Test.assertEqualMessage(f.said.size(), 1, "the first section");
         Test.assertMessage(text(f.said[0]).find("first") != null, "first: " + text(f.said[0]));
-        Test.assertEqualMessage(f.cues.size(), moments, "no #122 moment for it: no sound, no buzz");
+        Test.assertEqualMessage(f.cues.size(), moments, "not through play: no #122 moment, no sound, no buzz");
+        Phone.reset();
+        return true;
+    }
+
+    // A start at the head says the first grade with its moment, which goes first, joined: the phone says
+    // the words in place of its tone (231.5 A). Without the phone asking, nothing is joined.
+    (:test)
+    function aStartAtTheHeadJoinsTheFirstGrade(logger as Logger) as Boolean {
+        Phone.reset();
+        Sounds.setting = Sounds.ON;
+        var f = FlowTest.flow() as UnitsFlow;
+        f.press(:start);
+        FlowTest.choose(f, :atHead);
+        Test.assertEqualMessage(f.joined.size(), 0, "not asked: not joined");
+        Test.assertEqualMessage(f.said.size(), 0, "not asked: nothing said");
+        Phone.take({"t" => "hello", "v" => 1, "ahead" => true});
+        f = FlowTest.flow() as UnitsFlow;
+        f.press(:start);
+        FlowTest.choose(f, :atHead);
+        Test.assertMessage(FlowTest.same(f.joined, [Sounds.STARTED] as Array<Number>), "STARTED joined: " + f.joined);
+        Test.assertEqualMessage(f.said.size(), 1, "the first grade with it");
+        Test.assertMessage(text(f.said[0]).find("first") != null, "first: " + text(f.said[0]));
+        f.tick(1000);
+        Test.assertEqualMessage(f.said.size(), 1, "not again at the tick");
+        Phone.reset();
+        return true;
+    }
+
+    // End at the top, from a pause below where the place had got to: the end said with ENDED, joined,
+    // once; End here below the top says no end (#231's review).
+    (:test)
+    function endAtTheTopSaysTheEnd(logger as Logger) as Boolean {
+        Phone.reset();
+        Sounds.setting = Sounds.ON;
+        Phone.take({"t" => "hello", "v" => 1, "ahead" => true});
+        var f = FlowTest.ascentAt(100.0) as UnitsFlow;
+        f.press(:start);
+        FlowTest.choose(f, :end);
+        FlowTest.choose(f, :endAt);
+        f.press(:start);
+        Test.assertEqualMessage(f.phase(), Tracker.ENDED, "ended");
+        Test.assertEqualMessage(f.feed.tracker.d, Climb.totalD().toFloat(), "at the top");
+        Test.assertMessage(FlowTest.same(f.joined, [Sounds.ENDED] as Array<Number>), "ENDED joined: " + f.joined);
+        Test.assertEqualMessage(text(f.said[f.said.size() - 1]), "end", "the end, alone");
+        var n = f.said.size();
+        f.tick(1000);
+        Test.assertEqualMessage(f.said.size(), n, "once");
+        // End here, below the top.
+        f = FlowTest.ascentAt(100.0) as UnitsFlow;
+        f.press(:start);
+        FlowTest.choose(f, :end);
+        var m = f.menu as FlowMenu;
+        m.sel = m.items.size() - 1;
+        f.press(:start);
+        f.press(:start);
+        Test.assertEqualMessage(f.phase(), Tracker.ENDED, "ended here");
+        Test.assertEqualMessage(f.joined.size(), 0, "no end said below the top");
         Phone.reset();
         return true;
     }

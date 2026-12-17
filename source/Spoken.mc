@@ -14,11 +14,13 @@ import Toybox.Lang;
 // (Climb.FERRATA_POINTS), the top, and the end at the top. How far ahead (231.2 A): once each, a point
 // POINT_AHEAD metres of path ahead, a new grade GRADE_AHEAD metres before it starts, the first section
 // at the head; phrases due within GAP minutes of climbing of the first (at the climber's pace) are said
-// in one breath, one message, and so are a point and a grade change within SAME metres of each other.
+// in one breath, one message, and so is a grade change within SAME metres of a point said by time (no
+// chains: only with one that fell due by time). The end is said at the top only, never ahead of it; an
+// end confirmed at the top (End at the top) says it then (atTop).
 // Distances are along the path (each section's length and height combined, as pages 28 to 31 count
 // them). A moment the place has passed by more than PASSED metres (a calibration moved it on, a climb
 // started partway) is dropped unsaid; one already said is never said again, even after the place moves
-// back.
+// back, nor after a resume (#54): the climb kept carries the moments said (done, restore).
 //
 // Only while the phone app listens and has asked for them (its Say what's ahead switch, the hello's
 // "ahead", Phone.ahead; 231.3 A), on the ferrata while the climb goes (not paused), and under Sounds On:
@@ -31,6 +33,9 @@ import Toybox.Lang;
 // at the head, "k" => true on the K scale}, {"kind" => "exit" | "rest" | "danger" | "top", "in" =>
 // metres of path, "last" => true for the last exit}, {"kind" => "end"}, in the order said: by place,
 // and at one place danger, exit, rest, top, next, end. A phone app that does not know the id ignores it.
+//
+// A #122 moment cued at the same time (FlowMenus.cue) goes first, marked "joined" (Sounds.cue): the
+// phone says the words in place of its tone (231.5 A).
 //
 // Its cost per update (pages draw every second): the check is a comparison of the place with the next
 // moment's, worked out once a part (build); only when one is due does it measure the path and the
@@ -66,10 +71,30 @@ module Spoken {
     var said as Array<Boolean> = [] as Array<Boolean>;
     // The first moment not yet said or dropped.
     var next as Number = 0;
+    // The moments said or dropped before the last build, from a climb resumed (restore), marked at it.
+    var kept as Array<Number>? = null;
 
     // Another part, route or climb (Climb.use): the moments are built again at the next check, none said.
     function forget() as Void {
         kinds = null;
+        kept = null;
+    }
+
+    // The moments said or dropped, by their place in the order they fall due, for the climb kept (#54).
+    function done() as Array<Number> {
+        var out = [] as Array<Number>;
+        if (kinds == null) {
+            var k = kept;
+            return k != null ? k : out;
+        }
+        for (var i = 0; i < said.size(); i++) { if (said[i]) { out.add(i); } }
+        return out;
+    }
+
+    // A climb resumed (after Climb.use): the moments it had said or dropped, marked at the next build.
+    function restore(list as Array<Number>) as Void {
+        kinds = null;
+        kept = list;
     }
 
     // Whether spoken cues go now: the phone app listens and asked for them, and Sounds is On.
@@ -128,6 +153,11 @@ module Spoken {
             mark[i] = f[o];
             said[i] = false;
         }
+        var was = kept;
+        if (was != null) {
+            for (var i = 0; i < was.size(); i++) { if (was[i] >= 0 && was[i] < n) { said[was[i]] = true; } }
+        }
+        kept = null;
         next = 0;
     }
 
@@ -138,7 +168,7 @@ module Spoken {
         var n = (kinds as Array<Number>).size();
         while (next < n && said[next]) { next++; }
         if (next >= n || d + 0.01 < dueD[next]) { return null; }
-        var pc = Widgets.pathAtDistance(d), m = Climb.minuteAtDistance(d);
+        var pc = Widgets.pathAtDistance(d), m = Climb.minuteAtDistance(d), ks = kinds as Array<Number>;
         var pick = [] as Array<Number>;
         for (var j = next; j < n; j++) {
             if (said[j]) { continue; }
@@ -146,20 +176,33 @@ module Spoken {
                 said[j] = true;
                 continue;
             }
-            if (d + 0.01 >= dueD[j] || (dueM[j] - m) * pace <= GAP) { pick.add(j); }
+            var due = d + 0.01 >= dueD[j];
+            // The end at the top only, never ahead of it.
+            if (due || (ks[j] != END && (dueM[j] - m) * pace <= GAP)) { pick.add(j); }
         }
-        // A point and a grade change at one place are one phrase, whenever the second falls due; the end,
-        // said at the top rather than ahead of it, joins only by time.
-        var ks = kinds as Array<Number>;
+        // A grade change and a point at one place are one phrase, whenever the second falls due: each
+        // with one said by time, so no chain, and never two points or two grades.
+        var timed = pick.size();
         for (var j = next; j < n; j++) {
             if (said[j] || ks[j] == END || pick.indexOf(j) >= 0) { continue; }
-            for (var q = 0; q < pick.size(); q++) {
-                if (ks[pick[q]] != END && (at[j] - at[pick[q]]).abs() <= SAME) { pick.add(j); break; }
+            for (var q = 0; q < timed; q++) {
+                var o = ks[pick[q]];
+                if (o != END && (o == NEXT) != (ks[j] == NEXT) && (at[j] - at[pick[q]]).abs() <= SAME) { pick.add(j); break; }
             }
         }
         if (pick.size() == 0) { return null; }
         for (var q = 0; q < pick.size(); q++) { said[pick[q]] = true; }
         return message(ordered(pick), pc);
+    }
+
+    // The end confirmed at the top (End at the top, #231's review): the end said if it has not been,
+    // what was still ahead dropped; null below the top, or with the end said.
+    function atTop(d as Float, pace as Float) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? {
+        if (kinds == null) { build(); }
+        var ks = kinds as Array<Number>, e = ks.indexOf(END);
+        if (e < 0 || said[e] || d + 0.01 < dueD[e]) { return null; }
+        for (var j = 0; j < ks.size(); j++) { if (j != e) { said[j] = true; } }
+        return check(d, pace);
     }
 
     // The moments of a breath in the order said: by place, and within SAME metres by kind.

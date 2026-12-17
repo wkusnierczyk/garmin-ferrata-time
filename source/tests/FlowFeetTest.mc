@@ -34,8 +34,12 @@ class UnitsFlow extends FlowMenus {
     var cues as Array<Number> = [] as Array<Number>;
     var buzzes as Number = 0;
 
-    function cue(m as Number) as Void {
+    // Those a spoken cue followed (joined, #231), in turn.
+    var joined as Array<Number> = [] as Array<Number>;
+
+    function play(m as Number, j as Boolean) as Void {
         cues.add(m);
+        if (j) { joined.add(m); }
         if (Sounds.VIBE[m] != Sounds.NO_VIBE) { buzzes++; }
     }
 
