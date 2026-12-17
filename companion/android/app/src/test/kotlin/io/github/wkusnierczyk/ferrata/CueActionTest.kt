@@ -65,4 +65,17 @@ class CueActionTest {
         assertEquals("Sounds", line.first(CueStyle.VOICE))
         assertEquals(emptyList<Pair<String, String>>(), revised)
     }
+
+    @Test
+    fun `a spoken cue plays only with Say what's ahead on, and is not shown while it is off`() {
+        assertEquals(CueAction.QUIET, CueAction.ahead(sayAhead = false, playOnPhone = true, volume = 50))
+        assertEquals(CueAction.PLAY, CueAction.ahead(sayAhead = true, playOnPhone = true, volume = 50))
+        assertEquals(CueAction.OFF_ON_PHONE, CueAction.ahead(sayAhead = true, playOnPhone = false, volume = 50))
+        assertEquals(CueAction.VOLUME_ZERO, CueAction.ahead(sayAhead = true, playOnPhone = true, volume = 0))
+    }
+
+    @Test
+    fun `Say what's ahead is off by default`() {
+        assertFalse(SettingsState().sayAhead)
+    }
 }

@@ -30,6 +30,9 @@ enum class Tone(val notes: List<Pair<Int, Int>>) {
 
     /** Tick: one short E7. */
     TICK(listOf(2637 to 45)),
+
+    /** Heads-up: up E7 A7; a spoken cue's (#231) when no voice can say it. */
+    HEADS_UP(listOf(2637 to 70, 3520 to 140)),
     ;
 
     /** The notes the phone plays: the watch's, an octave lower. */

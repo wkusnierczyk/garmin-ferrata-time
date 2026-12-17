@@ -28,6 +28,12 @@ enum class CueAction(val outcome: String?) {
             volume == 0 -> VOLUME_ZERO
             else -> PLAY
         }
+
+        /**
+         * A spoken cue (#231): as a cue, quiet while Say what's ahead is off (a watch that has not had
+         * the hello since it was turned off may still send one): neither played nor shown.
+         */
+        fun ahead(sayAhead: Boolean, playOnPhone: Boolean, volume: Int): CueAction = of(!sayAhead, playOnPhone, volume)
     }
 }
 

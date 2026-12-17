@@ -31,7 +31,8 @@ import java.util.Locale
  * cue that comes while the engine is still starting waits for it, at most [INIT_WAIT_MS], then plays
  * as a tone. While there is no voice, a Voice cue plays its tone and the engine is tried again for
  * the next one ([VoiceRetry]); [recheckVoice] tries at once, for every live player when the app comes
- * back to the front ([VoiceStatus.recheckAll]). Each player publishes the voice it settles on to
+ * back to the front ([VoiceStatus.recheckAll]). A spoken cue (#231, [say]) is words in either style,
+ * the Heads-up tone for want of a voice. Each player publishes the voice it settles on to
  * [VoiceStatus] under its [owner], for the Sounds card, and each cue reports the style it sounded in,
  * for the last-cue card.
  *
@@ -233,7 +234,28 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
         played: (CueStyle) -> Unit = {},
         done: () -> Unit = {},
     ) {
-        val attributes = cueAttributes(settings.stream, settings.style)
+        val wait = if (afterWatchTone) AfterTone.waitMs(moment) else 0L
+        queue(Said(moment.id, moment.words, moment.tone), settings.style, settings, wait, played, done)
+    }
+
+    /**
+     * Says [words], a spoken cue (#231), as [settings] say but always in words, Sounds chosen or not:
+     * the watch plays no tone for it, so it sounds at once, after the cues before it. With no voice it
+     * plays the Heads-up tone ([Tone.HEADS_UP]). [played] and [done] as for [play].
+     */
+    fun say(words: String, settings: SettingsState, played: (CueStyle) -> Unit = {}, done: () -> Unit = {}) =
+        queue(Said(AHEAD, words, Tone.HEADS_UP), CueStyle.VOICE, settings, 0L, played, done)
+
+    /** Takes the focus now, so it covers the wait, and sounds [said] in [style] after [wait] ms ([AfterTone]). */
+    private fun queue(
+        said: Said,
+        style: CueStyle,
+        settings: SettingsState,
+        wait: Long,
+        played: (CueStyle) -> Unit,
+        done: () -> Unit,
+    ) {
+        val attributes = cueAttributes(settings.stream, style)
         val volume = settings.volume / 100f
         // The first cue of a run takes the focus with its own stream's attributes.
         if (focus.held == 0) {
@@ -243,16 +265,18 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
                 .build()
         }
         val release = focus.hold(then = done)::release
-        val wait = if (afterWatchTone) AfterTone.waitMs(moment) else 0L
-        afterTone.add(wait) { sound(moment, settings.style, attributes, volume, release, played) }
+        afterTone.add(wait) { sound(said, style, attributes, volume, release, played) }
     }
+
+    /** What a cue sounds as: its words, its tone for want of them, and a tag for its utterance ids. */
+    private class Said(val tag: String, val words: String, val tone: Tone)
 
     /** The style a cue chosen as [chosen] would sound in now. */
     fun styleNow(chosen: CueStyle): CueStyle = styleFor(chosen, engine)
 
     /** Speaks or plays the cue now; Voice waits for an engine still starting, the cues in order. */
     private fun sound(
-        moment: Moment,
+        said: Said,
         style: CueStyle,
         attributes: AudioAttributes,
         volume: Float,
@@ -260,15 +284,15 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
         played: (CueStyle) -> Unit,
     ) {
         if (style == CueStyle.VOICE && engine == Voice.STARTING) {
-            waiting += { sound(moment, style, attributes, volume, release, played) }
+            waiting += { sound(said, style, attributes, volume, release, played) }
             return
         }
         val tone = {
             played(CueStyle.SOUNDS)
-            playTone(moment.tone, attributes, volume, release)
+            playTone(said.tone, attributes, volume, release)
         }
         if (style == CueStyle.VOICE && engine == Voice.READY) {
-            speak(moment, attributes, volume, release, tone) { played(CueStyle.VOICE) }
+            speak(said, attributes, volume, release, tone) { played(CueStyle.VOICE) }
         } else {
             tone()
             if (style == CueStyle.VOICE) retryVoice()
@@ -276,7 +300,7 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
     }
 
     private fun speak(
-        moment: Moment,
+        said: Said,
         attributes: AudioAttributes,
         volume: Float,
         release: () -> Unit,
@@ -284,11 +308,11 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
         spoken: () -> Unit,
     ) {
         val engine = tts ?: return fallback()
-        val id = "${moment.id}-${++utterances}"
+        val id = "${said.tag}-${++utterances}"
         speaking.add(id, onSounded = release, onFailed = fallback)
         engine.setAudioAttributes(attributes)
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
-        if (engine.speak(moment.words, TextToSpeech.QUEUE_ADD, params, id) != TextToSpeech.SUCCESS) {
+        if (engine.speak(said.words, TextToSpeech.QUEUE_ADD, params, id) != TextToSpeech.SUCCESS) {
             speaking.remove(id)
             fallback()
             // The engine may have died without a word (its process killed): start it again.
@@ -298,7 +322,7 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
         spoken()
         // Should the engine die or hang without calling back, the word still fails in time, gives back
         // its focus and restarts the engine; a watchdog for a word already finished does nothing.
-        val due = SystemClock.uptimeMillis() + speaking.watchdogIn(moment.words)
+        val due = SystemClock.uptimeMillis() + speaking.watchdogIn(said.words)
         main.postAtTime({ if (speaking.finish(id, failed = true)) restartLater(engine) }, watchdogs, due)
     }
 
@@ -353,6 +377,7 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
         const val TAIL_MS = 150L
         const val INIT_WAIT_MS = 2_000L
         const val AWAKE_MS = 1_500L
+        const val AHEAD = "ahead"
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.wkusnierczyk.ferrata.audio.CuePlayer
 import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
+import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.watch.WatchLink
 
@@ -53,6 +54,7 @@ class ListenService : Service() {
         )
         WatchLink.start(this)
         WatchLink.cueHandler = { moment, quiet, id -> play(moment, quiet, id = id) }
+        WatchLink.aheadHandler = { items, id -> say(items, id) }
         WatchLink.setListening(true)
         return START_NOT_STICKY
     }
@@ -79,6 +81,20 @@ class ListenService : Service() {
         return outcome
     }
 
+    /**
+     * Says a spoken cue the watch sent (#231): in words whichever style, as Say what's ahead, Play cues
+     * on this phone and the volume allow ([CueAction.ahead]); returns what it did, for the last-cue
+     * card, or null while Say what's ahead is off.
+     */
+    private fun say(items: List<Ahead>, id: Long): String? {
+        val now = settings.value
+        val action = CueAction.ahead(now.sayAhead, now.playOnPhone, now.volume)
+        if (action != CueAction.PLAY) return action.outcome
+        val line = PlayedLine({ playedOutcome(it, now.stream, now.volume) }) { from, to -> WatchLink.reviseLastCue(id, from, to) }
+        player.say(Ahead.words(items), now, played = line::played)
+        return line.first(player.styleNow(CueStyle.VOICE))
+    }
+
     private fun stop() {
         endListening()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -90,6 +106,7 @@ class ListenService : Service() {
         if (WatchLink.state.value.listening) WatchLink.sayBye()
         WatchLink.setListening(false)
         WatchLink.cueHandler = null
+        WatchLink.aheadHandler = null
     }
 
     override fun onDestroy() {

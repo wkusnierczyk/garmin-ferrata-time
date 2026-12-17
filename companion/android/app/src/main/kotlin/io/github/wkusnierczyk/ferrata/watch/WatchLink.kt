@@ -17,6 +17,7 @@ import com.garmin.android.connectiq.IQDevice.IQDeviceStatus
 import io.github.wkusnierczyk.ferrata.FerrataApplication
 import io.github.wkusnierczyk.ferrata.battery.PhoneBattery
 import io.github.wkusnierczyk.ferrata.pages.PageRetry
+import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.FerrataApp
 import io.github.wkusnierczyk.ferrata.protocol.Message
 import io.github.wkusnierczyk.ferrata.protocol.Messages
@@ -56,10 +57,22 @@ data class Watch(
 )
 
 /**
- * The last cue the watch sent, and what the phone did with it; [id] tells this record from another of
- * the same moment ([WatchLink.newCueId]), for [WatchLink.reviseLastCue].
+ * The last cue the watch sent, and what the phone did with it: its [label] (its moment's kind, or AHEAD
+ * for a spoken cue, #231) and its [words]; [id] tells this record from another of the same moment
+ * ([WatchLink.newCueId]), for [WatchLink.reviseLastCue].
  */
-data class LastCue(val moment: Moment, val atMillis: Long, val outcome: String, val id: Long = 0)
+data class LastCue(val label: String, val words: String, val atMillis: Long, val outcome: String, val id: Long = 0) {
+    companion object {
+        /** A spoken cue's label on the card. */
+        const val AHEAD = "AHEAD"
+
+        fun of(moment: Moment, atMillis: Long, outcome: String, id: Long = 0) =
+            LastCue(moment.kind.name, moment.words, atMillis, outcome, id)
+
+        fun of(items: List<Ahead>, atMillis: Long, outcome: String, id: Long = 0) =
+            LastCue(AHEAD, Ahead.words(items), atMillis, outcome, id)
+    }
+}
 
 data class LinkState(
     val garminConnect: GarminConnect = GarminConnect.CHECKING,
@@ -74,7 +87,8 @@ data class LinkState(
  * The app's one link to the watch, for the process's life: the Connect IQ Mobile SDK, through
  * Garmin Connect. It listens to every paired watch for Ferrata's messages (all four app ids),
  * tracks which watch is connected and runs Ferrata, and answers Ferrata's hello while the app
- * listens. Cues go to [cueHandler], which [ListenService] sets while it runs. The Pages screen's
+ * listens. Cues go to [cueHandler], and spoken cues (#231) to [aheadHandler], which [ListenService]
+ * sets while it runs. The Pages screen's
  * list goes the same way, to the watches whose Ferrata said hello, listening or not ([sendPages]),
  * and so does the phone's battery: in answer to each hello, and while the app listens ([sendBattery]).
  *
@@ -113,6 +127,13 @@ object WatchLink {
      * which the card does not show.
      */
     var cueHandler: ((Moment, Boolean, Long) -> String?)? = null
+
+    /**
+     * Says a spoken cue (#231: its items, and the id its last-cue record will carry); set while the app
+     * listens. Returns what it did, for the last-cue card, or null when it is not shown (Say what's
+     * ahead off).
+     */
+    var aheadHandler: ((List<Ahead>, Long) -> String?)? = null
 
     private val cueIds = java.util.concurrent.atomic.AtomicLong()
 
@@ -241,7 +262,7 @@ object WatchLink {
             Message.Hello -> {
                 greet(device, app)
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
-                if (mutable.value.listening) send(device, app, Messages.hello())
+                if (mutable.value.listening) send(device, app, hello())
                 sendPages(device, app)
                 PhoneBattery.answer()?.let { send(device, app, it) }
             }
@@ -267,7 +288,24 @@ object WatchLink {
                 }
                 // A quiet cue (#122) is silent by the watch's choice: neither played nor missed.
                 if (outcome != null) {
-                    mutable.update { it.copy(lastCue = LastCue(message.moment, System.currentTimeMillis(), outcome, id)) }
+                    mutable.update { it.copy(lastCue = LastCue.of(message.moment, System.currentTimeMillis(), outcome, id)) }
+                }
+            }
+            is Message.Ahead -> {
+                greet(device, app)
+                setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
+                sendPages(device, app)
+                val handler = aheadHandler
+                val id = newCueId()
+                val outcome = if (mutable.value.listening && handler != null) {
+                    handler(message.items, id)
+                } else if (FerrataApplication.settings.value.sayAhead) {
+                    "Missed: the app wasn't listening"
+                } else {
+                    null
+                }
+                if (outcome != null) {
+                    mutable.update { it.copy(lastCue = LastCue.of(message.items, System.currentTimeMillis(), outcome, id)) }
                 }
             }
             is Message.Unknown -> Log.i(TAG, "Ignored a message: ${message.why}")
@@ -283,10 +321,24 @@ object WatchLink {
     fun setListening(listening: Boolean) {
         mutable.update { it.copy(listening = listening) }
         PhoneBattery.setListening(listening)
-        if (!listening) return
+        if (listening) helloRunning()
+    }
+
+    /**
+     * Say what's ahead changed (#231): while the app listens, the hello goes again to the watches
+     * running Ferrata, so they start or stop sending the spoken cues at once, not at their next hello.
+     */
+    fun aheadChanged() {
+        if (mutable.value.listening) helloRunning()
+    }
+
+    /** The phone's hello, asking for the spoken cues while Say what's ahead is on (#231). */
+    private fun hello() = Messages.hello(ahead = FerrataApplication.settings.value.sayAhead)
+
+    private fun helloRunning() {
         mutable.value.watches.filter { it.running }.forEach { watch ->
             val device = devices.firstOrNull { it.deviceIdentifier == watch.id } ?: return@forEach
-            greeted[watch.id]?.let { app -> send(device, app, Messages.hello()) }
+            greeted[watch.id]?.let { app -> send(device, app, hello()) }
         }
     }
 
@@ -359,7 +411,11 @@ object WatchLink {
 
     /** Records a cue the app played itself (the test buttons), for the last-cue card. */
     fun recordTest(moment: Moment, outcome: String, id: Long) =
-        mutable.update { it.copy(lastCue = LastCue(moment, System.currentTimeMillis(), outcome, id)) }
+        mutable.update { it.copy(lastCue = LastCue.of(moment, System.currentTimeMillis(), outcome, id)) }
+
+    /** Records a spoken cue the app said itself (Test what's ahead), for the last-cue card. */
+    fun recordTest(items: List<Ahead>, outcome: String, id: Long) =
+        mutable.update { it.copy(lastCue = LastCue.of(items, System.currentTimeMillis(), outcome, id)) }
 
     /**
      * Sends [message]; [sent] runs once Garmin Connect says the watch has it, [failed] when it says
