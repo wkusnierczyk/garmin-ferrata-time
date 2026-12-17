@@ -1,14 +1,17 @@
-"""Tests for tools/logo.py (#264): design/logo/ holds what it writes, and the phone's one-colour
-outline is the shape phone-mono.svg masks."""
+"""Tests for tools/logo.py (#264): design/logo/ holds what it writes, the phone's drawables its path
+data, and the phone's one-colour outline is the shape phone-mono.svg masks."""
 import io
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
 import logo
 
+REPO = Path(__file__).resolve().parents[2]
+DRAWABLE = REPO / "companion" / "android" / "app" / "src" / "main" / "res" / "drawable"
 
 
 def test_committed_designs_are_the_tools():
@@ -32,6 +35,27 @@ def test_route_is_the_ridge_inset_to_the_second_summit(width):
     for i, point in enumerate(route):
         for a, b in ((m[i - 1], m[i]), (m[i], m[i + 1])):
             assert distance(point, a, b) == pytest.approx(width["d"], abs=0.01)
+
+
+def drawable_paths(name):
+    return re.findall(r'android:pathData="([^"]+)"', (DRAWABLE / name).read_text(encoding="utf-8"))
+
+
+def test_launcher_icon_is_the_logos():
+    paths = logo.phone_paths()
+    want = [paths["mountain"], paths["route"], paths["first dot"], paths["last dot"]]
+    assert drawable_paths("ic_launcher_foreground.xml") == want
+
+
+@pytest.mark.parametrize("name", ["ic_launcher_monochrome.xml", "ic_notification.xml"])
+def test_one_colour_icons_are_the_outline(name):
+    assert drawable_paths(name) == [logo.outline()]
+    assert 'android:fillType="evenOdd"' in (DRAWABLE / name).read_text(encoding="utf-8")
+
+
+def test_themed_icon_uses_the_one_colour_layer():
+    adaptive = (DRAWABLE.parent / "mipmap-anydpi" / "ic_launcher.xml").read_text(encoding="utf-8")
+    assert '<monochrome android:drawable="@drawable/ic_launcher_monochrome" />' in adaptive
 
 
 def test_outline_is_the_masked_shape():
