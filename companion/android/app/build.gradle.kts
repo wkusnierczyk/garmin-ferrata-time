@@ -16,12 +16,21 @@ android {
         // Google Play requires API 36 for new apps since 31 August 2026.
         targetSdk = 36
         // The release workflow passes both from the tag (FERRATA_VERSION_NAME, FERRATA_VERSION_CODE;
-        // README.md, *Signing*); any other build keeps these.
+        // README.md, *Signing*). Any other build has versionCode 1 and the version of the watch app's
+        // manifest.xml, at the repository's root, so it follows the releases with nothing to bump
+        // (#269); after a tooling-only release, which leaves the manifest as it was, it is the
+        // version before it.
         versionCode = providers.gradleProperty("FERRATA_VERSION_CODE").orNull?.let {
             it.toIntOrNull()?.takeIf { code -> code > 0 }
                 ?: throw GradleException("FERRATA_VERSION_CODE must be a positive whole number, not '$it'")
         } ?: 1
-        versionName = providers.gradleProperty("FERRATA_VERSION_NAME").orNull ?: "0.3.0"
+        versionName = providers.gradleProperty("FERRATA_VERSION_NAME").orNull ?: run {
+            val manifest = rootProject.layout.projectDirectory.file("../../manifest.xml")
+            val text = providers.fileContents(manifest).asText.orNull
+                ?: throw GradleException("No FERRATA_VERSION_NAME, and no ${manifest.asFile} to read the version from")
+            Regex("""<iq:application\b[^>]*\sversion="([^"]+)"""").find(text)?.groupValues?.get(1)
+                ?: throw GradleException("No version on <iq:application> in ${manifest.asFile}")
+        }
     }
 
     buildFeatures {

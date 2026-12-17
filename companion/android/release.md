@@ -50,7 +50,7 @@ The tag gives both versions, so a release needs no commit to bump them (`tools/a
 
 Play takes a bundle only with a `versionCode` higher than any before it. This one rises with the version and needs no counter, so releases go out in version order only (when two tags' upload jobs both wait for approval, approve the lower version first: Play would refuse it after the higher one), and minor and patch stay below 100 (the script refuses a tag that breaks this). A tag is never reused: when a bundle is refused, the next attempt is a new patch version. Every release carries a phone app bundle at the release's version, whether or not the phone app changed.
 
-A build other than the release's, local or CI's, has `app/build.gradle.kts`'s defaults: `versionCode` 1 and the `versionName` written there.
+A build other than the release's, local or CI's, has `app/build.gradle.kts`'s defaults: `versionCode` 1, and as `versionName` the watch app's version, which it reads from `manifest.xml` (a debug build adds `-debug`: `0.4.0-debug`). It follows the releases with nothing to bump; after a release that changes only the tooling, which leaves the manifest as it was, it is the version before it (#269).
 
 ## Release notes
 
@@ -161,7 +161,15 @@ gcloud iam service-accounts add-iam-policy-binding "$ACCOUNT" --project "$PROJEC
 
 The service account needs no role in the Cloud project; its rights are in Play Console. GitHub documents `workflow_ref` as `<owner>/<repo>/.github/workflows/<file>@<ref>` and does not say it changes with the immutable subject; if the first upload's *google-github-actions/auth* step is refused, compare the condition with the token's claims before loosening it.
 
-**Play Console.** *Users and permissions* is on the developer account's home page, not inside an app: *Invite new users*, the account's address, `ferrata-release@ferrata-release.iam.gserviceaccount.com`, with no account permissions; *Add app*, Ferrata (`app.ferrata`) only, with *View app information (read-only)* under *App access* (the base the other permissions need) and *Release apps to testing tracks* under *Releases*. Nothing else: not *Admin*, not *Release to production, exclude devices, and use Play App Signing*, not *Manage testing tracks and edit tester lists*, and not Sleevesight. A service account needs no acceptance. Invited on 2026-12-16.
+**Play Console.** *Users and permissions* is on the developer account's home page, not inside an app: *Invite new users*, the account's address, `ferrata-release@ferrata-release.iam.gserviceaccount.com`, with no account permissions; *Add app*, Ferrata (`app.ferrata`) only, with three app permissions:
+
+- *View app information (read-only)*, under *App access*: the base the other two need;
+- *Release apps to testing tracks*, under *Releases*;
+- *Manage testing tracks and edit tester lists*, under *Releases*.
+
+Without the last two, the bundle upload and the track update go through and the edit's commit is refused with `403 PERMISSION_DENIED` ([Refusals from Play](#refusals-from-play)).
+
+Nothing else: not *Admin*, not *Release to production, exclude devices, and use Play App Signing*, and not Sleevesight. A service account needs no acceptance. Invited on 2026-12-16 with *View app information* alone; the two under *Releases* added on 2026-12-17, when 0.4.0's upload was refused at its commit (#269).
 
 **The variables**, of the repository, set from the owner's machine with `gh` (Cloud Shell has no signed-in `gh`) on 2026-12-16; in another project, its number comes from `gcloud projects describe <project> --format 'value(projectNumber)'`. They are public: neither grants anything outside the condition above. Set them last: only once step 1's environment and ruleset exist and the first bundle is in Play (step 3), with `UPLOAD_CERT_SHA256` set, since the upload job starts uploading, after its approval, the moment both are set:
 
@@ -173,13 +181,14 @@ gh variable set PLAY_SERVICE_ACCOUNT -R wkusnierczyk/garmin-ferrata-time \
 gh variable list -R wkusnierczyk/garmin-ferrata-time
 ```
 
-Optional ones, unset by default, of the repository too: `PLAY_TRACK` (the track's id; `alpha` when unset; never `production`) and `PLAY_RELEASE_STATUS` ([Refusals from Play](#refusals-from-play)).
+Optional ones, unset by default, of the repository too: `PLAY_TRACK` (the track's id; `alpha` when unset; never `production`) and `PLAY_RELEASE_STATUS`, only for an app Play still lists as a draft ([Refusals from Play](#refusals-from-play)). Neither is set (2026-12-17).
 
 ## Refusals from Play
 
 At the track update or the commit, Play may refuse with:
 
-- *Only releases with status draft may be created on draft app*: Play still treats the app as a draft, which it may do until a release has been reviewed. Set `PLAY_RELEASE_STATUS` to `draft` (`gh variable set PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time --body draft`) and re-run the upload job: the release is left, named and with its notes, as a draft in Play Console, to roll out there. Delete the variable once Play no longer lists the app as a draft (`gh variable delete PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time`).
+- *Only releases with status draft may be created on draft app*: Play still treats the app as a draft, which it may do until a release has been reviewed. Set `PLAY_RELEASE_STATUS` to `draft` (`gh variable set PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time --body draft`) and re-run the upload job: the release is left, named and with its notes, as a draft in Play Console, to roll out there. Delete the variable once Play no longer lists the app as a draft (`gh variable delete PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time`), so that each upload completes, to the track's testers, by itself. Ferrata's first automated upload, 0.4.0's, met this; the variable was set for it, and deleted on 2026-12-17, once Play Console listed the app in closed testing (#269).
+- `403 PERMISSION_DENIED`, *The caller does not have permission*, at the edit's commit, after the bundle upload and the track update have gone through: the service account lacks the app permissions *Release apps to testing tracks* and *Manage testing tracks and edit tester lists* ([step 4](#4-google-play-developer-api), *Play Console*). Tick both for `app.ferrata` in *Users and permissions* and re-run the upload job; it takes effect at once. 0.4.0's upload met this too (#269).
 - *Changes cannot be sent for review automatically* (`changesNotSentForReview`): Play has rejected an earlier change, and until it is fixed, changes go for review only from Play Console. The run has discarded its edit; upload the bundle from the draft release by hand, as in step 3, and send it for review there.
 
 A version code Play has seen (a re-run after a successful upload) is refused too: the next attempt is a new patch version.
