@@ -18,6 +18,11 @@ package io.github.wkusnierczyk.ferrata.protocol
  * - phone to watch, pages: `{"t": "pages", "v": 1, "list": [...]}`, the pages on, in order, from
  *   the app's Pages screen (#235; the watch's side is #125's `PageSet.fromPhone`), to the watches
  *   whose Ferrata said hello, listening or not; a list the watch has not taken goes at the next hello.
+ * - phone to watch, battery: `{"t": "battery", "v": 1, "charge": <percent>, "rate": <percent an
+ *   hour>}`, the phone's charge (a whole percent) and the rate it falls at (a tenth of a percent;
+ *   0 while plugged in), for the watch's pages 26 and 27 (#81; the watch's side is `Phone.takeBattery`),
+ *   in answer to every hello and as it changes ([io.github.wkusnierczyk.ferrata.battery.BatterySend]),
+ *   to the watches whose Ferrata said hello, listening or not.
  */
 sealed interface Message {
     /** The watch's Ferrata has started. */
@@ -58,4 +63,8 @@ object Messages {
 
     /** The pages on, in order, for the watch to keep (#125, #235): F4 first while on. */
     fun pages(list: List<String>): Map<String, Any> = mapOf("t" to "pages", "v" to VERSION, "list" to list)
+
+    /** The phone's battery (#81): its [charge] in percent, and the [rate] it falls at, in percent an hour, to a tenth. */
+    fun battery(charge: Int, rate: Float): Map<String, Any> =
+        mapOf("t" to "battery", "v" to VERSION, "charge" to charge, "rate" to Math.round(rate * 10) / 10f)
 }

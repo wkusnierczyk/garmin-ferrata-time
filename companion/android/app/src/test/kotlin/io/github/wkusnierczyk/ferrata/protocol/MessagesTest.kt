@@ -53,4 +53,11 @@ class MessagesTest {
         assertEquals(mapOf("t" to "bye", "v" to 1), Messages.bye())
         assertEquals(mapOf("t" to "pages", "v" to 1, "list" to listOf("F4", "1")), Messages.pages(listOf("F4", "1")))
     }
+
+    @Test
+    fun `the phone's battery carries its charge and its rate to a tenth`() {
+        assertEquals(mapOf("t" to "battery", "v" to 1, "charge" to 57, "rate" to 3.5f), Messages.battery(57, 3.46f))
+        assertEquals(mapOf("t" to "battery", "v" to 1, "charge" to 100, "rate" to 0f), Messages.battery(100, 0f))
+        assertEquals(6f, Messages.battery(80, 6f)["rate"])
+    }
 }
