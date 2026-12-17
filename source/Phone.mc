@@ -92,8 +92,10 @@ module Phone {
         var t = data.get("t"), v = data.get("v");
         var c = number(data.get("charge") as Object?), r = number(data.get("rate") as Object?);
         if (!(t instanceof String) || !t.equals("battery") || !(v instanceof Number) || v != 1) { return false; }
-        // Written the positive way, so NaN, which compares false, fails it; infinity fails the bounds.
-        if (c == null || r == null || !(c >= 0.0 && c <= 100.0 && r >= 0.0 && r <= MAX_RATE)) { return false; }
+        // The bounds reject infinity, but not NaN: the simulator does not compare it the IEEE way, and a
+        // NaN rate passed them (#285). So NaN goes by its text, as before #278's last change.
+        if (c == null || r == null || isNaN(c) || isNaN(r)) { return false; }
+        if (!(c >= 0.0 && c <= 100.0 && r >= 0.0 && r <= MAX_RATE)) { return false; }
         battery = [c, r, at];
         return true;
     }
@@ -108,6 +110,11 @@ module Phone {
         var age = now - b[2];
         if (age < 0 || age > STALE_MS) { return null; }
         return [b[0], b[1], age / 60000.0];
+    }
+
+    // Whether x is NaN, by its text ("nan", either sign): it compares in no way the simulator keeps.
+    function isNaN(x as Float) as Boolean {
+        return x.toString().find("nan") != null;
     }
 
     // A number of any kind as a Float; null for anything else.
