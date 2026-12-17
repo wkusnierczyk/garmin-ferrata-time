@@ -22,8 +22,8 @@ anything you would rather not share, such as a map of where you were.
 
 **Platform**
  - Watch: [e.g. epix Pro (Gen 2) 47 mm]
- - Watch firmware: [e.g. 21.19]
- - Watch app and its version: [e.g. Ferrata 0.5.0 or Ferrata Demo 0.5.0, as Garmin Connect shows it, or the commit of a sideloaded build]
+ - Watch firmware: [e.g. 21.19, from the watch's Settings > System > About]
+ - Watch app and its version: [e.g. Ferrata 0.5.0 or Ferrata Demo 0.5.0; in the Garmin Connect app, tap your watch, then Activities & Apps, then the app. Or the commit of a sideloaded build]
  - Phone app's version, if the phone is involved: [e.g. 0.5.0, from its About screen]
  - Phone and Android version, if the phone is involved: [e.g. Pixel 8, Android 15]
  - SDK, for a build or simulator problem: [e.g. 9.3.0]
