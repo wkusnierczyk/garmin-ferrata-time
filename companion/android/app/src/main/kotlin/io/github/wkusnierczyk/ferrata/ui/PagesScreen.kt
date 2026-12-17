@@ -489,12 +489,12 @@ private object Stills {
     }.getOrNull()?.also { cache.put(id, it) }
 }
 
-/** A page's picture, round: the site's still, or drawn for F4 and 32P. */
+/** A page's picture, round: the site's still, or drawn for F4. */
 @Composable
 private fun PagePicture(id: String, size: Dp) {
     val round = Modifier.size(size).clip(CircleShape).background(Color.Black)
     if (id in Pages.DRAWN) {
-        DrawnPage(id, round)
+        DrawnPage(round)
         return
     }
     val context = LocalContext.current
@@ -510,7 +510,7 @@ private fun PagePicture(id: String, size: Dp) {
 private fun AnimatedPage(id: String) {
     val round = Modifier.fillMaxSize().clip(CircleShape).background(Color.Black)
     if (id in Pages.DRAWN) {
-        DrawnPage(id, round)
+        DrawnPage(round)
         return
     }
     val context = LocalContext.current
@@ -559,11 +559,11 @@ private val Grey = Color(0xFF9AA0A3)
 private val Green = Color(0xFF3FD77F)
 
 /**
- * The pages the site has no right picture of, drawn as the mock-up's `F4SVG` and `P32SVG`: in a
- * 416-unit square, as the watch's screen.
+ * The page the site has no picture of, F4, drawn as the mock-up's `F4SVG`: in a 416-unit square, as
+ * the watch's screen.
  */
 @Composable
-private fun DrawnPage(id: String, modifier: Modifier) {
+private fun DrawnPage(modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val condensed = remember { FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL)) }
     Canvas(modifier) {
@@ -577,18 +577,10 @@ private fun DrawnPage(id: String, modifier: Modifier) {
         }
         fun span(units: Float, color: Color, weight: FontWeight = FontWeight.SemiBold) =
             SpanStyle(fontSize = (units * u).toSp(), color = color, fontWeight = weight)
-        if (id == Pages.F4) {
-            text(AnnotatedString("APPROACH"), 208f, 79f, 36f)
-            text(buildAnnotatedString { append("1.5 "); withStyle(span(32f, Grey)) { append("km") } }, 208f, 170f, 52f, weight = FontWeight.SemiBold)
-            text(AnnotatedString("0:23"), 208f, 242f, 52f, weight = FontWeight.SemiBold)
-            text(buildAnnotatedString { withStyle(span(27f, Grey)) { append("to ") }; append("HEAD") }, 208f, 308f, 44f, Green)
-        } else {
-            text(buildAnnotatedString { append("VERTICAL "); withStyle(span(40f, Grey, FontWeight.Bold)) { append("m/h") } }, 208f, 138f, 40f)
-            text(AnnotatedString("127"), 128f, 214f, 104f)
-            text(AnnotatedString("97"), 290f, 214f, 104f)
-            text(AnnotatedString("Current"), 128f, 290f, 34f, Grey, FontWeight.SemiBold)
-            text(AnnotatedString("Average"), 290f, 290f, 34f, Grey, FontWeight.SemiBold)
-        }
+        text(AnnotatedString("APPROACH"), 208f, 79f, 36f)
+        text(buildAnnotatedString { append("1.5 "); withStyle(span(32f, Grey)) { append("km") } }, 208f, 170f, 52f, weight = FontWeight.SemiBold)
+        text(AnnotatedString("0:23"), 208f, 242f, 52f, weight = FontWeight.SemiBold)
+        text(buildAnnotatedString { withStyle(span(27f, Grey)) { append("to ") }; append("HEAD") }, 208f, 308f, 44f, Green)
     }
 }
 
