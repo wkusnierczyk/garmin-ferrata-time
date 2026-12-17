@@ -120,6 +120,8 @@ module PhoneTest {
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => inf}, 3000), "an infinite rate");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 1.0e39d}, 3000), "a rate too large for a Float");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => nan}, 3000), "a NaN rate");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => nan.toDouble()}, 3000), "a Double NaN rate");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => -nan}, 3000), "a NaN rate of the other sign");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 101.0}, 3000), "a rate above 100 % an hour");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => nan, "rate" => 3.0}, 3000), "a NaN charge");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => inf, "rate" => 3.0}, 3000), "an infinite charge");
