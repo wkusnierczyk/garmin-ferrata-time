@@ -71,7 +71,7 @@ module PhoneTest {
         Test.assertMessage(Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 3.5}, 1000), "taken");
         var b = Phone.charge(1000);
         Test.assertMessage(b != null && b[0] == 50.0 && b[1] == 3.5 && b[2] == 0.0, "50 % at 3.5 % an hour, just now");
-        Test.assertMessage(Phone.takeBattery({"t" => "battery", "v" => 1l, "charge" => 49.0d, "rate" => 0}, 2000), "any kind of number");
+        Test.assertMessage(Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 49.0d, "rate" => 0l}, 2000), "any kind of number");
         b = Phone.charge(2000);
         Test.assertMessage(b != null && b[0] == 49.0 && b[1] == 0.0, "49 % charging");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 101, "rate" => 3.0}, 3000), "a bad one later");
