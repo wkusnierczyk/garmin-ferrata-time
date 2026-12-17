@@ -325,10 +325,11 @@ font-sources:
 # not a per-resolution one, so the icons and the per-product jungle mapping that serves them are
 # generated from the SDK's device definitions rather than kept by hand, by garmin-graphics-generator's
 # icons command with the renderer tools/launcher_icon.py, which draws the logo's
-# design/logo/watch-ferrata.svg (#264, written by tools/logo.py) at each size through rsvg-convert. The command writes resources-icon-<size>/, the fallback
-# resources/drawables/launcher_icon.png (the largest size), the block between the markers in
-# monkey.jungle, and docs/devices.md's size table that follows the sentence in ICONS_README. --check
-# needs no SDK: it cross-checks the mapping with the device definitions when they are there.
+# design/logo/watch-ferrata.svg (#264, written by tools/logo.py) at each size through rsvg-convert.
+# The command writes resources-icon-<size>/, the fallback resources/drawables/launcher_icon.png (the
+# largest size), the block between the markers in monkey.jungle, and docs/devices.md's size table
+# that follows the sentence in ICONS_README. --check needs no SDK: it cross-checks the mapping with
+# the device definitions when they are there.
 #
 # The tool is not on PyPI: install-garmin-graphics-generator installs it from its tag, in a virtual
 # environment of its own, GRAPHICS_VENV, as Climber Time does (playbook, reference/graphics.md), with
@@ -339,9 +340,9 @@ font-sources:
 # Both apps, every time (#149): Ferrata Demo's icons are the logo inverted on a disc,
 # design/logo/watch-demo.svg, drawn by the same file's render_demo into demo/resources-icon-<size>/
 # and mapped from demo.jungle, which only the demo's build reads. Both SVGs come from tools/logo.py,
-# so a change to the logo is a change to both. No fallback icon
-# for the demo: every product is mapped. docs/devices.md's table serves both apps, as their products are
-# the same (make check-manifests): the app's call writes it, and both check it.
+# so a change to the logo is a change to both. No fallback icon for the demo: every product is
+# mapped. docs/devices.md's table serves both apps, as their products are the same (make
+# check-manifests): the app's call writes it, and both check it.
 ## The generator's virtual environment, which install-garmin-graphics-generator replaces
 GRAPHICS_VENV ?= $(HOME)/.local/share/venvs/garmin-graphics-generator
 # test -x, not $(wildcard): wildcard splits a path with spaces, and reads [ and * as patterns.
