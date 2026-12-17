@@ -92,7 +92,8 @@ module Phone {
         var t = data.get("t"), v = data.get("v");
         var c = number(data.get("charge") as Object?), r = number(data.get("rate") as Object?);
         if (!(t instanceof String) || !t.equals("battery") || !(v instanceof Number) || v != 1) { return false; }
-        if (c == null || r == null || !finite(c) || !finite(r) || c < 0 || c > 100 || r < 0 || r > MAX_RATE) { return false; }
+        // Written the positive way, so NaN, which compares false, fails it; infinity fails the bounds.
+        if (c == null || r == null || !(c >= 0.0 && c <= 100.0 && r >= 0.0 && r <= MAX_RATE)) { return false; }
         battery = [c, r, at];
         return true;
     }
@@ -107,13 +108,6 @@ module Phone {
         var age = now - b[2];
         if (age < 0 || age > STALE_MS) { return null; }
         return [b[0], b[1], age / 60000.0];
-    }
-
-    // Whether x is a finite Float: not NaN, which compares in no way the simulator was seen to keep
-    // (the review of #278), nor infinite; by its text, "nan" or "inf" (either sign) when not.
-    function finite(x as Float) as Boolean {
-        var s = x.toString();
-        return s.find("nan") == null && s.find("inf") == null;
     }
 
     // A number of any kind as a Float; null for anything else.

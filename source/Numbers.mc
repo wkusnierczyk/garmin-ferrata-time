@@ -1133,10 +1133,14 @@ module Numbers {
     function charges(st as Climb.State, t as Array<Float?>) as Array<Array<Float?> > {
         var dr = drain, c = dr != null ? dr.now() : null, rate = dr != null ? dr.rate() : Drain.START;
         if (c == null) { c = Drain.charge(); }
-        var link = phoneConnected;
-        if (link == null) { link = System.getDeviceSettings().phoneConnected; }
-        var none = [null, null, null] as Array<Float?>, now = t[T_NOW] as Float, p = Phone.charge(System.getTimer(), link);
-        var phone = p != null ? project(t, p[0], now - p[2], p[1]) : none;
+        var none = [null, null, null] as Array<Float?>, now = t[T_NOW] as Float, phone = none;
+        if (Phone.battery != null) {
+            // The link read only with a value to show (getDeviceSettings on every frame otherwise).
+            var link = phoneConnected;
+            if (link == null) { link = System.getDeviceSettings().phoneConnected; }
+            var p = Phone.charge(System.getTimer(), link);
+            if (p != null) { phone = project(t, p[0], now - p[2], p[1]); }
+        }
         return [c != null ? project(t, c, now, rate) : none, phone] as Array<Array<Float?> >;
     }
 
