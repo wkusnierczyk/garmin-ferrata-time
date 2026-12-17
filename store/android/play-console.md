@@ -14,8 +14,6 @@ Decided by the owner (2026-12-16, on #262); the texts here and the privacy polic
 - **Category:** *Sports*.
 - **Target audience:** 13 and over ([Target audience and content](#target-audience-and-content)).
 
-The title's wording is still the owner's pick among the drafts.
-
 ## Contents
 
 - [Owner's choices](#owners-choices)
@@ -108,7 +106,7 @@ Two transfers happen that are not this app's, and neither makes an answer above 
 
 - **Advertising ID:** *No*, the app does not use an advertising ID (the merged manifest has no `com.google.android.gms.permission.AD_ID`).
 - **Government apps:** No. **Financial features:** none. **Health apps:** no health features (the app plays a climbing watch app's cues; it reads no health data). **News apps:** No.
-- **Foreground service permissions** (Play asks it of every app targeting Android 14 or later with a foreground service type): declare `FOREGROUND_SERVICE_CONNECTED_DEVICE`, task type *Connected device* (*Interactions with external devices that require a Bluetooth, NFC, IR, USB or network connection*, the type Play lists wearables under). Description, to paste: *While the user has Ferrata listen during a climb (the Listen during the climb button), a foreground service keeps the app receiving the climb's cues from the user's Garmin watch, through the Garmin Connect app, and plays them on the phone with the screen off. The user starts it; it shows a notification with Stop, and stops by itself when the climb is saved or discarded on the watch.* Play asks for a **video** link showing the task: a short screen recording of the phone (the button tapped, the notification, the screen off, a cue heard after the watch's tone), uploaded unlisted (YouTube or Drive); this needs the owner's phone and watch.
+- **Foreground service permissions** (Play asks it of every app targeting Android 14 or later with a foreground service type): declare `FOREGROUND_SERVICE_CONNECTED_DEVICE`, task type *Connected device* (*Interactions with external devices that require a Bluetooth, NFC, IR, USB or network connection*, the type Play lists wearables under). Description, to paste: *While the user has Ferrata listen during a climb (the Listen during the climb button), a foreground service keeps the app receiving the climb's cues from the user's Garmin watch, through the Garmin Connect app, and plays them on the phone with the screen off. The user starts it; it shows a notification with Stop, and stops by itself when the climb is saved or discarded on the watch.* Play asks for a **video** link showing the task: [`https://youtu.be/AC5T7nOnkPE`](https://youtu.be/AC5T7nOnkPE), unlisted on YouTube (owner, 2026-12-17). It shows Listen during the climb tapped, the notification with Stop, the screen off, the watch's head-offer cue (*Ferrata head. Start the climb?*) heard on the phone, and back to the app. It was recorded as the screenshots were ([Store listing](#store-listing)), over wireless adb from the 0.4.0 debug build with Ferrata Demo 0.4.0 on the watch. Record it again if what the service does, or how it is started or stopped, changes.
 
 ## Permissions
 
@@ -135,17 +133,16 @@ None for location, Bluetooth, contacts, microphone, camera, storage or the inter
 | Full description | 4000 | [`description.txt`](description.txt) |
 | App icon | 512 x 512 PNG, up to 1 MB | [`graphics/icon-512.png`](graphics/icon-512.png) |
 | Feature graphic | 1024 x 500 PNG or JPEG, no transparency | [`graphics/feature-1024x500.png`](graphics/feature-1024x500.png) |
-| Phone screenshots | 2 to 8, PNG or JPEG, 9:16 (or 16:9), each side 320 to 3840 px | not yet: from the owner's phone, below |
+| Phone screenshots | 2 to 8, PNG or JPEG, 9:16 (or 16:9), each side 320 to 3840 px | [`graphics/phone-1-climb-1314x2336.png`](graphics/phone-1-climb-1314x2336.png), [`graphics/phone-2-sounds-1314x2336.png`](graphics/phone-2-sounds-1314x2336.png), [`graphics/phone-3-pages-1314x2336.png`](graphics/phone-3-pages-1314x2336.png), in this order; below |
 
 `tools/tests/test_play_listing.py` keeps the texts within Play's limits. `make play-graphics` renders both images again from the logo's `design/logo/phone-play.svg` (`tools/play-graphics.py`, #264): the icon full bleed, and the feature graphic plain rust with the mountain and FERRATA over the two lines; rerun it whenever the logo changes, in a virtual environment with `tools/requirements-graphics.txt` and its Playwright's Chromium (`make play-graphics PLAY_PYTHON=<its python>`; [Development](../../docs/development.md#launcher-icons)).
 
-**Screenshots** (the owner's phone, a release or debug build, light theme, with a watch connected and Ferrata open on it, so the screens show real state; the status bar tidy):
+**Screenshots** (owner, 2026-12-17), the three in Play's *Phone screenshots*, in this order:
 
-1. **The climb screen, listening:** after Listen during the climb, with the watch, the last cue (a cue played, say *Landmark*) and the pages card showing.
-2. **The Sounds card:** Voice chosen, the stream and the volume, with its notes (for instance headphones connected, or Do Not Disturb on).
-3. **Pages:** the list *On the watch* with F4 pinned first and a few pages on, their pictures showing.
-4. Optional: a page's detail with its animation; the notification while listening, with Stop.
+1. [`phone-1-climb-1314x2336.png`](graphics/phone-1-climb-1314x2336.png): **the climb screen, listening**: the watch connected with Ferrata open on it, Stop listening, and the last cue, the head offer (*Ferrata head. Start the climb?*), played as sounds on the alarm stream.
+2. [`phone-2-sounds-1314x2336.png`](graphics/phone-2-sounds-1314x2336.png): **the Sounds card**: play cues on this phone, the volume, the stream (Alarm), the note that Do Not Disturb is on, and the test buttons.
+3. [`phone-3-pages-1314x2336.png`](graphics/phone-3-pages-1314x2336.png): **Pages**: the list *On the watch*, F4 pinned first and the pages on with their pictures.
 
-Until they are taken, the listing cannot be published; closed testing needs the listing complete too.
+They were taken over wireless adb from the 0.4.0 debug build on the owner's phone, light theme, with Ferrata Demo 0.4.0 sideloaded on the watch, so the screens show real state. Each 1080 × 2340 capture lost its bottom 4 rows (the navigation bar's area), giving 1080 × 2336, then got 117 px of `#FEF8F6`, the app's background, on each side: 1314 × 2336, 9:16, with no scaling. They are kept here as uploaded, not re-encoded. They are RGBA, every pixel opaque, and Play took them; Play asks for PNG without alpha, so a retake drops the alpha channel. Not made by a tool: take them again the same way when a screen they show changes. The video for the foreground-service declaration is under [Other declarations](#other-declarations).
 
 **Store settings:** category *Sports* (owner, 2026-12-16), tags as Play offers them. **Contact details:** email `ferrata@flowout.fit`, which must exist before the listing is submitted ([Owner's choices](#owners-choices)); no phone number; website `https://wkusnierczyk.github.io/garmin-ferrata-time/`.
