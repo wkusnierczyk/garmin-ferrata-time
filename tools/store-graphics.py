@@ -39,9 +39,9 @@ python3 tools/store-graphics.py [--demo] [<mocks-dir> [<out-dir>]]
                                                (make store-graphics [DEMO=1] [MOCKS=<mocks-dir>])
 
 Needs what tools/site-gifs.py needs (Playwright, Pillow, Google Chrome, the network for the mocks'
-fonts), rsvg-convert for the cover and the hero's drawing (as tools/launcher_icon.py), and the Connect IQ SDK's device
-definitions for the watch render (Devices/epix2pro47mm/, found under the SDK's home on macOS or
-Linux, or given by CIQ_DEVICES).
+fonts), rsvg-convert for the cover and the hero's drawing (as tools/launcher_icon.py), and the
+Connect IQ SDK's device definitions for the watch render (Devices/epix2pro47mm/, found under the
+SDK's home on macOS or Linux, or given by CIQ_DEVICES).
 """
 import base64
 import importlib.util
@@ -72,20 +72,22 @@ def load(name, file):
 
 site = load("site_gifs", "site-gifs.py")
 icon = load("launcher_icon", "launcher_icon.py")
+logo = load("logo", "logo.py")
 
-LOGO = ROOT / "design" / "logo"
-# The watch's orange (design/logo/, tools/logo.py's BRIGHT), for the word DEMO in the demo's hero.
-BRIGHT = "#FF6F3C"
+LOGO = logo.OUT
+# The watch's orange, for the word DEMO in the demo's hero.
+BRIGHT = logo.BRIGHT
 
 # Each app's listing: where its images go, the name they start with, its cover (the logo's store
 # icon, #264), its launcher icon's drawing for the hero (a renderer of tools/launcher_icon.py, size
 # to an RGBA image), and the hero's title (HTML) and line.
 APPS = {
-    "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata", "cover": LOGO / "store-ferrata.svg",
-             "drawing": icon.render, "title": "FERRATA",
+    "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata",
+             "cover": LOGO / "store-ferrata.svg", "drawing": icon.render, "title": "FERRATA",
              "line": "Your via ferrata on the wrist: the route, the grade, the time to the top"},
-    "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo", "cover": LOGO / "phone-play.svg",
-             "drawing": icon.render_demo, "title": f'FERRATA <span style="color: {BRIGHT}">DEMO</span>',
+    "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo",
+             "cover": LOGO / "phone-play.svg", "drawing": icon.render_demo,
+             "title": f'FERRATA <span style="color: {BRIGHT}">DEMO</span>',
              "line": "Ferrata Demo: simulate a climb with Ferrata from the comfort of your home"},
 }
 

@@ -438,10 +438,14 @@ store-graphics:
 
 # The phone app's Google Play listing images (#258): tools/play-graphics.py renders the 512 x 512
 # icon and the 1024 x 500 feature graphic from the logo's design/logo/phone-play.svg (#264) into
-# store/android/graphics/. The screenshots are the phone's, not made here.
-## Render the phone app's Play icon and feature graphic into store/android/graphics/ [SITE_PYTHON]
+# store/android/graphics/. The screenshots are the phone's, not made here. It runs in PLAY_PYTHON, a
+# virtual environment with tools/requirements-graphics.txt's pinned Pillow and Playwright, and that
+# Playwright's Chromium (python -m playwright install chromium), so the images are reproducible.
+## The Python play-graphics runs in: a venv with tools/requirements-graphics.txt and its Playwright's Chromium
+PLAY_PYTHON ?= python3
+## Render the phone app's Play icon and feature graphic into store/android/graphics/ [PLAY_PYTHON]
 play-graphics:
-	"$(SITE_PYTHON)" tools/play-graphics.py
+	"$(PLAY_PYTHON)" tools/play-graphics.py
 
 ## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
 ## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json

@@ -137,7 +137,7 @@ None for location, Bluetooth, contacts, microphone, camera, storage or the inter
 | Feature graphic | 1024 x 500 PNG or JPEG, no transparency | [`graphics/feature-1024x500.png`](graphics/feature-1024x500.png) |
 | Phone screenshots | 2 to 8, PNG or JPEG, 9:16 (or 16:9), each side 320 to 3840 px | not yet: from the owner's phone, below |
 
-`tools/tests/test_play_listing.py` keeps the texts within Play's limits. `make play-graphics` renders both images again from the logo's `design/logo/phone-play.svg` (`tools/play-graphics.py`, #264): the icon full bleed, and the feature graphic plain rust with the mountain and FERRATA over the two lines; rerun it whenever the logo changes.
+`tools/tests/test_play_listing.py` keeps the texts within Play's limits. `make play-graphics` renders both images again from the logo's `design/logo/phone-play.svg` (`tools/play-graphics.py`, #264): the icon full bleed, and the feature graphic plain rust with the mountain and FERRATA over the two lines; rerun it whenever the logo changes, in a virtual environment with `tools/requirements-graphics.txt` and its Playwright's Chromium (`make play-graphics PLAY_PYTHON=<its python>`; [Development](../../docs/development.md#launcher-icons)).
 
 **Screenshots** (the owner's phone, a release or debug build, light theme, with a watch connected and Ferrata open on it, so the screens show real state; the status bar tidy):
 
