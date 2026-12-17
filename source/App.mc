@@ -43,11 +43,12 @@ class App extends Application.AppBase {
     }
 
     // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
-    // waiting delivered at once, and its hello and bye say whether it listens (Phone.take). The watch's
-    // hello tells it the app is open, so it can send what changed: said at the start, then once a
-    // minute while the phone is connected and its app does not listen (Phone.due), on one timer for as
-    // long as the app runs, in case its Listen is tapped later or after a bye. No phone app, or no
-    // phone, is the usual case: the hello's failure is silent.
+    // waiting delivered at once, its hello and bye say whether it listens (Phone.take), and its battery
+    // comes for pages 26 and 27 (Phone.takeBattery, #81). The watch's hello tells it the app is open,
+    // so it can send what changed: said at the start, then once a minute while the phone is connected
+    // and its app does not listen (Phone.due), on one timer for as long as the app runs, in case its
+    // Listen is tapped later or after a bye. No phone app, or no phone, is the usual case: the hello's
+    // failure is silent.
     var helloTimer as Timer.Timer?;
 
     function phone() as Void {
@@ -92,6 +93,10 @@ class App extends Application.AppBase {
     function onPhone(msg as Communications.PhoneAppMessage) as Void {
         if (Phone.take(msg.data)) {
             Log.say("app", Phone.listening ? "phone listens" : "phone bye");
+            return;
+        }
+        if (Phone.takeBattery(msg.data, System.getTimer())) {
+            WatchUi.requestUpdate();
             return;
         }
         if (!PageSet.fromPhone(msg.data)) { return; }

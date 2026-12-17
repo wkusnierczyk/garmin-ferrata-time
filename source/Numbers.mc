@@ -1,6 +1,7 @@
 using Toybox.Application;
 using Toybox.Graphics;
 using Toybox.Math;
+using Toybox.System;
 
 import Toybox.Lang;
 
@@ -1121,23 +1122,25 @@ module Numbers {
 
     // The charges expected at times t, [the watch's, the phone's], each by row (project). Ferrata: the
     // watch's charge now (the tracker's last reading, else the watch's own now) at its rate (Drain);
-    // the phone's none: a Connect IQ app cannot read it without a companion app (#80, #81), so its
-    // signs are dim (owner, 2026-11-22 and 2026-11-30).
+    // the phone's as the phone app last sent it (#81, Phone.charge), from the time it came, at the
+    // rate the app sent; none (its signs dim) without the app, before its first, with the phone
+    // disconnected, or once it is stale.
     (:nodemo)
     function charges(st as Climb.State, t as Array<Float?>) as Array<Array<Float?> > {
         var dr = drain, c = dr != null ? dr.now() : null, rate = dr != null ? dr.rate() : Drain.START;
         if (c == null) { c = Drain.charge(); }
-        var phone = [null, null, null] as Array<Float?>;
-        if (c == null) { return [phone, phone] as Array<Array<Float?> >; }
-        return [project(t, c, t[T_NOW] as Float, rate), phone] as Array<Array<Float?> >;
+        var none = [null, null, null] as Array<Float?>, now = t[T_NOW] as Float, p = Phone.charge(System.getTimer());
+        var phone = p != null ? project(t, p[0], now - p[2], p[1]) : none;
+        return [c != null ? project(t, c, now, rate) : none, phone] as Array<Array<Float?> >;
     }
 
-    // Ferrata Demo's example charges (the mock's, Q42: the demo shows what the page will show): the
-    // watch 80 % and the phone 60 % at the head, each falling 7 % an hour (an activity with GPS, and a
-    // phone searching for a signal on a wall). The head is the ferrata's start (st.startClock), on the
-    // approach the arrival there at the climber's pace (now and the rest of the approach), so before it
-    // the charges read higher. As the demo's climber tires (#196) the top and the destination move
-    // later and their signs turn orange, then red.
+    // Ferrata Demo's example charges (the mock's, Q42: the demo shows what the page shows), with or
+    // without a phone (the phone app's battery is the app's only, #81): the watch 80 % and the phone
+    // 60 % at the head, each falling 7 % an hour (an activity with GPS, and a phone searching for a
+    // signal on a wall). The head is the ferrata's start (st.startClock), on the approach the arrival
+    // there at the climber's pace (now and the rest of the approach), so before it the charges read
+    // higher. As the demo's climber tires (#196) the top and the destination move later and their
+    // signs turn orange, then red.
     const DEMO_WATCH = 80.0;
     const DEMO_PHONE = 60.0;
     const DEMO_DRAIN = 7.0;
@@ -1152,8 +1155,8 @@ module Numbers {
     // (charges): [the sign, its colour, the text (DASHES not known), its colour, the watch's colour,
     // the phone's]. The sign and the time as pages 24 and 25's (daylightCells); a device's colour by
     // its charge (chargeColour), dim (#4a5050; on MIP 555555, Draw.dimmed) where it is not known: the
-    // phone's in the app, and both on the destination's row without a destination (#83), which is dim
-    // as on pages 22 to 25.
+    // phone's in the app without the phone app's battery (charges), and both on the destination's row
+    // without a destination (#83), which is dim as on pages 22 to 25.
     function batteryCells(d as Draw, t as Array<Float?>, ch as Array<Array<Float?> >, intervals as Boolean) as Array<Array> {
         var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
         var dest = t[T_DEST], rows = new Array<Array>[3];

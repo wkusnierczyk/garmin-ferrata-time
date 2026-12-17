@@ -1,4 +1,5 @@
 using Toybox.Graphics;
+using Toybox.System;
 
 import Toybox.Lang;
 import Toybox.Test;
@@ -6,7 +7,8 @@ import Toybox.Test;
 // Pages 26 and 27 (#72, design/page-26.md): now, the top and the destination in three rows, each with
 // the watch's and the phone's signs coloured by the charge expected then: green above 25 %, orange 10
 // to 25 %, red under 10 %; page 27 as durations from now. The watch's charge falls at a starting rate,
-// then at one adapted from the climb's readings (Drain); the phone's is not known in the app (dim).
+// then at one adapted from the climb's readings (Drain); the phone's as the phone app sends it (#81,
+// Phone.charge), dim before it does.
 // Without the route's destination (#83) its row is dim; the tests set one to check the rest.
 module BatteryTest {
 
@@ -139,11 +141,12 @@ module BatteryTest {
     }
 
     // Ferrata: the watch's charge now, the tracker's last reading, at the drain's rate; the phone's
-    // none, as no Connect IQ app can read it; with no drain (no tracker), the watch's own now at the
+    // none without the phone app's battery; with no drain (no tracker), the watch's own now at the
     // starting rate.
     (:test, :nodemo, :noreplay)
     function theAppsCharges(logger as Logger) as Boolean {
         MarginTest.none();
+        Phone.reset();
         Climb.use(DescentTest.dipRoute(), :ferrata);
         Numbers.destination = [40.0, 1400.0];
         Numbers.drain = drain();
@@ -162,6 +165,47 @@ module BatteryTest {
         MarginTest.none();
         return true;
     }
+
+    // Ferrata with the phone app's battery (#81): the phone's charge from the time it came, at the
+    // rate the app sent; 50 % ten minutes ago at 6 % an hour: 49 now, 44 at the top 50 minutes on, 40
+    // at the ride 90 minutes on, all green; 20 % at 12 % an hour: 18 now (orange), 8 at the top (red).
+    // Each row's phone in its colour; dim again once the phone disconnects.
+    (:test, :nodemo, :noreplay)
+    function theAppsPhone(logger as Logger) as Boolean {
+        MarginTest.none();
+        Phone.reset();
+        Climb.use(DescentTest.dipRoute(), :ferrata);
+        Numbers.destination = [40.0, 1400.0];
+        Numbers.drain = drain();
+        var st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 1240.0, 25), t = Numbers.times(st);
+        Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 6.0}, System.getTimer() - 600000);
+        var ch = Numbers.charges(st, t);
+        Test.assertMessage(close(ch[1][0], 49.0), "the phone now: 49, " + ch[1][0]);
+        Test.assertMessage(close(ch[1][1], 44.0), "at the top: 44, " + ch[1][1]);
+        Test.assertMessage(close(ch[1][2], 40.0), "at the ride: 40, " + ch[1][2]);
+        Test.assertMessage(near(ch[0][0], 27.0), "the watch's as before");
+        var r = Numbers.batteryCells(PagesTest.draw(), t, ch, false);
+        for (var i = 0; i < 3; i++) { Test.assertEqualMessage(r[i][5] as Number, Widgets.GREEN, "row " + i + ": the phone green"); }
+        Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 18, "rate" => 12.0}, System.getTimer());
+        ch = Numbers.charges(st, t);
+        r = Numbers.batteryCells(PagesTest.draw(), t, ch, false);
+        Test.assertMessage(close(ch[1][0], 18.0) && close(ch[1][1], 8.0), "18 now, 8 at the top");
+        Test.assertEqualMessage(r[0][5] as Number, Numbers.SOS, "the phone orange now");
+        Test.assertEqualMessage(r[1][5] as Number, Widgets.RED, "red at the top");
+        Phone.due(false);
+        ch = Numbers.charges(st, t);
+        r = Numbers.batteryCells(PagesTest.draw(), t, ch, false);
+        for (var i = 0; i < 3; i++) {
+            Test.assertMessage(ch[1][i] == null, "row " + i + ": disconnected, no phone");
+            Test.assertEqualMessage(r[i][5] as Number, 0x4a5050, "row " + i + ": the phone dim");
+        }
+        Phone.reset();
+        MarginTest.none();
+        return true;
+    }
+
+    // Within a hundredth of a percent: the timer moves between taking the phone's battery and reading it.
+    function close(a as Float?, b as Float) as Boolean { return a != null && (a - b).abs() < 0.01; }
 
     // Ferrata Demo: the mock's example charges, the watch 80 % and the phone 60 % at the head, each
     // falling 7 % an hour: at the head every sign green; eight hours on the watch at 24 % (orange) and
