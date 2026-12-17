@@ -3,7 +3,7 @@
 [![build](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/build.yml/badge.svg)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/build.yml)
 [![companion](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/companion.yml/badge.svg)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/companion.yml)
 [![Connect IQ Demo](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.latestExternalVersion&label=Connect%20IQ%20Demo&prefix=v&logo=garmin&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
-[![Demo downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.downloadCount&label=Demo%20downloads&logo=garmin&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
+[![Demo downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.downloadCount&label=Demo%20downloads&suffix=%2B&logo=garmin&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/wkusnierczyk/garmin-ferrata-time?label=GitHub%20release&logo=github)](https://github.com/wkusnierczyk/garmin-ferrata-time/releases/latest)
 
