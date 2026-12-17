@@ -12,7 +12,9 @@ import Toybox.Lang;
 // battery (#81), {"t" => "battery", "v" => 1, "charge" => percent, "rate" => percent an hour}, comes
 // in answer to every hello, listening or not, and as it changes while the app listens (takeBattery),
 // for pages 26 and 27. When Ferrata stops, the watch says {"t" => "bye", "v" => 1} (App.onStop), so
-// the app stops sending to it. Messages of a kind not known here are ignored.
+// the app stops sending to it. The phone's hello says "ahead" => true while its Say what's ahead switch
+// is on (#231): the watch then sends the spoken cues too (Spoken, Phone.ahead). Messages of a kind not
+// known here are ignored.
 module Phone {
 
     // The hello said again every RESEND_MS while the phone app does not listen; while it listens,
@@ -24,6 +26,8 @@ module Phone {
     const LISTEN_MS = 1500000;
 
     var listening as Boolean = false;
+    // The phone app asked for the spoken cues in its last hello (#231); false after its bye.
+    var ahead as Boolean = false;
     // The System.getTimer() of the phone's last hello, and of the watch's last (due); null before.
     var heard as Number? = null;
     var said as Number? = null;
@@ -42,12 +46,14 @@ module Phone {
 
     function reset() as Void {
         listening = false;
+        ahead = false;
         battery = null;
         heard = null;
         said = null;
     }
 
-    // A phone hello (the phone app listens) or bye (it stopped): true, taken. Anything else: false.
+    // A phone hello (the phone app listens; "ahead" => true, it asks for the spoken cues) or bye (it
+    // stopped): true, taken. Anything else: false.
     function take(data as Object?) as Boolean {
         if (!(data instanceof Dictionary)) { return false; }
         var t = data.get("t"), v = data.get("v");
@@ -55,10 +61,13 @@ module Phone {
         if (t.equals("hello")) {
             listening = true;
             heard = System.getTimer();
+            var a = data.get("ahead");
+            ahead = a instanceof Boolean ? a : false;
             return true;
         }
         if (t.equals("bye")) {
             listening = false;
+            ahead = false;
             return true;
         }
         return false;

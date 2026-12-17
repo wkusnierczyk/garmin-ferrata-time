@@ -1,3 +1,4 @@
+using Toybox.Communications;
 using Toybox.Math;
 
 import Toybox.Lang;
@@ -37,6 +38,11 @@ class UnitsFlow extends FlowMenus {
         cues.add(m);
         if (Sounds.VIBE[m] != Sounds.NO_VIBE) { buzzes++; }
     }
+
+    // The spoken cues' messages (FlowMenus.say, #231), kept, not sent.
+    var said as Array<Dictionary> = [] as Array<Dictionary>;
+
+    function say(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void { said.add(c); }
 }
 
 // The climb flow follows the watch's units (#144): in feet every value it shows is converted, never

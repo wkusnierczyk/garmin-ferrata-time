@@ -1,3 +1,4 @@
+using Toybox.Communications;
 using Toybox.Math;
 
 import Toybox.Lang;
@@ -279,10 +280,12 @@ class FlowMenus {
         return entry != null;
     }
 
-    // Each tick, after the feed's reading: the GPS prompts, the climb kept, the toast's time runs
-    // out, and what Auto Pause did announced (after the time, so its toast has all of TOAST_MS).
+    // Each tick, after the feed's reading: the GPS prompts, then the spoken cues due (after them, so a
+    // prompt's cue goes to the phone first), the climb kept, the toast's time runs out, and what Auto
+    // Pause did announced (after the time, so its toast has all of TOAST_MS).
     function tick(ms as Number) as Void {
         prompt();
+        ahead();
         keep(ms);
         if (toast != null) {
             toastMs -= ms;
@@ -903,6 +906,17 @@ class FlowMenus {
     // A moment of the climb (#122): its vibration, its tone and the phone's cue, as Sounds decides; a
     // test's flow counts them instead.
     function cue(m as Number) as Void { Sounds.play(m); }
+
+    // The spoken cues due at the place (#231, Spoken): on the ferrata while the climb goes, while the
+    // phone app listens and asked for them, under Sounds On. A comparison a tick until one is due.
+    function ahead() as Void {
+        if (phase() != Tracker.ASCENT || !Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return; }
+        var t = feed.tracker, c = Spoken.check(t.d, t.pace);
+        if (c != null) { say(c); }
+    }
+
+    // A spoken cue's message to the phone app, with no sound on the watch; a test's flow keeps them.
+    function say(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void { Sounds.send(c); }
 
     // ---------------------------------------------------------------- the menus
 
