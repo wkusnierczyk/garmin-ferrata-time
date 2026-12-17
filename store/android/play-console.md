@@ -14,8 +14,6 @@ Decided by the owner (2026-12-16, on #262); the texts here and the privacy polic
 - **Category:** *Sports*.
 - **Target audience:** 13 and over ([Target audience and content](#target-audience-and-content)).
 
-The title's wording is still the owner's pick among the drafts.
-
 ## Contents
 
 - [Owner's choices](#owners-choices)
@@ -145,6 +143,6 @@ None for location, Bluetooth, contacts, microphone, camera, storage or the inter
 2. [`phone-2-sounds-1314x2336.png`](graphics/phone-2-sounds-1314x2336.png): **the Sounds card**: play cues on this phone, the volume, the stream (Alarm), the note that Do Not Disturb is on, and the test buttons.
 3. [`phone-3-pages-1314x2336.png`](graphics/phone-3-pages-1314x2336.png): **Pages**: the list *On the watch*, F4 pinned first and the pages on with their pictures.
 
-They were taken over wireless adb from the 0.4.0 debug build on the owner's phone, light theme, with Ferrata Demo 0.4.0 sideloaded on the watch, so the screens show real state. The phone's captures, 1080 × 2340 (narrower than 9:16), are padded at the sides with the app's background to 1314 × 2336, 9:16. They are kept here as uploaded, not re-encoded. Not made by a tool: take them again the same way when a screen they show changes. The video for the foreground-service declaration is under [Other declarations](#other-declarations).
+They were taken over wireless adb from the 0.4.0 debug build on the owner's phone, light theme, with Ferrata Demo 0.4.0 sideloaded on the watch, so the screens show real state. Each 1080 × 2340 capture lost its bottom 4 rows (the navigation bar's area), giving 1080 × 2336, then got 117 px of `#FEF8F6`, the app's background, on each side: 1314 × 2336, 9:16, with no scaling. They are kept here as uploaded, not re-encoded. They are RGBA, every pixel opaque, and Play took them; Play asks for PNG without alpha, so a retake drops the alpha channel. Not made by a tool: take them again the same way when a screen they show changes. The video for the foreground-service declaration is under [Other declarations](#other-declarations).
 
 **Store settings:** category *Sports* (owner, 2026-12-16), tags as Play offers them. **Contact details:** email `ferrata@flowout.fit`, which must exist before the listing is submitted ([Owner's choices](#owners-choices)); no phone number; website `https://wkusnierczyk.github.io/garmin-ferrata-time/`.
