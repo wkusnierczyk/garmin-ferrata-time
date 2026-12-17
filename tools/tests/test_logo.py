@@ -1,5 +1,6 @@
 """Tests for tools/logo.py (#264): design/logo/ holds what it writes, the phone's drawables its path
-data, and the phone's one-colour outline is the shape phone-mono.svg masks."""
+data, the site its mark and favicon, and the phone's one-colour outline is the shape phone-mono.svg
+masks."""
 import io
 import re
 import shutil
@@ -79,3 +80,10 @@ def test_outline_is_the_masked_shape():
     histogram = diff.histogram()
     assert sum(histogram[128:]) == 0
     assert sum(histogram[17:]) < size  # a few hundred edge pixels, of 230,400
+
+
+def test_site_has_the_mark_and_the_favicon():
+    page = (REPO / "docs" / "index.html").read_text(encoding="utf-8")
+    assert logo.site_mark() in page
+    assert '<link rel="icon" href="favicon.svg" type="image/svg+xml">' in page
+    assert (REPO / "docs" / "favicon.svg").read_text(encoding="utf-8") == logo.designs()["favicon.svg"]

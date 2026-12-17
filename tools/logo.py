@@ -18,13 +18,14 @@ owner's picks, 2026-12-17, on #264):
     store-ferrata.svg    Ferrata's Connect IQ store icon: black ground, white mountain, rust route
                          (Ferrata Demo's is phone-play.svg)
     site-mark-light.svg  the product page's mark, rust, cropped to the mountain; on the page it is
-    site-mark-dark.svg   inline and takes the site's --accent, these are its two colours
-    favicon.svg          the site's tab icon: the mark, rust, #ff7a4a in a dark browser
+    site-mark-dark.svg   inline (site_mark()) and takes the site's --accent, these are its two colours
+    favicon.svg          the site's tab icon: the mark, rust, #ff7a4a in a dark browser (docs/ has a
+                         copy)
 
 A vector drawable cannot mask, so the phone's one-colour icons take the cut-out as an outline:
 outline() is the mountain and the route's outline, a stroke with round joins and a disc at each end,
-as one path to fill even-odd. tools/tests/test_logo.py holds design/logo/ and the phone's drawables
-to this file. Needs nothing beyond Python 3.
+as one path to fill even-odd. tools/tests/test_logo.py holds design/logo/, the phone's drawables and
+the site's mark and favicon to this file. Needs nothing beyond Python 3.
 """
 import math
 import pathlib
@@ -121,6 +122,15 @@ def designs():
         "site-mark-dark.svg": cut_out(SITE_DARK, MARK_BOX, ""),
         "favicon.svg": cut_out(RUST, "0 0 48 48", CENTRE, dark),
     }
+
+
+def site_mark():
+    """The product page's mark, inline in docs/index.html: site-mark-*.svg in currentColor, which the
+    page sets to its --accent, with an id of its own for the mask."""
+    body = cut_out("currentColor", MARK_BOX, "").strip()
+    return (body.replace('<svg xmlns="http://www.w3.org/2000/svg" ', '<svg class="mark" aria-hidden="true" focusable="false" ')
+            .replace('id="route"', 'id="mark-route"').replace("url(#route)", "url(#mark-route)")
+            .replace('<polygon class="m" ', "<polygon ").replace(' transform=""', ""))
 
 
 def route_outline(width=DESIGNED):

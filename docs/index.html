@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ferrata on the Wrist</title>
-<link rel="icon" href="data:,">
-<meta name="description" content="Ferrata, a Garmin watch app for via ferratas: where you are on the route, what comes next and how much is left.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="Ferrata, a via ferrata app for Garmin watches: where you are on the route, what comes next and how much is left.">
 <style>
 /* The faces, bundled: docs/fonts/, under the SIL Open Font License, docs/fonts/OFL-*.txt. Nothing is
    fetched from elsewhere. Manrope, the site's own text (Latin and Latin Extended, for fēnix); Barlow
@@ -49,6 +49,12 @@ a { color: inherit; }
 
 /* Header */
 header { display: grid; gap: 18px; }
+/* The logo's mark (#264, tools/logo.py's site_mark()) to the left of the eyebrow and the title, as
+   tall as the two together, in the accent, the route cut out. It is cropped to the mountain, so its
+   foot is its bottom edge, which is its baseline: last baseline puts it on the title's (last) baseline. */
+.brand { display: flex; align-items: last baseline; gap: clamp(10px, 1.6vw, 18px); }
+.brand > div { min-width: 0; }
+.brand .mark { flex: none; height: calc(14px * 1.2 + clamp(34px, 6.2vw, 66px)); aspect-ratio: 36 / 21; color: var(--accent); }
 header nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 600 15px var(--ui); letter-spacing: .06em; text-transform: uppercase; }
 header nav a { text-decoration: none; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 header nav a:hover { color: var(--fg); border-color: var(--fg); }
@@ -157,8 +163,10 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
 
 <main>
   <header>
-    <div class="eyebrow">A Garmin watch app for via ferrata climbing</div>
-    <h1>Ferrata on the wrist</h1>
+    <div class="brand">
+      <svg class="mark" aria-hidden="true" focusable="false" viewBox="6 17 36 21"><defs><mask id="mark-route" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g><polyline points="11.74,34.8 19.1,22.92 24.91,31.63 29.84,24.73" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11.74" cy="34.8" r="2.2" fill="#000"/><circle cx="29.84" cy="24.73" r="2.2" fill="#000"/></g></mask></defs><g mask="url(#mark-route)"><polygon points="6,38 19,17 25,26 30,19 42,38" fill="currentColor"/></g></svg>
+      <div><div class="eyebrow">Via ferrata app for Garmin watches</div><h1>Ferrata on the wrist</h1></div>
+    </div>
     <p class="lede">Ferrata goes with you up a via ferrata. It knows the route: every section and its grade, the rests, the exits and the top. As you climb it shows where you are, what comes next and how much is left.</p>
     <p>Note: Your watch measures altitude with a barometer, and the weather moves that reading through the day. Ferrata checks the altitude at points whose height the route knows, and its drawings show the stretch of rock you are likely to be on rather than a dot that pretends to be exact.</p>
     <p class="muted">The pictures show the Daubenhorn via ferrata above Leukerbad, Switzerland, a showcase route Ferrata comes with out of the box.</p>
