@@ -11,7 +11,7 @@ animations.
 The mocks directory is an argument, as the page mocks are kept outside the repository: the site's
 GIFs are rendered from the owner's working copies, which are ahead of the copies in design/demo/
 (pages 5, 12 and 14). A mock missing from the directory given (page-16-left.html, pages 16L to 19L,
-is in design/demo/ only), or one there without the page's dial (page-32.html's livep, page 32P, #236),
+is in design/demo/ only), or one there older than the page's dial (page-32.html's livep, page 32P, #236),
 is taken from design/demo/, and the script says so. Writes
 <out>/gifs/page-<n>.gif, <out>/stills/page-<n>.gif (one frame: GIF rather than PNG, as PNGs go to
 Git LFS, which GitHub Pages does not serve) and <out>/stills.js, and prints each GIF's size:
@@ -41,7 +41,7 @@ FRAME_MS = 500    # each frame's time: slow enough to follow (owner, on the prev
 HOLD_MS = 5000    # the last frame's, and the first's is half that: a loop takes about 26.5 s
 COLOURS = 96      # the shared palette
 
-# Page, mock file, the mock's dial (its SVG's id), and what else to set (the mock's menus to select).
+# Page, mock file and the mock's dial (its SVG's id).
 PAGES = [
     ("1", "page-1.html", "live"), ("2", "page-1.html", "livez"),
     ("3", "page-3.html", "live"), ("4", "page-3.html", "livez"),
@@ -125,11 +125,8 @@ WALK = [
 # Crop the mock to one dial and put it at a point of the climb: the grid hook's message, dispatched
 # at once rather than posted, so the dial is drawn when the call returns.
 TAKEN = set()
-SHOW = """([svg, pos, approach, select]) => {
+SHOW = """([svg, pos, approach]) => {
   document.getElementById("grid-crop")?.remove();
-  for (const [id, v] of Object.entries(select || {})) {
-    const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event("change"));
-  }
   dispatchEvent(new MessageEvent("message", { data: { grid: "ferrata", svg, pos, approach, follow: true, font: "semi" } }));
 }"""
 
@@ -212,13 +209,12 @@ def main(argv):
             browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": SIZE, "height": SIZE})
         page.on("pageerror", lambda e: errors.append(f"{page.url.rsplit('/', 1)[-1]}: {e}"))
-        for name, mock, svg, *opt in PAGES:
-            opt = opt[0] if opt else {}
+        for name, mock, svg in PAGES:
             open_mock(page, mocks, mock, svg)
             steps = [1000 * k / (FRAMES - 1) for k in range(FRAMES)]
             frames = []
             for pos in steps:
-                page.evaluate(SHOW, [svg, pos, False, opt.get("select")])
+                page.evaluate(SHOW, [svg, pos, False])
                 frames.append(frame(page, svg))
             path = out / "gifs" / f"page-{name}.gif"
             save_gif(frames, path)
@@ -227,7 +223,7 @@ def main(argv):
         stills = {}
         for key, mock, svg, pos, approach in WALK:
             open_mock(page, mocks, mock)
-            page.evaluate(SHOW, [svg, pos, approach, None])
+            page.evaluate(SHOW, [svg, pos, approach])
             stills[key] = clean(page.evaluate(f'document.getElementById("{svg}").outerHTML'), key)
         browser.close()
     js = out / "stills.js"
