@@ -428,10 +428,12 @@ site-gifs:
 	"$(SITE_PYTHON)" tools/site-gifs.py "$(patsubst ~/%,$(HOME)/%,$(MOCKS))" docs
 
 # Ferrata's store listing's images (#183): tools/store-graphics.py renders the cover from the
-# logo's store icon (design/logo/, #264), and the gallery, the raw capture and the hero from the page
-# mocks, into store/lite/graphics/; with DEMO=1 Ferrata Demo's, its cover from the phone app's icon,
-# into store/demo/graphics/ (#256). Without MOCKS it takes them from design/demo/, whose copies of the
-# gallery's mocks are the working copies'; a mock missing from MOCKS is taken from there too.
+# logo's store icon (design/logo/, #264), and the gallery and the raw capture from the page mocks,
+# into store/lite/graphics/; the heroes are the hero generator's (ghg, pinned in the script and run
+# with uvx, #270), its layout 4b-white filled with those pages. With DEMO=1 Ferrata Demo's, its cover
+# from the phone app's icon, into store/demo/graphics/ (#256). Without MOCKS it takes the mocks from
+# design/demo/, whose copies of the gallery's mocks are the working copies'; a mock missing from MOCKS
+# is taken from there too.
 ## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [DEMO=1: Ferrata Demo's, store/demo/graphics/; MOCKS SITE_PYTHON]
 store-graphics:
 	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(filter 1,$(DEMO)),--demo) $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
