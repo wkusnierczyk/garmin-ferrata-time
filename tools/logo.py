@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Ferrata's logo (#264): writes design/logo/, one SVG per place the logo goes.
+
+    python3 tools/logo.py            # write design/logo/*.svg
+    python3 tools/logo.py phone      # print the phone's drawables' path data
+
+One drawing, in a 48-unit box: the mountain, two summits, and the route up it, the mountain's ridge
+inset by d, from the foot to the second summit, a dot at each end. Drawn centred in the box (moved up
+3.5). Only colours, the route's widths and the drawing's scale differ from place to place (the
+owner's picks, 2026-12-17, on #264):
+
+    watch-ferrata.svg    the watch's launcher icon: bright orange mountain, black route, no
+                         background, the drawing 1.2x, the thicker route (tools/launcher_icon.py)
+    watch-demo.svg       Ferrata Demo's: a bright orange disc, black mountain, orange route, 0.95x
+    phone-play.svg       the phone's launcher icon, Play's, and Ferrata Demo's Connect IQ store icon:
+                         rust ground, white mountain, rust route
+    phone-mono.svg       the phone's notification and themed icon: the mountain, the route cut out
+    store-ferrata.svg    Ferrata's Connect IQ store icon: black ground, white mountain, rust route
+                         (Ferrata Demo's is phone-play.svg)
+    site-mark-light.svg  the product page's mark, rust, cropped to the mountain; on the page it is
+    site-mark-dark.svg   inline and takes the site's --accent, these are its two colours
+    favicon.svg          the site's tab icon: the mark, rust, #ff7a4a in a dark browser
+
+A vector drawable cannot mask, so the phone's one-colour icons take the cut-out as an outline:
+outline() is the mountain and the route's outline, a stroke with round joins and a disc at each end,
+as one path to fill even-odd. tools/tests/test_logo.py holds design/logo/ and the phone's drawables
+to this file. Needs nothing beyond Python 3.
+"""
+import math
+import pathlib
+import sys
+
+OUT = pathlib.Path(__file__).resolve().parent.parent / "design" / "logo"
+MOUNTAIN = [(6, 38), (19, 17), (25, 26), (30, 19), (42, 38)]
+RUST, BRIGHT, SITE_DARK = "#B04019", "#FF6F3C", "#ff7a4a"
+# The route in the 48-unit box: its stroke, its inset from the ridge and its dots' radius; as
+# designed, and thicker for the watch's small icons.
+DESIGNED = {"w": 2, "d": 3.2, "r": 2.2}
+THICKER = {"w": 2.8, "d": 3.8, "r": 2.7}
+CENTRE = "translate(0,-3.5)"
+# The mark on the product page: the box cropped to the mountain, so its foot is the box's bottom.
+MARK_BOX = "6 17 36 21"
+
+
+def num(v):
+    """A number as the SVGs write it: two decimals at most, no trailing zeros (JavaScript's
+    +v.toFixed(2), which the designs were first written with)."""
+    s = f"{v:.2f}".rstrip("0").rstrip(".")
+    return "0" if s == "-0" else s
+
+
+def inset(d):
+    """The mountain's outline moved d inwards: each edge moved along its normal, each corner where
+    the moved edges meet."""
+    n, lines = len(MOUNTAIN), []
+    for i in range(n):
+        a, b = MOUNTAIN[i], MOUNTAIN[(i + 1) % n]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        lines.append(((a[0] - dy / length * d, a[1] + dx / length * d), (dx, dy)))
+
+    def cross(u, v):
+        return u[0] * v[1] - u[1] * v[0]
+
+    corners = []
+    for i in range(n):
+        (p1, r1), (p2, r2) = lines[(i + n - 1) % n], lines[i]
+        t = cross((p2[0] - p1[0], p2[1] - p1[1]), r2) / cross(r1, r2)
+        corners.append((p1[0] + t * r1[0], p1[1] + t * r1[1]))
+    return corners
+
+
+def route(width):
+    """The route's points, the ridge inset by the width's d up to the second summit, rounded as the
+    SVGs write them."""
+    return [(float(num(x)), float(num(y))) for x, y in inset(width["d"])[:4]]
+
+
+def poly(points):
+    return " ".join(f"{num(x)},{num(y)}" for x, y in points)
+
+
+def marks(width, colour):
+    p = route(width)
+    a, z = p[0], p[-1]
+    return (f'<polyline points="{poly(p)}" fill="none" stroke="{colour}" stroke-width="{num(width["w"])}" '
+            f'stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<circle cx="{num(a[0])}" cy="{num(a[1])}" r="{num(width["r"])}" fill="{colour}"/>'
+            f'<circle cx="{num(z[0])}" cy="{num(z[1])}" r="{num(width["r"])}" fill="{colour}"/>')
+
+
+def drawing(width, scale, mountain, line):
+    transform = f"translate(24,24) scale({num(scale)}) translate(-24,-24) {CENTRE}"
+    return f'<g transform="{transform}"><polygon points="{poly(MOUNTAIN)}" fill="{mountain}"/>{marks(width, line)}</g>'
+
+
+def svg(body, box="0 0 48 48"):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}">{body}</svg>\n'
+
+
+def cut_out(fill, box, transform, style=""):
+    """The mountain with the route cut out (a mask), in one colour, with the class m for a style.
+    The mask is on a group with no transform of its own: on the moved polygon itself, the mask's
+    user space would take the move too and cut the route 3.5 higher, through the ridge."""
+    return svg(f'{style}<defs><mask id="route" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">'
+               f'<rect width="48" height="48" fill="#fff"/><g transform="{transform}">{marks(DESIGNED, "#000")}</g>'
+               f'</mask></defs><g mask="url(#route)"><polygon class="m" transform="{transform}" '
+               f'points="{poly(MOUNTAIN)}" fill="{fill}"/></g>', box)
+
+
+def designs():
+    """Every design, file name to SVG."""
+    dark = f"<style>@media (prefers-color-scheme: dark) {{ .m {{ fill: {SITE_DARK}; }} }}</style>"
+    return {
+        "watch-ferrata.svg": svg(drawing(THICKER, 1.2, BRIGHT, "#000")),
+        "watch-demo.svg": svg(f'<circle cx="24" cy="24" r="24" fill="{BRIGHT}"/>{drawing(THICKER, 0.95, "#000", BRIGHT)}'),
+        "phone-play.svg": svg(f'<rect width="48" height="48" fill="{RUST}"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
+        "phone-mono.svg": cut_out("#000000", "0 0 48 48", CENTRE),
+        "store-ferrata.svg": svg(f'<rect width="48" height="48" fill="#000000"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
+        "site-mark-light.svg": cut_out(RUST, MARK_BOX, ""),
+        "site-mark-dark.svg": cut_out(SITE_DARK, MARK_BOX, ""),
+        "favicon.svg": cut_out(RUST, "0 0 48 48", CENTRE, dark),
+    }
+
+
+def route_outline(width=DESIGNED):
+    """The route as the SVGs draw it, a polyline stroked with round joins and a dot at each end, as
+    one closed outline: out along the polyline on one side, round the last dot, back on the other
+    side and round the first. Each side is walked with the stroke on its right, so at a bend the side
+    is on the outside when the walk turns right (an arc of half the stroke) and on the inside when it
+    turns left (the point where the side's two edges meet). The dots are wider than the stroke and
+    cover its caps. In the box's own units, not moved up: path data for the phone, whose drawables
+    move it themselves."""
+    p, h, r = route(width), width["w"] / 2, width["r"]
+    reach = math.sqrt(r * r - h * h)           # where a side meets a dot, along the segment
+
+    def unit(a, b):
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        return ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+
+    def at(q, *terms):
+        return (q[0] + sum(k * v[0] for k, v in terms), q[1] + sum(k * v[1] for k, v in terms))
+
+    def cross(a, b):
+        return a[0] * b[1] - a[1] * b[0]
+
+    def pt(q):
+        return f"{num(q[0])},{num(q[1])}"
+
+    def left(v):
+        return (-v[1], v[0])
+
+    def walk(points):
+        """From the first dot to the last along the edge on the walk's left, then round the last dot
+        to the other edge."""
+        d = [unit(points[i], points[i + 1]) for i in range(len(points) - 1)]
+        out = []
+        for j in range(1, len(points) - 1):
+            da, db = d[j - 1], d[j]
+            ea, eb = at(points[j], (h, left(da))), at(points[j], (h, left(db)))
+            if cross(da, db) > 0:
+                # A left turn: the edge is on the inside, where the two edges meet.
+                t = cross((eb[0] - ea[0], eb[1] - ea[1]), db) / cross(da, db)
+                out.append(f"L{pt(at(ea, (t, da)))}")
+            else:
+                sweep = 1 if cross(left(da), left(db)) > 0 else 0
+                out.append(f"L{pt(ea)}A{num(h)},{num(h)} 0 0,{sweep} {pt(eb)}")
+        end, last = points[-1], d[-1]
+        near, far = at(end, (-reach, last), (h, left(last))), at(end, (-reach, last), (-h, left(last)))
+        # Round the dot the long way, through its far side.
+        sweep = 1 if cross((near[0] - end[0], near[1] - end[1]), last) > 0 else 0
+        out.append(f"L{pt(near)}A{num(r)},{num(r)} 0 1,{sweep} {pt(far)}")
+        return out
+
+    first = unit(p[0], p[1])
+    start = at(p[0], (reach, first), (h, left(first)))
+    return f"M{pt(start)}" + "".join(walk(p) + walk(p[::-1])) + "Z"
+
+
+def mountain_path():
+    return "M" + "L".join(f"{x},{y}" for x, y in MOUNTAIN) + "Z"
+
+
+def outline():
+    """phone-mono.svg's shape as path data to fill even-odd: the mountain, and the route's outline
+    inside it, which even-odd leaves empty."""
+    return mountain_path() + route_outline()
+
+
+def phone_paths():
+    """The path data of the phone's drawables (companion/android/app/src/main/res/drawable/), in the
+    box's units, not moved up: the launcher icon's mountain, route and dots (phone-play.svg), drawn
+    there as filled and stroked paths, and the one-colour shape (phone-mono.svg)."""
+    p, r = route(DESIGNED), num(DESIGNED["r"])
+
+    def dot(q):
+        return f"M{num(q[0])},{num(q[1])}m-{r},0a{r},{r} 0,1 1,{num(2 * DESIGNED['r'])},0a{r},{r} 0,1 1,-{num(2 * DESIGNED['r'])},0"
+
+    return {
+        "mountain": mountain_path(),
+        "route": "M" + "L".join(f"{num(x)},{num(y)}" for x, y in p),
+        "first dot": dot(p[0]),
+        "last dot": dot(p[-1]),
+        "outline": outline(),
+    }
+
+
+def write():
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, body in designs().items():
+        (OUT / name).write_text(body, encoding="utf-8")
+    print(f"{len(designs())} designs written to {OUT}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["phone"]:
+        for name, data in phone_paths().items():
+            print(f"{name}: {data}")
+    elif sys.argv[1:]:
+        sys.exit("usage: python3 tools/logo.py [phone]")
+    else:
+        write()
