@@ -324,8 +324,8 @@ font-sources:
 # The launcher icons (#133). Their size is a per-device property (each definition's launcherIcon),
 # not a per-resolution one, so the icons and the per-product jungle mapping that serves them are
 # generated from the SDK's device definitions rather than kept by hand, by garmin-graphics-generator's
-# icons command with the renderer tools/launcher_icon.py, which draws tools/launcher_icon.svg at each
-# size through rsvg-convert. The command writes resources-icon-<size>/, the fallback
+# icons command with the renderer tools/launcher_icon.py, which draws the logo's
+# design/logo/watch-ferrata.svg (#264, written by tools/logo.py) at each size through rsvg-convert. The command writes resources-icon-<size>/, the fallback
 # resources/drawables/launcher_icon.png (the largest size), the block between the markers in
 # monkey.jungle, and docs/devices.md's size table that follows the sentence in ICONS_README. --check
 # needs no SDK: it cross-checks the mapping with the device definitions when they are there.
@@ -336,9 +336,10 @@ font-sources:
 # garmin-graphics-generator script, which may belong to another interpreter. 0.8.1 is the first
 # release that records the renderer in the jungle's "Regenerate with:" line.
 #
-# Both apps, every time (#149): Ferrata Demo's icons are the app's inside a rounded square (#174),
-# drawn by the same file's render_demo into demo/resources-icon-<size>/ and mapped from demo.jungle,
-# which only the demo's build reads. A change to the drawing is a change to both. No fallback icon
+# Both apps, every time (#149): Ferrata Demo's icons are the logo inverted on a disc,
+# design/logo/watch-demo.svg, drawn by the same file's render_demo into demo/resources-icon-<size>/
+# and mapped from demo.jungle, which only the demo's build reads. Both SVGs come from tools/logo.py,
+# so a change to the logo is a change to both. No fallback icon
 # for the demo: every product is mapped. docs/devices.md's table serves both apps, as their products are
 # the same (make check-manifests): the app's call writes it, and both check it.
 ## The generator's virtual environment, which install-garmin-graphics-generator replaces
