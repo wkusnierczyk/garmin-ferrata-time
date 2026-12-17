@@ -165,9 +165,11 @@ The service account needs no role in the Cloud project; its rights are in Play C
 
 - *View app information (read-only)*, under *App access*: the base the other two need;
 - *Release apps to testing tracks*, under *Releases*;
-- *Manage testing tracks and edit tester lists*, under *Releases*: without it, the bundle upload and the track update go through and the edit's commit is refused with `403 PERMISSION_DENIED` ([Refusals from Play](#refusals-from-play)).
+- *Manage testing tracks and edit tester lists*, under *Releases*.
 
-Nothing else: not *Admin*, not *Release to production, exclude devices, and use Play App Signing*, and not Sleevesight. A service account needs no acceptance. Invited on 2026-12-16 with the first two; the third added on 2026-12-17, when 0.4.0's upload was refused at its commit (#269).
+Without the last two, the bundle upload and the track update go through and the edit's commit is refused with `403 PERMISSION_DENIED` ([Refusals from Play](#refusals-from-play)).
+
+Nothing else: not *Admin*, not *Release to production, exclude devices, and use Play App Signing*, and not Sleevesight. A service account needs no acceptance. Invited on 2026-12-16 with *View app information* alone; the two under *Releases* added on 2026-12-17, when 0.4.0's upload was refused at its commit (#269).
 
 **The variables**, of the repository, set from the owner's machine with `gh` (Cloud Shell has no signed-in `gh`) on 2026-12-16; in another project, its number comes from `gcloud projects describe <project> --format 'value(projectNumber)'`. They are public: neither grants anything outside the condition above. Set them last: only once step 1's environment and ruleset exist and the first bundle is in Play (step 3), with `UPLOAD_CERT_SHA256` set, since the upload job starts uploading, after its approval, the moment both are set:
 
@@ -186,7 +188,7 @@ Optional ones, unset by default, of the repository too: `PLAY_TRACK` (the track'
 At the track update or the commit, Play may refuse with:
 
 - *Only releases with status draft may be created on draft app*: Play still treats the app as a draft, which it may do until a release has been reviewed. Set `PLAY_RELEASE_STATUS` to `draft` (`gh variable set PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time --body draft`) and re-run the upload job: the release is left, named and with its notes, as a draft in Play Console, to roll out there. Delete the variable once Play no longer lists the app as a draft (`gh variable delete PLAY_RELEASE_STATUS -R wkusnierczyk/garmin-ferrata-time`), so that each upload completes, to the track's testers, by itself. Ferrata's first automated upload, 0.4.0's, met this; the variable was set for it, and deleted on 2026-12-17, once Play Console listed the app in closed testing (#269).
-- `403 PERMISSION_DENIED`, *The caller does not have permission*, at the edit's commit, after the bundle upload and the track update have gone through: the service account lacks the app permission *Manage testing tracks and edit tester lists* ([step 4](#4-google-play-developer-api), *Play Console*). Tick it for `app.ferrata` in *Users and permissions* and re-run the upload job; it takes effect at once. 0.4.0's upload met this too (#269).
+- `403 PERMISSION_DENIED`, *The caller does not have permission*, at the edit's commit, after the bundle upload and the track update have gone through: the service account lacks the app permissions *Release apps to testing tracks* and *Manage testing tracks and edit tester lists* ([step 4](#4-google-play-developer-api), *Play Console*). Tick both for `app.ferrata` in *Users and permissions* and re-run the upload job; it takes effect at once. 0.4.0's upload met this too (#269).
 - *Changes cannot be sent for review automatically* (`changesNotSentForReview`): Play has rejected an earlier change, and until it is fixed, changes go for review only from Play Console. The run has discarded its edit; upload the bundle from the draft release by hand, as in step 3, and send it for review there.
 
 A version code Play has seen (a re-run after a successful upload) is refused too: the next attempt is a new patch version.
