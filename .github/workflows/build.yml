@@ -44,7 +44,7 @@ jobs:
   # The tools' tests (the route tool, #47; the replay tool, #57), the route files current with
   # their sources, and the two apps' manifests in step (#140). Its own job on the runner, not a step
   # in the build's container, which has python3 but neither pip's packages nor a reason to pull a
-  # 2 GB image for them. The replay tool needs Garmin's FIT
+  # 5 GB image for them. The replay tool needs Garmin's FIT
   # SDK, which apt does not carry, so pytest and it go into a virtual environment from
   # tools/requirements.txt rather than into the runner's system Python. make routes and make
   # check-manifests need nothing beyond Python 3, and run on the system's.
