@@ -2,9 +2,10 @@
 data, the site its mark and favicon, and the phone's one-colour outline is the shape phone-mono.svg
 masks."""
 import io
-import re
+import os
 import shutil
 import subprocess
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,9 @@ import pytest
 import logo
 
 REPO = Path(__file__).resolve().parents[2]
-DRAWABLE = REPO / "companion" / "android" / "app" / "src" / "main" / "res" / "drawable"
+RES = REPO / "companion" / "android" / "app" / "src" / "main" / "res"
+DRAWABLE = RES / "drawable"
+ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
 def test_committed_designs_are_the_tools():
@@ -30,28 +33,84 @@ def test_route_is_the_ridge_inset_to_the_second_summit(width):
         dx, dy = b[0] - a[0], b[1] - a[1]
         return abs(dy * (p[0] - a[0]) - dx * (p[1] - a[1])) / (dx * dx + dy * dy) ** 0.5
 
+    def inside(p):
+        # Even-odd ray casting: a ray from p to the right crosses the outline an odd number of times.
+        crossings = 0
+        for a, b in zip(m, m[1:] + m[:1]):
+            if (a[1] > p[1]) != (b[1] > p[1]):
+                crossings += p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+        return crossings % 2 == 1
+
     m = logo.MOUNTAIN
     route = logo.route(width)
     assert len(route) == 4
     for i, point in enumerate(route):
+        assert inside(point), point
         for a, b in ((m[i - 1], m[i]), (m[i], m[i + 1])):
             assert distance(point, a, b) == pytest.approx(width["d"], abs=0.01)
 
 
-def drawable_paths(name):
-    return re.findall(r'android:pathData="([^"]+)"', (DRAWABLE / name).read_text(encoding="utf-8"))
+def drawable(name):
+    """The drawable's groups, outer first, and its paths, as dicts of their android: attributes."""
+    root = ET.parse(DRAWABLE / name).getroot()
+
+    def attrs(element):
+        return {k.removeprefix(ANDROID): v for k, v in element.attrib.items()}
+
+    groups, node = [], root
+    while node.find("group") is not None:
+        node = node.find("group")
+        groups.append(attrs(node))
+    return attrs(root), groups, [attrs(p) for p in node.findall("path")]
+
+
+# The adaptive icon's layers: the 48-unit box scaled into the safe zone, then the drawing lifted in it.
+LAUNCHER_GROUPS = [
+    {"scaleX": logo.PHONE_SCALE, "scaleY": logo.PHONE_SCALE,
+     "translateX": logo.PHONE_OFFSET, "translateY": logo.PHONE_OFFSET},
+    {"translateY": logo.LIFT},
+]
+
+
+def numbers(groups):
+    return [{k: float(v) for k, v in g.items()} for g in groups]
+
+
+@pytest.mark.parametrize("name", ["ic_launcher_foreground.xml", "ic_launcher_monochrome.xml"])
+def test_launcher_layers_are_placed_in_the_safe_zone(name):
+    vector, groups, _ = drawable(name)
+    assert float(vector["viewportWidth"]) == float(vector["viewportHeight"]) == logo.PHONE_LAYER
+    assert numbers(groups) == LAUNCHER_GROUPS
 
 
 def test_launcher_icon_is_the_logos():
-    paths = logo.phone_paths()
-    want = [paths["mountain"], paths["route"], paths["first dot"], paths["last dot"]]
-    assert drawable_paths("ic_launcher_foreground.xml") == want
+    # phone-play.svg: the white mountain, the route as designed and its dots in rust, on rust.
+    _, _, paths = drawable("ic_launcher_foreground.xml")
+    data = logo.phone_paths()
+    assert [p["pathData"] for p in paths] == [data["mountain"], data["route"], data["first dot"], data["last dot"]]
+    mountain, line, *dots = paths
+    assert mountain["fillColor"].upper() == "#FFFFFF"
+    assert line["strokeColor"].upper() == logo.RUST.upper()
+    assert float(line["strokeWidth"]) == logo.DESIGNED["w"]
+    assert (line["strokeLineCap"], line["strokeLineJoin"]) == ("round", "round")
+    assert "fillColor" not in line
+    assert [d["fillColor"].upper() for d in dots] == [logo.RUST.upper()] * 2
+    background = ET.parse(RES / "values" / "colors.xml").getroot().find("color[@name='launcher_background']")
+    assert background.text.upper() == logo.RUST.upper()
 
 
 @pytest.mark.parametrize("name", ["ic_launcher_monochrome.xml", "ic_notification.xml"])
 def test_one_colour_icons_are_the_outline(name):
-    assert drawable_paths(name) == [logo.outline()]
-    assert 'android:fillType="evenOdd"' in (DRAWABLE / name).read_text(encoding="utf-8")
+    _, groups, paths = drawable(name)
+    assert [p["pathData"] for p in paths] == [logo.outline()]
+    assert paths[0]["fillType"] == "evenOdd"
+    assert numbers(groups)[-1] == {"translateY": logo.LIFT}
+
+
+def test_notification_icon_is_the_box():
+    vector, groups, _ = drawable("ic_notification.xml")
+    assert float(vector["viewportWidth"]) == float(vector["viewportHeight"]) == 48
+    assert numbers(groups) == [{"translateY": logo.LIFT}]
 
 
 def test_themed_icon_uses_the_one_colour_layer():
@@ -59,14 +118,23 @@ def test_themed_icon_uses_the_one_colour_layer():
     assert '<monochrome android:drawable="@drawable/ic_launcher_monochrome" />' in adaptive
 
 
+@pytest.mark.rsvg
 def test_outline_is_the_masked_shape():
     # Drawn by rsvg-convert, the outline filled even-odd and phone-mono.svg's mask cover the same
-    # pixels but for their antialiased edges. Skipped without rsvg-convert or Pillow (CI's tools job
-    # has neither; the launcher icons' job has rsvg-convert).
+    # pixels but for their antialiased edges. It needs rsvg-convert and Pillow: CI's launcher icons
+    # job has both and runs it, failing if either is missing (CI is set); the routes job, which has
+    # neither, leaves it out (-m "not rsvg"); elsewhere it is skipped without them.
+    def need(what):
+        if os.environ.get("CI"):
+            pytest.fail(f"{what} not found, and CI needs this test")
+        pytest.skip(f"{what} not found")
+
     if shutil.which("rsvg-convert") is None:
-        pytest.skip("rsvg-convert not found")
-    image = pytest.importorskip("PIL.Image")
-    chops = pytest.importorskip("PIL.ImageChops")
+        need("rsvg-convert")
+    try:
+        from PIL import Image as image, ImageChops as chops
+    except ImportError:
+        need("Pillow")
     path = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path transform="{logo.CENTRE}" '
             f'fill-rule="evenodd" d="{logo.outline()}"/></svg>')
     size = 480

@@ -38,7 +38,14 @@ RUST, BRIGHT, SITE_DARK = "#B04019", "#FF6F3C", "#ff7a4a"
 # designed, and thicker for the watch's small icons.
 DESIGNED = {"w": 2, "d": 3.2, "r": 2.2}
 THICKER = {"w": 2.8, "d": 3.8, "r": 2.7}
-CENTRE = "translate(0,-3.5)"
+# The drawing moved up in the box, to centre it.
+LIFT = -3.5
+CENTRE = f"translate(0,{LIFT})"
+# The phone's adaptive launcher icon: its 108 dp layer, of which the 66 dp in the middle are safe from
+# every launcher's mask; the 48-unit box is scaled to fill that safe zone.
+PHONE_LAYER, PHONE_SAFE = 108, 66
+PHONE_SCALE = PHONE_SAFE / 48
+PHONE_OFFSET = (PHONE_LAYER - PHONE_SAFE) / 2
 # The mark on the product page: the box cropped to the mountain, so its foot is the box's bottom.
 MARK_BOX = "6 17 36 21"
 
@@ -99,14 +106,22 @@ def svg(body, box="0 0 48 48"):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}">{body}</svg>\n'
 
 
+def masked(fill, transform, mask_id="route", polygon_class=' class="m"'):
+    """The mountain with the route cut out by a mask, in one colour, moved by transform if any. The
+    mask is on a group with no transform of its own: on the moved polygon itself, the mask's user
+    space would take the move too and cut the route 3.5 higher, through the ridge."""
+    moved = f' transform="{transform}"' if transform else ""
+    route = marks(DESIGNED, "#000")
+    if transform:
+        route = f"<g{moved}>{route}</g>"
+    return (f'<defs><mask id="{mask_id}" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">'
+            f'<rect width="48" height="48" fill="#fff"/>{route}</mask></defs>'
+            f'<g mask="url(#{mask_id})"><polygon{polygon_class}{moved} points="{poly(MOUNTAIN)}" fill="{fill}"/></g>')
+
+
 def cut_out(fill, box, transform, style=""):
-    """The mountain with the route cut out (a mask), in one colour, with the class m for a style.
-    The mask is on a group with no transform of its own: on the moved polygon itself, the mask's
-    user space would take the move too and cut the route 3.5 higher, through the ridge."""
-    return svg(f'{style}<defs><mask id="route" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">'
-               f'<rect width="48" height="48" fill="#fff"/><g transform="{transform}">{marks(DESIGNED, "#000")}</g>'
-               f'</mask></defs><g mask="url(#route)"><polygon class="m" transform="{transform}" '
-               f'points="{poly(MOUNTAIN)}" fill="{fill}"/></g>', box)
+    """masked() as an SVG of its own, with the class m on the mountain for a style."""
+    return svg(style + masked(fill, transform), box)
 
 
 def designs():
@@ -127,10 +142,8 @@ def designs():
 def site_mark():
     """The product page's mark, inline in docs/index.html: site-mark-*.svg in currentColor, which the
     page sets to its --accent, with an id of its own for the mask."""
-    body = cut_out("currentColor", MARK_BOX, "").strip()
-    return (body.replace('<svg xmlns="http://www.w3.org/2000/svg" ', '<svg class="mark" aria-hidden="true" focusable="false" ')
-            .replace('id="route"', 'id="mark-route"').replace("url(#route)", "url(#mark-route)")
-            .replace('<polygon class="m" ', "<polygon ").replace(' transform=""', ""))
+    return (f'<svg class="mark" aria-hidden="true" focusable="false" viewBox="{MARK_BOX}">'
+            f'{masked("currentColor", "", "mark-route", "")}</svg>')
 
 
 def route_outline(width=DESIGNED):

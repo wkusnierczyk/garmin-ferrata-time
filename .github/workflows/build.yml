@@ -56,14 +56,16 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -r tools/requirements.txt
-          "$RUNNER_TEMP/venv/bin/python" -m pytest tools/tests -v
+          # The logo's raster check needs rsvg-convert and Pillow, which the launcher icons job has.
+          "$RUNNER_TEMP/venv/bin/python" -m pytest tools/tests -v -m "not rsvg"
           make routes
           git diff --exit-code -- resources/routes
           test -z "$(git status --porcelain -- resources/routes)"
           make check-manifests
 
   # The launcher icons (#133): both apps' icons and their mappings in monkey.jungle and demo.jungle,
-  # docs/devices.md's table, and every icon's pixels against tools/launcher_icon.py's drawing. On the runner,
+  # docs/devices.md's table, and every icon's pixels against tools/launcher_icon.py's drawing; and
+  # the logo's tests (#264), which need rsvg-convert too. On the runner,
   # as Climber Time runs its own: the tester image has no Python packages. garmin-graphics-generator is
   # not on PyPI, so it is installed from GitHub; only its icons command runs, which imports Pillow and
   # nothing else, so it goes in without its dependencies (rembg and onnxruntime are hundreds of
@@ -92,10 +94,17 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/tools"
           "$RUNNER_TEMP/tools/bin/pip" install --quiet --no-deps \
             'garmin-graphics-generator @ git+https://github.com/wkusnierczyk/garmin-graphics-generator@9d37f5487d3684452cc468a8944bc83132277040'  # v0.8.1
-          "$RUNNER_TEMP/tools/bin/pip" install --quiet Pillow==11.3.0
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet Pillow==11.3.0 pytest==9.2.0
 
       - name: Check the launcher icons
         run: make check-icons GRAPHICS_PYTHON="$RUNNER_TEMP/tools/bin/python"
+
+      # The logo's tests (#264), with the one the routes job leaves out: the phone's one-colour
+      # outline against the masked SVG, drawn by rsvg-convert. It fails here, rather than skips,
+      # if rsvg-convert or Pillow is missing (CI is set). pytest at tools/requirements.txt's version.
+      - name: Test the logo
+        run: |
+          "$RUNNER_TEMP/tools/bin/python" -m pytest tools/tests/test_logo.py -v
 
   build:
     name: build
