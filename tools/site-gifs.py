@@ -11,7 +11,8 @@ animations.
 The mocks directory is an argument, as the page mocks are kept outside the repository: the site's
 GIFs are rendered from the owner's working copies, which are ahead of the copies in design/demo/
 (pages 5, 12 and 14). A mock missing from the directory given (page-16-left.html, pages 16L to 19L,
-is in design/demo/ only) is taken from design/demo/, and the script says so. Writes
+is in design/demo/ only), or one there without the page's dial (page-32.html's livep, page 32P, #236),
+is taken from design/demo/, and the script says so. Writes
 <out>/gifs/page-<n>.gif, <out>/stills/page-<n>.gif (one frame: GIF rather than PNG, as PNGs go to
 Git LFS, which GitHub Pages does not serve) and <out>/stills.js, and prints each GIF's size:
 
@@ -40,9 +41,7 @@ FRAME_MS = 500    # each frame's time: slow enough to follow (owner, on the prev
 HOLD_MS = 5000    # the last frame's, and the first's is half that: a loop takes about 26.5 s
 COLOURS = 96      # the shared palette
 
-# Page, mock file, the mock's dial (its SVG's id), and what else to set: a page that has no mock of
-# its own is the still of its nearest (STILL).
-STILL = "still"
+# Page, mock file, the mock's dial (its SVG's id), and what else to set (the mock's menus to select).
 PAGES = [
     ("1", "page-1.html", "live"), ("2", "page-1.html", "livez"),
     ("3", "page-3.html", "live"), ("4", "page-3.html", "livez"),
@@ -59,8 +58,8 @@ PAGES = [
     ("26", "page-26.html", "live"), ("27", "page-26.html", "livei"),
     ("28", "page-28.html", "live"), ("29", "page-28.html", "livea"),
     ("30", "page-28.html", "liveb"), ("31", "page-28.html", "livet"),
-    # Page 32P, the plain vertical speed, has no mock: page 32's with its values white, a still.
-    ("32P", "page-32.html", "live", {"select": {"vs-colour": "white"}, STILL: 450}),
+    # Page 32P, the plain vertical speed (#209): page 32's mock draws it too, white with no box (#236).
+    ("32P", "page-32.html", "livep"),
     ("32", "page-32.html", "live"), ("33", "page-32.html", "liveq"), ("34", "page-32.html", "liver"),
     ("35", "page-35.html", "live"), ("36", "page-35.html", "livetwo"), ("37", "page-37.html", "live"),
 ]
@@ -146,13 +145,19 @@ FACES = [f'{w} 20px "{f}"' for f in ("Barlow Semi Condensed", "Barlow Condensed"
 ALONE = "Cannot read properties of null (reading 'removeAttribute')"
 
 
-def open_mock(page, mocks, name):
+def open_mock(page, mocks, name, svg=None):
     path = mocks / name
     if not path.is_file():
         path = FALLBACK / name
         if name not in TAKEN:
             print(f"{name}: not in {mocks}, taken from {FALLBACK}")
             TAKEN.add(name)
+    elif svg and f'id="{svg}"' not in path.read_text(encoding="utf-8"):
+        # A working copy older than the dial: design/demo/'s copy draws it.
+        path = FALLBACK / name
+        if (name, svg) not in TAKEN:
+            print(f"{name}: no #{svg} in {mocks}'s, taken from {FALLBACK}")
+            TAKEN.add((name, svg))
     page.goto(path.resolve().as_uri())
     page.evaluate("faces => Promise.all(faces.map(f => document.fonts.load(f))).then(() => document.fonts.ready)", FACES)
     missing = page.evaluate("faces => faces.filter(f => !document.fonts.check(f))", FACES)
@@ -209,8 +214,8 @@ def main(argv):
         page.on("pageerror", lambda e: errors.append(f"{page.url.rsplit('/', 1)[-1]}: {e}"))
         for name, mock, svg, *opt in PAGES:
             opt = opt[0] if opt else {}
-            open_mock(page, mocks, mock)
-            steps = [opt[STILL]] if STILL in opt else [1000 * k / (FRAMES - 1) for k in range(FRAMES)]
+            open_mock(page, mocks, mock, svg)
+            steps = [1000 * k / (FRAMES - 1) for k in range(FRAMES)]
             frames = []
             for pos in steps:
                 page.evaluate(SHOW, [svg, pos, False, opt.get("select")])

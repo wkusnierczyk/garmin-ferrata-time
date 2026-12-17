@@ -122,6 +122,6 @@ make site-gifs MOCKS=/path/to/mocks SITE_PYTHON=.venv/bin/python   # docs/gifs/ 
 python3 -m http.server -d docs                                     # preview at http://localhost:8000
 ```
 
-Page 32P has no mock of its own: its picture is a still of page 32's with the values white. The GIFs, stills too, are ordinary files, not Git LFS objects (only PNG and TTF files are), as GitHub Pages does not serve LFS objects.
+Page 32P is drawn by page 32's mock, `design/demo/page-32.html`, as its dial `livep` (#236): the values white, no box, the stack centred without it, as the app draws it. A working copy of that mock older than the dial is passed over for `design/demo/`'s, and the script says so. The GIFs, stills too, are ordinary files, not Git LFS objects (only PNG and TTF files are), as GitHub Pages does not serve LFS objects.
 
 The Markdown files beside it, `docs/*.md`, are the project's documentation, linked from the README (#228). GitHub Pages builds `docs/` with its default Jekyll, so they are on the site too, rendered (`docs/apps.md` as `apps.html`, its links to the other `.md` files rewritten to match); `index.html` has no front matter, so Jekyll copies it as it is. There is no `_config.yml`, as the defaults serve, and no `.nojekyll`, which would publish the Markdown files as raw text instead. Jekyll reads two opening braces, or an opening brace and a percent sign, in a Markdown file as the start of a Liquid tag, even inside code, and fails on what follows, so neither pair may appear in `docs/*.md`.
