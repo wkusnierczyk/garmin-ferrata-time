@@ -39,4 +39,30 @@ class CueActionTest {
         }
         CueAction.entries.forEach { assertFalse("$it", it.stopsNow(Moment.HEAD_OFFER)) }
     }
+
+    @Test
+    fun `the played line names the style, the stream and the volume`() {
+        assertEquals("Played as voice, alarm at 80 %", playedOutcome(CueStyle.VOICE, Stream.ALARM, 80))
+        assertEquals("Test: played as sounds, media at 40 %", playedOutcome(CueStyle.SOUNDS, Stream.MEDIA, 40, test = true))
+    }
+
+    @Test
+    fun `the line follows the style the cue sounded in`() {
+        val revised = mutableListOf<Pair<String, String>>()
+        val line = PlayedLine({ it.label }) { from, to -> revised += from to to }
+        assertEquals("Voice", line.first(CueStyle.VOICE))
+        line.played(CueStyle.VOICE)
+        assertEquals(emptyList<Pair<String, String>>(), revised)
+        line.played(CueStyle.SOUNDS)
+        assertEquals(listOf("Voice" to "Sounds"), revised)
+    }
+
+    @Test
+    fun `a style reported before the first line is the first line`() {
+        val revised = mutableListOf<Pair<String, String>>()
+        val line = PlayedLine({ it.label }) { from, to -> revised += from to to }
+        line.played(CueStyle.SOUNDS)
+        assertEquals("Sounds", line.first(CueStyle.VOICE))
+        assertEquals(emptyList<Pair<String, String>>(), revised)
+    }
 }

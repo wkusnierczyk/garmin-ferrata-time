@@ -54,7 +54,7 @@ A build other than the release's, local or CI's, has `app/build.gradle.kts`'s de
 
 ## Release notes
 
-Play shows a release's *What's New* to its testers. The upload job sends `store/android/whats-new-<version>.txt` when the tagged commit has it (plain text, English, at most 500 characters, Play's limit), and no notes otherwise. It is optional: a release with no phone app changes needs none. The version check, the workflow's first job, refuses a file over 500 characters (after the trailing white space the upload trims), before anything is built.
+Play shows a release's *What's New* to its testers. The upload job sends `store/android/whats-new-<version>.txt` when the tagged commit has it (plain text, English, at most 500 characters, Play's limit), and no notes otherwise. It is optional: a release with no phone app changes needs none. The same directory holds the store listing's texts and images and the answers for Play Console ([`play-console.md`](../../store/android/play-console.md)), which the workflow does not send: the listing is entered in Play Console. The version check, the workflow's first job, refuses a file over 500 characters (after the trailing white space the upload trims), before anything is built.
 
 ## One-time setup
 

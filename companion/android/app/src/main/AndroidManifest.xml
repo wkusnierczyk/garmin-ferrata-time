@@ -18,8 +18,14 @@
         </intent>
     </queries>
 
+    <!-- No backup and no transfer to a new phone (#262, owner 2026-12-16): the settings and the page
+         list never leave the phone, but for the page list going to the watch. allowBackup for
+         Android 11 and before, the rules for Android 12 and later. -->
     <application
         android:name=".FerrataApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

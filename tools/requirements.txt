@@ -1,5 +1,6 @@
-# What tools/fit2replay.py, tools/digit-ink.py and their tests need; tools/route.py needs nothing
-# beyond Python 3.
+# What tools/fit2replay.py, tools/digit-ink.py and the tools' tests need; tools/route.py needs nothing
+# beyond Python 3. tools/play-graphics.py's packages are in tools/requirements-graphics.txt, which CI
+# does not install.
 # pip install -r tools/requirements.txt (in a virtual environment).
 garmin-fit-sdk==21.222.0
 fonttools==4.60.2

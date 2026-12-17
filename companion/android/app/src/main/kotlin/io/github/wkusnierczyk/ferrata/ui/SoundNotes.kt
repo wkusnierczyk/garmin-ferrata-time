@@ -25,7 +25,10 @@ data class SoundState(val dnd: Boolean = false, val ringer: Ringer = Ringer.NORM
  * 2026-12-08: the cues play wherever the phone sends its output). Pure, so the JVM tests cover it.
  */
 object SoundNotes {
-    fun of(stream: Stream, state: SoundState): List<String> {
+    const val NO_VOICE = "No offline English voice installed: cues play as tones."
+
+    /** [noVoice]: Voice is chosen and no voice can speak it ([io.github.wkusnierczyk.ferrata.audio.Voice]). */
+    fun of(stream: Stream, state: SoundState, noVoice: Boolean = false): List<String> {
         val ringer = state.ringer.label
         val note = when (stream) {
             Stream.ALARM -> when {
@@ -47,7 +50,8 @@ object SoundNotes {
             if (h.name != null) "Playing to ${h.name}: the cues play there."
             else "Headphones connected: the cues play in them."
         }
-        return listOfNotNull(note, headphones)
+        val voice = if (noVoice) NO_VOICE else null
+        return listOfNotNull(voice, note, headphones)
     }
 
     // A call headset (Bluetooth SCO) is not here: the cues never go to it outside a call. The

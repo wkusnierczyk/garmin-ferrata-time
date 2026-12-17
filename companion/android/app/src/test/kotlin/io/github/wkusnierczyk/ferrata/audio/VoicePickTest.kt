@@ -7,8 +7,8 @@ import org.junit.Test
 import java.util.Locale
 
 class VoicePickTest {
-    private fun voice(locale: Locale, network: Boolean = false, notInstalled: Boolean = false) =
-        Candidate(locale, network, notInstalled)
+    private fun voice(locale: Locale, network: Boolean = false, notInstalled: Boolean = false, server: Boolean = false) =
+        Candidate(locale, network, notInstalled, server)
 
     @Test
     fun `only English voices that are offline and installed will do`() {
@@ -18,6 +18,21 @@ class VoicePickTest {
             voice(Locale.UK, notInstalled = true),
         )
         assertNull(VoicePick.best(voices, Locale.US))
+    }
+
+    @Test
+    fun `no voice listed, or only voices that need the network, leaves Voice unavailable`() {
+        // configureVoice() then reports the engine unavailable and every cue plays its tone: it never
+        // falls back to the engine's default for a language, which may synthesise over the network.
+        assertNull(VoicePick.best(emptyList(), Locale.US))
+        assertNull(VoicePick.best(listOf(voice(Locale.US, network = true), voice(Locale.UK, network = true)), Locale.US))
+        assertNull(VoicePick.best(listOf(voice(Locale.US, network = true, notInstalled = true)), Locale.UK))
+    }
+
+    @Test
+    fun `a voice synthesised by a server will not do, even with no network needed`() {
+        assertNull(VoicePick.best(listOf(voice(Locale.US, server = true)), Locale.US))
+        assertEquals(1, VoicePick.best(listOf(voice(Locale.US, server = true), voice(Locale.UK)), Locale.US))
     }
 
     @Test
