@@ -1,3 +1,5 @@
+using Toybox.System;
+
 import Toybox.Lang;
 
 // The phone app's side of the messaging (#80's protocol, PR #238): the phone answers the watch's hello
@@ -5,18 +7,26 @@ import Toybox.Lang;
 // has said hello when Listen is tapped; {"t" => "bye", "v" => 1} says it stopped listening. A phone
 // hello, at any time, means the phone app listens, a bye that it does not; nothing shows it yet.
 // While it does not, and the phone is connected, the watch says its hello again every minute for as
-// long as the app runs (App.phone), in case Listen is tapped after Ferrata opens; a disconnected
-// phone's app listens no longer. The phone's battery (#81), {"t" => "battery", "v" => 1, "charge" =>
-// percent, "rate" => percent an hour}, comes in answer to every hello, listening or not, and as it
-// changes while the app listens (takeBattery), for pages 26 and 27. When Ferrata stops, the watch says
-// {"t" => "bye", "v" => 1} (App.onStop), so the app stops sending to it. Messages of a kind not known
-// here are ignored.
+// long as the app runs (App.phone), in case Listen is tapped after Ferrata opens, and while it does,
+// every ten minutes, a renewal (due); a disconnected phone's app listens no longer. The phone's
+// battery (#81), {"t" => "battery", "v" => 1, "charge" => percent, "rate" => percent an hour}, comes
+// in answer to every hello, listening or not, and as it changes while the app listens (takeBattery),
+// for pages 26 and 27. When Ferrata stops, the watch says {"t" => "bye", "v" => 1} (App.onStop), so
+// the app stops sending to it. Messages of a kind not known here are ignored.
 module Phone {
 
-    // The hello said again every RESEND_MS while the phone app does not listen.
+    // The hello said again every RESEND_MS while the phone app does not listen; while it listens,
+    // every RENEW_MS, as the phone app sends its battery only to a watch it has heard from lately
+    // (#81); and a phone app that has not said hello for LISTEN_MS (two renewals unanswered: its bye
+    // lost) no longer counts as listening.
     const RESEND_MS = 60000;
+    const RENEW_MS = 600000;
+    const LISTEN_MS = 1500000;
 
     var listening as Boolean = false;
+    // The System.getTimer() of the phone's last hello, and of the watch's last (due); null before.
+    var heard as Number? = null;
+    var said as Number? = null;
 
     // The phone's battery (#81): [its charge in percent, the rate it falls at in percent an hour, the
     // System.getTimer() it came at]; null before the first, from the moment the phone disconnects
@@ -33,6 +43,8 @@ module Phone {
     function reset() as Void {
         listening = false;
         battery = null;
+        heard = null;
+        said = null;
     }
 
     // A phone hello (the phone app listens) or bye (it stopped): true, taken. Anything else: false.
@@ -42,6 +54,7 @@ module Phone {
         if (!(t instanceof String) || !(v instanceof Number) || v != 1) { return false; }
         if (t.equals("hello")) {
             listening = true;
+            heard = System.getTimer();
             return true;
         }
         if (t.equals("bye")) {
@@ -51,16 +64,22 @@ module Phone {
         return false;
     }
 
-    // Each RESEND_MS: whether to say the hello again now. Not while the phone is disconnected, which
-    // also means its app no longer listens (a dropped link sends no bye) and its battery is not known;
-    // else while it does not listen.
-    function due(connected as Boolean) as Boolean {
+    // Each RESEND_MS, at the System.getTimer() now: whether to say the hello again now (counted as
+    // said). Not while the phone is disconnected, which also means its app no longer listens (a
+    // dropped link sends no bye) and its battery is not known; else while it does not listen, or
+    // listening once RENEW_MS have passed since the last. A phone hello older than LISTEN_MS ends
+    // its listening first.
+    function due(connected as Boolean, now as Number) as Boolean {
         if (!connected) {
             listening = false;
             battery = null;
             return false;
         }
-        return !listening;
+        var h = heard, s = said;
+        if (listening && (h == null || now - h > LISTEN_MS || now < h)) { listening = false; }
+        if (listening && s != null && now >= s && now - s < RENEW_MS) { return false; }
+        said = now;
+        return true;
     }
 
     // The phone's battery (above), taken at the System.getTimer() at: true, taken. A charge from 0 to
@@ -73,7 +92,7 @@ module Phone {
         var t = data.get("t"), v = data.get("v");
         var c = number(data.get("charge") as Object?), r = number(data.get("rate") as Object?);
         if (!(t instanceof String) || !t.equals("battery") || !(v instanceof Number) || v != 1) { return false; }
-        if (c == null || r == null || !(c >= 0 && c <= 100) || !(r >= 0 && r <= MAX_RATE)) { return false; }
+        if (c == null || r == null || !finite(c) || !finite(r) || c < 0 || c > 100 || r < 0 || r > MAX_RATE) { return false; }
         battery = [c, r, at];
         return true;
     }
@@ -88,6 +107,13 @@ module Phone {
         var age = now - b[2];
         if (age < 0 || age > STALE_MS) { return null; }
         return [b[0], b[1], age / 60000.0];
+    }
+
+    // Whether x is a finite Float: not NaN, which compares in no way the simulator was seen to keep
+    // (the review of #278), nor infinite; by its text, "nan" or "inf" (either sign) when not.
+    function finite(x as Float) as Boolean {
+        var s = x.toString();
+        return s.find("nan") == null && s.find("inf") == null;
     }
 
     // A number of any kind as a Float; null for anything else.

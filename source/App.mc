@@ -93,7 +93,7 @@ class App extends Application.AppBase {
     }
 
     function helloAgain() as Void {
-        if (Phone.due(System.getDeviceSettings().phoneConnected)) { hello(); }
+        if (Phone.due(System.getDeviceSettings().phoneConnected, System.getTimer())) { hello(); }
     }
 
     function stopHello() as Void {
