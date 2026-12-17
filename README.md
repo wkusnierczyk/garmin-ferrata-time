@@ -1,6 +1,6 @@
 # Garmin Ferrata Time
 
-A Garmin watch app that goes with you up a via ferrata: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
+A via ferrata app for Garmin watches, which goes with you up the climb: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
 
 ![Ferrata Time](store/lite/graphics/FerrataHero-small.png)
 
