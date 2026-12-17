@@ -78,7 +78,7 @@ APPS = {
              "line": "Your via ferrata on the wrist: the route, the grade, the time to the top"},
     "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo", "drawing": icon.render_demo,
              "title": "FERRATA DEMO",
-             "line": "Ferrata at work on a made-up via ferrata, before you climb a real one"},
+             "line": "Ferrata Demo: simulate a climb with Ferrata from the comfort of your home"},
 }
 
 DEVICE = "epix2pro47mm"   # the Makefile's DEVICE: the product CI builds and tests
