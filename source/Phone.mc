@@ -112,9 +112,11 @@ module Phone {
         return [b[0], b[1], age / 60000.0];
     }
 
-    // Whether x is NaN, by its text ("nan", either sign): it compares in no way the simulator keeps.
+    // Whether x is NaN. The simulator does not compare NaN the IEEE way, so by its text ("nan", either
+    // sign, any case): verified in the simulator only. On a watch that compares the IEEE way, x != x
+    // catches it too; in the simulator that test does no harm.
     function isNaN(x as Float) as Boolean {
-        return x.toString().find("nan") != null;
+        return x.toString().toLower().find("nan") != null || x != x;
     }
 
     // A number of any kind as a Float; null for anything else.
