@@ -2,7 +2,7 @@
 
 A via ferrata app for Garmin watches, which goes with you up the climb: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
 
-![Ferrata Time](store/lite/graphics/FerrataHero-small.png)
+![Ferrata on four epix Pro watches: the route from the front, the time per grade, the profile and the climb done](store/lite/graphics/FerrataHero-small.png)
 
 Not yet published in the Connect IQ store. **Ferrata Demo**, which plays Ferrata's climb on a made-up route, is to be published there first, so that you can see Ferrata at work before a climb; its store link follows once the listing exists. The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. To try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
 
