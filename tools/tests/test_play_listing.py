@@ -54,9 +54,21 @@ def test_graphics_are_drawn_from_the_logo():
         ET.tostring(ET.fromstring(svg)).replace(b'viewBox="0 0 48 48"', b"")
 
 
-def test_svg_without_viewbox_is_refused():
-    with pytest.raises(SystemExit, match="no viewBox"):
-        graphics().mark_svg('<svg xmlns="http://www.w3.org/2000/svg"/>')
+@pytest.mark.parametrize("svg, error", [
+    ('<svg xmlns="http://www.w3.org/2000/svg"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 a 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 48"/>', "no viewBox"),
+    # Only the root's viewBox counts.
+    ('<svg xmlns="http://www.w3.org/2000/svg"><svg viewBox="0 0 48 48"/></svg>', "no viewBox"),
+    ('<div viewBox="0 0 48 48"></div>', "not an SVG"),
+    ('<svg viewBox="0 0 48 48"/>', "not an SVG"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect></svg>', "not well-formed"),
+    ('not markup viewBox="0 0 48 48"', "not well-formed"),
+])
+def test_svg_not_an_svg_with_a_viewbox_is_refused(svg, error):
+    with pytest.raises(SystemExit, match=error):
+        graphics().mark_svg(svg)
 
 
 @pytest.mark.parametrize("name, size", [("icon-512.png", (512, 512)), ("feature-1024x500.png", (1024, 500))])

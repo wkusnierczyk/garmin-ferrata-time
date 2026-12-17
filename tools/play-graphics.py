@@ -28,9 +28,9 @@ tools/site-gifs.py renders in Chrome too.)
 import io
 import os
 import pathlib
-import re
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -49,14 +49,29 @@ SUBLINE = "Companion to the Ferrata activity tracker on Garmin watches"
 # and a little more.
 MARK_BOX = "6 13.5 36 21"
 MARK = (120, 70)
+SVG_NS = "http://www.w3.org/2000/svg"
+# Serialised with the SVG namespace as the default one, as the source writes it, not as ns0:.
+ET.register_namespace("", SVG_NS)
 
 
 def mark_svg(svg):
-    """phone-play.svg cropped to the mountain: its viewBox replaced by MARK_BOX."""
-    cropped, n = re.subn(r'viewBox="[^"]*"', f'viewBox="{MARK_BOX}"', svg, count=1)
-    if not n:
-        sys.exit(f"{ICON_SVG}: no viewBox")
-    return cropped
+    """phone-play.svg cropped to the mountain: its root's viewBox replaced by MARK_BOX. The source
+    must be well-formed SVG, its root an <svg> with a viewBox of four numbers; anything else is
+    refused rather than left to the browser's recovery."""
+    try:
+        root = ET.fromstring(svg)
+    except ET.ParseError as error:
+        sys.exit(f"{ICON_SVG}: not well-formed ({error})")
+    if root.tag != f"{{{SVG_NS}}}svg":
+        sys.exit(f"{ICON_SVG}: the root is <{root.tag}>, not an SVG <svg>")
+    try:
+        box = [float(v) for v in root.get("viewBox", "").replace(",", " ").split()]
+    except ValueError:
+        box = []
+    if len(box) != 4 or box[2] <= 0 or box[3] <= 0:
+        sys.exit(f"{ICON_SVG}: no viewBox of four numbers, a positive width and height, on its <svg>")
+    root.set("viewBox", MARK_BOX)
+    return ET.tostring(root, encoding="unicode")
 
 
 # The feature graphic, layout A1: plain rust, the lead line (the mountain and the name, 26 px apart,
