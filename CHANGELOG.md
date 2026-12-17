@@ -12,6 +12,29 @@ Issue numbers in parentheses point at
 [the tracker](https://github.com/wkusnierczyk/garmin-ferrata-time/issues), where the reasoning behind
 each change is recorded in full.
 
+## 0.4.0 -- 2026-12-17
+
+Ferrata, Ferrata Demo and the phone app share a new logo, Ferrata Demo goes public in the Connect IQ
+store, and the phone app is ready for Google Play.
+
+### Added
+
+* Ferrata Demo in the Connect IQ store, as a public app: a simulated climb on Ferrata's own pages
+  and menus. (#256)
+* The phone app's privacy policy, on the product site. (#258)
+
+### Changed
+
+* One logo for every app: a mountain with a route up to its second summit. Ferrata's watch icon is
+  the mountain in orange, Ferrata Demo's the mountain on an orange disc, the phone app's the white
+  mountain on rust. The product site shows it beside its title and as its tab icon. (#264)
+* The phone app's Voice speaks only with an English voice installed on the phone; with none, the
+  cues play as tones, and the Sounds card says so. (#258)
+
+### Fixed
+
+* The phone app's cues no longer leave other audio, such as music, turned down. (#248)
+
 ## 0.3.0 -- 2026-12-16
 
 Ferrata gets a companion phone app and sound cues, and opens with a short set of pages, the rest

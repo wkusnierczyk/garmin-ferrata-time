@@ -5,7 +5,7 @@
      app's list of the pages on (#125). make check-manifests holds everything else to manifest.xml's:
      the products, the other permissions, the version. -->
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="63bb9612-97e7-4341-bce5-d32228087caa" type="watch-app" name="@Strings.DemoAppName" entry="App" version="0.3.0" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0">
+    <iq:application id="63bb9612-97e7-4341-bce5-d32228087caa" type="watch-app" name="@Strings.DemoAppName" entry="App" version="0.4.0" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0">
         <iq:products>
             <iq:product id="approachs7042mm"/>
             <iq:product id="approachs7047mm"/>
