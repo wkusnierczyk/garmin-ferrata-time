@@ -1,6 +1,6 @@
 """Tests for tools/logo.py (#264): design/logo/ holds what it writes, the phone's drawables its path
-data, the site its mark and favicon, and the phone's one-colour outline is the shape phone-mono.svg
-masks."""
+data, the site its mark and favicon, the Connect IQ store covers its SVGs' pixels, and the phone's
+one-colour outline is the shape phone-mono.svg masks."""
 import io
 import os
 import shutil
@@ -118,12 +118,10 @@ def test_themed_icon_uses_the_one_colour_layer():
     assert '<monochrome android:drawable="@drawable/ic_launcher_monochrome" />' in adaptive
 
 
-@pytest.mark.rsvg
-def test_outline_is_the_masked_shape():
-    # Drawn by rsvg-convert, the outline filled even-odd and phone-mono.svg's mask cover the same
-    # pixels but for their antialiased edges. It needs rsvg-convert and Pillow: CI's launcher icons
-    # job has both and runs it, failing if either is missing (CI is set); the routes job, which has
-    # neither, leaves it out (-m "not rsvg"); elsewhere it is skipped without them.
+def rsvg_and_pillow():
+    """PIL's Image and ImageChops, for a test marked rsvg, which needs rsvg-convert and Pillow: CI's
+    launcher icons job has both and runs it, failing if either is missing (CI is set); the routes
+    job, which has neither, leaves it out (-m "not rsvg"); elsewhere it is skipped without them."""
     def need(what):
         if os.environ.get("CI"):
             pytest.fail(f"{what} not found, and CI needs this test")
@@ -132,9 +130,17 @@ def test_outline_is_the_masked_shape():
     if shutil.which("rsvg-convert") is None:
         need("rsvg-convert")
     try:
-        from PIL import Image as image, ImageChops as chops
+        from PIL import Image, ImageChops
     except ImportError:
         need("Pillow")
+    return Image, ImageChops
+
+
+@pytest.mark.rsvg
+def test_outline_is_the_masked_shape():
+    # Drawn by rsvg-convert, the outline filled even-odd and phone-mono.svg's mask cover the same
+    # pixels but for their antialiased edges.
+    image, chops = rsvg_and_pillow()
     path = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path transform="{logo.CENTRE}" '
             f'fill-rule="evenodd" d="{logo.outline()}"/></svg>')
     size = 480
@@ -194,3 +200,23 @@ def test_mark_replacement_is_idempotent():
 def test_mark_replacement_refuses_a_broken_page(page, error):
     with pytest.raises(SystemExit, match=error):
         logo.with_mark(page, logo.site_mark())
+
+
+@pytest.mark.rsvg
+@pytest.mark.parametrize("cover, svg", [
+    ("store/lite/graphics/FerrataCover.png", "store-ferrata.svg"),
+    ("store/demo/graphics/FerrataDemoCover.png", "phone-play.svg"),
+])
+def test_store_covers_are_the_logo(cover, svg):
+    # tools/store-graphics.py draws each Connect IQ cover as the logo's SVG, full bleed, by
+    # rsvg-convert at 500 px: the committed cover holds those pixels, as launcher_icon.py check
+    # holds the launcher icons. Decoded pixels, not file bytes.
+    image, _ = rsvg_and_pillow()
+    import launcher_icon
+    data = (REPO / cover).read_bytes()
+    if data.startswith(b"version https://git-lfs"):
+        pytest.fail(f"{cover} is a Git LFS pointer here: git lfs pull")
+    with image.open(io.BytesIO(data)) as committed:
+        assert committed.size == (500, 500)
+        drawn = image.open(io.BytesIO(launcher_icon.rasterise(500, logo.OUT / svg))).convert("RGB")
+        assert committed.convert("RGB").tobytes() == drawn.tobytes(), f"{cover}: run make store-graphics"

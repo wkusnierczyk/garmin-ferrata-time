@@ -65,7 +65,7 @@ jobs:
 
   # The launcher icons (#133): both apps' icons and their mappings in monkey.jungle and demo.jungle,
   # docs/devices.md's table, and every icon's pixels against tools/launcher_icon.py's drawing; and
-  # the logo's tests (#264), which need rsvg-convert too. On the runner,
+  # the logo's and the store images' tests (#264), which need rsvg-convert too. On the runner,
   # as Climber Time runs its own: the tester image has no Python packages. garmin-graphics-generator is
   # not on PyPI, so it is installed from GitHub; only its icons command runs, which imports Pillow and
   # nothing else, so it goes in without its dependencies (rembg and onnxruntime are hundreds of
@@ -100,12 +100,14 @@ jobs:
       - name: Check the launcher icons
         run: make check-icons GRAPHICS_PYTHON="$RUNNER_TEMP/tools/bin/python"
 
-      # The logo's tests (#264), with the one the routes job leaves out: the phone's one-colour
-      # outline against the masked SVG, drawn by rsvg-convert. It fails here, rather than skips,
-      # if rsvg-convert or Pillow is missing (CI is set).
-      - name: Test the logo
+      # The logo's and the Play listing's tests (#264), with those the routes job leaves out (marked
+      # rsvg): the phone's one-colour outline against the masked SVG, and the store covers against
+      # the logo's SVGs, drawn by rsvg-convert. They fail here, rather than skip, if rsvg-convert or
+      # Pillow is missing (CI is set). This job checks out the images (LFS), so the Play images'
+      # sizes are checked here too.
+      - name: Test the logo and the store images
         run: |
-          "$RUNNER_TEMP/tools/bin/python" -m pytest tools/tests/test_logo.py -v
+          "$RUNNER_TEMP/tools/bin/python" -m pytest tools/tests/test_logo.py tools/tests/test_play_listing.py -v
 
   build:
     name: build
