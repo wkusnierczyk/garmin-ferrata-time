@@ -1,4 +1,5 @@
-"""Store graphics: renders the Connect IQ store listing's images into store/lite/graphics/ (#183).
+"""Store graphics: renders the Connect IQ store listing's images into store/lite/graphics/ (#183),
+or with --demo Ferrata Demo's into store/demo/graphics/ (#256).
 
 The listing needs a cover, a gallery and a hero (playbook, reference/store.md), in the sizes and
 under the names Climber Time's store/lite/graphics/ has them. Ferrata is a watch app whose pages are
@@ -16,6 +17,12 @@ a point of the scripted climb.
                                        name: the size the store takes, and no other
   FerrataHero-small.png     900 x 450  the same, smaller
 
+Ferrata Demo's (--demo) are the same pictures under its own names (FerrataDemoCover.png,
+FerrataDemo1.png and so on): its cover is its own launcher icon's drawing, the climber in the rounded
+square (tools/launcher_icon.py's render_demo), and its hero carries that drawing, its name and a line
+of its own. The demo plays the same pages, so its gallery is Ferrata's; the mocks draw the
+Daubenhorn, not the demo's made-up route, as they do for Ferrata's.
+
 Everything is deterministic: the same mocks give the same images, so unlike a capture's hero there
 is no roll to judge. Rerun it whenever a page the gallery shows changes (nothing reports a stale
 image), and look at the result before uploading. The images are rendered into a temporary directory
@@ -25,7 +32,8 @@ The mocks directory defaults to design/demo/, whose copies of the gallery's mock
 copies' (pages 1, 3 and 20; page-16-left.html is in design/demo/ alone); a mock missing from the
 directory given is taken from design/demo/, as tools/site-gifs.py does.
 
-python3 tools/store-graphics.py [<mocks-dir> [<out-dir>]]     (make store-graphics [MOCKS=<mocks-dir>])
+python3 tools/store-graphics.py [--demo] [<mocks-dir> [<out-dir>]]
+                                               (make store-graphics [DEMO=1] [MOCKS=<mocks-dir>])
 
 Needs what tools/site-gifs.py needs (Playwright, Pillow, Google Chrome, the network for the mocks'
 fonts), rsvg-convert for the cover (as tools/launcher_icon.py), and the Connect IQ SDK's device
@@ -50,8 +58,6 @@ except ImportError as e:
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS.parent
-OUT = ROOT / "store" / "lite" / "graphics"
-NAME = "Ferrata"
 
 
 def load(name, file):
@@ -63,6 +69,17 @@ def load(name, file):
 
 site = load("site_gifs", "site-gifs.py")
 icon = load("launcher_icon", "launcher_icon.py")
+
+# Each app's listing: where its images go, the name they start with, its launcher icon's drawing (a
+# renderer of tools/launcher_icon.py, size to an RGBA image), and the hero's title and line.
+APPS = {
+    "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata", "drawing": icon.render,
+             "title": "FERRATA",
+             "line": "Your via ferrata on the wrist: the route, the grade, the time to the top"},
+    "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo", "drawing": icon.render_demo,
+             "title": "FERRATA DEMO",
+             "line": "Ferrata Demo: simulate a climb with Ferrata from the comfort of your home"},
+}
 
 DEVICE = "epix2pro47mm"   # the Makefile's DEVICE: the product CI builds and tests
 SCREEN = 416              # its screen's edge in px (its simulator.json)
@@ -150,10 +167,10 @@ def in_watch(shot, device):
     return canvas.convert("RGB").resize(GALLERY_SIZE, Image.Resampling.LANCZOS)
 
 
-def cover():
-    """The launcher icon's drawing, from its own SVG, centred on black."""
+def cover(app):
+    """The app's launcher icon's drawing, from its own SVG, centred on black."""
     edge = round(COVER * COVER_ICON)
-    drawing = Image.open(io.BytesIO(icon.rasterise(edge))).convert("RGBA")
+    drawing = app["drawing"](edge)
     canvas = Image.new("RGBA", (COVER, COVER), (0, 0, 0, 255))
     canvas.alpha_composite(drawing, ((COVER - edge) // 2, (COVER - edge) // 2))
     return canvas.convert("RGB")
@@ -174,7 +191,7 @@ body { background: radial-gradient(ellipse at 50% 30%, #1b2422 0%, #0f1413 70%);
   font-family: "Manrope"; display: flex; flex-direction: column; align-items: center; }
 header { display: flex; align-items: center; gap: 2.2%; margin-top: 4.2%; height: 15%; }
 header img { height: 100%; }
-h1 { margin: 0; font-weight: 800; font-size: 104px; letter-spacing: .16em; line-height: 1; }
+h1 { margin: 0; font-weight: 800; font-size: 104px; letter-spacing: .16em; line-height: 1; white-space: nowrap; }
 p { margin: 1.4% 0 0; font-weight: 600; font-size: 28px; color: #9aa7a3; letter-spacing: .02em; }
 .row { flex: 1; display: flex; align-items: center; gap: 36px; }
 .dial { width: 280px; height: 280px; border-radius: 50%; padding: 12px; box-sizing: content-box;
@@ -186,16 +203,15 @@ p { margin: 1.4% 0 0; font-weight: 600; font-size: 28px; color: #9aa7a3; letter-
 <p>{line}</p>
 <div class="row">{dials}</div>
 </body></html>"""
-HERO_LINE = "Your via ferrata on the wrist: the route, the grade, the time to the top"
 
 
-def hero(shots, out):
+def hero(app, shots, out):
     edge = 240
-    drawing = Image.open(io.BytesIO(icon.rasterise(edge))).convert("RGBA")
+    drawing = app["drawing"](edge)
     html = (HERO_HTML.replace("{w}", str(HERO[0])).replace("{h}", str(HERO[1]))
             .replace("{fonts}", (ROOT / "docs" / "fonts").as_uri())
-            .replace("{icon}", data_uri(drawing)).replace("{name}", NAME.upper())
-            .replace("{line}", HERO_LINE)
+            .replace("{icon}", data_uri(drawing)).replace("{name}", app["title"])
+            .replace("{line}", app["line"])
             .replace("{dials}", "".join(f'<div class="dial"><img src="{data_uri(s)}"></div>' for s in shots)))
     page_file = out / ".hero.html"
     page_file.write_text(html)
@@ -217,11 +233,15 @@ def hero(shots, out):
 
 
 def main(argv):
-    if len(argv) > 3:
-        sys.exit("usage: python3 tools/store-graphics.py [<mocks-dir> [<out-dir>]]")
+    demo = argv[1:2] == ["--demo"]
+    argv = argv[:1] + argv[2:] if demo else argv
+    if len(argv) > 3 or any(a.startswith("-") for a in argv[1:]):
+        sys.exit("usage: python3 tools/store-graphics.py [--demo] [<mocks-dir> [<out-dir>]]")
+    app = APPS["demo" if demo else "lite"]
+    name = app["name"]
     mocks = pathlib.Path(argv[1]) if len(argv) > 1 else site.FALLBACK
     # Absolute: the hero's page is opened by its file URI, which a relative path has none of.
-    out = (pathlib.Path(argv[2]) if len(argv) == 3 else OUT).resolve()
+    out = (pathlib.Path(argv[2]) if len(argv) == 3 else app["out"]).resolve()
     if not (mocks / "page-1.html").is_file():
         sys.exit(f"{mocks}: no page-1.html; give the directory of the page mocks")
     device = devices_dir()
@@ -230,21 +250,21 @@ def main(argv):
         work = pathlib.Path(work)
         images = {}
         try:
-            images[f"{NAME}Cover.png"] = cover()
+            images[f"{name}Cover.png"] = cover(app)
         except RuntimeError as error:
             sys.exit(str(error))
         shots = render_pages(mocks)
-        images[f"{NAME}Capture.png"] = shots[0]
+        images[f"{name}Capture.png"] = shots[0]
         for k, shot in enumerate(shots, 1):
-            images[f"{NAME}{k}.png"] = in_watch(shot, device)
-        big = hero(shots, work)
-        images[f"{NAME}Hero.png"] = big
-        images[f"{NAME}Hero-small.png"] = big.resize(HERO_SMALL, Image.Resampling.LANCZOS)
-        for name, image in images.items():
-            image.save(work / name, format="PNG", optimize=True)
-        for name, image in images.items():
-            os.replace(work / name, out / name)
-            shown = out / name
+            images[f"{name}{k}.png"] = in_watch(shot, device)
+        big = hero(app, shots, work)
+        images[f"{name}Hero.png"] = big
+        images[f"{name}Hero-small.png"] = big.resize(HERO_SMALL, Image.Resampling.LANCZOS)
+        for file, image in images.items():
+            image.save(work / file, format="PNG", optimize=True)
+        for file, image in images.items():
+            os.replace(work / file, out / file)
+            shown = out / file
             print(f"{shown.relative_to(ROOT) if shown.is_relative_to(ROOT) else shown}  {image.size[0]} x {image.size[1]}")
 
 

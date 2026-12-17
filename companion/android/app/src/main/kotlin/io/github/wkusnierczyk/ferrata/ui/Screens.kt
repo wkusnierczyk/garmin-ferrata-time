@@ -74,6 +74,7 @@ import io.github.wkusnierczyk.ferrata.CueStyle
 import io.github.wkusnierczyk.ferrata.R
 import io.github.wkusnierczyk.ferrata.SettingsState
 import io.github.wkusnierczyk.ferrata.Stream
+import io.github.wkusnierczyk.ferrata.audio.Voice
 import io.github.wkusnierczyk.ferrata.audio.cueAttributes
 import io.github.wkusnierczyk.ferrata.pages.PagesState
 import io.github.wkusnierczyk.ferrata.protocol.Moment
@@ -227,6 +228,7 @@ private fun ItemRow(
 fun ClimbScreen(
     link: LinkState,
     settings: SettingsState,
+    voice: Voice?,
     pages: PagesState,
     notifications: Notifications,
     onListen: () -> Unit,
@@ -276,7 +278,7 @@ fun ClimbScreen(
             WatchCard(link)
             ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
             LastCueCard(link)
-            SoundsCard(settings, onSettings, onTest)
+            SoundsCard(settings, voice, onSettings, onTest)
             PagesCard(pages, onPages)
             Spacer(Modifier.height(Gutter))
         }
@@ -387,6 +389,7 @@ private fun LastCueCard(link: LinkState) {
 @Composable
 private fun SoundsCard(
     settings: SettingsState,
+    voice: Voice?,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
     onTest: (Moment) -> Unit,
 ) {
@@ -441,7 +444,8 @@ private fun SoundsCard(
                 Text(stream.label)
             }
         }
-        SoundNotes.of(settings.stream, rememberSoundState(settings.stream, settings.style)).forEach { note ->
+        val noVoice = settings.style == CueStyle.VOICE && voice == Voice.UNAVAILABLE
+        SoundNotes.of(settings.stream, rememberSoundState(settings.stream, settings.style), noVoice).forEach { note ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))

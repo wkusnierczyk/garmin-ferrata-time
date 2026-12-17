@@ -30,3 +30,35 @@ enum class CueAction(val outcome: String?) {
         }
     }
 }
+
+/** The last-cue card's line for a cue played in [style] on [stream] at [volume] %; [test] for the test buttons. */
+fun playedOutcome(style: CueStyle, stream: Stream, volume: Int, test: Boolean = false): String {
+    val line = "played as ${style.label.lowercase()}, ${stream.label.lowercase()} at $volume %"
+    return if (test) "Test: $line" else line.replaceFirstChar { it.uppercase() }
+}
+
+/**
+ * Keeps the last-cue card's line for one played cue true to the style it sounded in: [first] is the
+ * line shown at once, from the style expected; each style the player reports ([played]) that reads
+ * otherwise revises it through [revise] (the line shown, the new one), as when Voice has no voice or a
+ * word fails and the tone plays. A report that comes before [first] (a cue with no wait) is the first
+ * line. Pure, so the JVM tests cover it.
+ */
+class PlayedLine(private val describe: (CueStyle) -> String, private val revise: (String, String) -> Unit) {
+    private var shown: String? = null
+    private var early: String? = null
+
+    fun played(style: CueStyle) {
+        val line = describe(style)
+        val was = shown
+        when {
+            was == null -> early = line
+            line != was -> {
+                revise(was, line)
+                shown = line
+            }
+        }
+    }
+
+    fun first(expected: CueStyle): String = (early ?: describe(expected)).also { shown = it }
+}

@@ -53,8 +53,11 @@ data class Watch(
     val running: Boolean = false,
 )
 
-/** The last cue the watch sent, and what the phone did with it. */
-data class LastCue(val moment: Moment, val atMillis: Long, val outcome: String)
+/**
+ * The last cue the watch sent, and what the phone did with it; [id] tells this record from another of
+ * the same moment ([WatchLink.newCueId]), for [WatchLink.reviseLastCue].
+ */
+data class LastCue(val moment: Moment, val atMillis: Long, val outcome: String, val id: Long = 0)
 
 data class LinkState(
     val garminConnect: GarminConnect = GarminConnect.CHECKING,
@@ -98,10 +101,16 @@ object WatchLink {
     }
 
     /**
-     * Plays a cue (its moment and whether it is quiet); set while the app listens. Returns what it
-     * did, for the last-cue card, or null for a quiet cue, which the card does not show.
+     * Plays a cue (its moment, whether it is quiet, and the id its last-cue record will carry); set
+     * while the app listens. Returns what it did, for the last-cue card, or null for a quiet cue,
+     * which the card does not show.
      */
-    var cueHandler: ((Moment, Boolean) -> String?)? = null
+    var cueHandler: ((Moment, Boolean, Long) -> String?)? = null
+
+    private val cueIds = java.util.concurrent.atomic.AtomicLong()
+
+    /** A new id for a last-cue record: the one [reviseLastCue] matches. */
+    fun newCueId(): Long = cueIds.incrementAndGet()
 
     /**
      * Starts the SDK once, and again after an error; [force] (the setup's check) restarts it while
@@ -230,8 +239,9 @@ object WatchLink {
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
                 sendPages(device, app)
                 val handler = cueHandler
+                val id = newCueId()
                 val outcome = if (mutable.value.listening && handler != null) {
-                    handler(message.moment, message.quiet)
+                    handler(message.moment, message.quiet, id)
                 } else if (message.quiet) {
                     null
                 } else {
@@ -239,7 +249,7 @@ object WatchLink {
                 }
                 // A quiet cue (#122) is silent by the watch's choice: neither played nor missed.
                 if (outcome != null) {
-                    mutable.update { it.copy(lastCue = LastCue(message.moment, System.currentTimeMillis(), outcome)) }
+                    mutable.update { it.copy(lastCue = LastCue(message.moment, System.currentTimeMillis(), outcome, id)) }
                 }
             }
             is Message.Unknown -> Log.i(TAG, "Ignored a message: ${message.why}")
@@ -300,9 +310,19 @@ object WatchLink {
         }
     }
 
+    /**
+     * Replaces the last-cue card's line [from] with [to] while the card still shows the record [id]
+     * with it: the style a cue sounded in, once known ([io.github.wkusnierczyk.ferrata.PlayedLine]).
+     */
+    fun reviseLastCue(id: Long, from: String, to: String) =
+        mutable.update { state ->
+            val last = state.lastCue
+            if (last != null && last.id == id && last.outcome == from) state.copy(lastCue = last.copy(outcome = to)) else state
+        }
+
     /** Records a cue the app played itself (the test buttons), for the last-cue card. */
-    fun recordTest(moment: Moment, outcome: String) =
-        mutable.update { it.copy(lastCue = LastCue(moment, System.currentTimeMillis(), outcome)) }
+    fun recordTest(moment: Moment, outcome: String, id: Long) =
+        mutable.update { it.copy(lastCue = LastCue(moment, System.currentTimeMillis(), outcome, id)) }
 
     /**
      * Sends [message]; [sent] runs once Garmin Connect says the watch has it, [failed] when it says

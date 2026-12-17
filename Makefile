@@ -62,7 +62,7 @@ endif
 JUNGLE      := $(BASE_JUNGLE);phone.jungle
 TEST_JUNGLE := $(BASE_JUNGLE);test.jungle
 # Which store app make export packages for: public, the app's own listing under its manifest's id
-# (for the demo, the public demo to come), or beta, its store beta under BETA_ID. From the command
+# (for the demo, its public listing, #256), or beta, its store beta under BETA_ID. From the command
 # line only, for the reason DEMO is: VERSION is a common name for an environment variable, and one
 # set to beta would turn a plain make export into a beta export. make check-release reads it as the
 # release instead, x.y.z (#233), the name the family's other faces give it.
@@ -84,7 +84,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 .PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
   check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
-  check-release
+  play-graphics check-release
 
 all: build
 
@@ -429,11 +429,19 @@ site-gifs:
 
 # Ferrata's store listing's images (#183): tools/store-graphics.py renders the cover from the
 # launcher icon's SVG, and the gallery, the raw capture and the hero from the page mocks, into
-# store/lite/graphics/. Without MOCKS it takes them from design/demo/, whose copies of the
+# store/lite/graphics/; with DEMO=1 Ferrata Demo's, its cover from its own icon, into
+# store/demo/graphics/ (#256). Without MOCKS it takes them from design/demo/, whose copies of the
 # gallery's mocks are the working copies'; a mock missing from MOCKS is taken from there too.
-## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [MOCKS SITE_PYTHON]
+## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [DEMO=1: Ferrata Demo's, store/demo/graphics/; MOCKS SITE_PYTHON]
 store-graphics:
-	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
+	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(filter 1,$(DEMO)),--demo) $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
+
+# The phone app's Google Play listing images (#258): tools/play-graphics.py renders the 512 x 512
+# icon and the 1024 x 500 feature graphic from the app's launcher icon resources into
+# store/android/graphics/. The screenshots are the phone's, not made here.
+## Render the phone app's Play icon and feature graphic into store/android/graphics/ [SITE_PYTHON]
+play-graphics:
+	"$(SITE_PYTHON)" tools/play-graphics.py
 
 ## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
 ## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json
@@ -485,8 +493,8 @@ replay:
 #   make export VERSION=beta          export/FerrataTime-beta.iq, Ferrata's store beta (BETA_ID, #183)
 #   make export                       export/FerrataTime.iq, Ferrata's listing
 #   make export DEMO=1 VERSION=beta   export/FerrataTime-demo-beta.iq, Ferrata Demo's store beta (BETA_ID)
-#   make export DEMO=1                export/FerrataTime-demo.iq, the public demo, once the owner is
-#                                     happy with the beta; not before
+#   make export DEMO=1                export/FerrataTime-demo.iq, Ferrata Demo's listing (#256), which
+#                                     release.yml builds at every tag
 ## Build the signed .iq store bundle [DEMO=1 VERSION=public|beta]
 export: check-manifests
 	@test "$(REPLAY)" != 1 || { echo "The replay build is for the simulator only."; exit 1; }
@@ -526,9 +534,10 @@ check-manifests:
 	@$(PYTHON) tools/check-manifests.py
 
 # What release.yml checks before it builds anything (#233), run here before the tag exists: the
-# released apps' manifests (Ferrata's alone today, tools/release-notes.py) are not ahead of VERSION,
-# CHANGELOG.md has a dated, non-empty section "## VERSION -- YYYY-MM-DD", and store/lite/ has the
-# description and, when manifest.xml is at VERSION, its What's New. On success it prints the notes the
+# released apps' manifests (Ferrata's and Ferrata Demo's, tools/release-notes.py) are not ahead of
+# VERSION, CHANGELOG.md has a dated, non-empty section "## VERSION -- YYYY-MM-DD", and each app's
+# store texts, store/lite/ for Ferrata and store/demo/ for Ferrata Demo (#256), have the description
+# and, when its manifest is at VERSION, its What's New. On success it prints the notes the
 # draft release would get. Pure Python, no SDK. It does not check that the tag would be on main: the
 # workflow does, when there is a tag. VERSION is the release here, x.y.z without the tag's v; its
 # default, public, is export's and names no release, so the target asks for one.
