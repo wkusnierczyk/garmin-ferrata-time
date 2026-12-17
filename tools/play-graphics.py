@@ -26,8 +26,10 @@ antialiasing with it. (tools/store-graphics.py prefers Chrome, for the site's mo
 tools/site-gifs.py renders in Chrome too.)
 """
 import io
+import math
 import os
 import pathlib
+import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -50,6 +52,7 @@ SUBLINE = "Companion to the Ferrata activity tracker on Garmin watches"
 MARK_BOX = "6 13.5 36 21"
 MARK = (120, 70)
 SVG_NS = "http://www.w3.org/2000/svg"
+SVG_NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 # Serialised with the SVG namespace as the default one, as the source writes it, not as ns0:.
 ET.register_namespace("", SVG_NS)
 
@@ -64,11 +67,10 @@ def mark_svg(svg):
         sys.exit(f"{ICON_SVG}: not well-formed ({error})")
     if root.tag != f"{{{SVG_NS}}}svg":
         sys.exit(f"{ICON_SVG}: the root is <{root.tag}>, not an SVG <svg>")
-    try:
-        box = [float(v) for v in root.get("viewBox", "").replace(",", " ").split()]
-    except ValueError:
-        box = []
-    if len(box) != 4 or box[2] <= 0 or box[3] <= 0:
+    # SVG's number syntax, whole tokens only: float() also takes NaN, inf and 4_8.
+    tokens = root.get("viewBox", "").replace(",", " ").split()
+    box = [float(t) for t in tokens if SVG_NUMBER.fullmatch(t)]
+    if len(tokens) != 4 or len(box) != 4 or not all(map(math.isfinite, box)) or box[2] <= 0 or box[3] <= 0:
         sys.exit(f"{ICON_SVG}: no viewBox of four numbers, a positive width and height, on its <svg>")
     root.set("viewBox", MARK_BOX)
     return ET.tostring(root, encoding="unicode")

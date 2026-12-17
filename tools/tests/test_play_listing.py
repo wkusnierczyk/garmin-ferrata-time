@@ -59,6 +59,11 @@ def test_graphics_are_drawn_from_the_logo():
     ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48"/>', "no viewBox"),
     ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 a 48"/>', "no viewBox"),
     ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 48"/>', "no viewBox"),
+    # float() takes these; SVG does not, or they are not finite.
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 NaN 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 inf"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4_8 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e999 48"/>', "no viewBox"),
     # Only the root's viewBox counts.
     ('<svg xmlns="http://www.w3.org/2000/svg"><svg viewBox="0 0 48 48"/></svg>', "no viewBox"),
     ('<div viewBox="0 0 48 48"></div>', "not an SVG"),
@@ -79,3 +84,9 @@ def test_graphics_are_plays_sizes(name, size):
         pytest.skip(f"{name} is a Git LFS pointer here (git lfs pull fetches it)")
     assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{name} is not a PNG"
     assert struct.unpack(">II", data[16:24]) == size
+
+
+@pytest.mark.parametrize("box", ["0 0 48 48", "-1.5,+2 .5e1 48E0", "0 0 4.8e+1 48."])
+def test_svg_number_forms_are_taken(box):
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}"/>'
+    assert 'viewBox="6 13.5 36 21"' in graphics().mark_svg(svg)
