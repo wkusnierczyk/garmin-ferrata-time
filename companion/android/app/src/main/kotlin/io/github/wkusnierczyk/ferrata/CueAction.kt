@@ -13,6 +13,8 @@ enum class CueAction(val outcome: String?) {
     OFF_ON_PHONE("Silent: cues are off on this phone"),
     VOLUME_ZERO("Silent: the volume is at 0"),
     QUIET(null),
+    /** Joined by a spoken cue (#231) in Sounds: its words follow, in place of its tone (231.5 A). */
+    IN_WORDS("In words, with what's ahead"),
     ;
 
     /** Whether the cue is shown on the last-cue card. */
@@ -22,12 +24,21 @@ enum class CueAction(val outcome: String?) {
     fun stopsNow(moment: Moment): Boolean = moment.endsClimb && this != PLAY
 
     companion object {
-        fun of(quiet: Boolean, playOnPhone: Boolean, volume: Int): CueAction = when {
+        fun of(quiet: Boolean, playOnPhone: Boolean, volume: Int, inWords: Boolean = false): CueAction = when {
             quiet -> QUIET
             !playOnPhone -> OFF_ON_PHONE
             volume == 0 -> VOLUME_ZERO
+            inWords -> IN_WORDS
             else -> PLAY
         }
+
+        /**
+         * Whether a cue's tone gives way to the spoken cue that follows it for the same moment ([joined],
+         * the watch's mark; 231.5 A): in Sounds, with Say what's ahead on. In Voice its words come first,
+         * then the spoken cue's, as the mock-up says them ("Ferrata started. First: ...").
+         */
+        fun inWords(joined: Boolean, sayAhead: Boolean, style: CueStyle): Boolean =
+            joined && sayAhead && style == CueStyle.SOUNDS
 
         /**
          * A spoken cue (#231): as a cue, quiet while Say what's ahead is off (a watch that has not had

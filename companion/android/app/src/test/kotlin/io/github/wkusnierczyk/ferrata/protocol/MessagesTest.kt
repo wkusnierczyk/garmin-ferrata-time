@@ -96,4 +96,12 @@ class MessagesTest {
         assertEquals(mapOf("t" to "battery", "v" to 1, "charge" to 100, "rate" to 0f), Messages.battery(100, 0f))
         assertEquals(6f, Messages.battery(80, 6f)["rate"])
     }
+
+    @Test
+    fun `a cue joined by a spoken cue is read, false when absent or not a boolean`() {
+        val start = hashMapOf<Any, Any>("t" to "cue", "v" to 1, "id" to "started")
+        assertEquals(Message.Cue(Moment.STARTED, joined = true), Messages.parse(start + ("joined" to true)))
+        assertEquals(Message.Cue(Moment.STARTED, joined = false), Messages.parse(start))
+        assertEquals(Message.Cue(Moment.STARTED, joined = false), Messages.parse(start + ("joined" to "yes")))
+    }
 }

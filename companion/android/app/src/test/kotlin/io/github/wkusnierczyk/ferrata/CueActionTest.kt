@@ -78,4 +78,22 @@ class CueActionTest {
     fun `Say what's ahead is off by default`() {
         assertFalse(SettingsState().sayAhead)
     }
+
+    @Test
+    fun `a cue joined by a spoken cue is said in its words in Sounds, in place of its tone`() {
+        assertEquals(CueAction.IN_WORDS, CueAction.of(false, true, 50, inWords = true))
+        assertTrue(CueAction.IN_WORDS.shown)
+        assertEquals(CueAction.OFF_ON_PHONE, CueAction.of(false, false, 50, inWords = true))
+        assertEquals(CueAction.VOLUME_ZERO, CueAction.of(false, true, 0, inWords = true))
+        assertEquals(CueAction.QUIET, CueAction.of(true, true, 50, inWords = true))
+        assertTrue(CueAction.IN_WORDS.stopsNow(Moment.SAVED))
+    }
+
+    @Test
+    fun `only in Sounds, with Say what's ahead on, is a joined cue left to the words`() {
+        assertTrue(CueAction.inWords(joined = true, sayAhead = true, style = CueStyle.SOUNDS))
+        assertFalse(CueAction.inWords(joined = true, sayAhead = true, style = CueStyle.VOICE))
+        assertFalse(CueAction.inWords(joined = true, sayAhead = false, style = CueStyle.SOUNDS))
+        assertFalse(CueAction.inWords(joined = false, sayAhead = true, style = CueStyle.SOUNDS))
+    }
 }

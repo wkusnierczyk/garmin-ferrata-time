@@ -92,6 +92,9 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
     /** The token of the words' watchdogs on [main] ([Utterances.watchdogIn]), so [shutdown] removes them. */
     private val watchdogs = Any()
 
+    /** The cues' sounds, tones and words, one at a time (#231's review). */
+    private val turns = Turns()
+
     /** Holds each cue back until the watch's own tone has sounded. */
     private val afterTone = AfterTone(
         now = { SystemClock.uptimeMillis() },
@@ -265,7 +268,15 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
                 .build()
         }
         val release = focus.hold(then = done)::release
-        afterTone.add(wait) { sound(said, style, attributes, volume, release, played) }
+        // In the order they came, after the watch's tone, then one at a time: a tone never over words.
+        afterTone.add(wait) {
+            turns.add { finished ->
+                sound(said, style, attributes, volume, {
+                    finished()
+                    release()
+                }, played)
+            }
+        }
     }
 
     /** What a cue sounds as: its words, its tone for want of them, and a tag for its utterance ids. */
@@ -360,6 +371,7 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
      */
     fun shutdown() {
         afterTone.clear()
+        turns.clear()
         main.removeCallbacksAndMessages(watchdogs)
         speaking.clear()
         waiting.clear()

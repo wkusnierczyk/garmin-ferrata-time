@@ -122,11 +122,11 @@ object WatchLink {
     }
 
     /**
-     * Plays a cue (its moment, whether it is quiet, and the id its last-cue record will carry); set
+     * Plays a cue (the watch's message, and the id its last-cue record will carry); set
      * while the app listens. Returns what it did, for the last-cue card, or null for a quiet cue,
      * which the card does not show.
      */
-    var cueHandler: ((Moment, Boolean, Long) -> String?)? = null
+    var cueHandler: ((Message.Cue, Long) -> String?)? = null
 
     /**
      * Says a spoken cue (#231: its items, and the id its last-cue record will carry); set while the app
@@ -280,7 +280,7 @@ object WatchLink {
                 val handler = cueHandler
                 val id = newCueId()
                 val outcome = if (mutable.value.listening && handler != null) {
-                    handler(message.moment, message.quiet, id)
+                    handler(message, id)
                 } else if (message.quiet) {
                     null
                 } else {

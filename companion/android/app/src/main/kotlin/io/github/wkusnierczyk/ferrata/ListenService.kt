@@ -53,21 +53,29 @@ class ListenService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0,
         )
         WatchLink.start(this)
-        WatchLink.cueHandler = { moment, quiet, id -> play(moment, quiet, id = id) }
+        WatchLink.cueHandler = { cue, id -> play(cue.moment, cue.quiet, id = id, joined = cue.joined) }
         WatchLink.aheadHandler = { items, id -> say(items, id) }
         WatchLink.setListening(true)
         return START_NOT_STICKY
     }
 
     /**
-     * Plays a cue the watch sent ([CueAction]); returns what it did, for the last-cue card, or null
+     * Plays a cue the watch sent ([CueAction]; one [joined] by a spoken cue in Sounds is left to its
+     * words, [CueAction.IN_WORDS]); returns what it did, for the last-cue card, or null
      * for a quiet one, not shown. The climb's end stops listening, played or not. The notification's
      * test ([afterWatchTone] false) sounds at once: no watch tone comes before it, and its outcome is
      * not recorded ([id] null), so nothing on the card is revised for it.
      */
-    private fun play(moment: Moment, quiet: Boolean, afterWatchTone: Boolean = true, id: Long? = null): String? {
+    private fun play(
+        moment: Moment,
+        quiet: Boolean,
+        afterWatchTone: Boolean = true,
+        id: Long? = null,
+        joined: Boolean = false,
+    ): String? {
         val now = settings.value
-        val action = CueAction.of(quiet, now.playOnPhone, now.volume)
+        val inWords = CueAction.inWords(joined, now.sayAhead, now.style)
+        val action = CueAction.of(quiet, now.playOnPhone, now.volume, inWords)
         val outcome = if (action == CueAction.PLAY) {
             val line = PlayedLine({ playedOutcome(it, now.stream, now.volume) }) { from, to ->
                 if (id != null) WatchLink.reviseLastCue(id, from, to)

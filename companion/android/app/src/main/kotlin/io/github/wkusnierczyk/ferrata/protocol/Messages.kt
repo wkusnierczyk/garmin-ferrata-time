@@ -12,7 +12,9 @@ package io.github.wkusnierczyk.ferrata.protocol
  *   app stops sending it its battery (#81).
  * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment]; with
  *   `"quiet": true` when the watch's Sounds setting silences it, sent only for
- *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound.
+ *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound;
+ *   with `"joined": true` when a spoken cue follows it for the same moment (#231): in Sounds, with Say
+ *   what's ahead on, its words take the place of the moment's tone.
  * - watch to phone, spoken cue: `{"t": "cue", "v": 1, "id": "ahead", "list": [...]}`, what is ahead on
  *   the ferrata, said in one breath (#231): the items in [Ahead]; sent only while the phone's hello
  *   asks for them. A version that does not know the id reads it as unknown and ignores it.
@@ -39,8 +41,11 @@ sealed interface Message {
     /** The watch's Ferrata has stopped. */
     data object Bye : Message
 
-    /** A moment of the climb, to sound; [quiet], to play nothing (only its end of listening counts). */
-    data class Cue(val moment: Moment, val quiet: Boolean = false) : Message
+    /**
+     * A moment of the climb, to sound; [quiet], to play nothing (only its end of listening counts);
+     * [joined], a spoken cue (#231) follows for the same moment, whose words take the place of its tone.
+     */
+    data class Cue(val moment: Moment, val quiet: Boolean = false, val joined: Boolean = false) : Message
 
     /** What is ahead on the ferrata (#231), [items] said in one breath, in turn. */
     data class Ahead(val items: List<io.github.wkusnierczyk.ferrata.protocol.Ahead>) : Message
@@ -65,7 +70,8 @@ object Messages {
                 val id = map["id"] as? String ?: return Message.Unknown("a cue with no id: $raw")
                 if (id == AHEAD) return ahead(map["list"])
                 val quiet = map["quiet"] as? Boolean ?: false
-                Moment.fromId(id)?.let { Message.Cue(it, quiet) } ?: Message.Unknown("unknown moment $id")
+                val joined = map["joined"] as? Boolean ?: false
+                Moment.fromId(id)?.let { Message.Cue(it, quiet, joined) } ?: Message.Unknown("unknown moment $id")
             }
             else -> Message.Unknown("unknown type $type")
         }
