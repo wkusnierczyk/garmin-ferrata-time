@@ -169,7 +169,8 @@ module BatteryTest {
     // Ferrata with the phone app's battery (#81): the phone's charge from the time it came, at the
     // rate the app sent; 50 % ten minutes ago at 6 % an hour: 49 now, 44 at the top 50 minutes on, 40
     // at the ride 90 minutes on, all green; 20 % at 12 % an hour: 18 now (orange), 8 at the top (red).
-    // Each row's phone in its colour; dim again once the phone disconnects.
+    // Each row's phone in its colour; dim from the frame the phone disconnects, before the minute's
+    // Phone.due.
     (:test, :nodemo, :noreplay)
     function theAppsPhone(logger as Logger) as Boolean {
         MarginTest.none();
@@ -177,6 +178,7 @@ module BatteryTest {
         Climb.use(DescentTest.dipRoute(), :ferrata);
         Numbers.destination = [40.0, 1400.0];
         Numbers.drain = drain();
+        Numbers.phoneConnected = true;
         var st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 1240.0, 25), t = Numbers.times(st);
         Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 6.0}, System.getTimer() - 600000);
         var ch = Numbers.charges(st, t);
@@ -192,13 +194,14 @@ module BatteryTest {
         Test.assertMessage(close(ch[1][0], 18.0) && close(ch[1][1], 8.0), "18 now, 8 at the top");
         Test.assertEqualMessage(r[0][5] as Number, Numbers.SOS, "the phone orange now");
         Test.assertEqualMessage(r[1][5] as Number, Widgets.RED, "red at the top");
-        Phone.due(false);
+        Numbers.phoneConnected = false;
         ch = Numbers.charges(st, t);
         r = Numbers.batteryCells(PagesTest.draw(), t, ch, false);
         for (var i = 0; i < 3; i++) {
             Test.assertMessage(ch[1][i] == null, "row " + i + ": disconnected, no phone");
             Test.assertEqualMessage(r[i][5] as Number, 0x4a5050, "row " + i + ": the phone dim");
         }
+        Numbers.phoneConnected = null;
         Phone.reset();
         MarginTest.none();
         return true;

@@ -1120,16 +1120,22 @@ module Numbers {
         return out;
     }
 
+    // Whether the phone is connected, for the phone's battery (charges); null, as in the app: the
+    // watch's own (System.getDeviceSettings). A test sets it.
+    var phoneConnected as Boolean? = null;
+
     // The charges expected at times t, [the watch's, the phone's], each by row (project). Ferrata: the
     // watch's charge now (the tracker's last reading, else the watch's own now) at its rate (Drain);
     // the phone's as the phone app last sent it (#81, Phone.charge), from the time it came, at the
-    // rate the app sent; none (its signs dim) without the app, before its first, with the phone
-    // disconnected, or once it is stale.
+    // rate the app sent; none (its signs dim) without the app, before its first, from the frame the
+    // phone disconnects, or once it is stale.
     (:nodemo)
     function charges(st as Climb.State, t as Array<Float?>) as Array<Array<Float?> > {
         var dr = drain, c = dr != null ? dr.now() : null, rate = dr != null ? dr.rate() : Drain.START;
         if (c == null) { c = Drain.charge(); }
-        var none = [null, null, null] as Array<Float?>, now = t[T_NOW] as Float, p = Phone.charge(System.getTimer());
+        var link = phoneConnected;
+        if (link == null) { link = System.getDeviceSettings().phoneConnected; }
+        var none = [null, null, null] as Array<Float?>, now = t[T_NOW] as Float, p = Phone.charge(System.getTimer(), link);
         var phone = p != null ? project(t, p[0], now - p[2], p[1]) : none;
         return [c != null ? project(t, c, now, rate) : none, phone] as Array<Array<Float?> >;
     }

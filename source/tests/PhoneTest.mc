@@ -56,7 +56,7 @@ module PhoneTest {
     (:test)
     function phoneBatteryTaken(logger as Logger) as Boolean {
         Phone.reset();
-        Test.assertMessage(Phone.battery == null && Phone.charge(1000) == null, "none at first");
+        Test.assertMessage(Phone.battery == null && Phone.charge(1000, true) == null, "none at first");
         Test.assertMessage(!Phone.takeBattery(null, 0), "nothing");
         Test.assertMessage(!Phone.takeBattery({"t" => "hello", "v" => 1}, 0), "a hello");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 2, "charge" => 50, "rate" => 3.0}, 0), "another version");
@@ -69,35 +69,51 @@ module PhoneTest {
         Test.assertMessage(Phone.battery == null, "still none");
         Test.assertMessage(!Phone.take({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 3.0}), "not a hello or a bye");
         Test.assertMessage(Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 3.5}, 1000), "taken");
-        var b = Phone.charge(1000);
+        var b = Phone.charge(1000, true);
         Test.assertMessage(b != null && b[0] == 50.0 && b[1] == 3.5 && b[2] == 0.0, "50 % at 3.5 % an hour, just now");
         Test.assertMessage(Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 49.0d, "rate" => 0l}, 2000), "any kind of number");
-        b = Phone.charge(2000);
+        b = Phone.charge(2000, true);
         Test.assertMessage(b != null && b[0] == 49.0 && b[1] == 0.0, "49 % charging");
         Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 101, "rate" => 3.0}, 3000), "a bad one later");
-        b = Phone.charge(3000);
+        b = Phone.charge(3000, true);
         Test.assertMessage(b != null && b[0] == 49.0, "the last kept");
+        // Not finite, after the conversion to a Float: infinity, a Double too large for a Float, NaN;
+        // and a rate above 100 % an hour. Each ignored, the last kept.
+        var inf = (1.0e39d).toFloat(), nan = inf - inf;
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => inf}, 3000), "an infinite rate");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 1.0e39d}, 3000), "a rate too large for a Float");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => nan}, 3000), "a NaN rate");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 50, "rate" => 101.0}, 3000), "a rate above 100 % an hour");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => nan, "rate" => 3.0}, 3000), "a NaN charge");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => inf, "rate" => 3.0}, 3000), "an infinite charge");
+        Test.assertMessage(!Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 1.0e39d, "rate" => 3.0}, 3000), "a charge too large for a Float");
+        b = Phone.charge(3000, true);
+        Test.assertMessage(b != null && b[0] == 49.0 && b[1] == 0.0, "the last still kept");
         Phone.take({"t" => "bye", "v" => 1});
-        Test.assertMessage(Phone.charge(3000) != null, "a bye keeps it");
+        Test.assertMessage(Phone.charge(3000, true) != null, "a bye keeps it");
         Phone.reset();
-        Test.assertMessage(Phone.charge(3000) == null, "reset: none");
+        Test.assertMessage(Phone.charge(3000, true) == null, "reset: none");
         return true;
     }
 
     // Its age in minutes; none once older than an hour (the phone app sends it at least every quarter
-    // of an hour while it runs), and none once the phone disconnects (Phone.due).
+    // of an hour while it listens), and none from the moment the phone disconnects: when it is read
+    // (charge, not waiting for the minute's Phone.due), and at Phone.due.
     (:test)
     function phoneBatteryAgesAndGoes(logger as Logger) as Boolean {
         Phone.reset();
         Test.assertEqualMessage(Phone.STALE_MS, 3600000, "stale after an hour");
         Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 80, "rate" => 4.0}, 10000);
-        var b = Phone.charge(10000 + 30 * 60000);
+        var b = Phone.charge(10000 + 30 * 60000, true);
         Test.assertMessage(b != null && b[2] == 30.0, "half an hour on: 30 minutes old");
-        Test.assertMessage(Phone.charge(10000 + Phone.STALE_MS) != null, "an hour old: still shown");
-        Test.assertMessage(Phone.charge(10000 + Phone.STALE_MS + 1) == null, "older: none");
-        Test.assertMessage(Phone.charge(9999) == null, "from the future (the timer wrapped): none");
-        Test.assertMessage(Phone.due(true) && Phone.charge(10000) != null, "connected: kept");
-        Test.assertMessage(!Phone.due(false) && Phone.charge(10000) == null, "disconnected: none");
+        Test.assertMessage(Phone.charge(10000 + Phone.STALE_MS, true) != null, "an hour old: still shown");
+        Test.assertMessage(Phone.charge(10000 + Phone.STALE_MS + 1, true) == null, "older: none");
+        Test.assertMessage(Phone.charge(9999, true) == null, "from the future (the timer wrapped): none");
+        Test.assertMessage(Phone.charge(10000, false) == null, "read with the phone disconnected: none at once");
+        Test.assertMessage(Phone.battery == null && Phone.charge(10000, true) == null, "and gone, not back on a reconnect");
+        Phone.takeBattery({"t" => "battery", "v" => 1, "charge" => 80, "rate" => 4.0}, 10000);
+        Test.assertMessage(Phone.due(true) && Phone.charge(10000, true) != null, "connected: kept");
+        Test.assertMessage(!Phone.due(false) && Phone.charge(10000, true) == null, "disconnected at the minute's check: none");
         Phone.reset();
         return true;
     }

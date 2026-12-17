@@ -72,12 +72,24 @@ class App extends Application.AppBase {
         Communications.transmit({"t" => "hello", "v" => 1}, null, new Hello());
     }
 
+    // The watch's bye, as Ferrata stops (onStop): the phone app stops sending it its battery (#81).
+    // Best effort: the app may be gone before it is carried; the phone app also sends only in answer
+    // to a hello or while it listens.
+    (:phone)
+    function bye() as Void {
+        Communications.transmit({"t" => "bye", "v" => 1}, null, new Hello());
+    }
+
     (:nophone)
     function startHello() as Void {
     }
 
     (:nophone)
     function hello() as Void {
+    }
+
+    (:nophone)
+    function bye() as Void {
     }
 
     function helloAgain() as Void {
@@ -152,6 +164,7 @@ class App extends Application.AppBase {
     // A climb not saved is kept and its activity saved (#54); the GPS let go.
     function onStop(state as Dictionary?) as Void {
         stopHello();
+        bye();
         var v = view;
         if (v != null) {
             var f = v.feed;
@@ -178,8 +191,8 @@ class App extends Application.AppBase {
 
 }
 
-// The outcome of a message to the phone app, the hello (App.phone) or a cue (Sounds.send): nothing to do
-// either way.
+// The outcome of a message to the phone app, the hello (App.phone), the bye or a cue (Sounds.send):
+// nothing to do either way.
 class Hello extends Communications.ConnectionListener {
 
     function initialize() {

@@ -7,8 +7,10 @@ import Toybox.Lang;
 // While it does not, and the phone is connected, the watch says its hello again every minute for as
 // long as the app runs (App.phone), in case Listen is tapped after Ferrata opens; a disconnected
 // phone's app listens no longer. The phone's battery (#81), {"t" => "battery", "v" => 1, "charge" =>
-// percent, "rate" => percent an hour}, comes in answer to every hello and as it changes, listening or
-// not (takeBattery), for pages 26 and 27. Messages of a kind not known here are ignored.
+// percent, "rate" => percent an hour}, comes in answer to every hello, listening or not, and as it
+// changes while the app listens (takeBattery), for pages 26 and 27. When Ferrata stops, the watch says
+// {"t" => "bye", "v" => 1} (App.onStop), so the app stops sending to it. Messages of a kind not known
+// here are ignored.
 module Phone {
 
     // The hello said again every RESEND_MS while the phone app does not listen.
@@ -17,13 +19,16 @@ module Phone {
     var listening as Boolean = false;
 
     // The phone's battery (#81): [its charge in percent, the rate it falls at in percent an hour, the
-    // System.getTimer() it came at]; null before the first, with the phone disconnected (due), or once
-    // STALE_MS old (charge). The phone app sends it at least every quarter of an hour while it runs
-    // (BatterySend.kt), so a value that old means the app has gone.
+    // System.getTimer() it came at]; null before the first, from the moment the phone disconnects
+    // (charge, due), or once STALE_MS old (charge). The phone app sends it at least every quarter of an
+    // hour while it listens, and every minute's hello gets it while it does not (BatteryFeed.kt), so a
+    // value that old means the app has gone.
     var battery as [Float, Float, Number]? = null;
 
     // The age, in ms, past which the phone's battery is no longer shown.
     const STALE_MS = 3600000;
+    // The fastest rate of fall taken, in percent an hour: anything above is junk.
+    const MAX_RATE = 100.0;
 
     function reset() as Void {
         listening = false;
@@ -59,21 +64,25 @@ module Phone {
     }
 
     // The phone's battery (above), taken at the System.getTimer() at: true, taken. A charge from 0 to
-    // 100 and a rate of fall (0 while it charges), any kind of number; anything else: false. A bye
-    // keeps it: the app that stopped listening may still run, and the value goes stale if not.
+    // 100 and a rate of fall from 0 (while it charges) to MAX_RATE, any kind of number, finite once a
+    // Float (not NaN, nor infinite, nor a Double too large for a Float); anything else: false, the
+    // last value kept. A bye keeps it: the app that stopped listening may still run, and answers the
+    // hellos that follow, and the value goes stale if not.
     function takeBattery(data as Object?, at as Number) as Boolean {
         if (!(data instanceof Dictionary)) { return false; }
         var t = data.get("t"), v = data.get("v");
         var c = number(data.get("charge") as Object?), r = number(data.get("rate") as Object?);
         if (!(t instanceof String) || !t.equals("battery") || !(v instanceof Number) || v != 1) { return false; }
-        if (c == null || r == null || c < 0 || c > 100 || r < 0) { return false; }
+        if (c == null || r == null || !(c >= 0 && c <= 100) || !(r >= 0 && r <= MAX_RATE)) { return false; }
         battery = [c, r, at];
         return true;
     }
 
     // The phone's battery at the System.getTimer() now: [its charge, its rate, the minutes since it
-    // came]; null before the first, or once STALE_MS old.
-    function charge(now as Number) as [Float, Float, Float]? {
+    // came]; null before the first, or once STALE_MS old; with the phone not connected, null and
+    // dropped at once, not at the minute's due.
+    function charge(now as Number, connected as Boolean) as [Float, Float, Float]? {
+        if (!connected) { battery = null; }
         var b = battery;
         if (b == null) { return null; }
         var age = now - b[2];
