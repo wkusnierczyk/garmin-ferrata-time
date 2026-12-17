@@ -104,10 +104,12 @@ jobs:
       # rsvg): the phone's one-colour outline against the masked SVG, and the store covers against
       # the logo's SVGs, drawn by rsvg-convert. They fail here, rather than skip, if rsvg-convert or
       # Pillow is missing (CI is set). This job checks out the images (LFS), so the Play images'
-      # sizes are checked here too.
+      # sizes are checked here too; and the store heroes' path through ghg, mocked, which needs
+      # Pillow and is skipped in the routes job (#270).
       - name: Test the logo and the store images
         run: |
-          "$RUNNER_TEMP/tools/bin/python" -m pytest tools/tests/test_logo.py tools/tests/test_play_listing.py -v
+          "$RUNNER_TEMP/tools/bin/python" -m pytest tools/tests/test_logo.py tools/tests/test_play_listing.py \
+            tools/tests/test_store_heroes.py -v
 
   build:
     name: build

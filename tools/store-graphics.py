@@ -22,9 +22,10 @@ The heroes come from the family's hero generator, ghg (wkusnierczyk/garmin-hero-
 picture of watches with blank screens, drawn once by an image model, each screen filled with a page
 by perspective warp. The layout is 4b-white (four scattered on white, two near and two further
 back); its slots, left to right, take pages 3, 20, 1 (the third, the largest) and 16, as rendered
-here at 416 x 416. ghg is pinned (GHG below) and run with uv's uvx, so no environment needs it
-installed; the first run fetches it from PyPI. Each hero is ghg's own file, written at its size
-(--size), not resized here. The heroes carry no name and no icon: the cover carries the logo.
+here at 416 x 416. ghg is pinned (GHG below), and so are the Pillow and numpy its warp runs on
+(GHG_WITH: ghg's own requirement is only a floor, and another version can change its pixels); it is
+run with uv's uvx, so no environment needs it installed, and the first run fetches it from PyPI.
+Each hero is ghg's own file, written at its size (--size), not resized here. The heroes carry no name and no icon: the cover carries the logo.
 
 Ferrata Demo's (--demo) are the same pictures under its own names (FerrataDemoCover.png,
 FerrataDemo1.png and so on): its cover is the logo's design/logo/phone-play.svg (a white mountain
@@ -32,8 +33,8 @@ and a rust route on rust, the phone app's icon). The demo plays the same pages, 
 heroes are Ferrata's; the mocks draw the Daubenhorn, not the demo's made-up route, as they do for
 Ferrata's.
 
-Everything is deterministic: the same mocks give the same images, and ghg the same hero for the
-same pages, so unlike a capture's hero there is no roll to judge. Rerun it whenever a page the
+Everything is deterministic: the same mocks give the same images, and the pinned ghg the same hero,
+byte for byte, for the same pages, so unlike a capture's hero there is no roll to judge. Rerun it whenever a page the
 gallery shows changes (nothing reports a stale image), and look at the result before uploading. The
 images are rendered into a temporary directory beside the output and moved in only once all of them
 are made, so a failure leaves the old set whole.
@@ -115,6 +116,9 @@ GALLERY_SIZE = (200, 275)
 # The hero generator, pinned, and its layout. A new version can move the layout's slots or change
 # its picture: bump it on purpose, and look at the heroes it makes before committing them.
 GHG = "garmin-hero-generator==0.2.1"
+# What its warp runs on, at the versions that made the committed heroes: garmin-hero-generator asks
+# only for Pillow>=10.1 and numpy>=1.24, which a later release or a cleared uv cache would move.
+GHG_WITH = ["pillow==13.0.0", "numpy==2.5.5"]
 LAYOUT = "4b-white"
 # The layout's slots left to right (ghg show 4b-white), by page: the profile in the third, the
 # largest.
@@ -201,10 +205,13 @@ def heroes(shots, name, work):
         face = work / f"page-{number}.png"
         pages[number].save(face, format="PNG")
         faces.append(str(face))
+    # uvx's download, on a first run, is quiet under capture_output: say what is running.
+    print(f"the heroes: ghg ({GHG}) by uvx, which fetches it on a first run", flush=True)
     made = {}
     for suffix, (w, h) in HEROES.items():
         file = work / f"{name}{suffix}.png"
-        run = subprocess.run(["uvx", "--from", GHG, "ghg", "generate", "--layout", LAYOUT,
+        pins = [arg for pin in GHG_WITH for arg in ("--with", pin)]
+        run = subprocess.run(["uvx", "--from", GHG, *pins, "ghg", "generate", "--layout", LAYOUT,
                               "--faces", *faces, "--size", f"{w}x{h}", "-o", str(file), "--force"],
                              capture_output=True, text=True)
         if run.returncode != 0:
@@ -224,7 +231,6 @@ def main(argv):
     app = APPS["demo" if demo else "lite"]
     name = app["name"]
     mocks = pathlib.Path(argv[1]) if len(argv) > 1 else site.FALLBACK
-    # Absolute: the hero's page is opened by its file URI, which a relative path has none of.
     out = (pathlib.Path(argv[2]) if len(argv) == 3 else app["out"]).resolve()
     if not (mocks / "page-1.html").is_file():
         sys.exit(f"{mocks}: no page-1.html; give the directory of the page mocks")
