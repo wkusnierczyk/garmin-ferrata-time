@@ -1186,8 +1186,9 @@ function page32(st, opt) {
   const val = (x, anchor, v, c) => `<text x="${x}" y="${y1.toFixed(1)}" text-anchor="${anchor}" style="font-variant-numeric: tabular-nums" fill="${c}" font-size="${fs}" font-family="${NUMBER_FONT}" font-weight="600">${v === null ? "\u2013" : Math.round(v * k)}</text>`;
   return `<text x="208" y="${yt.toFixed(1)}" text-anchor="middle" font-family="${NUMBER_FONT}" font-weight="600" font-size="${tfs}"><tspan fill="#fff">VERTICAL</tspan><tspan fill="#99aaaa" dx="10">${unit}</tspan></text>` +
     // On the approach (#90): a height rate, so not started: en dashes in the flat-stretch grey; the head
-    // on one line under the reference's box.
-    (st.ap ? val(xl, "end", null, "#9aa3ad") + val(xr2, "start", null, "#9aa3ad") :
+    // on one line under the reference's box. In the ferrata's first minute, before either rate is
+    // known, en dashes too, as the app draws them (Numbers.speed).
+    (st.ap || elapsed <= 1 ? val(xl, "end", null, "#9aa3ad") + val(xr2, "start", null, "#9aa3ad") :
     val(xl, "end", current, colourOf(current, guide)) + val(xr2, "start", average, colourOf(average, guideAvg))) +
     txt(xl, y2, "Current", lfs, "#7f8a8a", "end") + txt(xr2, y2, "Average", lfs, "#7f8a8a", "start") +
     // What the colours compare with: "guidebook" in black in a filled box, always there; the box white
