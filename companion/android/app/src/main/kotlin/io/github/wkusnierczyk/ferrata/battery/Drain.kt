@@ -6,8 +6,10 @@ package io.github.wkusnierczyk.ferrata.battery
  * [PRIOR_H] hours of readings, then blended with the readings since: (START × PRIOR_H + the fall
  * since the first reading counted) ÷ (PRIOR_H + the hours since). A rise of [RISE] or more above the
  * lowest reading (a charge without a cable) or a clock gone back starts the count again from there;
- * while plugged in, the rate is 0 and the count starts again at the first reading unplugged. Pure, so
- * the JVM tests check it; fed on the main thread by [PhoneBattery].
+ * a rise of a percent, the whole percents' jitter, does not, and as it is less than the starting
+ * rate's weight the rate is never below 0. While plugged in, the rate is 0 and the count starts again
+ * at the first reading unplugged. Pure, so the JVM tests check it; fed on the main thread by
+ * [BatteryFeed].
  */
 class Drain {
     /** The first reading counted (its time in ms and its charge in percent), and the last; null before the first. */
@@ -45,7 +47,7 @@ class Drain {
         val c = now
         if (plugged) return 0f
         if (start == null || c == null) return START
-        return ((START * PRIOR_H + (c0 - c)) / (PRIOR_H + (t1 - start) / 3_600_000f)).coerceAtLeast(0f)
+        return (START * PRIOR_H + (c0 - c)) / (PRIOR_H + (t1 - start) / 3_600_000f)
     }
 
     companion object {
@@ -61,8 +63,11 @@ class Drain {
         /** The starting rate's weight, in hours of readings. */
         const val PRIOR_H = 1f
 
-        /** The rise above the lowest reading, in percent, that counts as a charge. */
-        const val RISE = 1
+        /**
+         * The rise above the lowest reading, in percent, that counts as a charge: two, as Android's
+         * charge is a whole percent and bounces back by one (the watch's readings are finer, its RISE 1).
+         */
+        const val RISE = 2
 
         /** The charge in percent from Android's battery extras, level of scale; null when either is missing. */
         fun percent(level: Int, scale: Int): Int? =
@@ -71,11 +76,10 @@ class Drain {
 }
 
 /**
- * When the phone sends its battery to the watches whose Ferrata said hello, at a reading (#81): the
+ * Whether the phone sends its battery, while the app listens, at a reading (#81; [BatteryFeed]): the
  * first, whenever the cable goes in or out, when the charge has changed and [MIN_GAP_MS] have passed
- * since the last send, and at least every [EVERY_MS] while the readings come, so the watch can tell
- * a value gone stale (an hour, `Phone.STALE_MS`) from one that has not changed. Each watch also gets
- * it in answer to every hello, apart from these. Pure, so the JVM tests check it.
+ * since the last send, and once [EVERY_MS] have, so the watch can tell a value gone stale (an hour,
+ * `Phone.STALE_MS`) from one that has not changed. Pure, so the JVM tests check it.
  */
 object BatterySend {
     const val MIN_GAP_MS = 5 * 60_000L

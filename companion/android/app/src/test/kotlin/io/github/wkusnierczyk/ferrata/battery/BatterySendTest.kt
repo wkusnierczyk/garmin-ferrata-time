@@ -36,11 +36,4 @@ class BatterySendTest {
     fun `a clock gone back goes at once`() {
         assertTrue(BatterySend.due(last.atMs - 1, 70, plugged = false, last = last))
     }
-
-    @Test
-    fun `the watch's stale limit allows for missed sends`() {
-        // The watch drops the phone's battery after an hour (Phone.STALE_MS): four sends' worth.
-        assertTrue(BatterySend.EVERY_MS * 4 <= 3_600_000L)
-        assertTrue(BatterySend.MIN_GAP_MS < BatterySend.EVERY_MS)
-    }
 }

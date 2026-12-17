@@ -28,6 +28,11 @@ class MessagesTest {
     }
 
     @Test
+    fun `the watch's bye is read`() {
+        assertEquals(Message.Bye, Messages.parse(hashMapOf<Any, Any>("t" to "bye", "v" to 1)))
+    }
+
+    @Test
     fun `a version as a Long is read too`() {
         assertEquals(Message.Hello, Messages.parse(mapOf("t" to "hello", "v" to 1L)))
     }

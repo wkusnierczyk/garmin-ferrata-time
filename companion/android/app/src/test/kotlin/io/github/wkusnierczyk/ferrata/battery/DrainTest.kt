@@ -46,13 +46,31 @@ class DrainTest {
     }
 
     @Test
-    fun `a rise of a percent above the lowest starts the count again, a jitter does not`() {
+    fun `a rise of two percent above the lowest starts the count again`() {
         val drain = Drain()
         drain.add(0, 90, plugged = false)
         drain.add(3 * hour, 50, plugged = false)
         drain.add(3 * hour + 60_000, 70, plugged = false)
         drain.add(4 * hour + 60_000, 60, plugged = false)
         assertEquals((Drain.START + 10) / 2, drain.rate(), 0.0001f)
+        val two = Drain()
+        two.add(0, 80, plugged = false)
+        two.add(hour, 78, plugged = false)
+        two.add(hour + 60_000, 80, plugged = false)
+        two.add(2 * hour + 60_000, 79, plugged = false)
+        assertEquals((Drain.START + 1) / 2, two.rate(), 0.0001f)
+    }
+
+    @Test
+    fun `a bounce of a percent, the whole percents' jitter, does not`() {
+        // 80 at the start, 79 half an hour on, back to 80 a minute later, 78 at the hour: counted from
+        // the start, (6 + 2) / 2, not again from the bounce, (6 + 2) / (1 + 29 / 60).
+        val drain = Drain()
+        drain.add(0, 80, plugged = false)
+        drain.add(hour / 2, 79, plugged = false)
+        drain.add(hour / 2 + 60_000, 80, plugged = false)
+        drain.add(hour, 78, plugged = false)
+        assertEquals((Drain.START + 2) / 2, drain.rate(), 0.0001f)
         val steady = Drain()
         steady.add(0, 80, plugged = false)
         steady.add(hour, 80, plugged = false)
@@ -70,11 +88,12 @@ class DrainTest {
     }
 
     @Test
-    fun `the rate is never below 0`() {
+    fun `a bounce above the first reading gives a rate below the starting one, never below 0`() {
+        // 80, 81 an hour on (a bounce, not a charge): (6 - 1) / 2.
         val drain = Drain()
-        drain.add(0, 50, plugged = false)
-        drain.add(60_000, 49, plugged = false)
-        assertTrue(drain.rate() >= 0f)
+        drain.add(0, 80, plugged = false)
+        drain.add(hour, 81, plugged = false)
+        assertEquals((Drain.START - 1) / 2, drain.rate(), 0.0001f)
     }
 
     @Test

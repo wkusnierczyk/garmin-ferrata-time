@@ -75,7 +75,7 @@ data class LinkState(
  * tracks which watch is connected and runs Ferrata, and answers Ferrata's hello while the app
  * listens. Cues go to [cueHandler], which [ListenService] sets while it runs. The Pages screen's
  * list goes the same way, to the watches whose Ferrata said hello, listening or not ([sendPages]),
- * and so does the phone's battery ([sendBattery], and in answer to each hello).
+ * and so does the phone's battery: in answer to each hello, and while the app listens ([sendBattery]).
  *
  * The SDK calls back on the main thread; the state is read from there and from Compose.
  */
@@ -235,7 +235,13 @@ object WatchLink {
                 setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
                 if (mutable.value.listening) send(device, app, Messages.hello())
                 sendPages(device, app)
-                PhoneBattery.message()?.let { send(device, app, it) }
+                PhoneBattery.answer()?.let { send(device, app, it) }
+            }
+            Message.Bye -> {
+                // Ferrata closed: no more battery, nor pages until its next hello.
+                greeted.remove(device.deviceIdentifier)
+                mutable.update { it.copy(greeted = greeted.keys.toSet()) }
+                setWatch(device.deviceIdentifier) { it.copy(running = false) }
             }
             is Message.Cue -> {
                 greet(device, app)
@@ -267,6 +273,7 @@ object WatchLink {
      */
     fun setListening(listening: Boolean) {
         mutable.update { it.copy(listening = listening) }
+        PhoneBattery.setListening(listening)
         if (!listening) return
         mutable.value.watches.filter { it.running }.forEach { watch ->
             val device = devices.firstOrNull { it.deviceIdentifier == watch.id } ?: return@forEach
@@ -304,12 +311,11 @@ object WatchLink {
     }
 
     /**
-     * Sends the phone's battery ([PhoneBattery], #81) to every watch whose Ferrata said hello, whether
-     * the app listens or not; false when there is none, or no reading yet. A failed send is not tried
-     * again: the next goes within a quarter of an hour, and at the watch's next hello.
+     * Sends the phone's battery ([PhoneBattery], #81) to every watch whose Ferrata said hello and has
+     * not said bye; false when there is none. Only while the app listens ([PhoneBattery.setListening]).
+     * A failed send is not tried again: the next goes within a quarter of an hour.
      */
-    fun sendBattery(): Boolean {
-        val message = PhoneBattery.message() ?: return false
+    fun sendBattery(message: Map<String, Any>): Boolean {
         var any = false
         greeted.forEach { (id, app) ->
             devices.firstOrNull { it.deviceIdentifier == id }?.let {

@@ -6,7 +6,10 @@ package io.github.wkusnierczyk.ferrata.protocol
  * with its type `t` and the format's version `v`; the SDK hands a Monkey C dictionary over as a
  * `Map` with `String` keys, and numbers as `Integer` or `Long`.
  *
- * - watch to phone, hello: `{"t": "hello", "v": 1}`, when Ferrata starts on the watch.
+ * - watch to phone, hello: `{"t": "hello", "v": 1}`, when Ferrata starts on the watch, and every
+ *   minute while this app does not listen.
+ * - watch to phone, bye: `{"t": "bye", "v": 1}`, when Ferrata stops on the watch (best effort): the
+ *   app stops sending it its battery (#81).
  * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment]; with
  *   `"quiet": true` when the watch's Sounds setting silences it, sent only for
  *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound.
@@ -21,12 +24,15 @@ package io.github.wkusnierczyk.ferrata.protocol
  * - phone to watch, battery: `{"t": "battery", "v": 1, "charge": <percent>, "rate": <percent an
  *   hour>}`, the phone's charge (a whole percent) and the rate it falls at (a tenth of a percent;
  *   0 while plugged in), for the watch's pages 26 and 27 (#81; the watch's side is `Phone.takeBattery`),
- *   in answer to every hello and as it changes ([io.github.wkusnierczyk.ferrata.battery.BatterySend]),
- *   to the watches whose Ferrata said hello, listening or not.
+ *   in answer to every hello, and while the app listens to the watches whose Ferrata said hello
+ *   ([io.github.wkusnierczyk.ferrata.battery.BatteryFeed]).
  */
 sealed interface Message {
-    /** The watch's Ferrata has started. */
+    /** The watch's Ferrata has started, or is open while the app does not listen. */
     data object Hello : Message
+
+    /** The watch's Ferrata has stopped. */
+    data object Bye : Message
 
     /** A moment of the climb, to sound; [quiet], to play nothing (only its end of listening counts). */
     data class Cue(val moment: Moment, val quiet: Boolean = false) : Message
@@ -46,6 +52,7 @@ object Messages {
         if (version != VERSION) return Message.Unknown("version $version")
         return when (val type = map["t"]) {
             "hello" -> Message.Hello
+            "bye" -> Message.Bye
             "cue" -> {
                 val id = map["id"] as? String ?: return Message.Unknown("a cue with no id: $raw")
                 val quiet = map["quiet"] as? Boolean ?: false
