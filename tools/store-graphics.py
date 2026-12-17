@@ -9,7 +9,8 @@ site's pictures are (tools/site-gifs.py, whose mock loading and grid hook this r
 opened headless in Chrome, cropped to one dial at the epix Pro (Gen 2) 47 mm's 416 x 416, and set to
 a point of the scripted climb.
 
-  FerrataCover.png          500 x 500  the launcher icon's drawing, tools/launcher_icon.svg, on black
+  FerrataCover.png          500 x 500  the logo's store icon, design/logo/store-ferrata.svg (#264):
+                                       a white mountain and a rust route on black, full bleed
   FerrataCapture.png        416 x 416  page 1 as the watch's screen, nothing composited
   Ferrata1.png .. 4.png     200 x 275  pages 1, 3, 20 and 16 inside the SDK's epix Pro (Gen 2)
                                        47 mm render, on white: the gallery, as Climber Time's
@@ -18,9 +19,11 @@ a point of the scripted climb.
   FerrataHero-small.png     900 x 450  the same, smaller
 
 Ferrata Demo's (--demo) are the same pictures under its own names (FerrataDemoCover.png,
-FerrataDemo1.png and so on): its cover is its own launcher icon's drawing, the climber in the rounded
-square (tools/launcher_icon.py's render_demo), and its hero carries that drawing, its name and a line
-of its own. The demo plays the same pages, so its gallery is Ferrata's; the mocks draw the
+FerrataDemo1.png and so on): its cover is the logo's design/logo/phone-play.svg (a white mountain
+and a rust route on rust, the phone app's icon), and its hero carries its own launcher icon's
+drawing (the logo inverted on an orange disc, tools/launcher_icon.py's render_demo), its name with
+DEMO in the watch's orange, and a line of its own. Ferrata's hero carries Ferrata's launcher
+icon's drawing. The demo plays the same pages, so its gallery is Ferrata's; the mocks draw the
 Daubenhorn, not the demo's made-up route, as they do for Ferrata's.
 
 Everything is deterministic: the same mocks give the same images, so unlike a capture's hero there
@@ -36,9 +39,9 @@ python3 tools/store-graphics.py [--demo] [<mocks-dir> [<out-dir>]]
                                                (make store-graphics [DEMO=1] [MOCKS=<mocks-dir>])
 
 Needs what tools/site-gifs.py needs (Playwright, Pillow, Google Chrome, the network for the mocks'
-fonts), rsvg-convert for the cover (as tools/launcher_icon.py), and the Connect IQ SDK's device
-definitions for the watch render (Devices/epix2pro47mm/, found under the SDK's home on macOS or
-Linux, or given by CIQ_DEVICES).
+fonts), rsvg-convert for the cover and the hero's drawing (as tools/launcher_icon.py), and the
+Connect IQ SDK's device definitions for the watch render (Devices/epix2pro47mm/, found under the
+SDK's home on macOS or Linux, or given by CIQ_DEVICES).
 """
 import base64
 import importlib.util
@@ -69,15 +72,22 @@ def load(name, file):
 
 site = load("site_gifs", "site-gifs.py")
 icon = load("launcher_icon", "launcher_icon.py")
+logo = load("logo", "logo.py")
 
-# Each app's listing: where its images go, the name they start with, its launcher icon's drawing (a
-# renderer of tools/launcher_icon.py, size to an RGBA image), and the hero's title and line.
+LOGO = logo.OUT
+# The watch's orange, for the word DEMO in the demo's hero.
+BRIGHT = logo.BRIGHT
+
+# Each app's listing: where its images go, the name they start with, its cover (the logo's store
+# icon, #264), its launcher icon's drawing for the hero (a renderer of tools/launcher_icon.py, size
+# to an RGBA image), and the hero's title (HTML) and line.
 APPS = {
-    "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata", "drawing": icon.render,
-             "title": "FERRATA",
+    "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata",
+             "cover": LOGO / "store-ferrata.svg", "drawing": icon.render, "title": "FERRATA",
              "line": "Your via ferrata on the wrist: the route, the grade, the time to the top"},
-    "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo", "drawing": icon.render_demo,
-             "title": "FERRATA DEMO",
+    "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo",
+             "cover": LOGO / "phone-play.svg", "drawing": icon.render_demo,
+             "title": f'FERRATA <span style="color: {BRIGHT}">DEMO</span>',
              "line": "Ferrata Demo: simulate a climb with Ferrata from the comfort of your home"},
 }
 
@@ -98,7 +108,6 @@ GALLERY = [
 ]
 
 COVER = 500
-COVER_ICON = 0.8          # the drawing's box, as a fraction of the cover's edge
 GALLERY_SIZE = (200, 275)
 HERO = (1440, 720)
 HERO_SMALL = (900, 450)
@@ -168,12 +177,8 @@ def in_watch(shot, device):
 
 
 def cover(app):
-    """The app's launcher icon's drawing, from its own SVG, centred on black."""
-    edge = round(COVER * COVER_ICON)
-    drawing = app["drawing"](edge)
-    canvas = Image.new("RGBA", (COVER, COVER), (0, 0, 0, 255))
-    canvas.alpha_composite(drawing, ((COVER - edge) // 2, (COVER - edge) // 2))
-    return canvas.convert("RGB")
+    """The app's store icon, the logo's SVG drawn full bleed at the cover's size; the store rounds it."""
+    return Image.open(io.BytesIO(icon.rasterise(COVER, app["cover"]))).convert("RGB")
 
 
 def data_uri(image):

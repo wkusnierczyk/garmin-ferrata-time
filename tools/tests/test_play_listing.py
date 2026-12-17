@@ -1,5 +1,5 @@
-"""The phone app's Google Play listing (#258): its texts within Play's limits, and the icon drawn from the
-app's own launcher icon by tools/play-graphics.py.
+"""The phone app's Google Play listing (#258): its texts within Play's limits, and the icon and the
+feature graphic drawn from the logo (#264) by tools/play-graphics.py.
 
 Play refuses a title over 30 characters, a short description over 80 and a full description over
 4000; it counts characters, not bytes. The texts are plain, so no markup counts towards them.
@@ -36,40 +36,44 @@ def test_title_is_the_apps_name():
     assert (STORE / "title.txt").read_text(encoding="utf-8").strip().startswith(name)
 
 
-def test_icon_is_the_launcher_icons_drawing():
+def test_graphics_are_drawn_from_the_logo():
+    # The icon and the feature graphic's mountain are the logo's phone-play.svg (#264), on its rust.
+    import logo
     g = graphics()
-    background = g.color("launcher_background")
-    assert background.startswith("#") and len(background) == 7
-    svg = ET.fromstring(g.vector_to_svg(g.FOREGROUND, background, inset=1 / 6))
-    ns = "{http://www.w3.org/2000/svg}"
-    assert svg.get("viewBox") == "18 18 72 72"
-    rect = svg.find(ns + "rect")
-    assert rect.get("fill") == background
-    drawable = ET.parse(g.FOREGROUND).getroot()
-    android = "{http://schemas.android.com/apk/res/android}"
-    paths = [p.get(android + "pathData") for p in drawable.iter("path")]
-    assert [p.get("d") for p in svg.iter(ns + "path")] == paths
-    group = svg.find(ns + "g")
-    source = drawable.find("group")
-    a = {k: source.get(android + k) for k in ("translateX", "translateY", "scaleX", "scaleY")}
-    assert group.get("transform") == f"translate({a['translateX']} {a['translateY']}) scale({a['scaleX']} {a['scaleY']})"
+    assert g.ICON_SVG == REPO / "design" / "logo" / "phone-play.svg"
+    assert g.RUST == logo.RUST
+    svg = g.ICON_SVG.read_text(encoding="utf-8")
+    cropped = ET.fromstring(g.mark_svg(svg))
+    assert cropped.get("viewBox") == "6 13.5 36 21"
+    # The crop is the mountain's box (6..42 by 17..38, moved up by the logo's lift), at the
+    # mountain's proportions.
+    xs, ys = [x for x, _ in logo.MOUNTAIN], [y + logo.LIFT for _, y in logo.MOUNTAIN]
+    assert [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)] == [6, 13.5, 36, 21]
+    assert g.MARK[0] / g.MARK[1] == pytest.approx(36 / 21, rel=0.01)
+    assert ET.tostring(cropped).replace(b'viewBox="6 13.5 36 21"', b"") == \
+        ET.tostring(ET.fromstring(svg)).replace(b'viewBox="0 0 48 48"', b"")
 
 
-def test_unknown_drawable_element_is_refused(tmp_path):
-    vector = tmp_path / "v.xml"
-    vector.write_text('<vector xmlns:android="http://schemas.android.com/apk/res/android" '
-                      'android:viewportWidth="10" android:viewportHeight="10"><clip-path android:pathData="M0,0"/></vector>')
-    with pytest.raises(SystemExit, match="clip-path"):
-        graphics().vector_to_svg(vector)
-
-
-def test_group_rotation_is_refused(tmp_path):
-    vector = tmp_path / "v.xml"
-    vector.write_text('<vector xmlns:android="http://schemas.android.com/apk/res/android" '
-                      'android:viewportWidth="10" android:viewportHeight="10">'
-                      '<group android:rotation="45"><path android:pathData="M0,0"/></group></vector>')
-    with pytest.raises(SystemExit, match="rotation"):
-        graphics().vector_to_svg(vector)
+@pytest.mark.parametrize("svg, error", [
+    ('<svg xmlns="http://www.w3.org/2000/svg"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 a 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 48"/>', "no viewBox"),
+    # float() takes these; SVG does not, or they are not finite.
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 NaN 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 inf"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4_8 48"/>', "no viewBox"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e999 48"/>', "no viewBox"),
+    # Only the root's viewBox counts.
+    ('<svg xmlns="http://www.w3.org/2000/svg"><svg viewBox="0 0 48 48"/></svg>', "no viewBox"),
+    ('<div viewBox="0 0 48 48"></div>', "not an SVG"),
+    ('<svg viewBox="0 0 48 48"/>', "not an SVG"),
+    ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect></svg>', "not well-formed"),
+    ('not markup viewBox="0 0 48 48"', "not well-formed"),
+])
+def test_svg_not_an_svg_with_a_viewbox_is_refused(svg, error):
+    with pytest.raises(SystemExit, match=error):
+        graphics().mark_svg(svg)
 
 
 @pytest.mark.parametrize("name, size", [("icon-512.png", (512, 512)), ("feature-1024x500.png", (1024, 500))])
@@ -82,9 +86,7 @@ def test_graphics_are_plays_sizes(name, size):
     assert struct.unpack(">II", data[16:24]) == size
 
 
-@pytest.mark.parametrize("value", ["#80B04019", "@color/other", ""])
-def test_colour_not_plain_rgb_is_refused(tmp_path, value):
-    colors = tmp_path / "colors.xml"
-    colors.write_text(f'<resources><color name="c">{value}</color></resources>')
-    with pytest.raises(SystemExit, match="not #RRGGBB"):
-        graphics().color("c", colors)
+@pytest.mark.parametrize("box", ["0 0 48 48", "-1.5,+2 .5e1 48E0", "0 0 4.8e+1 48."])
+def test_svg_number_forms_are_taken(box):
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}"/>'
+    assert 'viewBox="6 13.5 36 21"' in graphics().mark_svg(svg)

@@ -19,7 +19,7 @@ One source builds two apps (#140), each with its own app id, name and `.prg`, so
 | Records | the climb, as a Mountaineering activity in Garmin Connect (#53, [Recording](recording.md)) | never |
 | Manifest | `manifest.xml` | `manifest-demo.xml`: its own app id and name, and of the permissions only `Communications` (the phone app's list of pages, #125), as it reads no sensors and records nothing; the rest as `manifest.xml` (`make check-manifests`) |
 | Jungle | `monkey.jungle;ferrata.jungle` | `monkey.jungle;demo.jungle` |
-| Launcher icon | the orange climber, `resources-icon-<size>/` | the same climber, smaller, inside an orange rounded square, `demo/resources-icon-<size>/`, mapped in `demo.jungle` (#149, #174) |
+| Launcher icon | the logo (#264): the orange mountain with the route up it in black, `resources-icon-<size>/` | the logo inverted on an orange disc: a black mountain, the route in orange, `demo/resources-icon-<size>/`, mapped in `demo.jungle` (#149, #264) |
 | Build | `make build`, `make sideload`, `make export` | the same with `DEMO=1` |
 | Store | a beta first, an app of its own under the beta's id: `make export VERSION=beta`; the public app: `make export` | a beta first, an app of its own under the beta's id: `make export DEMO=1 VERSION=beta`; the public demo under `manifest-demo.xml`'s id: `make export DEMO=1`, to be published in the Connect IQ store ahead of Ferrata (#256), its bundle on every release from 0.4.0 and its listing's texts and images in `store/demo/` |
 

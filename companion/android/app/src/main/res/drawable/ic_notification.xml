@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The status bar's icon: the launcher icon's mountain, white on transparent. -->
+<!-- The status bar's icon (#264; design/logo/phone-mono.svg): the mountain with the route and its
+     dots cut out, white on transparent, moved up 3.5 in the logo's 48-unit box as in the logo. The
+     cut-out is the route's outline inside the mountain's, filled even-odd. The path data is
+     tools/logo.py's (python3 tools/logo.py phone), which tools/tests/test_logo.py checks. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M6,38 L19,17 L25,26 L30,19 L42,38 Z" />
+    <group android:translateY="-3.5">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M6,38L19,17L25,26L30,19L42,38ZM13.62,33.66L19.13,24.77L24.08,32.18A1,1 0 0,0 25.72,32.21L29.51,26.91A2.2,2.2 0 1,0 27.89,25.74L24.94,29.87L19.93,22.37A1,1 0 0,0 18.25,22.39L11.92,32.61A2.2,2.2 0 1,0 13.62,33.66Z" />
+    </group>
 </vector>

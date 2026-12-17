@@ -324,11 +324,12 @@ font-sources:
 # The launcher icons (#133). Their size is a per-device property (each definition's launcherIcon),
 # not a per-resolution one, so the icons and the per-product jungle mapping that serves them are
 # generated from the SDK's device definitions rather than kept by hand, by garmin-graphics-generator's
-# icons command with the renderer tools/launcher_icon.py, which draws tools/launcher_icon.svg at each
-# size through rsvg-convert. The command writes resources-icon-<size>/, the fallback
-# resources/drawables/launcher_icon.png (the largest size), the block between the markers in
-# monkey.jungle, and docs/devices.md's size table that follows the sentence in ICONS_README. --check
-# needs no SDK: it cross-checks the mapping with the device definitions when they are there.
+# icons command with the renderer tools/launcher_icon.py, which draws the logo's
+# design/logo/watch-ferrata.svg (#264, written by tools/logo.py) at each size through rsvg-convert.
+# The command writes resources-icon-<size>/, the fallback resources/drawables/launcher_icon.png (the
+# largest size), the block between the markers in monkey.jungle, and docs/devices.md's size table
+# that follows the sentence in ICONS_README. --check needs no SDK: it cross-checks the mapping with
+# the device definitions when they are there.
 #
 # The tool is not on PyPI: install-garmin-graphics-generator installs it from its tag, in a virtual
 # environment of its own, GRAPHICS_VENV, as Climber Time does (playbook, reference/graphics.md), with
@@ -336,11 +337,12 @@ font-sources:
 # garmin-graphics-generator script, which may belong to another interpreter. 0.8.1 is the first
 # release that records the renderer in the jungle's "Regenerate with:" line.
 #
-# Both apps, every time (#149): Ferrata Demo's icons are the app's inside a rounded square (#174),
-# drawn by the same file's render_demo into demo/resources-icon-<size>/ and mapped from demo.jungle,
-# which only the demo's build reads. A change to the drawing is a change to both. No fallback icon
-# for the demo: every product is mapped. docs/devices.md's table serves both apps, as their products are
-# the same (make check-manifests): the app's call writes it, and both check it.
+# Both apps, every time (#149): Ferrata Demo's icons are the logo inverted on a disc,
+# design/logo/watch-demo.svg, drawn by the same file's render_demo into demo/resources-icon-<size>/
+# and mapped from demo.jungle, which only the demo's build reads. Both SVGs come from tools/logo.py,
+# so a change to the logo is a change to both. No fallback icon for the demo: every product is
+# mapped. docs/devices.md's table serves both apps, as their products are the same (make
+# check-manifests): the app's call writes it, and both check it.
 ## The generator's virtual environment, which install-garmin-graphics-generator replaces
 GRAPHICS_VENV ?= $(HOME)/.local/share/venvs/garmin-graphics-generator
 # test -x, not $(wildcard): wildcard splits a path with spaces, and reads [ and * as patterns.
@@ -426,20 +428,24 @@ site-gifs:
 	"$(SITE_PYTHON)" tools/site-gifs.py "$(patsubst ~/%,$(HOME)/%,$(MOCKS))" docs
 
 # Ferrata's store listing's images (#183): tools/store-graphics.py renders the cover from the
-# launcher icon's SVG, and the gallery, the raw capture and the hero from the page mocks, into
-# store/lite/graphics/; with DEMO=1 Ferrata Demo's, its cover from its own icon, into
-# store/demo/graphics/ (#256). Without MOCKS it takes them from design/demo/, whose copies of the
+# logo's store icon (design/logo/, #264), and the gallery, the raw capture and the hero from the page
+# mocks, into store/lite/graphics/; with DEMO=1 Ferrata Demo's, its cover from the phone app's icon,
+# into store/demo/graphics/ (#256). Without MOCKS it takes them from design/demo/, whose copies of the
 # gallery's mocks are the working copies'; a mock missing from MOCKS is taken from there too.
 ## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [DEMO=1: Ferrata Demo's, store/demo/graphics/; MOCKS SITE_PYTHON]
 store-graphics:
 	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(filter 1,$(DEMO)),--demo) $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
 
 # The phone app's Google Play listing images (#258): tools/play-graphics.py renders the 512 x 512
-# icon and the 1024 x 500 feature graphic from the app's launcher icon resources into
-# store/android/graphics/. The screenshots are the phone's, not made here.
-## Render the phone app's Play icon and feature graphic into store/android/graphics/ [SITE_PYTHON]
+# icon and the 1024 x 500 feature graphic from the logo's design/logo/phone-play.svg (#264) into
+# store/android/graphics/. The screenshots are the phone's, not made here. It runs in PLAY_PYTHON, a
+# virtual environment with tools/requirements-graphics.txt's pinned Pillow and Playwright, and that
+# Playwright's Chromium (python -m playwright install chromium), so the images are reproducible.
+## The Python play-graphics runs in: a venv with tools/requirements-graphics.txt and its Playwright's Chromium
+PLAY_PYTHON ?= python3
+## Render the phone app's Play icon and feature graphic into store/android/graphics/ [PLAY_PYTHON]
 play-graphics:
-	"$(SITE_PYTHON)" tools/play-graphics.py
+	"$(PLAY_PYTHON)" tools/play-graphics.py
 
 ## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
 ## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json

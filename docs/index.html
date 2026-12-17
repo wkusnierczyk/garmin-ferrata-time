@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ferrata on the Wrist</title>
-<link rel="icon" href="data:,">
-<meta name="description" content="Ferrata, a Garmin watch app for via ferratas: where you are on the route, what comes next and how much is left.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="Ferrata, a via ferrata app for Garmin watches: where you are on the route, what comes next and how much is left.">
 <style>
 /* The faces, bundled: docs/fonts/, under the SIL Open Font License, docs/fonts/OFL-*.txt. Nothing is
    fetched from elsewhere. Manrope, the site's own text (Latin and Latin Extended, for fēnix); Barlow
@@ -23,6 +23,7 @@
   --display: "Manrope", system-ui, sans-serif;
   --ui: "Manrope", system-ui, sans-serif;
   --body: "Manrope", system-ui, sans-serif;
+  --title-size: clamp(34px, 6.2vw, 66px); --eyebrow-size: 14px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0f1413; --surface: #161d1c; --fg: #e5ebe8; --muted: #9aa7a3; --line: #28312f;
@@ -37,11 +38,11 @@ body { background: var(--bg); color: var(--fg); font: 17px/1.55 var(--body); mar
 main { max-width: 1120px; margin: 0 auto; display: grid; gap: 72px; }
 section { display: grid; gap: 18px; min-width: 0; }
 h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
-h1 { font-weight: 700; font-size: clamp(34px, 6.2vw, 66px); line-height: 1; letter-spacing: -.02em; text-transform: uppercase; }
+h1 { font-weight: 700; font-size: var(--title-size); line-height: 1; letter-spacing: -.02em; text-transform: uppercase; }
 h2 { font-weight: 700; font-size: clamp(24px, 3.4vw, 34px); line-height: 1.05; text-transform: uppercase; letter-spacing: -.01em; }
 h3 { font-weight: 700; font-size: 21px; line-height: 1.2; }
 p { margin: 0; max-width: 65ch; }
-.eyebrow { font: 600 14px/1.2 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.eyebrow { font: 600 var(--eyebrow-size)/1.2 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 .lede { font-size: 19px; color: var(--fg); }
 .muted { color: var(--muted); }
 a { color: inherit; }
@@ -49,6 +50,30 @@ a { color: inherit; }
 
 /* Header */
 header { display: grid; gap: 18px; }
+/* The logo's mark (#264, tools/logo.py's site_mark()) in the accent, the route cut out, beside the
+   title. It is cropped to the mountain, so its foot is its bottom edge, which is its baseline: last
+   baseline puts it on the title's (last) baseline; a browser without last baseline puts it at the
+   bottom of the title, a few pixels low. Wide, it is left of the eyebrow and the title, as tall as
+   the two, in a flex row. Where the title would wrap, the eyebrow goes on a line of its own above
+   both (the owner, 2026-12-17): a grid, the eyebrow and the title its items (display: contents),
+   the mark and the title in one row, so they share its last baseline (Chrome aligns no baseline of
+   an item that spans two rows), and the mark one title line and a bit tall. */
+.brand { display: flex; align-items: flex-end; align-items: last baseline; gap: clamp(10px, 1.6vw, 18px); }
+.brand .titles { min-width: 0; }
+.brand .mark { flex: none; height: calc(var(--eyebrow-size) * 1.2 + var(--title-size)); aspect-ratio: 36 / 21; color: var(--accent); }
+/* The breakpoint, measured with Playwright (Chromium) and the page's own fonts: in the wide layout
+   the title fits on one line from a 506 px viewport, and wraps below it; 509 px leaves a little room
+   for another browser's text. The mark's height in the narrow layout, 1.35 titles, is the largest
+   that keeps the title on two lines at 320 px. The eyebrow needs 326 px at 14 px, so below 370 px
+   it is 12 px (279 px), to stay on one line down to 320 px. */
+@media (max-width: 509px) {
+  .brand { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "eyebrow eyebrow" "mark title"; gap: 0 clamp(10px, 1.6vw, 18px); }
+  .brand .titles { display: contents; }
+  .brand .eyebrow { grid-area: eyebrow; }
+  .brand h1 { grid-area: title; min-width: 0; }
+  .brand .mark { grid-area: mark; height: calc(var(--title-size) * 1.35); }
+}
+@media (max-width: 369px) { .brand { --eyebrow-size: 12px; } }
 header nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 600 15px var(--ui); letter-spacing: .06em; text-transform: uppercase; }
 header nav a { text-decoration: none; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 header nav a:hover { color: var(--fg); border-color: var(--fg); }
@@ -157,8 +182,10 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
 
 <main>
   <header>
-    <div class="eyebrow">A Garmin watch app for via ferrata climbing</div>
-    <h1>Ferrata on the wrist</h1>
+    <div class="brand">
+      <svg class="mark" aria-hidden="true" focusable="false" viewBox="6 17 36 21"><defs><mask id="mark-route" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><polyline points="11.74,34.8 19.1,22.92 24.91,31.63 29.84,24.73" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11.74" cy="34.8" r="2.2" fill="#000"/><circle cx="29.84" cy="24.73" r="2.2" fill="#000"/></mask></defs><g mask="url(#mark-route)"><polygon points="6,38 19,17 25,26 30,19 42,38" fill="currentColor"/></g></svg>
+      <div class="titles"><div class="eyebrow">Via ferrata app for Garmin watches</div><h1>Ferrata on the wrist</h1></div>
+    </div>
     <p class="lede">Ferrata goes with you up a via ferrata. It knows the route: every section and its grade, the rests, the exits and the top. As you climb it shows where you are, what comes next and how much is left.</p>
     <p>Note: Your watch measures altitude with a barometer, and the weather moves that reading through the day. Ferrata checks the altitude at points whose height the route knows, and its drawings show the stretch of rock you are likely to be on rather than a dot that pretends to be exact.</p>
     <p class="muted">The pictures show the Daubenhorn via ferrata above Leukerbad, Switzerland, a showcase route Ferrata comes with out of the box.</p>

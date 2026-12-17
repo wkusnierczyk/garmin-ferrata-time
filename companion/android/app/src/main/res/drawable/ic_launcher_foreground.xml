@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mock-up's app icon (mocks/companion, appIcon): a mountain with a dashed route to a point,
-     its 48-unit box scaled into the adaptive icon's 66 dp safe zone. -->
+<!-- The launcher icon's drawing (#264; design/logo/phone-play.svg): the white mountain and the rust
+     route up it to the second summit, a dot at each end, on the rust background
+     (@color/launcher_background). The logo's 48-unit box is scaled into the adaptive icon's 66 dp
+     safe zone, and the drawing moved up 3.5 in it, as in the logo. The path data is
+     tools/logo.py's (python3 tools/logo.py phone), which tools/tests/test_logo.py checks. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -11,16 +14,22 @@
         android:scaleY="1.375"
         android:translateX="21"
         android:translateY="21">
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M6,38 L19,17 L25,26 L30,19 L42,38 Z" />
-        <path
-            android:pathData="M14,33 L21,26 L27,30 L34,24"
-            android:strokeColor="#B04019"
-            android:strokeWidth="2"
-            android:strokeLineCap="round" />
-        <path
-            android:fillColor="#B04019"
-            android:pathData="M34,24 m-2.4,0 a2.4,2.4 0,1 1,4.8 0 a2.4,2.4 0,1 1,-4.8 0" />
+        <group android:translateY="-3.5">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M6,38L19,17L25,26L30,19L42,38Z" />
+            <path
+                android:pathData="M11.74,34.8L19.1,22.92L24.91,31.63L29.84,24.73"
+                android:strokeColor="#B04019"
+                android:strokeWidth="2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:fillColor="#B04019"
+                android:pathData="M11.74,34.8m-2.2,0a2.2,2.2 0,1 1,4.4,0a2.2,2.2 0,1 1,-4.4,0" />
+            <path
+                android:fillColor="#B04019"
+                android:pathData="M29.84,24.73m-2.2,0a2.2,2.2 0,1 1,4.4,0a2.2,2.2 0,1 1,-4.4,0" />
+        </group>
     </group>
 </vector>
