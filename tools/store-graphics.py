@@ -18,6 +18,10 @@ a point of the scripted climb.
                                        name: the size the store takes, and no other
   FerrataHero-small.png     900 x 450  the same, smaller
 
+The committed heroes (both apps') are no longer this script's: they come from the hero generator
+(ghg, layout 4b-white, pages 3, 20, 1 and 16), made by hand until this script runs it (#270). Do
+not commit the heroes it draws in the meantime.
+
 Ferrata Demo's (--demo) are the same pictures under its own names (FerrataDemoCover.png,
 FerrataDemo1.png and so on): its cover is the logo's design/logo/phone-play.svg (a white mountain
 and a rust route on rust, the phone app's icon), and its hero carries its own launcher icon's
