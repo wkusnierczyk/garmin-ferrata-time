@@ -3,6 +3,7 @@ package io.github.wkusnierczyk.ferrata.watch
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.garmin.android.connectiq.ConnectIQ
 import com.garmin.android.connectiq.ConnectIQ.IQApplicationEventListener
@@ -95,10 +96,14 @@ object WatchLink {
      */
     private val greeted = mutableMapOf<Long, IQApp>()
 
+    /** The watches the battery is pushed to: heard from lately, and not said bye ([sendBattery]). */
+    private val subscribers = Subscribers()
+
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
     private fun greet(device: IQDevice, app: IQApp) {
         greeted[device.deviceIdentifier] = app
+        subscribers.heard(device.deviceIdentifier, SystemClock.elapsedRealtime())
         mutable.update { it.copy(greeted = greeted.keys.toSet()) }
     }
 
@@ -214,7 +219,10 @@ object WatchLink {
     private val deviceListener = IQDeviceEventListener { device, status ->
         setWatch(device.deviceIdentifier) {
             val connected = status == IQDeviceStatus.CONNECTED
-            if (!connected) greeted.remove(device.deviceIdentifier)
+            if (!connected) {
+                greeted.remove(device.deviceIdentifier)
+                subscribers.gone(device.deviceIdentifier)
+            }
             it.copy(connected = connected, running = it.running && connected)
         }
         mutable.update { it.copy(greeted = greeted.keys.toSet()) }
@@ -240,6 +248,7 @@ object WatchLink {
             Message.Bye -> {
                 // Ferrata closed: no more battery, nor pages until its next hello.
                 greeted.remove(device.deviceIdentifier)
+                subscribers.gone(device.deviceIdentifier)
                 mutable.update { it.copy(greeted = greeted.keys.toSet()) }
                 setWatch(device.deviceIdentifier) { it.copy(running = false) }
             }
@@ -311,13 +320,15 @@ object WatchLink {
     }
 
     /**
-     * Sends the phone's battery ([PhoneBattery], #81) to every watch whose Ferrata said hello and has
-     * not said bye; false when there is none. Only while the app listens ([PhoneBattery.setListening]).
-     * A failed send is not tried again: the next goes within a quarter of an hour.
+     * Sends the phone's battery ([PhoneBattery], #81) to every watch whose Ferrata is subscribed
+     * ([Subscribers]: heard from lately, no bye); false when there is none. Only while the app listens
+     * ([PhoneBattery.setListening]). A failed send is not tried again: the next goes within a quarter
+     * of an hour.
      */
     fun sendBattery(message: Map<String, Any>): Boolean {
         var any = false
-        greeted.forEach { (id, app) ->
+        val open = subscribers.open(SystemClock.elapsedRealtime())
+        greeted.filterKeys { it in open }.forEach { (id, app) ->
             devices.firstOrNull { it.deviceIdentifier == id }?.let {
                 send(it, app, message)
                 any = true

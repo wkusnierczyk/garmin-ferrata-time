@@ -10,7 +10,7 @@ data class Reading(val charge: Int, val plugged: Boolean)
  * watch ([answer]); while the app listens, also pushed to the watches whose Ferrata said hello when
  * [BatterySend] says, at Android's battery broadcasts ([broadcast]) and on a timer that falls due a
  * quarter of an hour after the last send ([BatterySend.EVERY_MS]), so it goes even when no broadcast
- * comes. Not listening, nothing is pushed: Ferrata open on the watch says hello every minute, and
+ * comes; the timer is set on the elapsed clock ([Timer.at]), which runs on while the phone sleeps. Not listening, nothing is pushed: Ferrata open on the watch says hello every minute, and
  * closed it wants nothing. The answer and each timed send read the battery as it is then ([read]),
  * not the last broadcast's, which Android may have held back from an app in the background. Pure but
  * for what it is given, so the JVM tests run it; used on the main thread.
@@ -24,9 +24,9 @@ class BatteryFeed(
     private val push: (Map<String, Any>) -> Boolean,
     private val timer: Timer,
 ) {
-    /** One pending run at most: [after] replaces it, [cancel] drops it. */
+    /** One pending run at most, at a time on [clock]'s elapsed clock: [at] replaces it, [cancel] drops it. */
     interface Timer {
-        fun after(delayMs: Long, run: () -> Unit)
+        fun at(elapsedMs: Long, run: () -> Unit)
         fun cancel()
     }
 
@@ -63,7 +63,7 @@ class BatteryFeed(
         val at = clock()
         readNow(at)?.let { pushIfDue(at, it) }
         val next = last?.let { it.atMs + BatterySend.EVERY_MS - at } ?: BatterySend.EVERY_MS
-        timer.after(next.coerceAtLeast(MIN_TICK_MS), ::tick)
+        timer.at(at + next.coerceAtLeast(MIN_TICK_MS), ::tick)
     }
 
     private fun readNow(at: Long): Reading? = read()?.also { drain.add(at, it.charge, it.plugged) }

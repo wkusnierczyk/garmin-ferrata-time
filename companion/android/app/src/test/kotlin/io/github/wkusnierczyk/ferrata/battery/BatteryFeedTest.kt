@@ -11,17 +11,24 @@ class BatteryFeedTest {
     private val pushed = mutableListOf<Pair<Long, Map<String, Any>>>()
     private var watches = true
 
-    /** A timer run by [advance]: one pending run at most, as a Handler's single callback. */
+    /**
+     * The phone's uptime, which stands still while the phone sleeps: a timer counting it (a
+     * `Handler`) would never fall due below. The feed's timer, as `AlarmManager`'s
+     * `ELAPSED_REALTIME_WAKEUP`, takes a time on the elapsed clock, [now], which sleep does not stop.
+     */
+    private val uptime = 0L
+
+    /** An alarm run by [advance] on the elapsed clock: one pending at most. */
     private val timer = object : BatteryFeed.Timer {
-        var at: Long? = null
+        var due: Long? = null
         var run: (() -> Unit)? = null
-        override fun after(delayMs: Long, run: () -> Unit) {
-            at = now + delayMs
+        override fun at(elapsedMs: Long, run: () -> Unit) {
+            due = elapsedMs
             this.run = run
         }
 
         override fun cancel() {
-            at = null
+            due = null
             run = null
         }
     }
@@ -37,7 +44,7 @@ class BatteryFeedTest {
     private fun advance(ms: Long) {
         val end = now + ms
         while (true) {
-            val at = timer.at ?: break
+            val at = timer.due ?: break
             if (at > end) break
             now = at
             val run = timer.run
@@ -55,7 +62,7 @@ class BatteryFeedTest {
         advance(60 * minute)
         feed.broadcast(Reading(70, plugged = true))
         assertTrue(pushed.isEmpty())
-        assertEquals(null, timer.at)
+        assertEquals(null, timer.due)
         battery = Reading(70, plugged = true)
         assertEquals(70, feed.answer()?.get("charge"))
     }
@@ -65,6 +72,17 @@ class BatteryFeedTest {
         feed.setListening(true)
         advance(60 * minute)
         assertEquals(listOf(0L, 15 * minute, 30 * minute, 45 * minute, 60 * minute), pushed.map { it.first })
+    }
+
+    @Test
+    fun `the timer is set on the elapsed clock, so a sleeping phone still sends`() {
+        now = 7 * minute
+        feed.setListening(true)
+        assertEquals(22 * minute, timer.due)
+        // The phone asleep for an hour: the elapsed clock moves on, uptime stands still.
+        advance(60 * minute)
+        assertEquals(0L, uptime)
+        assertEquals(listOf(7L, 22L, 37L, 52L, 67L).map { it * minute }, pushed.map { it.first })
     }
 
     @Test
@@ -137,7 +155,7 @@ class BatteryFeedTest {
     fun `stopping listening stops the timer`() {
         feed.setListening(true)
         feed.setListening(false)
-        assertEquals(null, timer.at)
+        assertEquals(null, timer.due)
         advance(60 * minute)
         assertEquals(1, pushed.size)
     }

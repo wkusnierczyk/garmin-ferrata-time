@@ -15,9 +15,9 @@ import io.github.wkusnierczyk.ferrata.watch.WatchLink
  * The phone's battery for the watch's pages 26 and 27 (#81), on Android: [BatteryFeed] fed by
  * Android's battery broadcast (`ACTION_BATTERY_CHANGED`), which comes as the charge, the cable or the
  * battery's state changes while the app's process runs, and by the same broadcast's sticky intent,
- * read when a hello is answered and at each timed send; no permission. Its timer is a main-thread
- * `Handler`, running only while the app listens ([setListening], from [WatchLink.setListening]); the
- * listening service keeps the process running through the climb.
+ * read when a hello is answered and at each timed send; no permission. Its timer is an elapsed-clock
+ * alarm ([AlarmTimer]), set only while the app listens ([setListening], from
+ * [WatchLink.setListening]); the listening service keeps the process running through the climb.
  */
 object PhoneBattery {
     private val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
@@ -32,18 +32,7 @@ object PhoneBattery {
             clock = SystemClock::elapsedRealtime,
             read = { ContextCompat.registerReceiver(app, null, filter, ContextCompat.RECEIVER_NOT_EXPORTED)?.let(::reading) },
             push = WatchLink::sendBattery,
-            timer = object : BatteryFeed.Timer {
-                private var pending: Runnable? = null
-                override fun after(delayMs: Long, run: () -> Unit) {
-                    cancel()
-                    pending = Runnable(run).also { main.postDelayed(it, delayMs) }
-                }
-
-                override fun cancel() {
-                    pending?.let(main::removeCallbacks)
-                    pending = null
-                }
-            },
+            timer = AlarmTimer(app, main),
         )
         feed = f
         val receiver = object : BroadcastReceiver() {
