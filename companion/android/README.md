@@ -65,7 +65,7 @@ A plugin's marker (`<id>.gradle.plugin-<version>.pom`) can come in two versions:
 
 ## On Google Play
 
-The listing's texts and images, and the answers for Play Console's *App content* (Data safety, the content rating, the target audience, the foreground service and the permissions), are in [`store/android/`](../../store/android/play-console.md) (#258): `title.txt`, `short-description.txt`, `description.txt`, and `graphics/` with the 512 x 512 icon and the 1024 x 500 feature graphic, which `make play-graphics` renders from the launcher icon (`tools/play-graphics.py`). The privacy policy, for the phone app and the watch app, is the site's [`docs/privacy.html`](https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html). A change to a permission, to what the app stores, or to where anything goes changes both. Play Console itself is the owner's.
+The listing's texts and images, and the answers for Play Console's *App content* (Data safety, the content rating, the target audience, the foreground service and the permissions), are in [`store/android/`](../../store/android/play-console.md) (#258): `title.txt`, `short-description.txt`, `description.txt`, and `graphics/` with the 512 x 512 icon and the 1024 x 500 feature graphic, which `make play-graphics` renders from the logo's `design/logo/phone-play.svg`, the launcher icon's drawing (`tools/play-graphics.py`). The privacy policy, for the phone app and the watch app, is the site's [`docs/privacy.html`](https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html). A change to a permission, to what the app stores, or to where anything goes changes both. Play Console itself is the owner's.
 
 ## Signing
 
