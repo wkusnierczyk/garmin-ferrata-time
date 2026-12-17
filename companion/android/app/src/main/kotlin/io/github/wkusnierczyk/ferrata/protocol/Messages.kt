@@ -6,7 +6,10 @@ package io.github.wkusnierczyk.ferrata.protocol
  * with its type `t` and the format's version `v`; the SDK hands a Monkey C dictionary over as a
  * `Map` with `String` keys, and numbers as `Integer` or `Long`.
  *
- * - watch to phone, hello: `{"t": "hello", "v": 1}`, when Ferrata starts on the watch.
+ * - watch to phone, hello: `{"t": "hello", "v": 1}`, when Ferrata starts on the watch, and every
+ *   minute while this app does not listen.
+ * - watch to phone, bye: `{"t": "bye", "v": 1}`, when Ferrata stops on the watch (best effort): the
+ *   app stops sending it its battery (#81).
  * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment]; with
  *   `"quiet": true` when the watch's Sounds setting silences it, sent only for
  *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound.
@@ -18,10 +21,18 @@ package io.github.wkusnierczyk.ferrata.protocol
  * - phone to watch, pages: `{"t": "pages", "v": 1, "list": [...]}`, the pages on, in order, from
  *   the app's Pages screen (#235; the watch's side is #125's `PageSet.fromPhone`), to the watches
  *   whose Ferrata said hello, listening or not; a list the watch has not taken goes at the next hello.
+ * - phone to watch, battery: `{"t": "battery", "v": 1, "charge": <percent>, "rate": <percent an
+ *   hour>}`, the phone's charge (a whole percent) and the rate it falls at (a tenth of a percent;
+ *   0 while plugged in), for the watch's pages 26 and 27 (#81; the watch's side is `Phone.takeBattery`),
+ *   in answer to every hello, and while the app listens to the watches whose Ferrata said hello
+ *   ([io.github.wkusnierczyk.ferrata.battery.BatteryFeed]).
  */
 sealed interface Message {
-    /** The watch's Ferrata has started. */
+    /** The watch's Ferrata has started, or is open while the app does not listen. */
     data object Hello : Message
+
+    /** The watch's Ferrata has stopped. */
+    data object Bye : Message
 
     /** A moment of the climb, to sound; [quiet], to play nothing (only its end of listening counts). */
     data class Cue(val moment: Moment, val quiet: Boolean = false) : Message
@@ -41,6 +52,7 @@ object Messages {
         if (version != VERSION) return Message.Unknown("version $version")
         return when (val type = map["t"]) {
             "hello" -> Message.Hello
+            "bye" -> Message.Bye
             "cue" -> {
                 val id = map["id"] as? String ?: return Message.Unknown("a cue with no id: $raw")
                 val quiet = map["quiet"] as? Boolean ?: false
@@ -58,4 +70,8 @@ object Messages {
 
     /** The pages on, in order, for the watch to keep (#125, #235): F4 first while on. */
     fun pages(list: List<String>): Map<String, Any> = mapOf("t" to "pages", "v" to VERSION, "list" to list)
+
+    /** The phone's battery (#81): its [charge] in percent, and the [rate] it falls at, in percent an hour, to a tenth. */
+    fun battery(charge: Int, rate: Float): Map<String, Any> =
+        mapOf("t" to "battery", "v" to VERSION, "charge" to charge, "rate" to Math.round(rate * 10) / 10f)
 }
