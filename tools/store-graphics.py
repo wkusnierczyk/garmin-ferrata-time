@@ -14,26 +14,30 @@ a point of the scripted climb.
   FerrataCapture.png        416 x 416  page 1 as the watch's screen, nothing composited
   Ferrata1.png .. 4.png     200 x 275  pages 1, 3, 20 and 16 inside the SDK's epix Pro (Gen 2)
                                        47 mm render, on white: the gallery, as Climber Time's
-  FerrataHero.png          1440 x 720  the four pages as dials on the site's dark ground, with the
-                                       name: the size the store takes, and no other
-  FerrataHero-small.png     900 x 450  the same, smaller
+  FerrataHero.png          1440 x 720  pages 3, 20, 1 and 16 on four epix Pro watches on white, by
+                                       the hero generator: the size the store takes, and no other
+  FerrataHero-small.png     900 x 450  the same, made at that size: the README's banner
 
-The committed heroes (both apps') are no longer this script's: they come from the hero generator
-(ghg, layout 4b-white, pages 3, 20, 1 and 16), made by hand until this script runs it (#270). Do
-not commit the heroes it draws in the meantime.
+The heroes come from the family's hero generator, ghg (wkusnierczyk/garmin-hero-generator, #270): a
+picture of watches with blank screens, drawn once by an image model, each screen filled with a page
+by perspective warp. The layout is 4b-white (four scattered on white, two near and two further
+back); its slots, left to right, take pages 3, 20, 1 (the third, the largest) and 16, as rendered
+here at 416 x 416. ghg is pinned (GHG below), and so are the Pillow and numpy its warp runs on
+(GHG_WITH: ghg's own requirement is only a floor, and another version can change its pixels); it is
+run with uv's uvx, so no environment needs it installed, and the first run fetches it from PyPI.
+Each hero is ghg's own file, written at its size (--size), not resized here. The heroes carry no name and no icon: the cover carries the logo.
 
 Ferrata Demo's (--demo) are the same pictures under its own names (FerrataDemoCover.png,
 FerrataDemo1.png and so on): its cover is the logo's design/logo/phone-play.svg (a white mountain
-and a rust route on rust, the phone app's icon), and its hero carries its own launcher icon's
-drawing (the logo inverted on an orange disc, tools/launcher_icon.py's render_demo), its name with
-DEMO in the watch's orange, and a line of its own. Ferrata's hero carries Ferrata's launcher
-icon's drawing. The demo plays the same pages, so its gallery is Ferrata's; the mocks draw the
-Daubenhorn, not the demo's made-up route, as they do for Ferrata's.
+and a rust route on rust, the phone app's icon). The demo plays the same pages, so its gallery and
+heroes are Ferrata's; the mocks draw the Daubenhorn, not the demo's made-up route, as they do for
+Ferrata's.
 
-Everything is deterministic: the same mocks give the same images, so unlike a capture's hero there
-is no roll to judge. Rerun it whenever a page the gallery shows changes (nothing reports a stale
-image), and look at the result before uploading. The images are rendered into a temporary directory
-beside the output and moved in only once all of them are made, so a failure leaves the old set whole.
+Everything is deterministic: the same mocks give the same images, and the pinned ghg the same hero,
+byte for byte, for the same pages, so unlike a capture's hero there is no roll to judge. Rerun it whenever a page the
+gallery shows changes (nothing reports a stale image), and look at the result before uploading. The
+images are rendered into a temporary directory beside the output and moved in only once all of them
+are made, so a failure leaves the old set whole.
 
 The mocks directory defaults to design/demo/, whose copies of the gallery's mocks are the working
 copies' (pages 1, 3 and 20; page-16-left.html is in design/demo/ alone); a mock missing from the
@@ -43,16 +47,17 @@ python3 tools/store-graphics.py [--demo] [<mocks-dir> [<out-dir>]]
                                                (make store-graphics [DEMO=1] [MOCKS=<mocks-dir>])
 
 Needs what tools/site-gifs.py needs (Playwright, Pillow, Google Chrome, the network for the mocks'
-fonts), rsvg-convert for the cover and the hero's drawing (as tools/launcher_icon.py), and the
-Connect IQ SDK's device definitions for the watch render (Devices/epix2pro47mm/, found under the
-SDK's home on macOS or Linux, or given by CIQ_DEVICES).
+fonts), rsvg-convert for the cover (as tools/launcher_icon.py), uv's uvx for the heroes (and the
+network for ghg's first run), and the Connect IQ SDK's device definitions for the watch render
+(Devices/epix2pro47mm/, found under the SDK's home on macOS or Linux, or given by CIQ_DEVICES).
 """
-import base64
 import importlib.util
 import io
 import json
 import os
 import pathlib
+import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -79,20 +84,14 @@ icon = load("launcher_icon", "launcher_icon.py")
 logo = load("logo", "logo.py")
 
 LOGO = logo.OUT
-# The watch's orange, for the word DEMO in the demo's hero.
-BRIGHT = logo.BRIGHT
 
-# Each app's listing: where its images go, the name they start with, its cover (the logo's store
-# icon, #264), its launcher icon's drawing for the hero (a renderer of tools/launcher_icon.py, size
-# to an RGBA image), and the hero's title (HTML) and line.
+# Each app's listing: where its images go, the name they start with, and its cover (the logo's
+# store icon, #264).
 APPS = {
     "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata",
-             "cover": LOGO / "store-ferrata.svg", "drawing": icon.render, "title": "FERRATA",
-             "line": "Your via ferrata on the wrist: the route, the grade, the time to the top"},
+             "cover": LOGO / "store-ferrata.svg"},
     "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo",
-             "cover": LOGO / "phone-play.svg", "drawing": icon.render_demo,
-             "title": f'FERRATA <span style="color: {BRIGHT}">DEMO</span>',
-             "line": "Ferrata Demo: simulate a climb with Ferrata from the comfort of your home"},
+             "cover": LOGO / "phone-play.svg"},
 }
 
 DEVICE = "epix2pro47mm"   # the Makefile's DEVICE: the product CI builds and tests
@@ -113,8 +112,19 @@ GALLERY = [
 
 COVER = 500
 GALLERY_SIZE = (200, 275)
-HERO = (1440, 720)
-HERO_SMALL = (900, 450)
+
+# The hero generator, pinned, and its layout. A new version can move the layout's slots or change
+# its picture: bump it on purpose, and look at the heroes it makes before committing them.
+GHG = "garmin-hero-generator==0.2.1"
+# What its warp runs on, at the versions that made the committed heroes: garmin-hero-generator asks
+# only for Pillow>=10.1 and numpy>=1.24, which a later release or a cleared uv cache would move.
+GHG_WITH = ["pillow==13.0.0", "numpy==2.5.5"]
+LAYOUT = "4b-white"
+# The layout's slots left to right (ghg show 4b-white), by page: the profile in the third, the
+# largest.
+HERO_PAGES = ["3", "20", "1", "16"]
+# Each hero's name after the app's, and its size: ghg makes each at its size.
+HEROES = {"Hero": (1440, 720), "Hero-small": (900, 450)}
 
 
 def launch(p):
@@ -185,60 +195,32 @@ def cover(app):
     return Image.open(io.BytesIO(icon.rasterise(COVER, app["cover"]))).convert("RGB")
 
 
-def data_uri(image):
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
-
-
-# The hero: the site's dark palette and faces (docs/index.html, docs/fonts/), the four dials in
-# drawn bezels, the name and a line under it. Laid out in proportions of the canvas.
-HERO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face { font-family: "Manrope"; font-weight: 400 800; src: url("{fonts}/Manrope-400-800.woff2") format("woff2"); }
-html, body { margin: 0; width: {w}px; height: {h}px; overflow: hidden; }
-body { background: radial-gradient(ellipse at 50% 30%, #1b2422 0%, #0f1413 70%); color: #e5ebe8;
-  font-family: "Manrope"; display: flex; flex-direction: column; align-items: center; }
-header { display: flex; align-items: center; gap: 2.2%; margin-top: 4.2%; height: 15%; }
-header img { height: 100%; }
-h1 { margin: 0; font-weight: 800; font-size: 104px; letter-spacing: .16em; line-height: 1; white-space: nowrap; }
-p { margin: 1.4% 0 0; font-weight: 600; font-size: 28px; color: #9aa7a3; letter-spacing: .02em; }
-.row { flex: 1; display: flex; align-items: center; gap: 36px; }
-.dial { width: 280px; height: 280px; border-radius: 50%; padding: 12px; box-sizing: content-box;
-  background: radial-gradient(circle at 35% 25%, #4b5457, #2c3335 55%, #1d2224);
-  box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 0 0 2px #4b5457; }
-.dial img { width: 280px; height: 280px; border-radius: 50%; display: block; }
-</style></head><body>
-<header><img src="{icon}" alt=""><h1>{name}</h1></header>
-<p>{line}</p>
-<div class="row">{dials}</div>
-</body></html>"""
-
-
-def hero(app, shots, out):
-    edge = 240
-    drawing = app["drawing"](edge)
-    html = (HERO_HTML.replace("{w}", str(HERO[0])).replace("{h}", str(HERO[1]))
-            .replace("{fonts}", (ROOT / "docs" / "fonts").as_uri())
-            .replace("{icon}", data_uri(drawing)).replace("{name}", app["title"])
-            .replace("{line}", app["line"])
-            .replace("{dials}", "".join(f'<div class="dial"><img src="{data_uri(s)}"></div>' for s in shots)))
-    page_file = out / ".hero.html"
-    page_file.write_text(html)
-    try:
-        with sync_playwright() as p:
-            browser = launch(p)
-            page = browser.new_page(viewport={"width": HERO[0], "height": HERO[1]})
-            page.goto(page_file.as_uri())
-            page.evaluate("document.fonts.load('800 20px Manrope').then(() => document.fonts.ready)")
-            if not page.evaluate("document.fonts.check('800 20px Manrope')"):
-                sys.exit("the hero's face, Manrope (docs/fonts/), did not load")
-            image = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
-            browser.close()
-    finally:
-        page_file.unlink()
-    if image.size != HERO:
-        sys.exit(f"the hero came out at {image.size}, not {HERO}")
-    return image
+def heroes(shots, name, work):
+    """Each hero as ghg writes it, into work under its file name: the gallery's pages in LAYOUT."""
+    if not shutil.which("uvx"):
+        sys.exit(f"the heroes need uv's uvx, which runs the hero generator ({GHG}): install uv")
+    pages = {number: shot for (number, *_), shot in zip(GALLERY, shots)}
+    faces = []
+    for number in HERO_PAGES:
+        face = work / f"page-{number}.png"
+        pages[number].save(face, format="PNG")
+        faces.append(str(face))
+    # uvx's download, on a first run, is quiet under capture_output: say what is running.
+    print(f"the heroes: ghg ({GHG}) by uvx, which fetches it on a first run", flush=True)
+    made = {}
+    for suffix, (w, h) in HEROES.items():
+        file = work / f"{name}{suffix}.png"
+        pins = [arg for pin in GHG_WITH for arg in ("--with", pin)]
+        run = subprocess.run(["uvx", "--from", GHG, *pins, "ghg", "generate", "--layout", LAYOUT,
+                              "--faces", *faces, "--size", f"{w}x{h}", "-o", str(file), "--force"],
+                             capture_output=True, text=True)
+        if run.returncode != 0:
+            sys.exit(f"ghg generate ({GHG}) failed for {file.name}:\n{run.stderr.strip()}")
+        with Image.open(file) as image:
+            if image.size != (w, h):
+                sys.exit(f"{file.name} came out at {image.size}, not {w} x {h}")
+        made[file.name] = (w, h)
+    return made
 
 
 def main(argv):
@@ -249,7 +231,6 @@ def main(argv):
     app = APPS["demo" if demo else "lite"]
     name = app["name"]
     mocks = pathlib.Path(argv[1]) if len(argv) > 1 else site.FALLBACK
-    # Absolute: the hero's page is opened by its file URI, which a relative path has none of.
     out = (pathlib.Path(argv[2]) if len(argv) == 3 else app["out"]).resolve()
     if not (mocks / "page-1.html").is_file():
         sys.exit(f"{mocks}: no page-1.html; give the directory of the page mocks")
@@ -266,15 +247,14 @@ def main(argv):
         images[f"{name}Capture.png"] = shots[0]
         for k, shot in enumerate(shots, 1):
             images[f"{name}{k}.png"] = in_watch(shot, device)
-        big = hero(app, shots, work)
-        images[f"{name}Hero.png"] = big
-        images[f"{name}Hero-small.png"] = big.resize(HERO_SMALL, Image.Resampling.LANCZOS)
         for file, image in images.items():
             image.save(work / file, format="PNG", optimize=True)
-        for file, image in images.items():
+        sizes = {file: image.size for file, image in images.items()}
+        sizes.update(heroes(shots, name, work))
+        for file, (w, h) in sizes.items():
             os.replace(work / file, out / file)
             shown = out / file
-            print(f"{shown.relative_to(ROOT) if shown.is_relative_to(ROOT) else shown}  {image.size[0]} x {image.size[1]}")
+            print(f"{shown.relative_to(ROOT) if shown.is_relative_to(ROOT) else shown}  {w} x {h}")
 
 
 if __name__ == "__main__":
