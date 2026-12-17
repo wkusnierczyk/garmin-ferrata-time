@@ -168,12 +168,12 @@ jobs:
       # credentials (packages: read above, and the package's grant to this repository). The same
       # digest as build.yml's build and test jobs. Bump them together: a release built in a different
       # image from the one CI proved the commit in is not the thing that was proved.
-      image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:43c0f915cf5dbb721c87dabf36bcb0109ce33d42414e05c9472b53bc0b14914e  # 9.3.0-2026-11-16
+      image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:e9f244bedec9b27c8048504e8ed8322b6e76bbbc9d2cf971b226d21657998816  # 9.3.1-2026-12-16-4
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      # The image is ubuntu:jammy plus the SDK. As build.yml's build job: make, because the export is
+      # The image is ubuntu:noble plus the SDK. As build.yml's build job: make, because the export is
       # spelled in the Makefile; git, so that actions/checkout clones; git-lfs, so that its lfs: true
       # does anything -- without it checkout fails outright; python3, for tools/check-manifests.py,
       # which make export runs first (make check-manifests), named though the image has it.

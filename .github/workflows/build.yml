@@ -13,9 +13,9 @@
 # A container, because the device definitions monkeyc compiles against are not in the public SDK
 # download: the SDK manager pulls them behind a Garmin sign-in, so they arrive in an image. The image
 # is our own, ghcr.io/wkusnierczyk/connectiq-tester (wkusnierczyk/connectiq-tester, after
-# matco/connectiq-tester; wkusnierczyk/garmin-watch-faces#37). Tag 9.3.0-2026-11-16: SDK 9.3.0,
-# 94 device definitions. A product added to manifest.xml that the image lacks fails the build job
-# (tools/ci-devices.py names it) and needs a rebuilt resources image.
+# matco/connectiq-tester; wkusnierczyk/garmin-watch-faces#37). Tag 9.3.1-2026-12-16-4 (#266): SDK
+# 9.3.1, 180 device definitions, Ubuntu 24.04. A product added to manifest.xml that the image lacks
+# fails the build job (tools/ci-devices.py names it) and needs a rebuilt resources image.
 #
 # It is a PRIVATE package. The job logs in to ghcr.io with the run's GITHUB_TOKEN, which needs
 # packages: read (below), and the package's settings grant this repository read access ("Manage
@@ -114,16 +114,15 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     container:
-      image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:43c0f915cf5dbb721c87dabf36bcb0109ce33d42414e05c9472b53bc0b14914e  # 9.3.0-2026-11-16
+      image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:e9f244bedec9b27c8048504e8ed8322b6e76bbbc9d2cf971b226d21657998816  # 9.3.1-2026-12-16-4
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      # The image is ubuntu:jammy plus the SDK. make, because make is how the build is spelled
+      # The image is ubuntu:noble plus the SDK. make, because make is how the build is spelled
       # everywhere else (calling monkeyc here would be a second copy of its flags); git, so checkout
       # clones rather than downloads a tarball; git-lfs, without which lfs: true fails outright;
-      # python3 for tools/ci-devices.py, named though the image has it, since it arrives only as a
-      # dependency of the simulator's GTK stack and a slimmer image would drop it.
+      # python3 for tools/ci-devices.py, named though the image has it, so the dependency is ours.
       - name: Install make, git, git-lfs and python3
         run: |
           apt-get update
@@ -241,7 +240,7 @@ jobs:
             make: DEMO=1
     container:
       # The build job's digest, for its reasons; bump both together.
-      image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:43c0f915cf5dbb721c87dabf36bcb0109ce33d42414e05c9472b53bc0b14914e  # 9.3.0-2026-11-16
+      image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:e9f244bedec9b27c8048504e8ed8322b6e76bbbc9d2cf971b226d21657998816  # 9.3.1-2026-12-16-4
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
