@@ -5,8 +5,8 @@
 # time from manifest.xml and the image's device definitions (tools/ci-devices.py, #11). The build job
 # also compiles the replay variant (#57). The signed store bundle is built on a release tag, by
 # release.yml (#233); an export on every push, with the throwaway key (#12), and the checks that need
-# no SDK (#14) come later. Beside the build: the unit tests,
-# in a job per build (#217), in the same container under a virtual display (#13, #46); the tools'
+# no SDK (#14) come later, but for the fonts' (#230), in the build job. Beside the build: the unit
+# tests, in a job per build (#217), in the same container under a virtual display (#13, #46); the tools'
 # tests with the route files checked against their sources and the two manifests against each other
 # (#47, #57, #140); and the launcher icons checked (#133), these two on the runner.
 #
@@ -145,6 +145,15 @@ jobs:
         env:
           HOME: /root
         run: make check-mip
+
+      # The fonts (#230): the bitmaps against their configuration and hashes, the sizes Draw.mc asks
+      # for, and every string literal in source/ against the glyphs. Python only, but here rather than
+      # on the runner: it reads the bitmaps, which are LFS objects, and checks every product's family
+      # against the image's device definitions (without them it skips that check). HOME as below.
+      - name: Check the fonts
+        env:
+          HOME: /root
+        run: make check-fonts
 
       - name: Generate a throwaway signing key
         run: |

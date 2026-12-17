@@ -343,8 +343,23 @@ fit_in = re.search(r'function fitIn.*?\n    }', source, re.S)
 if fit_in:
     measured |= set(''.join(re.findall(r'"([^"]*)"', fit_in.group(0))))
 ok(measured <= set(TEXT), f"every literal the pages measure is a text glyph ({''.join(sorted(measured))!r})")
-drawn = set(''.join(literals(source)))
-ok(drawn <= set(TEXT), "every string literal in source/ is in the text fonts"
+# Literals never drawn need no glyph (#230): each is a pattern in its file and the reason. One that
+# matches nothing is stale, and fails, so an exemption does not outlive its literals.
+NOT_DRAWN = [
+    ('Recorder.mc', r'\badd\(F_\w+, "\w+"', "the FIT fields' names, written to the activity file (#177)"),
+    ('Sounds.mc', r'\bconst IDS = \[[^\]]*\]', "the moments' ids on the wire to the phone app (#239)"),
+]
+kept = {f: read(f'source/{f}') for f in sorted(os.listdir('source')) if f.endswith('.mc')}
+stale = []
+for f, pattern, _ in NOT_DRAWN:
+    kept[f], n = re.subn(pattern, '', kept.get(f, ''))
+    if not n:
+        stale.append(f"{f}: {pattern}")
+ok(not stale, "every literal exempted as never drawn is still in its file"
+   + (f" (stale: {stale})" if stale else ""))
+drawn = set(''.join(literals(''.join(kept.values()))))
+ok(drawn <= set(TEXT), "every string literal in source/ is in the text fonts, but those never drawn: "
+   + '; '.join(f"{why} ({f})" for f, _, why in NOT_DRAWN)
    + (f" (not {''.join(sorted(drawn - set(TEXT)))!r})" if drawn - set(TEXT) else ""))
 
 # ---------------------------------------------------------------------- Draw.mc
