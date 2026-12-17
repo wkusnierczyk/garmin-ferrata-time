@@ -1168,7 +1168,7 @@ function page32(st, opt) {
   const [refName, refPace] = REFS[opt.ref || "guide"], box = refName !== null;
   const rate = Math.max(UP[st.cur], 0) / MIN[st.cur] * 60, current = rate / pace;
   const guide = rate / refPace;
-  const average = elapsed > 1 ? st.u / elapsed * 60 : 0, guideAvg = st.m > 1 ? st.u / (st.m * refPace) * 60 : 0;
+  const average = elapsed >= 1 ? st.u / elapsed * 60 : 0, guideAvg = st.m > 1 ? st.u / (st.m * refPace) * 60 : 0;
   const k = opt.feet ? 3.28084 : 1, unit = opt.feet ? "ft/h" : "m/h";
   // Without guidebook times on the route there is nothing to compare with: the values white, no label.
   const colourOf = (v, g) => !box || opt.vsColour === "white" || opt.hasGuide === false ? "#fff" : g < 1 ? "#9aa3ad" : v > g * 1.05 ? "#3fd77f" : v >= g * 0.95 ? "#3a86ff" : v >= g * 0.75 ? "#ffd60a" : "#ff4b4b";
@@ -1188,7 +1188,7 @@ function page32(st, opt) {
     // On the approach (#90): a height rate, so not started: en dashes in the flat-stretch grey; the head
     // on one line under the reference's box. In the ferrata's first minute, before either rate is
     // known, en dashes too, as the app draws them (Numbers.speed).
-    (st.ap || elapsed <= 1 ? val(xl, "end", null, "#9aa3ad") + val(xr2, "start", null, "#9aa3ad") :
+    (st.ap || elapsed < 1 ? val(xl, "end", null, "#9aa3ad") + val(xr2, "start", null, "#9aa3ad") :
     val(xl, "end", current, colourOf(current, guide)) + val(xr2, "start", average, colourOf(average, guideAvg))) +
     txt(xl, y2, "Current", lfs, "#7f8a8a", "end") + txt(xr2, y2, "Average", lfs, "#7f8a8a", "start") +
     // What the colours compare with: "guidebook" in black in a filled box, always there; the box white
