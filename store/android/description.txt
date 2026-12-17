@@ -1,11 +1,12 @@
-Ferrata for Android is the companion to Ferrata, the Garmin watch app for climbing via ferratas. It needs Ferrata (or Ferrata Demo) on a Garmin watch, and Garmin Connect on the phone with the watch paired in it: Garmin Connect carries the messages between the watch and the phone.
+Ferrata for Android is the companion to Ferrata, an app for your Garmin watch that tracks via ferrata climbs. Garmin Connect connects Ferrata on the watch with Ferrata for Android on the phone.
 
-Ferrata on the watch plays a tone at the moments of a climb: when it offers Start from head or a landmark, and when a climb starts, is calibrated, ends and is saved or discarded. With the phone app listening, the phone gives each of these cues too, just after the watch's tone: as a spoken word, or as a tone of its own. The phone is louder than the watch, even from the pack.
+With the companion app you can:
+• Change Ferrata's settings from your phone, and choose and order the watch's pages from their pictures.
+• Build via ferrata routes, upload them to your watch, and manage the routes on it.
+• Hear the climb out loud: the phone repeats the watch's cues as a spoken word or a tone, louder than the watch, with the screen off, so you hear them even from your pack.
 
-Before you set off, tap Listen during the climb. The cues sound with the screen off, and listening stops by itself once the climb is saved or discarded; a notification shows while it listens, with Stop and a test sound.
+Before you set off, tap Listen; listening stops by itself once the climb is saved or discarded.
 
-Choose how the cues sound: Voice, a word in an offline English voice installed on the phone (with none, the tone plays), or Sounds, the watch's tones an octave lower; on the Alarm stream, which sounds on silent, or on Media or Notification; and at a volume of their own. The Sounds card says what silent mode and Do Not Disturb do to them, and where they play, such as in headphones. The phone's own switch turns the cues off on the phone alone; the watch's Sounds setting still says which moments sound.
+You need Ferrata on a Garmin watch, and Garmin Connect on the phone with the watch paired.
 
-Choose and order the watch's pages. The Pages screen shows each of Ferrata's pages with its picture, from the route's profile to the time to the top, and a tap opens it with its animation. Turn pages on or off and hold one to move it: Up and Down on the watch step through them in that order. The list goes to the watch while Ferrata is open there, or the next time it opens while the phone app runs.
-
-The app asks for no location, Bluetooth, contacts or internet permission. It sends its developer nothing: no analytics or crash reports of its own, no ads, no account. Its settings and the page list never leave the phone, but for the page list going to your watch.
+Ferrata for Android asks for no location, Bluetooth, contacts or internet permission. It sends nothing to its developer: no analytics or crash reports of its own, no ads, no account.

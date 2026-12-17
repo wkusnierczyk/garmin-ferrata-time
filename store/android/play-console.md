@@ -74,7 +74,7 @@ Expected result: Everyone (ESRB), PEGI 3, USK 0, IARC 3+.
 ## Target audience and content
 
 - **Target age groups:** *13–15*, *16–17* and *18 and over* (owner, 2026-12-16): teenagers climb via ferratas too. No group under 13, so Play's Families policy does not apply, and the app is not in *Designed for Families*.
-- **Could the store listing unintentionally appeal to children** (Play asks it when no group under 13 is chosen): *No*. The app is a sports utility for a Garmin watch app, with no characters, games or play, and its listing shows the app's screens, the icon and plain text; nothing in it is aimed at children.
+- **Could the store listing unintentionally appeal to children** (Play asks it when no group under 13 is chosen): *No*. The app is a sports companion to a via ferrata app for Garmin watches, with no characters, games or play, and its listing shows the app's screens, the icon and plain text; nothing in it is aimed at children.
 - **The app is not designed for children**, and nothing about the teen groups changes the other answers: no ads, no data collected or shared, no user-to-user interaction, no purchases, and the content rating's *Everyone* (PEGI 3) covers 13 and over. Should Play ask anything more for the teen groups, the facts above answer it.
 
 ## Data safety

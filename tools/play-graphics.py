@@ -44,8 +44,8 @@ FEATURE = (1024, 500)
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 NAME = "Ferrata"
-LINE = "Your watch's climb cues out loud,\nits pages in order"
-SUBLINE = "The phone app for Ferrata on Garmin watches"
+LINE = "Build a route. Upload to a watch.\nMonitor a climb."
+SUBLINE = "Companion to the Ferrata activity tracker on Garmin watches"
 
 
 def color(name, colors=COLORS):
