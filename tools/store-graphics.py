@@ -159,7 +159,7 @@ def render_pages(mocks):
         page.on("pageerror", lambda e: errors.append(f"{page.url.rsplit('/', 1)[-1]}: {e}"))
         for number, mock, svg, pos in GALLERY:
             site.open_mock(page, mocks, mock)
-            page.evaluate(site.SHOW, [svg, pos, False, None])
+            page.evaluate(site.SHOW, [svg, pos, False])
             page.evaluate("new Promise(r => requestAnimationFrame(() => r()))")
             shot = Image.open(io.BytesIO(page.locator("#" + svg).screenshot())).convert("RGB")
             if shot.size != (SCREEN, SCREEN):

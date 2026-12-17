@@ -158,9 +158,6 @@ object Pages {
     /** The site's animation, in the app's assets (`docs/gifs`, linked). */
     fun animation(id: String) = "gifs/page-$id.gif"
 
-    /**
-     * Pages the app draws itself rather than show the site's picture: F4 has none, and the site's
-     * 32P is page 32's, with a guidebook box 32P has not (#236).
-     */
-    val DRAWN = setOf(F4, "32P")
+    /** Pages the app draws itself rather than show the site's picture: F4, which has none. */
+    val DRAWN = setOf(F4)
 }

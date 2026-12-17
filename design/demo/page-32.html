@@ -58,7 +58,7 @@ svg text { font-kerning: none; font-variant-numeric: tabular-nums; font-variant-
 </style>
 <main>
   <aside class="faces">
-    <figure><div class="dial"><svg id="live" viewBox="0 0 416 416" role="img" aria-label="Page 32: vertical speed, now and on average"></svg><svg id="liveq" viewBox="0 0 416 416" hidden></svg><svg id="liver" viewBox="0 0 416 416" hidden></svg></div><svg id="livea" viewBox="0 0 416 416" hidden></svg><svg id="liveb" viewBox="0 0 416 416" hidden></svg><svg id="livec" viewBox="0 0 416 416" hidden></svg><svg id="lived" viewBox="0 0 416 416" hidden></svg><svg id="livee" viewBox="0 0 416 416" hidden></svg><figcaption>Page 32</figcaption></figure><svg id="live5" hidden></svg>
+    <figure><div class="dial"><svg id="live" viewBox="0 0 416 416" role="img" aria-label="Page 32: vertical speed, now and on average"></svg><svg id="liveq" viewBox="0 0 416 416" hidden></svg><svg id="liver" viewBox="0 0 416 416" hidden></svg><svg id="livep" viewBox="0 0 416 416" hidden></svg></div><svg id="livea" viewBox="0 0 416 416" hidden></svg><svg id="liveb" viewBox="0 0 416 416" hidden></svg><svg id="livec" viewBox="0 0 416 416" hidden></svg><svg id="lived" viewBox="0 0 416 416" hidden></svg><svg id="livee" viewBox="0 0 416 416" hidden></svg><figcaption>Page 32</figcaption></figure><svg id="live5" hidden></svg>
   </aside>
   <div class="side">
   <section>
@@ -1162,15 +1162,16 @@ function headLine(st, y, fs = 28) {
 function page32(st, opt) {
   const pace = 1 + 0.4 * st.m / TM, elapsed = st.m * (1 + 0.2 * st.m / TM);
   // The reference (opt.ref): the guidebook (32), the climber's previous climb of the route (33, here a
-  // steady 1.15 of the guidebook's time) or a paired partner climbing now (34, here a steady 1.2).
-  const REFS = { guide: ["guidebook", 1], previous: ["previous", 1.15], partner: ["partner", 1.2] };
-  const [refName, refPace] = REFS[opt.ref || "guide"];
+  // steady 1.15 of the guidebook's time) or a paired partner climbing now (34, here a steady 1.2);
+  // none on page 32P (#209), the plain page: the values white, no box, the stack centred without it.
+  const REFS = { guide: ["guidebook", 1], previous: ["previous", 1.15], partner: ["partner", 1.2], none: [null, 1] };
+  const [refName, refPace] = REFS[opt.ref || "guide"], box = refName !== null;
   const rate = Math.max(UP[st.cur], 0) / MIN[st.cur] * 60, current = rate / pace;
   const guide = rate / refPace;
-  const average = elapsed > 1 ? st.u / elapsed * 60 : 0, guideAvg = st.m > 1 ? st.u / (st.m * refPace) * 60 : 0;
+  const average = elapsed >= 1 ? st.u / elapsed * 60 : 0, guideAvg = st.m > 1 ? st.u / (st.m * refPace) * 60 : 0;
   const k = opt.feet ? 3.28084 : 1, unit = opt.feet ? "ft/h" : "m/h";
   // Without guidebook times on the route there is nothing to compare with: the values white, no label.
-  const colourOf = (v, g) => opt.vsColour === "white" || opt.hasGuide === false ? "#fff" : g < 1 ? "#9aa3ad" : v > g * 1.05 ? "#3fd77f" : v >= g * 0.95 ? "#3a86ff" : v >= g * 0.75 ? "#ffd60a" : "#ff4b4b";
+  const colourOf = (v, g) => !box || opt.vsColour === "white" || opt.hasGuide === false ? "#fff" : g < 1 ? "#9aa3ad" : v > g * 1.05 ? "#3fd77f" : v >= g * 0.95 ? "#3a86ff" : v >= g * 0.75 ? "#ffd60a" : "#ff4b4b";
   // A 2 by 2 table meeting in the middle, its left column right-aligned and its right column
   // left-aligned: the values large above, their names small and dim below. The unit once, in the
   // title: "VERTICAL" white, "m/h" grey (owner, 2026-11-22: "SPEED" dropped).
@@ -1178,22 +1179,23 @@ function page32(st, opt) {
   // The lines stacked by their capitals' height and the stack centred on the screen; at these sizes the
   // widest values ("8888" ft/h) keep 6 % of the width clear of the edge.
   const fs = SIZE.l, tfs = SIZE.s, lfs = SIZE.xs, gfs = SIZE.s, gh = Math.round(gfs * 1.35), gap = 16, xl = 208 - gap, xr2 = 208 + gap;
-  const g1 = 32, g2 = 14, g3 = 22, stack = CAP * tfs + g1 + CAP * fs + g2 + CAP * lfs + 0.2 * lfs + g3 + gh;
+  const g1 = 32, g2 = 14, g3 = 22, stack = CAP * tfs + g1 + CAP * fs + g2 + CAP * lfs + 0.2 * lfs + (box ? g3 + gh : 0);
   const yt = 208 - stack / 2 + CAP * tfs, y1 = yt + g1 + CAP * fs, y2 = y1 + g2 + CAP * lfs, gy = y2 + 0.2 * lfs + g3;
   // The values in their colours against the guidebook: green faster, blue on pace (within 5 %),
   // yellow up to a quarter slower, red slower, grey on a flat stretch (or white, from the menu).
   const val = (x, anchor, v, c) => `<text x="${x}" y="${y1.toFixed(1)}" text-anchor="${anchor}" style="font-variant-numeric: tabular-nums" fill="${c}" font-size="${fs}" font-family="${NUMBER_FONT}" font-weight="600">${v === null ? "\u2013" : Math.round(v * k)}</text>`;
   return `<text x="208" y="${yt.toFixed(1)}" text-anchor="middle" font-family="${NUMBER_FONT}" font-weight="600" font-size="${tfs}"><tspan fill="#fff">VERTICAL</tspan><tspan fill="#99aaaa" dx="10">${unit}</tspan></text>` +
     // On the approach (#90): a height rate, so not started: en dashes in the flat-stretch grey; the head
-    // on one line under the reference's box.
-    (st.ap ? val(xl, "end", null, "#9aa3ad") + val(xr2, "start", null, "#9aa3ad") :
+    // on one line under the reference's box. In the ferrata's first minute, before either rate is
+    // known, en dashes too, as the app draws them (Numbers.speed).
+    (st.ap || elapsed < 1 ? val(xl, "end", null, "#9aa3ad") + val(xr2, "start", null, "#9aa3ad") :
     val(xl, "end", current, colourOf(current, guide)) + val(xr2, "start", average, colourOf(average, guideAvg))) +
     txt(xl, y2, "Current", lfs, "#7f8a8a", "end") + txt(xr2, y2, "Average", lfs, "#7f8a8a", "start") +
     // What the colours compare with: "guidebook" in black in a filled box, always there; the box white
     // when the route has guidebook times, dim when it has none (then the values are white too).
-    (() => { const gw = textWidth(refName, gfs) + 34, gc = opt.hasGuide === false ? "#4a5050" : "#fff";
+    (!box ? "" : (() => { const gw = textWidth(refName, gfs) + 34, gc = opt.hasGuide === false ? "#4a5050" : "#fff";
       return `<rect x="${(208 - gw / 2).toFixed(1)}" y="${gy.toFixed(1)}" width="${gw.toFixed(1)}" height="${gh}" rx="12" fill="${gc}"/>` +
-        txt(208, gy + gh / 2 + gfs * CAP / 2, refName, gfs, "#000"); })() +
+        txt(208, gy + gh / 2 + gfs * CAP / 2, refName, gfs, "#000"); })()) +
     "";
 }
 
@@ -1272,6 +1274,8 @@ function show() {
   // Page 34: until the companion app relays a partner's data (#80, #82), there is nothing to compare with:
   // the climber's own values, white, and "partner" in a dim box (owner, 2026-11-22).
   document.getElementById("liver").innerHTML = page32(st, { ...opts(), ref: "partner", hasGuide: opts().hasGuide && document.getElementById("companion").value === "yes" });
+  // Page 32P (#209): the plain page, with no reference.
+  document.getElementById("livep").innerHTML = page32(st, { ...opts(), ref: "none" });
   const g = GRADE[st.cur];
   readout.textContent = st.ap ? apReadout(st) : `${Math.round(st.u)} of ${TU} m climbed · ${START_ALT + Math.round(st.n)} m · ${NAME[st.cur]}, ${g < 0 ? "rest" : GRADE_NAME[g]}`;
 }
