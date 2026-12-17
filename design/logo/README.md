@@ -11,13 +11,13 @@ what it writes. Change the drawing there, not here.
 
 | File | Where | Colours |
 |:-|:-|:-|
-| `watch-ferrata.svg` | Ferrata's watch launcher icon (`tools/launcher_icon.py`, `make icons`) | bright `#FF6F3C` mountain, black route, no background; the drawing 1.2 times larger, the thicker route |
-| `watch-demo.svg` | Ferrata Demo's watch launcher icon (the same) | bright `#FF6F3C` disc, black mountain, bright route (the thicker one); the drawing at 0.95 |
-| `phone-play.svg` | The phone's launcher icon (`ic_launcher_foreground.xml` on `launcher_background`), Play's icon, and Ferrata Demo's Connect IQ store icon (cover) | rust ground, white mountain, rust route |
+| `watch-ferrata.svg` | Ferrata's watch launcher icon (`tools/launcher_icon.py`, `make icons`), and the drawing beside the name in Ferrata's store hero | bright `#FF6F3C` mountain, black route, no background; the drawing 1.2 times larger, the thicker route |
+| `watch-demo.svg` | Ferrata Demo's watch launcher icon (the same), and the drawing in its store hero | bright `#FF6F3C` disc, black mountain, bright route (the thicker one); the drawing at 0.95 |
+| `phone-play.svg` | The phone's launcher icon (`ic_launcher_foreground.xml` on `launcher_background`), Play's icon and feature graphic (`tools/play-graphics.py`), and Ferrata Demo's Connect IQ store icon (cover, `tools/store-graphics.py`) | rust ground, white mountain, rust route |
 | `phone-mono.svg` | The phone's notification icon and themed icon (`ic_notification.xml`, `ic_launcher_monochrome.xml`) | one colour, the route and its dots cut out; Android tints it |
-| `store-ferrata.svg` | Ferrata's Connect IQ store icon (cover) | black ground, white mountain, rust route |
-| `site-mark-light.svg`, `site-mark-dark.svg` | The product page's mark (`docs/index.html`, inline there, in the site's `--accent`) | rust in light mode, `#ff7a4a` in dark mode, the route cut out, no background, cropped to the mountain |
-| `favicon.svg` | The site's tab icon (`docs/favicon.svg`, a copy) | the mark, rust, `#ff7a4a` in a dark browser |
+| `store-ferrata.svg` | Ferrata's Connect IQ store icon (cover, `tools/store-graphics.py`) | black ground, white mountain, rust route |
+| `site-mark-light.svg`, `site-mark-dark.svg` | The product page's mark (inline in `docs/index.html`, which `tools/logo.py` writes too, in the site's `--accent`) | rust in light mode, `#ff7a4a` in dark mode, the route cut out, no background, cropped to the mountain |
+| `favicon.svg` | The site's tab icon (`docs/favicon.svg`, which `tools/logo.py` writes too) | the mark, rust, `#ff7a4a` in a dark browser |
 
 The route is drawn as designed (stroke 2, inset 3.2, dots of radius 2.2, in the 48-unit box) but on
 the watch, whose icons are as small as 38 px: there it is thicker (stroke 2.8, inset 3.8, dots 2.7).

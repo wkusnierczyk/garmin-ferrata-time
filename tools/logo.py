@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ferrata's logo (#264): writes design/logo/, one SVG per place the logo goes.
 
-    python3 tools/logo.py            # write design/logo/*.svg
+    python3 tools/logo.py            # write design/logo/*.svg, docs/favicon.svg, the mark in docs/index.html
     python3 tools/logo.py phone      # print the phone's drawables' path data
 
 One drawing, in a 48-unit box: the mountain, two summits, and the route up it, the mountain's ridge
@@ -19,8 +19,8 @@ owner's picks, 2026-12-17, on #264):
                          (Ferrata Demo's is phone-play.svg)
     site-mark-light.svg  the product page's mark, rust, cropped to the mountain; on the page it is
     site-mark-dark.svg   inline (site_mark()) and takes the site's --accent, these are its two colours
-    favicon.svg          the site's tab icon: the mark, rust, #ff7a4a in a dark browser (docs/ has a
-                         copy)
+    favicon.svg          the site's tab icon: the mark, rust, #ff7a4a in a dark browser (written to
+                         docs/favicon.svg too)
 
 A vector drawable cannot mask, so the phone's one-colour icons take the cut-out as an outline:
 outline() is the mountain and the route's outline, a stroke with round joins and a disc at each end,
@@ -29,9 +29,14 @@ the site's mark and favicon to this file. Needs nothing beyond Python 3.
 """
 import math
 import pathlib
+import re
 import sys
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "design" / "logo"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "design" / "logo"
+# The site's copies: the tab icon, and the page the mark is inline in.
+FAVICON = ROOT / "docs" / "favicon.svg"
+PAGE = ROOT / "docs" / "index.html"
 MOUNTAIN = [(6, 38), (19, 17), (25, 26), (30, 19), (42, 38)]
 RUST, BRIGHT, SITE_DARK = "#B04019", "#FF6F3C", "#ff7a4a"
 # The route in the 48-unit box: its stroke, its inset from the ridge and its dots' radius; as
@@ -229,10 +234,19 @@ def phone_paths():
 
 
 def write():
+    """design/logo/, and the site's copies: docs/favicon.svg, and the mark inline in docs/index.html
+    (the one <svg class="mark"> there), so that nothing is left stale."""
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, body in designs().items():
+    designs_ = designs()
+    for name, body in designs_.items():
         (OUT / name).write_text(body, encoding="utf-8")
-    print(f"{len(designs())} designs written to {OUT}")
+    FAVICON.write_text(designs_["favicon.svg"], encoding="utf-8")
+    page = PAGE.read_text(encoding="utf-8")
+    marks = re.findall(r'<svg class="mark"[^>]*>.*?</svg>', page, flags=re.S)
+    if len(marks) != 1:
+        sys.exit(f"{PAGE}: {len(marks)} inline marks (<svg class=\"mark\">), not one")
+    PAGE.write_text(page.replace(marks[0], site_mark()), encoding="utf-8")
+    print(f"{len(designs_)} designs written to {OUT}; {FAVICON.name} and the mark in {PAGE.name} with them")
 
 
 if __name__ == "__main__":
