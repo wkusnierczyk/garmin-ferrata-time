@@ -1,10 +1,17 @@
 # Garmin Ferrata Time
 
+[![build](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/build.yml/badge.svg)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/build.yml)
+[![companion](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/companion.yml/badge.svg)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/companion.yml)
+[![Connect IQ Demo](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.latestExternalVersion&label=Connect%20IQ%20Demo&prefix=v&logo=garmin&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
+[![Demo downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.downloadCount&label=Demo%20downloads&suffix=%2B&logo=garmin&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/wkusnierczyk/garmin-ferrata-time?label=GitHub%20release&logo=github)](https://github.com/wkusnierczyk/garmin-ferrata-time/releases/latest)
+
 A via ferrata app for Garmin watches, which goes with you up the climb: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
 
 ![Ferrata on four epix Pro watches: the route from the front, the time per grade, the profile and the climb done](store/lite/graphics/FerrataHero-small.png)
 
-Not yet published in the Connect IQ store. **Ferrata Demo**, which plays Ferrata's climb on a made-up route, is to be published there first, so that you can see Ferrata at work before a climb; its store link follows once the listing exists. The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. To try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
+Not yet published in the Connect IQ store. **Ferrata Demo**, which plays Ferrata's climb on a made-up route, is to be published there first, so that you can see Ferrata at work before a climb; [its listing](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c) is in the store's review and opens once approved. The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. To try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
 
 > **Note**  
 > Ferrata Time is part of a [collection of unconventional Garmin watch faces and apps](https://github.com/wkusnierczyk/garmin-watch-faces), where it is tracked as [`wkusnierczyk/garmin-watch-faces#42`](https://github.com/wkusnierczyk/garmin-watch-faces/issues/42). It has been developed for fun, as a proof of concept, and as a learning experience.
