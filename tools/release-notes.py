@@ -8,12 +8,11 @@ wkusnierczyk/garmin-matrix-time#240), for #233. Ferrata has no editions: it is
 two apps from one source, Ferrata and Ferrata Demo (#140). An entry here is an
 app the release bundles, keyed by its store/ directory, as the models key an
 edition; the code and the bundle list still say "edition" for it, as theirs do.
-Today that is Ferrata alone, from manifest.xml, its texts in store/lite/: Ferrata
-Demo has only a store beta (make export DEMO=1 VERSION=beta), no listing and no
-store texts, and a bundle of it on a release would be a file nobody may upload.
-When it gets a listing it becomes one more entry in MANIFESTS, APPS and NAMES,
-with its texts. A store beta, Ferrata's or Ferrata Demo's (BETA_ID in the
-Makefile), is never released and never gets an entry.
+That is Ferrata, from manifest.xml, its texts in store/lite/, and from 0.4.0
+Ferrata Demo, public before Ferrata is (#256), from manifest-demo.xml, its texts
+in store/demo/, built with the Makefile's DEMO=1 (DEMO below). A store beta,
+Ferrata's or Ferrata Demo's (BETA_ID in the Makefile), is never released and
+never gets an entry.
 
 A tag push is the whole trigger for the release workflow (see
 .github/workflows/release.yml), and a tag is just a name someone typed. Nothing
@@ -25,8 +24,8 @@ again. It is worth failing a minute into a release rather than after it.
 Four things have to agree before anything is built:
 
   - the tag, which must be "v" followed by the version and nothing else;
-  - the manifest of each released app, manifest.xml for Ferrata, carrying that
-    app's version;
+  - the manifest of each released app, manifest.xml for Ferrata and
+    manifest-demo.xml for Ferrata Demo, carrying that app's version;
   - CHANGELOG.md, which must already carry a section for that version;
   - the store's texts in store/<edition>/: a What's New,
     whats-new-<version>.txt, when the app has a new version at the tag, and
@@ -70,7 +69,7 @@ Usage:
   tools/release-notes.py v0.1.0 -o F         ... and write them to F instead
   tools/release-notes.py v0.1.0 -b F         ... and write every app's bundle
                                              to F, as a JSON list of
-                                             {edition, app, version, new}
+                                             {edition, app, demo, version, new}
 
 Needs nothing but Python. It reads only what is committed, so it runs on a bare
 runner, before the container the bundle is built in is even pulled.
@@ -82,14 +81,16 @@ import re
 import sys
 
 # Released app, by its store/ directory, to its manifest, in the order the apps are
-# reported: MANIFEST in the Makefile. Ferrata alone today, its texts in store/lite/;
-# Ferrata Demo's public listing, when it has one, adds its entry here
-# (manifest-demo.xml) and to the two below.
-MANIFESTS = {'lite': 'manifest.xml'}
+# reported: MANIFEST in the Makefile. Ferrata, its texts in store/lite/, and Ferrata
+# Demo's public listing (#256), its texts in store/demo/.
+MANIFESTS = {'lite': 'manifest.xml', 'demo': 'manifest-demo.xml'}
 # App to the name its bundle starts with: BUILD in the Makefile, which names the
 # bundle export/<app>.iq; release.yml renames it <app>-<version>.iq for the release.
-APPS = {'lite': 'FerrataTime'}
-NAMES = {'lite': 'Ferrata'}
+APPS = {'lite': 'FerrataTime', 'demo': 'FerrataTime-demo'}
+NAMES = {'lite': 'Ferrata', 'demo': 'Ferrata Demo'}
+# App to the Makefile's DEMO that builds it, which release.yml passes to make export:
+# 1 for Ferrata Demo, empty for Ferrata.
+DEMO = {'lite': '', 'demo': '1'}
 CHANGELOG = 'CHANGELOG.md'
 # The store's texts, one directory per app.
 STORE = 'store'
@@ -145,8 +146,15 @@ def parse(version, where):
 
 def released_editions(version):
     """Return the editions with a new version at `version`, which may be none,
-    refusing a manifest ahead of it."""
+    refusing a manifest ahead of it, or manifests at different versions."""
     tagged = parse(version, 'tag')
+    # One source, two apps: make check-manifests holds manifest-demo.xml to
+    # manifest.xml's version, so both get a new version at a tag or neither does.
+    declared = {manifest: manifest_version(manifest) for manifest in MANIFESTS.values()}
+    if len(set(declared.values())) > 1:
+        fail('the manifests carry different versions ('
+             + ', '.join(f'{m} {v}' for m, v in declared.items())
+             + '); give them the same version (make check-manifests)')
     released = []
     for edition, manifest in MANIFESTS.items():
         declared = manifest_version(manifest)
@@ -160,8 +168,9 @@ def released_editions(version):
 
 def bundles(version):
     """Every edition's bundle for the release `version`: its edition, app name, the
-    version its manifest gives it, and whether that version is new at this tag."""
-    return [{'edition': edition, 'app': APPS[edition],
+    Makefile's DEMO that builds it, the version its manifest gives it, and whether
+    that version is new at this tag."""
+    return [{'edition': edition, 'app': APPS[edition], 'demo': DEMO[edition],
              'version': manifest_version(manifest),
              'new': manifest_version(manifest) == version}
             for edition, manifest in MANIFESTS.items()]

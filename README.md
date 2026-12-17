@@ -4,7 +4,7 @@ A Garmin watch app that goes with you up a via ferrata: it knows the route, and 
 
 ![Ferrata Time](store/lite/graphics/FerrataHero-small.png)
 
-Not yet published in the Connect IQ store. The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. To try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
+Not yet published in the Connect IQ store. **Ferrata Demo**, which plays Ferrata's climb on a made-up route, is to be published there first, so that you can see Ferrata at work before a climb; its store link follows once the listing exists. The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. To try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
 
 > **Note**  
 > Ferrata Time is part of a [collection of unconventional Garmin watch faces and apps](https://github.com/wkusnierczyk/garmin-watch-faces), where it is tracked as [`wkusnierczyk/garmin-watch-faces#42`](https://github.com/wkusnierczyk/garmin-watch-faces/issues/42). It has been developed for fun, as a proof of concept, and as a learning experience.
@@ -78,7 +78,7 @@ make test        # the unit tests, in the simulator, which it starts
 make export      # export/FerrataTime.iq, the store bundle for every product
 ```
 
-Each takes `DEMO=1` for Ferrata Demo: `make sideload DEMO=1` puts it on the watch beside Ferrata. `REPLAY=1` builds the replay build, which plays a recorded climb in the simulator in place of the sensors (`make replay FIT=/path/to/track.fit`, then `make run REPLAY=1`). No build runs every unit test: a full check is `make test`, `make test REPLAY=1` and `make test DEMO=1`, as CI runs them. The store's bundles are named for where they go: `make export VERSION=beta` for Ferrata's store beta and `make export` for the public app; `make export DEMO=1 VERSION=beta` for Ferrata Demo's store beta, and `make export DEMO=1` for the public demo, once the beta has served.
+Each takes `DEMO=1` for Ferrata Demo: `make sideload DEMO=1` puts it on the watch beside Ferrata. `REPLAY=1` builds the replay build, which plays a recorded climb in the simulator in place of the sensors (`make replay FIT=/path/to/track.fit`, then `make run REPLAY=1`). No build runs every unit test: a full check is `make test`, `make test REPLAY=1` and `make test DEMO=1`, as CI runs them. The store's bundles are named for where they go: `make export VERSION=beta` for Ferrata's store beta and `make export` for the public app; `make export DEMO=1 VERSION=beta` for Ferrata Demo's store beta, and `make export DEMO=1` for the public demo, which every release's tag also builds and signs.
 
 The key, the variants, CI, releases, the store and its graphics (`make store-graphics`), and the replay in full: [Development](docs/development.md).
 
