@@ -155,3 +155,42 @@ def test_site_has_the_mark_and_the_favicon():
     assert logo.site_mark() in page
     assert '<link rel="icon" href="favicon.svg" type="image/svg+xml">' in page
     assert (REPO / "docs" / "favicon.svg").read_text(encoding="utf-8") == logo.designs()["favicon.svg"]
+
+
+# The page's inline mark, replaced by tools/logo.py's write() (with_mark()).
+WATCH = '<svg id="scr" viewBox="0 0 416 416"><text>12:00</text></svg>'
+
+
+def page_with(mark):
+    return f"<header>{mark}<h1>Ferrata</h1></header><main>{WATCH}</main>"
+
+
+def test_mark_is_replaced_and_nothing_else():
+    old = logo.site_mark().replace("currentColor", "#000")
+    assert logo.with_mark(page_with(old), logo.site_mark()) == page_with(logo.site_mark())
+
+
+def test_mark_replacement_is_idempotent():
+    page = (REPO / "docs" / "index.html").read_text(encoding="utf-8")
+    assert logo.with_mark(page, logo.site_mark()) == page
+    once = logo.with_mark(page_with("<svg class=\"mark\"></svg>"), logo.site_mark())
+    assert logo.with_mark(once, logo.site_mark()) == once
+
+
+@pytest.mark.parametrize("page, error", [
+    (page_with(""), "0 inline marks"),
+    (page_with(logo.site_mark() * 2), "2 inline marks"),
+    # No </svg> of its own: the watch screen's must not close it.
+    (page_with(logo.site_mark().removesuffix("</svg>")), "no </svg>"),
+    # Nor a stray </svg> later in the page, with the page's content between, which is refused as not
+    # well-formed or, where it is, as not the mark's.
+    (page_with(logo.site_mark().removesuffix("</svg>")).replace(WATCH, "<p>text</p></svg>"), "not well-formed"),
+    (logo.site_mark().removesuffix("</svg>") + "<p>text</p></svg>", "holds p"),
+    # Another <svg> inside it.
+    (page_with(logo.site_mark().replace("</defs>", "</defs><svg><rect/></svg>")), "holds svg"),
+    (page_with(logo.site_mark().replace("</defs>", "</defs><text>x</text>")), "holds text"),
+    (page_with('<svg class="mark"><rect></svg>'), "not well-formed"),
+])
+def test_mark_replacement_refuses_a_broken_page(page, error):
+    with pytest.raises(SystemExit, match=error):
+        logo.with_mark(page, logo.site_mark())

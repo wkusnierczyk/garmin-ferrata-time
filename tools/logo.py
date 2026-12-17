@@ -31,6 +31,7 @@ import math
 import pathlib
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "design" / "logo"
@@ -233,19 +234,48 @@ def phone_paths():
     }
 
 
+# The elements the inline mark is made of (site_mark()): anything else inside it is refused.
+MARK_ELEMENTS = {"svg", "defs", "mask", "rect", "g", "polyline", "circle", "polygon"}
+
+
+def with_mark(page, mark):
+    """The page with its inline mark replaced by mark. The mark is the one <svg class="mark"> there,
+    up to its own </svg>, found by counting the <svg> and </svg> after it; it must be well-formed
+    and made of the mark's elements alone. Refused (SystemExit), with the page left as it is, when
+    there is no such mark or more than one, when its </svg> is missing, or when it holds anything
+    else, such as another <svg>."""
+    starts = [m.start() for m in re.finditer(r'<svg class="mark"[\s>]', page)]
+    if len(starts) != 1:
+        sys.exit(f"{PAGE.name}: {len(starts)} inline marks (<svg class=\"mark\">), not one")
+    start, depth, end = starts[0], 0, None
+    for tag in re.finditer(r"<(/?)svg\b[^>]*>", page[starts[0]:]):
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            end = start + tag.end()
+            break
+    if end is None:
+        sys.exit(f"{PAGE.name}: the inline mark has no </svg>")
+    span = page[start:end]
+    try:
+        tags = {element.tag.split("}")[-1] for element in ET.fromstring(span).iter()}
+    except ET.ParseError as error:
+        sys.exit(f"{PAGE.name}: the inline mark is not well-formed ({error})")
+    if tags - MARK_ELEMENTS or span.count("<svg") != 1:
+        others = sorted(tags - MARK_ELEMENTS) or ["svg"]
+        sys.exit(f"{PAGE.name}: the inline mark holds {', '.join(others)}, which is not the mark's")
+    return page[:start] + mark + page[end:]
+
+
 def write():
     """design/logo/, and the site's copies: docs/favicon.svg, and the mark inline in docs/index.html
-    (the one <svg class="mark"> there), so that nothing is left stale."""
+    (with_mark()), so that nothing is left stale. The page is checked before anything is written."""
+    page = with_mark(PAGE.read_text(encoding="utf-8"), site_mark())
     OUT.mkdir(parents=True, exist_ok=True)
     designs_ = designs()
     for name, body in designs_.items():
         (OUT / name).write_text(body, encoding="utf-8")
     FAVICON.write_text(designs_["favicon.svg"], encoding="utf-8")
-    page = PAGE.read_text(encoding="utf-8")
-    marks = re.findall(r'<svg class="mark"[^>]*>.*?</svg>', page, flags=re.S)
-    if len(marks) != 1:
-        sys.exit(f"{PAGE}: {len(marks)} inline marks (<svg class=\"mark\">), not one")
-    PAGE.write_text(page.replace(marks[0], site_mark()), encoding="utf-8")
+    PAGE.write_text(page, encoding="utf-8")
     print(f"{len(designs_)} designs written to {OUT}; {FAVICON.name} and the mark in {PAGE.name} with them")
 
 
