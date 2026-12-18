@@ -135,8 +135,8 @@ class Route {
         return [walk.toFloat(), signs[ride], sos, lasts] as Array;
     }
 
-    // Two numbers of two digits each written "NNsNN" with the separator s (a date MM-DD, a time HH:MM),
-    // or null when v is not that.
+    // Two numbers of two digits each, written with the separator sep between them (a date MM-DD, a time
+    // HH:MM), or null when v is not that.
     static function clockPair(v as Object?, sep as String) as [Number, Number]? {
         if (!(v instanceof String) || v.length() != 5 || !sep.equals(v.substring(2, 3))) { return null; }
         var a = twoDigits(v.substring(0, 2) as String), b = twoDigits(v.substring(3, 5) as String);

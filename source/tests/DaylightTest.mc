@@ -55,17 +55,17 @@ module DaylightTest {
         Numbers.destination = [40.0, 1400.0];
         // Started at 20:40: the top at 21:30 (sunset 21:25), the ride at 22:10 (civil dusk ends 22:04).
         var st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 1240.0, 25);
-        Test.assertEqualMessage(rows(st, false, true), "clock 20:40 sun, summit 21:30 dusk, car 22:10 moon", "an evening");
-        Test.assertEqualMessage(rows(st, true, true), "watch 0:00 sun, summit 0:50 dusk, car 1:30 moon", "page 25");
+        Test.assertEqualMessage(rows(st, false, true), "clock 20:40 sun, summit 21:30 dusk, cable 22:10 moon", "an evening");
+        Test.assertEqualMessage(rows(st, true, true), "watch 0:00 sun, summit 0:50 dusk, cable 1:30 moon", "page 25");
         // Started at 4:15: civil dawn 4:57, sunrise 5:37.
         Numbers.destination = [60.0, 1400.0];
         st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 255.0, 25);
-        Test.assertEqualMessage(rows(st, false, true), "clock 4:15 moon, summit 5:05 dusk, car 6:05 sun", "a morning");
+        Test.assertEqualMessage(rows(st, false, true), "clock 4:15 moon, summit 5:05 dusk, cable 6:05 sun", "a morning");
         // On the Daubenhorn's approach from 8:00: the top at 14:10, after the approach and the ferrata.
         MarginTest.none();
         Climb.use(GradesTest.daubenhorn(), :approach);
-        Test.assertEqualMessage(rows(at(0.0, 1.0), false, true), "clock 8:00 sun, summit 14:10 sun, car –:–– dusk", "the approach");
-        Test.assertEqualMessage(rows(at(0.0, 1.0), true, true), "watch 0:00 sun, summit 6:10 sun, car –:–– dusk", "page 25 on it");
+        Test.assertEqualMessage(rows(at(0.0, 1.0), false, true), "clock 8:00 sun, summit 14:10 sun, cable –:–– dusk", "the approach");
+        Test.assertEqualMessage(rows(at(0.0, 1.0), true, true), "watch 0:00 sun, summit 6:10 sun, cable –:–– dusk", "page 25 on it");
         MarginTest.none();
         return true;
     }
