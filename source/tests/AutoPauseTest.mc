@@ -847,7 +847,7 @@ module AutoPauseTest {
             f.feed.start(:head);
             Test.assertMessage(!f.feed.autoPauseOn(), "off in the demo");
             f.press(:start);
-            Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :soundsChoice, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
+            Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :soundsChoice, :scaleChoice, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
         } finally {
             Flow.autoPause = was;
         }
