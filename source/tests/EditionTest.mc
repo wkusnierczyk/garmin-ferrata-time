@@ -46,3 +46,48 @@ function theDemoIsPremium(logger as Logger) as Boolean {
     Test.assertMessage(Edition.isPremium(), "Ferrata Demo is built from Premium's side");
     return true;
 }
+
+// What is Premium's is not in Lite at all (#295; owner, 2026-12-18: "remove from Lite anything that is
+// Premium"): the recording, Say what's ahead, voice mode, the Premium pages' drawing, pages 20 and 21's
+// setting and menu, the phone's page list and battery, and the previous climb for page 33. Each name
+// below is one Premium declaration Lite's build must leave out; the Premium twin checks they are there,
+// so a name that no longer exists cannot pass here unnoticed. (:nophone): compiled into the unit tests'
+// build alone, so it adds nothing to a release build.
+(:nophone)
+function premiumNames() as Array<Array> {
+    var feed = new FlowFeed(RouteTest.demo()), flow = new UnitsFlow(feed, false);
+    return [
+        ["Recorder", $ has :Recorder], ["FitSession", $ has :FitSession], ["FitField", $ has :FitField],
+        ["GarminSession", $ has :GarminSession], ["Spoken", $ has :Spoken], ["Ask", $ has :Ask],
+        ["Answers", $ has :Answers],
+        ["Pages.gaugePage", Pages has :gaugePage], ["Pages.sectionPage", Pages has :sectionPage],
+        ["Widgets.gauge", Widgets has :gauge], ["Widgets.selectionGauge", Widgets has :selectionGauge],
+        ["Numbers.progressOne", Numbers has :progressOne], ["Numbers.perGrade", Numbers has :perGrade],
+        ["Numbers.marginPage", Numbers has :marginPage], ["Numbers.daylightPage", Numbers has :daylightPage],
+        ["Numbers.batteryPage", Numbers has :batteryPage], ["Numbers.ahead", Numbers has :ahead],
+        ["Numbers.keepShowZero", Numbers has :keepShowZero], ["Numbers.showZero", Numbers has :showZero],
+        ["FlowMenus.gradesMenu", flow has :gradesMenu], ["FlowMenus.zeroMenu", flow has :zeroMenu],
+        ["PageSet.fromPhone", PageSet has :fromPhone], ["PageSet.write", PageSet has :write],
+        ["Phone.takeBattery", Phone has :takeBattery], ["Phone.charge", Phone has :charge],
+        ["Feed.storePrevious", feed has :storePrevious], ["Feed.checkPrevious", feed has :checkPrevious]
+    ] as Array<Array>;
+}
+
+(:test, :lite)
+function liteHasNoPremiumCode(logger as Logger) as Boolean {
+    var names = premiumNames();
+    for (var i = 0; i < names.size(); i++) {
+        Test.assertMessage(!(names[i][1] as Boolean), (names[i][0] as String) + " is Premium's: not in Lite");
+    }
+    return true;
+}
+
+// Ferrata Demo, Premium's side, records nothing: GarminSession is (:nodemo), so not there.
+(:test, :premium, :nodemo)
+function premiumHasItsCode(logger as Logger) as Boolean {
+    var names = premiumNames();
+    for (var i = 0; i < names.size(); i++) {
+        Test.assertMessage(names[i][1] as Boolean, (names[i][0] as String) + " is in Premium");
+    }
+    return true;
+}
