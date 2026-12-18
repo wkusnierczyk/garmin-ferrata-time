@@ -38,6 +38,8 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // A PR's test build's own name (-PdevName, below).
+        resValues = true
     }
 
     compileOptions {
@@ -84,6 +86,11 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // "Ferrata Dev" (src/debug/res), or a PR's test build's own name: -PdevName="Ferrata Dev 319".
+            providers.gradleProperty("devName").orNull?.let { name ->
+                if (!name.startsWith("Ferrata Dev")) throw GradleException("devName must start with \"Ferrata Dev\", not '$name'")
+                resValue("string", "app_name", name)
+            }
         }
     }
 
@@ -135,6 +142,11 @@ tasks.withType<Test>().configureEach {
         repo.file("source/PageSet.mc"),
         repo.file("source/Sounds.mc"),
     ).withPropertyName("repositoryFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+    // The app's names, for AppNameTest.
+    inputs.files(
+        layout.projectDirectory.file("src/main/res/values/strings.xml"),
+        layout.projectDirectory.file("src/debug/res/values/strings.xml"),
+    ).withPropertyName("appNames").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repo.dir("docs/stills")).withPropertyName("stills").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repo.dir("docs/gifs")).withPropertyName("animations").withPathSensitivity(PathSensitivity.RELATIVE)
 }

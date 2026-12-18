@@ -63,7 +63,7 @@ cd companion/android
 ./gradlew lintDebug
 ```
 
-Without `ANDROID_HOME` set, put the SDK's path in `local.properties` (`sdk.dir=/Users/<you>/Library/Android/sdk`; not committed). The debug build installs beside a release from Play, as `app.ferrata.debug`. CI (`.github/workflows/companion.yml`) builds, tests and lints it on Linux when anything under `companion/` changes, and keeps the debug APK as an artifact.
+Without `ANDROID_HOME` set, put the SDK's path in `local.properties` (`sdk.dir=/Users/<you>/Library/Android/sdk`; not committed). The debug build installs beside a release from Play, as `app.ferrata.debug`, named *Ferrata Dev* on the phone (a debug build never carries the plain product name; the owner, 2026-12-18), or, for a PR's test build, `./gradlew assembleDebug -PdevName="Ferrata Dev 319"`, which must start with *Ferrata Dev* (`AppNameTest`). CI (`.github/workflows/companion.yml`) builds, tests and lints it on Linux when anything under `companion/` changes, and keeps the debug APK as an artifact.
 
 ## Dependency verification
 
