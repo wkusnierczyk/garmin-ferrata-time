@@ -29,6 +29,8 @@ OWNERS_COLOURS = {
     "ffd60a": "FFFF00",                                                          # warning
     "8ecae6": "AAFFFF",                                                          # sync = grade A
     "ff8c1a": "FFAA00",                                                          # call sign (pages 22, 23)
+    "ff8a50": "FFAA55",                                                          # voice mode (#232)
+    "1f2426": "000000", "3a4245": "555555", "7d8a8e": "AAAAAA",                  # its ring, track, grey
 }
 
 
@@ -37,11 +39,16 @@ def on_levels(h):
     return all(((c >> s) & 0xFF) in LEVELS for s in (0, 8, 16))
 
 
+def sources():
+    """The app's source files, Premium's (premium/source, #294) with them."""
+    return sorted((REPO / "source").glob("*.mc")) + sorted((REPO / "premium" / "source").glob("*.mc"))
+
+
 def source_colours():
     """Every six-digit hex literal in the app's source, comments gone, but the heat scale (replaced
     whole by the MIP grades), as {colour: [file:line]}."""
     found = {}
-    for p in sorted((REPO / "source").glob("*.mc")):
+    for p in sources():
         for n, line in enumerate(p.read_text().splitlines(), 1):
             code = line.split("//")[0]
             if "HEAT_AMBER = " in code:
@@ -89,7 +96,7 @@ def test_the_unit_tests_palette_is_the_resources():
 def test_every_colour_outside_draw_goes_through_ink():
     # Draw.ink remaps on MIP; a setColor straight on a Dc would skip it. Black and white need none.
     found = []
-    for p in sorted((REPO / "source").glob("*.mc")):
+    for p in sources():
         if p.name == "Draw.mc":
             continue
         for n, line in enumerate(p.read_text().splitlines(), 1):
