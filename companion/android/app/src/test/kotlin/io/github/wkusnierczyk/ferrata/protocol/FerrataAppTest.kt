@@ -14,8 +14,9 @@ class FerrataAppTest {
         Regex("""<iq:application id="([^"]+)"""").find(File(root, name).readText())!!.groupValues[1]
 
     @Test
-    fun `Ferrata and Ferrata Demo are the manifests' ids`() {
+    fun `Ferrata, Ferrata Premium and Ferrata Demo are the manifests' ids`() {
         assertEquals(manifestId("manifest.xml"), FerrataApp.FERRATA.id)
+        assertEquals(manifestId("manifest-premium.xml"), FerrataApp.PREMIUM.id)
         assertEquals(manifestId("manifest-demo.xml"), FerrataApp.DEMO.id)
     }
 
@@ -31,5 +32,25 @@ class FerrataAppTest {
     @Test
     fun `an id is found whatever its case`() {
         assertEquals(FerrataApp.FERRATA, FerrataApp.fromId(FerrataApp.FERRATA.id.uppercase()))
+        assertEquals(FerrataApp.PREMIUM, FerrataApp.fromId(FerrataApp.PREMIUM.id.uppercase()))
+    }
+
+    @Test
+    fun `each app is its edition's`() {
+        assertEquals(
+            mapOf(
+                FerrataApp.PREMIUM to Edition.PREMIUM,
+                FerrataApp.FERRATA to Edition.LITE,
+                FerrataApp.FERRATA_BETA to Edition.LITE,
+                FerrataApp.DEMO to Edition.DEMO,
+                FerrataApp.DEMO_BETA to Edition.DEMO,
+            ),
+            FerrataApp.entries.associateWith { it.edition },
+        )
+    }
+
+    @Test
+    fun `on a watch with several, Ferrata Premium is the one shown first`() {
+        assertEquals(FerrataApp.PREMIUM, FerrataApp.entries.first())
     }
 }

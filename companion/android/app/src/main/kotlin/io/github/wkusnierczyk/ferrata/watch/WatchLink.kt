@@ -18,10 +18,13 @@ import io.github.wkusnierczyk.ferrata.FerrataApplication
 import io.github.wkusnierczyk.ferrata.battery.PhoneBattery
 import io.github.wkusnierczyk.ferrata.pages.PageRetry
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
+import io.github.wkusnierczyk.ferrata.protocol.Edition
 import io.github.wkusnierczyk.ferrata.protocol.FerrataApp
 import io.github.wkusnierczyk.ferrata.protocol.Message
 import io.github.wkusnierczyk.ferrata.protocol.Messages
 import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.protocol.Outgoing
+import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,11 +53,14 @@ data class Watch(
     val id: Long,
     val name: String,
     val connected: Boolean,
-    /** Which of Ferrata's apps is on the watch; null when none is, or not known yet. */
+    /** Which of Ferrata's apps is on the watch (Premium first); null when none is, or not known yet. */
     val ferrata: FerrataApp? = null,
+    /** The Ferrata that said hello (or sent a cue) since the watch last connected; null when none runs. */
+    val runningApp: FerrataApp? = null,
+) {
     /** Ferrata on the watch said hello since the watch last connected: it is running. */
-    val running: Boolean = false,
-)
+    val running: Boolean get() = runningApp != null
+}
 
 /**
  * The last cue the watch sent, and what the phone did with it: its [label] (its moment's kind, or AHEAD
@@ -79,18 +85,38 @@ data class LinkState(
     val watches: List<Watch> = emptyList(),
     val listening: Boolean = false,
     val lastCue: LastCue? = null,
-    /** The watches whose Ferrata said hello (or sent a cue) and stayed connected: the list goes there. */
+    /**
+     * The watches whose Ferrata said hello (or sent a cue) and stayed connected, and takes the page
+     * list (Premium or the Demo, #296): the list goes there.
+     */
     val greeted: Set<Long> = emptySet(),
-)
+) {
+    /**
+     * The edition whose features the screens show (#296): of the Ferrata running on a watch, or, with
+     * none running, of the one installed; of several, Premium's, then the Demo's, then Lite's. Null
+     * while no Ferrata is known: every feature then shows as it is.
+     */
+    val edition: Edition?
+        get() {
+            val running = watches.mapNotNull { it.runningApp?.edition }
+            val known = running.ifEmpty { watches.mapNotNull { it.ferrata?.edition } }
+            return SHOWN_FIRST.firstOrNull { it in known }
+        }
+
+    private companion object {
+        val SHOWN_FIRST = listOf(Edition.PREMIUM, Edition.DEMO, Edition.LITE)
+    }
+}
 
 /**
  * The app's one link to the watch, for the process's life: the Connect IQ Mobile SDK, through
- * Garmin Connect. It listens to every paired watch for Ferrata's messages (all four app ids),
- * tracks which watch is connected and runs Ferrata, and answers Ferrata's hello while the app
+ * Garmin Connect. It listens to every paired watch for Ferrata's messages (all five app ids, #296),
+ * tracks which watch is connected and runs which Ferrata, and answers Ferrata's hello while the app
  * listens. Cues go to [cueHandler], and spoken cues (#231) to [aheadHandler], which [ListenService]
  * sets while it runs. The Pages screen's
  * list goes the same way, to the watches whose Ferrata said hello, listening or not ([sendPages]),
  * and so does the phone's battery: in answer to each hello, and while the app listens ([sendBattery]).
+ * Every message goes through [Outgoing]: Ferrata (Lite) gets only the handshake (#296).
  *
  * The SDK calls back on the main thread; the state is read from there and from Compose.
  */
@@ -118,8 +144,13 @@ object WatchLink {
     private fun greet(device: IQDevice, app: IQApp) {
         greeted[device.deviceIdentifier] = app
         subscribers.heard(device.deviceIdentifier, SystemClock.elapsedRealtime())
-        mutable.update { it.copy(greeted = greeted.keys.toSet()) }
+        mutable.update { it.copy(greeted = takingPages()) }
+        setWatch(device.deviceIdentifier) { it.copy(connected = true, runningApp = FerrataApp.fromId(app.applicationId)) }
     }
+
+    /** The watches greeted whose Ferrata takes the page list (#296: not Lite's). */
+    private fun takingPages(): Set<Long> =
+        greeted.filterValues { Edition.of(it.applicationId).offers(PhoneFeature.PAGES) }.keys.toSet()
 
     /**
      * Plays a cue (the watch's message, and the id its last-cue record will carry); set
@@ -210,7 +241,7 @@ object WatchLink {
                         name = device.friendlyName ?: "Watch",
                         connected = status == IQDeviceStatus.CONNECTED,
                         ferrata = old?.ferrata,
-                        running = old?.running == true && status == IQDeviceStatus.CONNECTED,
+                        runningApp = old?.runningApp.takeIf { status == IQDeviceStatus.CONNECTED },
                     )
                 },
             )
@@ -223,7 +254,7 @@ object WatchLink {
             ciq.registerForDeviceEvents(device, deviceListener)
             FerrataApp.entries.forEach { app -> ciq.registerForAppEvents(device, IQApp(app.id), appListener) }
         }.onFailure { Log.w(TAG, "Not listening to ${device.friendlyName}", it) }
-        // Which Ferrata, if any, is on the watch: the public app first.
+        // Which Ferrata, if any, is on the watch: in FerrataApp's order, Premium first.
         FerrataApp.entries.forEach { app ->
             runCatching {
                 ciq.getApplicationInfo(app.id, device, object : IQApplicationInfoListener {
@@ -244,9 +275,9 @@ object WatchLink {
                 greeted.remove(device.deviceIdentifier)
                 subscribers.gone(device.deviceIdentifier)
             }
-            it.copy(connected = connected, running = it.running && connected)
+            it.copy(connected = connected, runningApp = it.runningApp.takeIf { connected })
         }
-        mutable.update { it.copy(greeted = greeted.keys.toSet()) }
+        mutable.update { it.copy(greeted = takingPages()) }
     }
 
     private val appListener = IQApplicationEventListener { device, app, messages, status ->
@@ -261,7 +292,6 @@ object WatchLink {
         when (message) {
             Message.Hello -> {
                 greet(device, app)
-                setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
                 if (mutable.value.listening) send(device, app, hello())
                 sendPages(device, app)
                 PhoneBattery.answer()?.let { send(device, app, it) }
@@ -270,12 +300,11 @@ object WatchLink {
                 // Ferrata closed: no more battery, nor pages until its next hello.
                 greeted.remove(device.deviceIdentifier)
                 subscribers.gone(device.deviceIdentifier)
-                mutable.update { it.copy(greeted = greeted.keys.toSet()) }
-                setWatch(device.deviceIdentifier) { it.copy(running = false) }
+                mutable.update { it.copy(greeted = takingPages()) }
+                setWatch(device.deviceIdentifier) { it.copy(runningApp = null) }
             }
             is Message.Cue -> {
                 greet(device, app)
-                setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
                 sendPages(device, app)
                 val handler = cueHandler
                 val id = newCueId()
@@ -293,7 +322,6 @@ object WatchLink {
             }
             is Message.Ahead -> {
                 greet(device, app)
-                setWatch(device.deviceIdentifier) { it.copy(connected = true, running = true) }
                 sendPages(device, app)
                 val handler = aheadHandler
                 val id = newCueId()
@@ -332,7 +360,10 @@ object WatchLink {
         if (mutable.value.listening) helloRunning()
     }
 
-    /** The phone's hello, asking for the spoken cues while Say what's ahead is on (#231). */
+    /**
+     * The phone's hello, asking for the spoken cues while Say what's ahead is on (#231); Lite's goes
+     * without the request ([Outgoing]).
+     */
     private fun hello() = Messages.hello(ahead = FerrataApplication.settings.value.sayAhead)
 
     private fun helloRunning() {
@@ -345,7 +376,8 @@ object WatchLink {
     /**
      * Sends the Pages screen's list (#235) if it waits, to every watch whose Ferrata said hello,
      * whether the app listens or not (the watch takes it either way); the first watch to take it ends
-     * the wait. With none, it waits for the next hello, and the screen says so.
+     * the wait. With none, it waits for the next hello, and the screen says so. Ferrata (Lite) takes
+     * no list ([Outgoing], #296): it is not sent there, and it still waits.
      */
     fun sendPages() {
         greeted.forEach { (id, app) -> devices.firstOrNull { it.deviceIdentifier == id }?.let { sendPages(it, app) } }
@@ -373,7 +405,8 @@ object WatchLink {
 
     /**
      * Sends the phone's battery ([PhoneBattery], #81) to every watch whose Ferrata is subscribed
-     * ([Subscribers]: heard from lately, no bye); false when there is none. Only while the app listens
+     * ([Subscribers]: heard from lately, no bye) and takes it (not Lite, #296); false when there is
+     * none. Only while the app listens
      * ([PhoneBattery.setListening]). A failed send is not tried again: the next goes within a quarter
      * of an hour.
      */
@@ -382,8 +415,7 @@ object WatchLink {
         val open = subscribers.open(SystemClock.elapsedRealtime())
         greeted.filterKeys { it in open }.forEach { (id, app) ->
             devices.firstOrNull { it.deviceIdentifier == id }?.let {
-                send(it, app, message)
-                any = true
+                if (send(it, app, message)) any = true
             }
         }
         return any
@@ -418,13 +450,21 @@ object WatchLink {
         mutable.update { it.copy(lastCue = LastCue.of(items, System.currentTimeMillis(), outcome, id)) }
 
     /**
-     * Sends [message]; [sent] runs once Garmin Connect says the watch has it, [failed] when it says
-     * it has not, or the send could not start.
+     * Sends [message] as [app]'s edition takes it ([Outgoing]); false, and nothing sent, when it takes
+     * no such message. [sent] runs once Garmin Connect says the watch has it, [failed] when it says it
+     * has not, or the send could not start.
      */
-    private fun send(device: IQDevice, app: IQApp, message: Any, failed: () -> Unit = {}, sent: () -> Unit = {}) {
-        val ciq = connectIQ ?: return failed()
+    private fun send(
+        device: IQDevice,
+        app: IQApp,
+        message: Map<String, Any>,
+        failed: () -> Unit = {},
+        sent: () -> Unit = {},
+    ): Boolean {
+        val out = Outgoing.to(Edition.of(app.applicationId), message) ?: return false
+        val ciq = connectIQ ?: return true.also { failed() }
         runCatching {
-            ciq.sendMessage(device, app, message) { _, _, status ->
+            ciq.sendMessage(device, app, out) { _, _, status ->
                 if (status == IQMessageStatus.SUCCESS) {
                     sent()
                 } else {
@@ -436,6 +476,7 @@ object WatchLink {
             Log.w(TAG, "Not sent", it)
             failed()
         }
+        return true
     }
 
     /** Opens Ferrata's page in the Connect IQ store, in Garmin Connect. */

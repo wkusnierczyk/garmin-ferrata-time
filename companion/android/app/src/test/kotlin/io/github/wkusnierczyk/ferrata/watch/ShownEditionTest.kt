@@ -1,0 +1,53 @@
+package io.github.wkusnierczyk.ferrata.watch
+
+import io.github.wkusnierczyk.ferrata.protocol.Edition
+import io.github.wkusnierczyk.ferrata.protocol.FerrataApp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** Which edition's features the screens show (#296): the Ferrata running, else the one installed. */
+class ShownEditionTest {
+    private fun watch(id: Long, installed: FerrataApp? = null, running: FerrataApp? = null) =
+        Watch(id, "Watch $id", connected = true, ferrata = installed, runningApp = running)
+
+    private fun shown(vararg watches: Watch) = LinkState(watches = watches.toList()).edition
+
+    @Test
+    fun `no Ferrata known shows none`() {
+        assertNull(shown())
+        assertNull(shown(watch(1)))
+    }
+
+    @Test
+    fun `an installed Ferrata shows its edition`() {
+        assertEquals(Edition.LITE, shown(watch(1, installed = FerrataApp.FERRATA)))
+        assertEquals(Edition.LITE, shown(watch(1, installed = FerrataApp.FERRATA_BETA)))
+        assertEquals(Edition.PREMIUM, shown(watch(1, installed = FerrataApp.PREMIUM)))
+        assertEquals(Edition.DEMO, shown(watch(1, installed = FerrataApp.DEMO_BETA)))
+    }
+
+    @Test
+    fun `the Ferrata running wins over the one installed`() {
+        assertEquals(Edition.LITE, shown(watch(1, installed = FerrataApp.PREMIUM, running = FerrataApp.FERRATA)))
+        assertEquals(
+            Edition.LITE,
+            shown(watch(1, installed = FerrataApp.PREMIUM), watch(2, running = FerrataApp.FERRATA)),
+        )
+    }
+
+    @Test
+    fun `of two watches, Premium wins, then the Demo, then Lite`() {
+        assertEquals(
+            Edition.PREMIUM,
+            shown(watch(1, running = FerrataApp.FERRATA), watch(2, running = FerrataApp.DEMO), watch(3, running = FerrataApp.PREMIUM)),
+        )
+        assertEquals(Edition.DEMO, shown(watch(1, installed = FerrataApp.FERRATA), watch(2, installed = FerrataApp.DEMO)))
+    }
+
+    @Test
+    fun `a watch runs Ferrata while it has the app that said hello`() {
+        assertEquals(false, watch(1, installed = FerrataApp.FERRATA).running)
+        assertEquals(true, watch(1, running = FerrataApp.FERRATA).running)
+    }
+}
