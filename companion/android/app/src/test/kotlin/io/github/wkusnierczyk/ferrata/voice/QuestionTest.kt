@@ -54,13 +54,15 @@ class QuestionTest {
         "feedback on" to on, "turn the cues back on" to on, "switch on the feedback" to on,
         "resume the spoken cues" to on, "turn feedback on on the phone" to on, "turn on the cues" to on,
         "feedback back on" to on,
-        "can you turn off the feedback" to off, "could you stop the cues" to off,
-        "would you turn on feedback" to on,
+        // A request put as a question is a question (the review, round 2: an auxiliary before the name),
+        // so not a command: never a change asked for by mistake.
+        "can you turn off the feedback" to null, "could you stop the cues" to null,
+        "would you turn on feedback" to null,
         // A verb counts only with the cues named (the review, round 1).
         "Is there a rest stop ahead?" to next, "any place to stop ahead" to next,
         "is there a turn-off ahead" to next, "a turn off ahead?" to next,
         // Asking whether the cues are on changes nothing (the review, round 1; Codex, round 2).
-        "is the feedback on?" to null, "are the cues off" to null, "is say what's ahead on" to null,
+        "is the feedback on?" to null, "are the cues off" to null, "is say what's ahead on" to next,
         "are spoken cues on" to null, "Isn't the feedback on?" to null, "Do I have feedback on?" to null,
         "Have I got the cues on?" to null, "does the feedback work" to null, "aren't the cues off?" to null,
         "did I turn the feedback off?" to null, "what's the feedback set to" to null,
@@ -70,6 +72,25 @@ class QuestionTest {
         "how far to the next exit" to exit, "how long to the top" to time,
         // A request to say what's ahead, with no on or off, is the question (Codex, round 2).
         "Say what's ahead" to next, "Please say what's ahead" to next, "say what's ahead please" to next,
+        // The review, round 2: the cues named by "what's ahead", an action governing them.
+        "stop saying what's ahead" to off, "quit saying what's ahead" to off, "stop telling me what's ahead" to off,
+        "turn off what's ahead" to off, "mute what's ahead" to off, "turn off ahead" to off,
+        "start saying what's ahead again" to on, "say what is ahead off" to off,
+        // ... a report or a question about them changes nothing ...
+        "can you tell me if the feedback is on" to null, "check if the feedback is off" to null,
+        "I want to know if the cues are off" to null, "the feedback's on" to null, "cues are off" to null,
+        "the feedback, is it on" to null, "Ferrata, is the feedback on" to null,
+        // ... and "on" in a place is no action.
+        "say what's ahead on this section" to next, "say what's ahead on the route" to next,
+        // Variations, both ways.
+        "please stop the feedback" to off, "turn the spoken cues off please" to off, "mute feedback" to off,
+        "unmute the cues" to on, "switch on say what's ahead" to on, "start telling me what's ahead" to on,
+        "stop announcing what's ahead" to off, "feedback on please" to on, "cues off now" to off,
+        "switch off ahead" to off, "turn ahead on" to on,
+        "is feedback on or off" to null, "whether the cues are on" to null, "tell me if feedback is off" to null,
+        "the cues are on, right?" to null, "how do I turn off the feedback" to null,
+        "why did the cues stop" to null, "the spoken cues stopped" to null, "feedback is too loud" to null,
+        "what's ahead on the route" to next, "say what's ahead on the next section" to next,
     )
 
     @Test

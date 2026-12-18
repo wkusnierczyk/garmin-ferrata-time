@@ -166,6 +166,16 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun `a cancel or bye with nothing listening keeps another request's words (the review, round 2)`() {
+        session.listen(ID, owner = "watch A") { sent += it }
+        listener.events!!.heard("how far to the exit")
+        session.cancel(from = "watch B")
+        session.cancel(99, from = "watch A")
+        session.answer(mapOf("q" to "exit", "in" to 120, "min" to 9, "id" to ID))
+        assertEquals("the words heard still quoted", "“How far to the exit”", records.last().first)
+    }
+
+    @Test
     fun `whether Speak is offered, and why a listen cannot start`() {
         assertEquals(VoiceReady.OFF, VoiceReady.of(false, 34, true, Pack.INSTALLED))
         assertEquals(VoiceReady.OLD_ANDROID, VoiceReady.of(true, 30, true, Pack.INSTALLED))
