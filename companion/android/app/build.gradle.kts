@@ -122,6 +122,8 @@ dependencies {
     implementation(libs.litertlm) {
         exclude(group = "com.google.ai.edge.litert", module = "litert-gpu")
     }
+    // Page 34's partner (#82): Nearby Connections, phone to phone, with no server and no internet.
+    implementation(libs.play.services.nearby)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit4)

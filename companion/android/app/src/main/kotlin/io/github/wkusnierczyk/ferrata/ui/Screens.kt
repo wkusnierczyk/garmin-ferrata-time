@@ -105,14 +105,14 @@ private val Gutter = 16.dp
 private const val PREMIUM_TAG = " · Premium"
 
 /** [text], tagged Premium when [live] is false. */
-private fun tagged(text: String, live: Boolean) = if (live) text else text + PREMIUM_TAG
+internal fun tagged(text: String, live: Boolean) = if (live) text else text + PREMIUM_TAG
 
 /**
  * A tonal button that does nothing (#296): Lite's Premium feature, inert and not dimmed. Drawn as the
  * button is, but with no click, so a tap neither ripples nor acts.
  */
 @Composable
-private fun InertButton(label: String, modifier: Modifier = Modifier) {
+internal fun InertButton(label: String, modifier: Modifier = Modifier) {
     Surface(
         shape = ButtonDefaults.shape,
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -255,10 +255,10 @@ private fun ItemRow(
 // ------------------------------------------------------------------------------------ climb
 
 /**
- * The climb screen (screen 2): cards for the watch, listening, the last cue, the sounds, and the
- * watch's pages. The menu switches between Voice and Sounds and opens Pages and About. With Ferrata
- * (Lite) on the watch, Premium's features (Say what's ahead, Ask by voice, Pages) are tagged Premium
- * and inert (#296).
+ * The climb screen (screen 2): cards for a partner (#82, first, as the mock-up has it), the watch,
+ * listening, the last cue, the sounds, and the watch's pages. The menu switches between Voice and
+ * Sounds and opens Pages and About. With Ferrata (Lite) on the watch, Premium's features (the partner,
+ * Say what's ahead, Ask by voice, Pages) are tagged Premium and inert (#296).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -277,6 +277,7 @@ fun ClimbScreen(
     onPages: () -> Unit,
     onAbout: () -> Unit,
     ask: AskByVoice = AskByVoice(),
+    partner: PartnerCard = PartnerCard(),
 ) {
     var menu by remember { mutableStateOf(false) }
     val edition = link.edition
@@ -324,6 +325,7 @@ fun ClimbScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Gutter),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            PartnerCardView(partner, PhoneFeature.PARTNER.shownFor(edition), link.listening)
             WatchCard(link)
             ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
             LastCueCard(link)
@@ -337,7 +339,7 @@ fun ClimbScreen(
 }
 
 @Composable
-private fun FerrataCard(content: @Composable () -> Unit) {
+internal fun FerrataCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -725,7 +727,8 @@ fun AboutScreen(version: String, notifications: Notifications, onBack: () -> Uni
             AboutRow(
                 "Ferrata Premium",
                 "Ferrata, free, has its cues played here. Ferrata Premium, in Garmin's Connect IQ store, adds " +
-                    "Say what's ahead, the Pages screen and the phone's battery on the watch. Ferrata Demo shows them all",
+                    "Say what's ahead, the Pages screen, the phone's battery on the watch and climbing with a partner. " +
+                    "Ferrata Demo shows them all",
             )
             AboutRow(
                 "Notifications",
@@ -736,7 +739,12 @@ fun AboutScreen(version: String, notifications: Notifications, onBack: () -> Uni
                 },
             )
             AboutRow("Listening in the background", "A foreground service (connected device) while listening")
-            AboutRow("Not used", "Location, Bluetooth, contacts, the internet")
+            AboutRow(
+                "Climbing with a partner",
+                "Nearby devices, asked when you first find a partner: your name and vertical speed go phone to phone, " +
+                    "encrypted, to the partner you accepted. Up to Android 12L, Android asks for location for it; Ferrata never reads it",
+            )
+            AboutRow("Not used", "Your location, contacts, the internet")
             OutlinedButton(onClick = onCheckSetup) { Text("Check the setup again") }
         }
     }

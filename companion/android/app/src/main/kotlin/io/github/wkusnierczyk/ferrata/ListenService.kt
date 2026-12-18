@@ -15,6 +15,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.wkusnierczyk.ferrata.audio.CuePlayer
 import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
+import io.github.wkusnierczyk.ferrata.partner.PartnerLink
+import io.github.wkusnierczyk.ferrata.partner.Phase
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.voice.Gemma
@@ -33,7 +35,9 @@ import io.github.wkusnierczyk.ferrata.watch.WatchLink
  * It stops itself once the climb is saved or discarded. With Ask by voice on and the microphone
  * allowed (#232), of type `microphone` too, so the recognizer may hear with the screen off: Android
  * lets an app use the microphone from the background only from a foreground service of that type,
- * started while the app was on the screen (the Listen button, or the switch while listening).
+ * started while the app was on the screen (the Listen button, or the switch while listening). Page
+ * 34's partner (#82) is linked only while it listens, and its notification then says with whom; the
+ * link ends when listening stops.
  */
 class ListenService : Service() {
     private lateinit var player: CuePlayer
@@ -94,7 +98,14 @@ class ListenService : Service() {
         WatchLink.cueHandler = { cue, id -> play(cue.moment, cue.quiet, id = id, joined = cue.joined) }
         WatchLink.aheadHandler = { items, id -> say(items, id) }
         WatchLink.setListening(true)
+        PartnerLink.changed = ::renotify
         return START_NOT_STICKY
+    }
+
+    /** The notification again: its line says whom the climber shares with (#82), or not. */
+    private fun renotify() {
+        if (!WatchLink.state.value.listening) return
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
     }
 
     /**
@@ -173,6 +184,9 @@ class ListenService : Service() {
 
     /** Says bye to the watches (the phone sign dims, cues stop), then stops listening. Once. */
     private fun endListening() {
+        // The partner's link is the climb's (#82): it ends with listening, the partner told.
+        PartnerLink.changed = null
+        PartnerLink.stop()
         if (WatchLink.state.value.listening) WatchLink.sayBye()
         WatchLink.setListening(false)
         WatchLink.cueHandler = null
@@ -190,6 +204,13 @@ class ListenService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** "Sharing with Anna" while a partner is linked (#82, the mock's step 5); null when none is. */
+    private fun sharing(): String? {
+        val s = PartnerLink.state.value
+        val name = s.mate?.name ?: return null
+        return if (s.phase == Phase.LINKED || s.phase == Phase.LOST) getString(R.string.notification_sharing, name) else null
+    }
 
     private fun notification(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
@@ -211,7 +232,7 @@ class ListenService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.notification_title))
-            .setContentText(getString(R.string.notification_text))
+            .setContentText(sharing() ?: getString(R.string.notification_text))
             .setContentIntent(open)
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)

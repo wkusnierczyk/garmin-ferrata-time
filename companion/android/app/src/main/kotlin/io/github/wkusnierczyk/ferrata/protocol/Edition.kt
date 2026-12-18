@@ -35,7 +35,8 @@ enum class Edition {
 
 /**
  * What the phone app does with the watch (#296's table): Lite sends its cues; Say what's ahead (#231),
- * the Pages screen (#235), the phone's battery on pages 26 and 27 (#81) and voice mode (#232) need
+ * the Pages screen (#235), the phone's battery on pages 26 and 27 (#81), voice mode (#232) and page
+ * 34's partner (#82) need
  * Ferrata Premium, whose watch side only it has. Route uploads (#224) come in both editions.
  */
 enum class PhoneFeature(val premium: Boolean) {
@@ -45,6 +46,8 @@ enum class PhoneFeature(val premium: Boolean) {
     BATTERY(true),
     /** Voice mode (#232): Speak and the answers said, from the watch's Ask list. */
     VOICE(true),
+    /** Page 34's partner (#82): the two phones linked, each watch's vertical speed to the other. */
+    PARTNER(true),
     ;
 
     /**
@@ -57,8 +60,9 @@ enum class PhoneFeature(val premium: Boolean) {
 
 /**
  * What the phone may send an app of each edition (#296): Premium and the Demo take every message; Lite
- * only the handshake, its hello's answer (never asking for what's ahead, nor offering Speak) and the
- * bye, so nothing the phone sends changes Lite; nothing of voice mode. With #224, routes too.
+ * only the handshake, its hello's answer (never asking for what's ahead, nor offering Speak, nor asking
+ * for the rates a partner gets) and the bye, so nothing the phone sends changes Lite; nothing of voice
+ * mode, nor of the partner (#82). With #224, routes too.
  */
 object Outgoing {
     /** [message] as it goes to an app of [edition], or null when that edition takes no such message. */
