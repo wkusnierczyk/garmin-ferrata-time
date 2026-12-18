@@ -216,7 +216,7 @@ module BatteryTest {
     (:test, :demo)
     function theDemosCharges(logger as Logger) as Boolean {
         MarginTest.none();
-        Numbers.useDemoDestination();
+        Numbers.useDestination(RouteTest.demo());
         Climb.use(RouteTest.demo(), :ferrata);
         var head = Climb.START_CLOCK.toFloat();
         var st = Climb.State.placed(0.0, 0.0, 0.0, Climb.PACE, head, 25), t = Numbers.times(st), ch = Numbers.charges(st, t);

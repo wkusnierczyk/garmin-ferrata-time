@@ -6,6 +6,7 @@
   "short": "Sulzfluh",
   "place": "St. Antonien",
   "source": {"geometry": "the points' coordinates from the owner's recording; the approach's start, the Partnun car park P6, from bergsteigen.com's planned track; sides made up for the front view", "elevation": "the owner's recording; the approach's length along bergsteigen.com's planned track from P6 to the head, its time from the guidebook", "text": "https://www.bergsteigen.com/touren/klettersteig/sulzfluh-klettersteig/"},
+  "destination": {"name": "Garstett P6", "ride": "car", "walk": 150, "sos": "1414"},
   "approach": [
     {"len": 2778, "up": 666, "grade": 0, "min": 90, "name": "Partnun to the head", "side": -1.0}
   ],

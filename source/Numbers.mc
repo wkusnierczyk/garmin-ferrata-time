@@ -621,34 +621,85 @@ module Numbers {
     // (Symbols.sign): pages 22 and 23 the margin to the last ride down (design/page-22.md), pages 24 and
     // 25 the daylight (#71), pages 26 and 27 the battery (#72), each as clock times and as durations from now.
 
-    // The route's destination (#83, not in 0.2.0: owner, 2026-11-30): [the walk from the top to the ride,
-    // in minutes; the last departure, in minutes of the day]; null until the route format carries one,
-    // when what needs it is drawn dim (owner, 2026-11-22). With it, the ride (:car a cable car, :bus) and
-    // the emergency number to call once the last departure is missed (null: none). The tests set them.
-    var destination as [Float, Float]? = null;
-    var ride as Symbol = :car;
+    // The route's destination (#83; Route.destination), put in use with its route (useDestination):
+    // [the walk from the top to the ride, in minutes; the last departure, in minutes of the day, or
+    // null without one]; null when the route has none, when what needs it is drawn dim (owner,
+    // 2026-11-22). With it, the ride (:cable a cable car, :bus, :car the climber's own) and the
+    // emergency number to call once the last departure is missed (null: none). The tests set them.
+    var destination as [Float, Float?]? = null;
+    var ride as Symbol = :cable;
     var sos as String? = null;
 
-    // Ferrata Demo's example destination (owner, 2026-11-30, Q42: the demo shows what a destination
-    // adds; the app ships without one until #83): [the destination, the ride, the emergency number], or
-    // null in the app. The mock's demo data: a cable car 20 minutes' walk from the top, 112. Its last
-    // departure, 13:30, is the mock's two hours after the arrival at the demo's first pace (11:28 from
+    // The route's last departures by date range (Route.destination: [from, to, the minute of the day],
+    // from and to month * 100 + day), null without them; and the date (a Julian day number) the
+    // destination's last departure was picked for, -1 before one was (destinationFor).
+    var lasts as Array<Array<Number> >? = null;
+    var lastsDay as Number = -1;
+
+    // The destination of the route r (null: none) in use, as the feed puts the route in use (Feed): its
+    // walk, its ride, its emergency number and its last departures by date, picked for a date once the
+    // times ahead are worked out (times, destinationFor). Ferrata Demo's route carries the mock's example
+    // (owner, 2026-11-30, Q42): a cable car 20 minutes' walk from the top, its last departure 13:30 all
+    // year, 112. 13:30 is the mock's two hours after the arrival at the demo's first pace (11:28 from
     // the head, Climb.PACE): as the demo's climber tires (Climb.TIRING, #196) the arrival moves later and
     // the margin falls through green, yellow with a walker and red with a runner, to missed with the
     // call sign near the top (from the head at about 87 % of the climb, from the approach at 77 %).
-    (:demo)
-    function demoDestination() as Array? { return [[20.0, 810.0] as [Float, Float], :car, "112"] as Array; }
+    function useDestination(r as Route?) as Void {
+        var d = r != null ? r.destination : null;
+        lastsDay = -1;
+        if (d == null) {
+            destination = null;
+            ride = :cable;
+            sos = null;
+            lasts = null;
+            return;
+        }
+        destination = [d[0] as Float, null] as [Float, Float?];
+        ride = d[1] as Symbol;
+        sos = d[2] as String?;
+        lasts = d[3] as Array<Array<Number> >?;
+    }
 
-    (:nodemo)
-    function demoDestination() as Array? { return null; }
+    // The destination with its last departure picked for the date day (a Julian day number): the entry
+    // of the route's lasts whose range holds the date (lastOn), none outside every range. Picked once a
+    // date and kept in destination; without lasts the destination as it is (the tests' own).
+    function destinationFor(day as Number) as [Float, Float?]? {
+        var dst = destination, l = lasts;
+        if (dst == null || l == null || day == lastsDay) { return dst; }
+        dst = [dst[0], lastOn(l, monthDay(day))] as [Float, Float?];
+        destination = dst;
+        lastsDay = day;
+        return dst;
+    }
 
-    // As the app starts: Ferrata Demo's example destination; nothing in the app.
-    function useDemoDestination() as Void {
-        var x = demoDestination();
-        if (x == null) { return; }
-        destination = x[0] as [Float, Float];
-        ride = x[1] as Symbol;
-        sos = x[2] as String;
+    // The last departure (minutes of the day) on the date md (month * 100 + day) from the ranges l
+    // ([from, to, minutes], from and to as md, both included): the first whose range holds it, a range
+    // whose to comes before its from wrapping the year end; null outside every range (owner, #83).
+    function lastOn(l as Array<Array<Number> >, md as Number) as Float? {
+        for (var i = 0; i < l.size(); i++) {
+            var f = l[i][0], t = l[i][1];
+            if (f <= t ? md >= f && md <= t : md >= f || md <= t) { return l[i][2].toFloat(); }
+        }
+        return null;
+    }
+
+    // The date (a Julian day number) the part of state st started, from base, the date of the times'
+    // base (Sun.baseDay). That base is the midnight of the climb's first part: a ferrata started after
+    // midnight following its approach has a start clock past 1440, and its own date is a day on (Codex
+    // on PR #302), so its last departure is that day's.
+    function partDay(base as Number, st as Climb.State) as Number {
+        return base + Math.floor(st.startClock / 1440.0).toNumber();
+    }
+
+    // The date of the Julian day number j as month * 100 + day, Sun.jdn's inverse (Fliegel and Van
+    // Flandern's).
+    function monthDay(j as Number) as Number {
+        var l = j + 68569, n = 4 * l / 146097;
+        l = l - (146097 * n + 3) / 4;
+        var i = 4000 * (l + 1) / 1461001;
+        l = l - 1461 * i / 4 + 31;
+        var k = 80 * l / 2447, d = l - 2447 * k / 80;
+        return (k + 2 - 12 * (k / 11)) * 100 + d;
     }
 
     // The times ahead, by index: now (T_NOW), the top (T_TOP), the destination (T_DEST, null without
@@ -659,14 +710,16 @@ module Numbers {
     // rest of the approach is in minutes. Now is the part's clock. The top is now and what is left to it
     // at the climber's pace, as page 31 counts it (nextIn): on the approach the rest of the approach
     // (approachLeft) and the ferrata's whole, so now reads before the head and every forecast adds the
-    // rest of the approach (#90). The destination is the top and the walk to the ride.
+    // rest of the approach (#90). The destination is the top and the walk to the ride; its last
+    // departure the one of the date the part started (destinationFor, partDay).
     const T_NOW = 0;
     const T_TOP = 1;
     const T_DEST = 2;
     const T_REST = 3;
 
     function times(st as Climb.State) as Array<Float?> {
-        var now = st.clock(), top = now + nextIn(st, NEXT_TOP, false)[3], dst = destination;
+        var now = st.clock(), top = now + nextIn(st, NEXT_TOP, false)[3];
+        var dst = lasts != null ? destinationFor(partDay(Sun.baseDay(now), st)) : destination;
         return [now, top, dst != null ? top + dst[0] : null, Climb.FERRATA ? 0.0 : approachLeft(st)[1]] as Array<Float?>;
     }
 
@@ -761,16 +814,19 @@ module Numbers {
     // a green stopwatch at 0:00) and the arrival at the destination (the ride, blue); row 2 the top (a
     // yellow summit) and the last departure (the ride, red); row 3 the hint and the margin in its colour
     // with its figure, clipped at 0:00 once missed, the hint then the orange call sign and the emergency
-    // number, or "?" without one. Without a destination (#83) the ride, the hint and the margin keep
-    // their places, their signs dim (#4a5050, the walker for the margin's, the call sign the hint's) and
-    // dim dashes for their values (#7f8a8a, Pages.DIM); on MIP both 555555 (Draw.dimmed).
+    // number, or "?" without one. Without a destination (a route without one) the ride, the hint and
+    // the margin keep their places, their signs dim (#4a5050, the walker for the margin's, the call sign
+    // the hint's) and dim dashes for their values (#7f8a8a, Pages.DIM); on MIP both 555555
+    // (Draw.dimmed). With a destination but no last departure (#83: the climber's own car, or a cable car
+    // out of season) the arrival is shown and the rest dim, the hint with the route's number.
     function marginCells(d as Draw, t as Array<Float?>, intervals as Boolean) as Array<Array> {
         var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
         var dimText = d.dimmed(Pages.DIM, 1.0, 0), dst = destination, dest = t[T_DEST], m = margin(t, dst != null ? dst[1] : null);
         var cells = [[intervals ? :watch : :clock, Widgets.GREEN, timeAt(now, now, intervals), white, false],
             null, [:summit, Widgets.WARNING, timeAt(t[T_TOP] as Float, now, intervals), white, false], null, null, null] as Array<Array?>;
         if (dst == null || dest == null || m == null) {
-            cells[1] = [ride, dimSign, DASHES, dimText, false];
+            cells[1] = dst != null && dest != null ? [ride, Widgets.REST, timeAt(dest, now, intervals), white, false]
+                : [ride, dimSign, DASHES, dimText, false];
             cells[3] = [ride, dimSign, DASHES, dimText, false];
             var s = sos;
             cells[4] = [:phone, dimSign, s != null ? s : NO_SOS, dimText, true];
@@ -779,7 +835,7 @@ module Numbers {
         }
         var s = sos, c = marginColour(m);
         cells[1] = [ride, Widgets.REST, timeAt(dest, now, intervals), white, false];
-        cells[3] = [ride, Widgets.RED, timeAt(departureNear(dst[1], minute(dest)), now, intervals), white, false];
+        cells[3] = [ride, Widgets.RED, timeAt(departureNear(dst[1] as Float, minute(dest)), now, intervals), white, false];
         cells[4] = m < 0 ? [:phone, SOS, s != null ? s : "?", SOS, true] : [null, 0, "", 0, false];
         cells[5] = [marginFigure(m), c, hmm(m), c, false];
         return cells as Array<Array>;
@@ -791,7 +847,7 @@ module Numbers {
         if (!intervals) { return 2; }
         var now = minute(t[T_NOW] as Float), most = minute(t[T_TOP] as Float) - now, dst = destination, dest = t[T_DEST];
         if (dest != null) {
-            var a = minute(dest), dep = dst != null ? minute(departureNear(dst[1], a)) : a;
+            var a = minute(dest), l = dst != null ? dst[1] : null, dep = l != null ? minute(departureNear(l, a)) : a;
             if (a - now > most) { most = a - now; }
             if (dep - now > most) { most = dep - now; }
         }

@@ -55,6 +55,7 @@ class Feed {
 
     function initialize(r as Route) {
         route = r;
+        Numbers.useDestination(r);
         // Set by begin(); the placeholders keep the fields non-null for the type checker.
         input = new Input();
         tracker = new Tracker(r);
@@ -150,11 +151,13 @@ class Feed {
     // The clock the input reads: the demo's own, or the system's.
     function now() as Number { return demo ? demoMs : System.getTimer(); }
 
-    // Another route, picked on the route list (#141): a new climb on it, not started. Only the demo's
-    // input follows the route, so only it starts again; the sensors keep their GPS fix, and a replay
-    // its recording, rewound.
+    // Another route, picked on the route list (#141): a new climb on it, not started, its destination in
+    // use for pages 22 to 27 (#83), as the first route's from the feed's start. Only the demo's input
+    // follows the route, so only it starts again; the sensors keep their GPS fix, and a replay its
+    // recording, rewound.
     function use(r as Route) as Void {
         route = r;
+        Numbers.useDestination(r);
         Climb.use(r, :ferrata);
         if (demo) {
             begin();
