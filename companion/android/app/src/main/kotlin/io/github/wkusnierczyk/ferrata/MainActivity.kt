@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import io.github.wkusnierczyk.ferrata.audio.VoiceStatus
 import io.github.wkusnierczyk.ferrata.audio.shownVoice
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
 import io.github.wkusnierczyk.ferrata.ui.AboutScreen
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
 import io.github.wkusnierczyk.ferrata.ui.FerrataTheme
@@ -55,8 +57,6 @@ class MainActivity : ComponentActivity() {
         tester.shutdown()
         super.onDestroy()
     }
-
-    private enum class Screen { SETUP, CLIMB, PAGES, ABOUT }
 
     @Composable
     private fun App() {
@@ -85,7 +85,9 @@ class MainActivity : ComponentActivity() {
         var screen by rememberSaveable {
             mutableStateOf(if (settings.setupDone) Screen.CLIMB else Screen.SETUP)
         }
-        val shown = if (missing && screen == Screen.CLIMB) Screen.SETUP else screen
+        val route = Route.of(screen, missing, PhoneFeature.PAGES.shownFor(link.edition))
+        SideEffect { if (screen != route.screen) screen = route.screen }
+        val shown = route.shown
         BackHandler(enabled = shown == Screen.ABOUT || shown == Screen.PAGES) { screen = Screen.CLIMB }
 
         val notifications = when {
