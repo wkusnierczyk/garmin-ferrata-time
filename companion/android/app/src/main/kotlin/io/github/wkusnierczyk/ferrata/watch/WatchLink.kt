@@ -58,7 +58,8 @@ data class Watch(
     val connected: Boolean,
     /**
      * Ferrata's apps Garmin Connect says are on the watch: added as it finds each, taken out as it
-     * says one is not there, kept through a refresh until it says otherwise.
+     * says one is not there while the watch is connected, kept through a refresh until it says
+     * otherwise. While the watch is not connected, the set is the last one seen (#314).
      */
     val installedApps: Set<FerrataApp> = emptySet(),
     /** The Ferrata that said hello (or sent a cue) since the watch last connected; null when none runs. */
@@ -79,8 +80,12 @@ data class Watch(
     /** Garmin Connect says [app] is on the watch. */
     fun installed(app: FerrataApp): Watch = copy(installedApps = installedApps + app)
 
-    /** Garmin Connect says [app] is not on the watch: removed, the next one ranked is shown. */
-    fun notInstalled(app: FerrataApp): Watch = copy(installedApps = installedApps - app)
+    /**
+     * Garmin Connect says [app] is not on the watch: removed, the next one ranked is shown. Believed
+     * only while the watch is connected: of a watch it cannot reach (its Bluetooth off), Garmin
+     * Connect says so of every app (SDK 2.4.0 has no other answer, #314), and the last set seen stays.
+     */
+    fun notInstalled(app: FerrataApp): Watch = if (connected) copy(installedApps = installedApps - app) else this
 }
 
 /**
@@ -284,23 +289,37 @@ object WatchLink {
             ciq.registerForDeviceEvents(device, deviceListener)
             FerrataApp.entries.forEach { app -> ciq.registerForAppEvents(device, IQApp(app.id), appListener) }
         }.onFailure { Log.w(TAG, "Not listening to ${device.friendlyName}", it) }
-        // Which Ferrata, if any, is on the watch: of several, Premium, then the Demo, then Lite.
+        askApps(ciq, device)
+    }
+
+    /**
+     * Asks Garmin Connect which Ferrata, if any, is on the watch: of several, Premium, then the Demo,
+     * then Lite. A watch it cannot reach is answered "not installed" for every app (#314), so that
+     * answer counts only while the watch is connected, by its status as the answer comes, and by the
+     * watch's own state ([Watch.notInstalled]); the SDK drops the questions still open when the watch
+     * disconnects, and [deviceListener] asks again when it connects.
+     */
+    private fun askApps(ciq: ConnectIQ, device: IQDevice) {
         FerrataApp.entries.forEach { app ->
             runCatching {
                 ciq.getApplicationInfo(app.id, device, object : IQApplicationInfoListener {
                     override fun onApplicationInfoReceived(info: IQApp) =
                         setWatch(device.deviceIdentifier) { it.installed(app) }
 
-                    override fun onApplicationNotInstalled(id: String) =
+                    override fun onApplicationNotInstalled(id: String) {
+                        val status = runCatching { ciq.getDeviceStatus(device) }.getOrNull()
+                        if (status != null && status != IQDeviceStatus.CONNECTED) return
                         setWatch(device.deviceIdentifier) { it.notInstalled(app) }
+                    }
                 })
             }
         }
     }
 
     private val deviceListener = IQDeviceEventListener { device, status ->
+        val connected = status == IQDeviceStatus.CONNECTED
+        val reconnected = connected && mutable.value.watches.any { it.id == device.deviceIdentifier && !it.connected }
         setWatch(device.deviceIdentifier) {
-            val connected = status == IQDeviceStatus.CONNECTED
             if (!connected) {
                 greeted.remove(device.deviceIdentifier)
                 subscribers.gone(device.deviceIdentifier)
@@ -308,6 +327,8 @@ object WatchLink {
             it.copy(connected = connected, runningApp = it.runningApp.takeIf { connected })
         }
         mutable.update { it.copy(greeted = takingPages()) }
+        // Back in reach: what is on the watch now, as it may have changed while it was away (#314).
+        if (reconnected) connectIQ?.let { askApps(it, device) }
     }
 
     private val appListener = IQApplicationEventListener { device, app, messages, status ->
