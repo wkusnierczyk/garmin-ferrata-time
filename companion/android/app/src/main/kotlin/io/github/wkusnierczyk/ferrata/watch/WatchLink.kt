@@ -328,7 +328,9 @@ object WatchLink {
                 Edition.of(app.applicationId).only(PhoneFeature.BATTERY) { PhoneBattery.answer() }?.let { send(device, app, it) }
             }
             Message.Bye -> {
-                // Ferrata closed: no more battery, nor pages until its next hello.
+                // Ferrata closed: no more battery, nor pages until its next hello, and a question it
+                // asked is not listened for any longer (the review of PR #306).
+                voice?.cancel()
                 greeted.remove(device.deviceIdentifier)
                 subscribers.gone(device.deviceIdentifier)
                 mutable.update { it.copy(greeted = takingPages()) }

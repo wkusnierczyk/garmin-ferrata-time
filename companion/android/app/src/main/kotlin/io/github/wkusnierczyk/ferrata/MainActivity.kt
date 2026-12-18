@@ -48,6 +48,9 @@ import io.github.wkusnierczyk.ferrata.watch.WatchLink
 class MainActivity : ComponentActivity() {
     private lateinit var tester: CuePlayer
 
+    /** Whether the microphone was allowed when the app last came to the front (#232). */
+    private var lastMicrophone: Boolean? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -88,9 +91,16 @@ class MainActivity : ComponentActivity() {
             // A voice may have been installed meanwhile, in Android's text-to-speech settings: every
             // live player looks again, the listening service's too.
             VoiceStatus.recheckAll()
-            // The microphone or the offline English pack may have changed meanwhile (#232).
+            // The microphone or the offline English pack may have changed meanwhile (#232); the
+            // microphone allowed or taken away in Android's settings renews the listening service's
+            // types, so it hears with the screen off (the review of PR #306).
             VoiceCheck.refresh(this@MainActivity)
-            if (Recognizer.microphone(this@MainActivity)) micRefused = false
+            val microphone = Recognizer.microphone(this@MainActivity)
+            if (microphone) micRefused = false
+            if (microphone != lastMicrophone) {
+                lastMicrophone = microphone
+                ListenService.refresh(this@MainActivity)
+            }
         }
         // The checklist comes back whenever Garmin Connect or the watch goes missing.
         val missing = link.garminConnect in listOf(GarminConnect.NOT_INSTALLED, GarminConnect.UPGRADE_NEEDED) ||

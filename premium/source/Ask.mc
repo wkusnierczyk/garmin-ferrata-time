@@ -67,6 +67,7 @@ module Ask {
 
     function reset() as Void {
         offered = false;
+        cancelDue = false;
         close();
     }
 
@@ -111,10 +112,15 @@ module Ask {
         return request;
     }
 
-    // The listen could not be sent: NO PHONE, while still waiting for the phone.
+    // Request id's message could not be sent: NO PHONE, while still waiting for the phone on it; an
+    // earlier request's failure changes nothing (the review of PR #306).
     function notSent(id as Number) as Void {
-        if (waiting()) { fail("phone"); }
+        if (waiting() && id == request) { fail("phone"); }
     }
+
+    // The watch gave up waiting (NOTHING HEARD, NOT UNDERSTOOD): the phone is to stop, so nothing it
+    // hears late runs (the review of PR #306). The flow sends Ask.cancel and clears it.
+    var cancelDue as Boolean = false;
 
     // A key while a voice screen is up; true, taken. Back while waiting cancels, and cancel is the
     // message to send then (cancelled); every key closes an answer or an error.
@@ -146,8 +152,10 @@ module Ask {
         ms += dt;
         if (state == LISTENING && ms >= LISTEN_MS + GRACE_MS) {
             fail("nothing");
+            cancelDue = true;
         } else if (state == HEARD && ms >= HEARD_MS) {
             fail("nomatch");
+            cancelDue = true;
         } else if (state == ANSWER && ms >= ANSWER_MS) {
             close();
         }
@@ -170,6 +178,8 @@ module Ask {
         if (!waiting() || !(id instanceof Number) || id != request) { return ""; }
         if ("listening".equals(t)) {
             mic = "headset".equals(data.get("mic") as Object?) ? "HEADSET" : "PHONE";
+            // The ring from when the phone listens, as its window runs (the review of PR #306).
+            ms = 0;
             return "";
         }
         if ("heard".equals(t)) {

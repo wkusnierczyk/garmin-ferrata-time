@@ -9,7 +9,8 @@ module AskSend {
 
     (:phone)
     function send(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void {
-        Communications.transmit(c, null, new AskSent());
+        var id = c.get("id");
+        Communications.transmit(c, null, new AskSent(id instanceof Number ? id : -1));
     }
 
     (:nophone)
@@ -17,18 +18,22 @@ module AskSend {
     }
 }
 
-// The outcome of a voice message: a failure while the watch waits for the phone is NO PHONE.
+// The outcome of a voice message: a failure while the watch waits for the phone on its request is NO
+// PHONE (Ask.notSent); one of an earlier request changes nothing.
 (:phone)
 class AskSent extends Communications.ConnectionListener {
 
-    function initialize() {
+    var id as Number;
+
+    function initialize(request as Number) {
         ConnectionListener.initialize();
+        id = request;
     }
 
     function onComplete() as Void {
     }
 
     function onError() as Void {
-        Ask.notSent(Ask.request);
+        Ask.notSent(id);
     }
 }

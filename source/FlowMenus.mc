@@ -645,8 +645,10 @@ class FlowMenus {
         var ascent = place == Pages.ASCENT_GRADES_PAGE;
         // Over the page, Auto Pause's toast closes and the hold goes on to the page (#218).
         if (toastOverPages() && !screenUnder()) { closeToast(); }
-        if (onScreen()) { return false; }
         if (place != Pages.GRADES_PAGE && !ascent) { return false; }
+        // Over voice mode's answer or error there, GRADES as without it (the review of PR #306).
+        if (voiceUp() && !voiceWaiting()) { voiceClose(); }
+        if (onScreen()) { return false; }
         open(gradesMenu(ascent), null);
         feed.recorder.menuOpened(false);
         return true;
@@ -741,6 +743,11 @@ class FlowMenus {
             return;
         }
         Ask.tick(ms);
+        // Given up waiting: the phone stops too (the review of PR #306).
+        if (Ask.cancelDue) {
+            Ask.cancelDue = false;
+            sendVoice(Ask.cancel());
+        }
     }
 
     (:premium)

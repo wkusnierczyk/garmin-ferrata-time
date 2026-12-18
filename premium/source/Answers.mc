@@ -184,7 +184,8 @@ module Answers {
     // The section and its place among the ferrata's, the altitude, and the share of the path climbed;
     // on the approach, the distance to the head and the altitude.
     function where(a as Dictionary<String, Object>, st as Climb.State) as Void {
-        a["alt"] = st.altitude();
+        // As the pages show it, to 10 m (the review of PR #306); in metres, as every answer.
+        a["alt"] = Widgets.altitudeValue(st.net(), false);
         if (!Climb.FERRATA) {
             a["approach"] = true;
             a["in"] = whole(Numbers.approachLeft(st)[0]);
