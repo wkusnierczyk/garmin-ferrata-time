@@ -1,14 +1,18 @@
 Ferrata for Android is the companion to Ferrata, an app for your Garmin watch that tracks via ferrata climbs. Garmin Connect connects Ferrata on the watch with Ferrata for Android on the phone.
 
-With the companion app you can:
-• Change Ferrata's settings from your phone, and choose and order the watch's pages from their pictures.
-• Build via ferrata routes, upload them to your watch, and manage the routes on it.
+With Ferrata on the watch, free, the companion app lets you:
 • Hear the climb out loud: the phone repeats the watch's cues as a spoken word or a tone, louder than the watch, with the screen off, so you hear them even from your pack.
+• Build via ferrata routes, upload them to your watch, and manage the routes on it.
+
+With Ferrata Premium on the watch, from Garmin's Connect IQ store, you can also:
+• Change Ferrata's settings from your phone, and choose and order the watch's pages from their pictures.
 • Hear what is ahead on the ferrata: the next grade, exits, rests, dangers, the top and the end, said before you reach them (Say what's ahead, in Sounds).
 • See the phone's battery on the watch, beside the watch's own, on Ferrata's battery pages.
 
+Ferrata for Android itself is free, with no purchases: it does what the Ferrata app on your watch offers, and shows Premium's features tagged Premium with Ferrata. Ferrata Demo on the watch shows them all.
+
 Before you set off, tap Listen; listening stops by itself once the climb is saved or discarded.
 
-You need Ferrata on a Garmin watch, and Garmin Connect on the phone with the watch paired.
+You need Ferrata, Ferrata Premium or Ferrata Demo on a Garmin watch, and Garmin Connect on the phone with the watch paired.
 
 Ferrata for Android asks for no location, Bluetooth, contacts or internet permission. It sends nothing to its developer: no analytics or crash reports of its own, no ads, no account.
