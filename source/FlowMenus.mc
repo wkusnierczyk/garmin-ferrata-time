@@ -537,9 +537,7 @@ class FlowMenus {
         } else if (id == :scaleChoice) {
             open(scaleMenu(), m);
         } else if (id == :scaleAf || id == :scaleK) {
-            // From the pause menu back to it, the climb still paused; from GRADES the pages again.
-            var up = m.parent;
-            menu = up != null && up.id == :paused ? up : null;
+            menu = null;
             keepGradeScale(id == :scaleK);
         } else if (id == :autoChoice) {
             open(autoPauseMenu(), m);
@@ -1214,9 +1212,8 @@ class FlowMenus {
 
     // On the approach: go on, onto the ferrata, or end here. On the ferrata: go on, calibrate, or end.
     // Then Auto Pause (#208), whose choice is the AUTO PAUSE menu (not in Ferrata Demo, which has no
-    // sensors to see a stop by), Sounds (#122), whose choice is the SOUNDS menu (in Ferrata Demo
-    // too, which makes the head's offer), and Scale (#58; owner, 2026-12-18, on #295: in every
-    // edition, Lite having not pages 20 and 21's GRADES), whose choice is the SCALE menu. Either way Discard last, red as End (#158): it asks DISCARD? at once,
+    // sensors to see a stop by), and Sounds (#122), whose choice is the SOUNDS menu (in Ferrata Demo
+    // too, which makes the head's offer). Either way Discard last, red as End (#158): it asks DISCARD? at once,
     // as the summary's does.
     function pauseMenu() as FlowMenu {
         var rows = !Climb.FERRATA
@@ -1226,7 +1223,6 @@ class FlowMenus {
                 new FlowItem(:end, "End", Widgets.RED)] as Array<FlowItem>;
         if (!feed.demo) { rows.add(new FlowItem(:autoChoice, "Auto Pause", Flow.WHITE)); }
         rows.add(new FlowItem(:soundsChoice, "Sounds", Flow.WHITE));
-        rows.add(new FlowItem(:scaleChoice, "Scale", Flow.WHITE));
         rows.add(discardItem());
         return new FlowMenu(:paused, rows);
     }

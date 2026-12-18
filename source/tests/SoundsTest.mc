@@ -246,36 +246,4 @@ module SoundsTest {
         }
         return true;
     }
-
-    // The pause menu's Scale (owner, 2026-12-18, on #295: the grades show on many pages, so every edition
-    // changes the scale during a climb, Lite without pages 20 and 21): SCALE, A to F or K1 to K6, on the
-    // one in use; Start on a row sets it for every page and returns to the pause menu, the climb still
-    // paused; Back leaves it as it was.
-    (:test)
-    function scaleInThePauseMenu(logger as Logger) as Boolean {
-        var was = Widgets.kScale;
-        Widgets.kScale = false;
-        try {
-            var f = FlowTest.ascentAt(120.0);
-            f.press(:start);
-            FlowTest.choose(f, :scaleChoice);
-            var m = f.menu as FlowMenu;
-            Test.assertEqualMessage(m.id, :gradeScale, "SCALE");
-            Test.assertMessage(FlowTest.rows(m, [:scaleAf, :scaleK]), "A to F, K1 to K6: " + FlowTest.ids(m));
-            Test.assertEqualMessage(m.sel, 0, "A to F selected, the one in use");
-            Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn");
-            FlowTest.choose(f, :scaleK);
-            Test.assertMessage(Widgets.kScale, "K1 to K6");
-            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "back to the pause menu");
-            Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "still paused");
-            FlowTest.choose(f, :scaleChoice);
-            Test.assertEqualMessage((f.menu as FlowMenu).sel, 1, "K1 to K6 selected");
-            f.press(:back);
-            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "Back: the pause menu");
-            Test.assertMessage(Widgets.kScale, "as it was");
-        } finally {
-            Widgets.kScale = was;
-        }
-        return true;
-    }
 }
