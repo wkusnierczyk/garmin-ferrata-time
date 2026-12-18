@@ -1,5 +1,6 @@
 """The store heroes (#270): tools/store-graphics.py makes them with the hero generator, ghg, pinned
-and run by uvx, from the gallery's pages in layout 4b-white's order, at both sizes, for both apps.
+and run by uvx, from the gallery's pages in layout 4b-white's order, at both sizes, for every app:
+Ferrata (Lite), Ferrata Premium (#298) and Ferrata Demo.
 
 ghg is not run here: subprocess.run is replaced by a fake that records the command and writes an
 image of the size asked for (or fails, or writes a wrong size). The page renders, the cover and the
@@ -20,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "tools" / "store-graphics.py"
 
 # A colour per gallery page, so that a face file shows which page it is.
-COLOURS = {"1": (200, 0, 0), "3": (0, 200, 0), "20": (0, 0, 200), "16": (200, 200, 0)}
+COLOURS = {"1": (200, 0, 0), "3": (0, 200, 0), "5": (0, 200, 200), "20": (0, 0, 200), "16": (200, 200, 0)}
 
 
 @pytest.fixture
@@ -39,8 +40,9 @@ def sg(monkeypatch):
     return module
 
 
-def shots(sg):
-    return [Image.new("RGB", (sg.SCREEN, sg.SCREEN), COLOURS[number]) for number, *_ in sg.GALLERY]
+def shots(sg, app="lite"):
+    return [Image.new("RGB", (sg.SCREEN, sg.SCREEN), COLOURS[number])
+            for number, *_ in sg.APPS[app]["gallery"]]
 
 
 class FakeGhg:
@@ -63,12 +65,16 @@ class FakeGhg:
         return argv[start:argv.index("--size")]
 
 
-@pytest.mark.parametrize("app", ["lite", "demo"])
-def test_heroes_run_the_pinned_ghg_on_the_pages_in_the_layouts_order(sg, app, tmp_path, monkeypatch):
+# Left to right, the third the largest slot: Lite's show only pages Lite has (#295), page 5 where
+# Premium's and the Demo's show page 20.
+@pytest.mark.parametrize("app, pages", [("lite", ("3", "5", "1", "16")),
+                                        ("premium", ("3", "20", "1", "16")),
+                                        ("demo", ("3", "20", "1", "16"))])
+def test_heroes_run_the_pinned_ghg_on_the_pages_in_the_layouts_order(sg, app, pages, tmp_path, monkeypatch):
     ghg = FakeGhg()
     monkeypatch.setattr(sg.subprocess, "run", ghg)
     name = sg.APPS[app]["name"]
-    made = sg.heroes(shots(sg), name, tmp_path)
+    made = sg.heroes(shots(sg, app), sg.APPS[app], tmp_path)
     assert made == {f"{name}Hero.png": (1440, 720), f"{name}Hero-small.png": (900, 450)}
     assert len(ghg.calls) == 2
     for (argv, faces), size in zip(ghg.calls, ["1440x720", "900x450"]):
@@ -77,8 +83,7 @@ def test_heroes_run_the_pinned_ghg_on_the_pages_in_the_layouts_order(sg, app, tm
                             "--with", "pillow==13.0.0", "--with", "numpy==2.5.5", "ghg", "generate"]
         assert argv[9:11] == ["--layout", "4b-white"]
         assert argv[-5:] == ["--size", size, "-o", str(output), "--force"]
-        # Left to right pages 3, 20, 1 (the largest slot) and 16.
-        assert faces == [COLOURS[n] for n in ("3", "20", "1", "16")]
+        assert faces == [COLOURS[n] for n in pages]
         assert Image.open(output).size == tuple(map(int, size.split("x")))
 
 
@@ -86,19 +91,19 @@ def test_heroes_need_uvx(sg, tmp_path, monkeypatch):
     monkeypatch.setattr(sg.shutil, "which", lambda name: None)
     monkeypatch.setattr(sg.subprocess, "run", pytest.fail)
     with pytest.raises(SystemExit, match="uvx"):
-        sg.heroes(shots(sg), "Ferrata", tmp_path)
+        sg.heroes(shots(sg), sg.APPS["lite"], tmp_path)
 
 
 def test_a_failing_ghg_stops_with_its_message(sg, tmp_path, monkeypatch):
     monkeypatch.setattr(sg.subprocess, "run", FakeGhg(returncode=2))
     with pytest.raises(SystemExit, match="FerrataHero.png:\nghg: the layout is not installed"):
-        sg.heroes(shots(sg), "Ferrata", tmp_path)
+        sg.heroes(shots(sg), sg.APPS["lite"], tmp_path)
 
 
 def test_a_hero_at_the_wrong_size_stops(sg, tmp_path, monkeypatch):
     monkeypatch.setattr(sg.subprocess, "run", FakeGhg(size=(1400, 700)))
     with pytest.raises(SystemExit, match=r"FerrataHero.png came out at \(1400, 700\), not 1440 x 720"):
-        sg.heroes(shots(sg), "Ferrata", tmp_path)
+        sg.heroes(shots(sg), sg.APPS["lite"], tmp_path)
 
 
 @pytest.fixture
@@ -109,7 +114,9 @@ def run_main(sg, tmp_path, monkeypatch):
     (mocks / "page-1.html").write_text("")
     monkeypatch.setattr(sg, "devices_dir", lambda: tmp_path)
     monkeypatch.setattr(sg, "cover", lambda app: Image.new("RGB", (sg.COVER, sg.COVER)))
-    monkeypatch.setattr(sg, "render_pages", lambda mocks: shots(sg))
+    monkeypatch.setattr(sg, "render_pages",
+                        lambda mocks, gallery: [Image.new("RGB", (sg.SCREEN, sg.SCREEN), COLOURS[n])
+                                                for n, *_ in gallery])
     monkeypatch.setattr(sg, "in_watch", lambda shot, device: shot.resize(sg.GALLERY_SIZE))
     out = tmp_path / "out"
 
@@ -119,7 +126,8 @@ def run_main(sg, tmp_path, monkeypatch):
     return run, out
 
 
-@pytest.mark.parametrize("flags, name", [((), "Ferrata"), (("--demo",), "FerrataDemo")])
+@pytest.mark.parametrize("flags, name", [((), "Ferrata"), (("--premium",), "FerrataPremium"),
+                                         (("--demo",), "FerrataDemo")])
 def test_main_publishes_every_image_and_leaves_no_work(run_main, flags, name):
     run, out = run_main
     run(FakeGhg(), *flags)
@@ -141,3 +149,13 @@ def test_a_failed_hero_publishes_nothing(run_main, ghg):
     assert [f.name for f in out.iterdir()] == ["FerrataCover.png"]
     assert old.read_bytes() == b"the old cover"
     assert not list(out.parent.glob(".store-graphics-*"))
+
+
+# The pages Lite has (#295, from #255's picks): its listing shows no page it lacks.
+LITE_PAGES = {"F4", "1", "2", "3", "4", "5", "6", "7", "14", "16", "16L", "28", "29", "30", "31", "32P", "36"}
+
+
+def test_lites_gallery_and_hero_show_only_lites_pages(sg):
+    lite = sg.APPS["lite"]
+    assert {number for number, *_ in lite["gallery"]} <= LITE_PAGES
+    assert set(lite["hero"]) <= {number for number, *_ in lite["gallery"]}

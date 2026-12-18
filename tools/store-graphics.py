@@ -1,5 +1,6 @@
 """Store graphics: renders the Connect IQ store listing's images into store/lite/graphics/ (#183),
-or with --demo Ferrata Demo's into store/demo/graphics/ (#256).
+with --premium Ferrata Premium's into store/premium/graphics/ (#298), or with --demo Ferrata Demo's
+into store/demo/graphics/ (#256).
 
 The listing needs a cover, a gallery and a hero (playbook, reference/store.md), in the sizes and
 under the names Climber Time's store/lite/graphics/ has them. Ferrata is a watch app whose pages are
@@ -12,11 +13,14 @@ a point of the scripted climb.
   FerrataCover.png          500 x 500  the logo's store icon, design/logo/store-ferrata.svg (#264):
                                        a white mountain and a rust route on black, full bleed
   FerrataCapture.png        416 x 416  page 1 as the watch's screen, nothing composited
-  Ferrata1.png .. 4.png     200 x 275  pages 1, 3, 20 and 16 inside the SDK's epix Pro (Gen 2)
+  Ferrata1.png .. 4.png     200 x 275  pages 1, 3, 5 and 16 inside the SDK's epix Pro (Gen 2)
                                        47 mm render, on white: the gallery, as Climber Time's
-  FerrataHero.png          1440 x 720  pages 3, 20, 1 and 16 on four epix Pro watches on white, by
+  FerrataHero.png          1440 x 720  pages 3, 5, 1 and 16 on four epix Pro watches on white, by
                                        the hero generator: the size the store takes, and no other
-  FerrataHero-small.png     900 x 450  the same, made at that size: the README's banner
+  FerrataHero-small.png     900 x 450  the same, made at that size
+
+Ferrata's are Lite's, and show only pages Lite has (#295): the difficulty column, page 5, where
+Premium's show the time per grade, page 20, which is Premium's alone.
 
 The heroes come from the family's hero generator, ghg (wkusnierczyk/garmin-hero-generator, #270): a
 picture of watches with blank screens, drawn once by an image model, each screen filled with a page
@@ -27,11 +31,16 @@ here at 416 x 416. ghg is pinned (GHG below), and so are the Pillow and numpy it
 run with uv's uvx, so no environment needs it installed, and the first run fetches it from PyPI.
 Each hero is ghg's own file, written at its size (--size), not resized here. The heroes carry no name and no icon: the cover carries the logo.
 
-Ferrata Demo's (--demo) are the same pictures under its own names (FerrataDemoCover.png,
-FerrataDemo1.png and so on): its cover is the logo's design/logo/phone-play.svg (a white mountain
-and a rust route on rust, the phone app's icon). The demo plays the same pages, so its gallery and
-heroes are Ferrata's; the mocks draw the Daubenhorn, not the demo's made-up route, as they do for
-Ferrata's.
+Ferrata Premium's (--premium) are the same kinds under its own names (FerrataPremiumCover.png,
+FerrataPremium1.png and so on), with page 20 in page 5's place in the gallery and the hero; its small
+hero is the README's banner. Its cover is the logo's design/logo/store-premium.svg, Ferrata's store
+icon with the family's Premium mark, a gold star on a black disc in the top-right corner (playbook,
+reference/graphics.md: Lite's cover is Premium's without the star).
+
+Ferrata Demo's (--demo) are Premium's pictures under its own names (FerrataDemoCover.png,
+FerrataDemo1.png and so on), since the demo shows every page (#255): its cover is the logo's
+design/logo/phone-play.svg (a white mountain and a rust route on rust, the phone app's icon). The
+mocks draw the Daubenhorn, not the demo's made-up route, as they do for Ferrata's.
 
 Everything is deterministic: the same mocks give the same images, and the pinned ghg the same hero,
 byte for byte, for the same pages, so unlike a capture's hero there is no roll to judge. Rerun it whenever a page the
@@ -43,8 +52,8 @@ The mocks directory defaults to design/demo/, whose copies of the gallery's mock
 copies' (pages 1, 3 and 20; page-16-left.html is in design/demo/ alone); a mock missing from the
 directory given is taken from design/demo/, as tools/site-gifs.py does.
 
-python3 tools/store-graphics.py [--demo] [<mocks-dir> [<out-dir>]]
-                                               (make store-graphics [DEMO=1] [MOCKS=<mocks-dir>])
+python3 tools/store-graphics.py [--premium|--demo] [<mocks-dir> [<out-dir>]]
+                         (make store-graphics [EDITION=premium | DEMO=1] [MOCKS=<mocks-dir>])
 
 Needs what tools/site-gifs.py needs (Playwright, Pillow, Google Chrome, the network for the mocks'
 fonts), rsvg-convert for the cover (as tools/launcher_icon.py), uv's uvx for the heroes (and the
@@ -85,30 +94,35 @@ logo = load("logo", "logo.py")
 
 LOGO = logo.OUT
 
-# Each app's listing: where its images go, the name they start with, and its cover (the logo's
-# store icon, #264).
-APPS = {
-    "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata",
-             "cover": LOGO / "store-ferrata.svg"},
-    "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo",
-             "cover": LOGO / "phone-play.svg"},
-}
-
-DEVICE = "epix2pro47mm"   # the Makefile's DEVICE: the product CI builds and tests
-SCREEN = 416              # its screen's edge in px (its simulator.json)
-
 # The gallery, in the order it is shown: page, mock, the mock's dial, and the point of the scripted
 # climb (the mocks' slider, 0 at the head to 1000 at the top). Only pages Ferrata draws in full on
 # its shipped routes: not 22 to 25, which need a destination the routes do not carry yet (#83) and
 # show dashes there. Page 1, the profile, mid-climb in a D/E section; page 3, the front view, the
 # next grade above the box and the altitude below (#222); page 20, the time per grade, past the C
-# section so every grade has a time; page 16, the progress done.
-GALLERY = [
-    ("1", "page-1.html", "live", 450),
-    ("3", "page-3.html", "live", 650),
-    ("20", "page-20.html", "live", 650),
-    ("16", "page-16-left.html", "liveb", 650),
-]
+# section so every grade has a time; page 16, the progress done. Lite has no page 20 (#295): its
+# gallery takes page 5, the difficulty column, at the same point, in its place.
+PAGE_1 = ("1", "page-1.html", "live", 450)
+PAGE_3 = ("3", "page-3.html", "live", 650)
+PAGE_5 = ("5", "page-5.html", "live", 650)
+PAGE_20 = ("20", "page-20.html", "live", 650)
+PAGE_16 = ("16", "page-16-left.html", "liveb", 650)
+GALLERY = [PAGE_1, PAGE_3, PAGE_20, PAGE_16]
+LITE_GALLERY = [PAGE_1, PAGE_3, PAGE_5, PAGE_16]
+
+# Each app's listing: where its images go, the name they start with, its cover (the logo's store
+# icon, #264), its gallery, and its hero's pages: the layout's slots left to right (ghg show
+# 4b-white), the profile in the third, the largest.
+APPS = {
+    "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata",
+             "cover": LOGO / "store-ferrata.svg", "gallery": LITE_GALLERY, "hero": ["3", "5", "1", "16"]},
+    "premium": {"out": ROOT / "store" / "premium" / "graphics", "name": "FerrataPremium",
+                "cover": LOGO / "store-premium.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"]},
+    "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo",
+             "cover": LOGO / "phone-play.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"]},
+}
+
+DEVICE = "epix2pro47mm"   # the Makefile's DEVICE: the product CI builds and tests
+SCREEN = 416              # its screen's edge in px (its simulator.json)
 
 COVER = 500
 GALLERY_SIZE = (200, 275)
@@ -120,9 +134,6 @@ GHG = "garmin-hero-generator==0.2.1"
 # only for Pillow>=10.1 and numpy>=1.24, which a later release or a cleared uv cache would move.
 GHG_WITH = ["pillow==13.0.0", "numpy==2.5.5"]
 LAYOUT = "4b-white"
-# The layout's slots left to right (ghg show 4b-white), by page: the profile in the third, the
-# largest.
-HERO_PAGES = ["3", "20", "1", "16"]
 # Each hero's name after the app's, and its size: ghg makes each at its size.
 HEROES = {"Hero": (1440, 720), "Hero-small": (900, 450)}
 
@@ -150,14 +161,14 @@ def devices_dir():
              "install it with the SDK Manager, or set CIQ_DEVICES")
 
 
-def render_pages(mocks):
-    """Each gallery page's dial at SCREEN x SCREEN, as RGB images."""
+def render_pages(mocks, gallery):
+    """Each of the gallery's pages' dial at SCREEN x SCREEN, as RGB images."""
     errors, shots = [], []
     with sync_playwright() as p:
         browser = launch(p)
         page = browser.new_page(viewport={"width": SCREEN, "height": SCREEN})
         page.on("pageerror", lambda e: errors.append(f"{page.url.rsplit('/', 1)[-1]}: {e}"))
-        for number, mock, svg, pos in GALLERY:
+        for number, mock, svg, pos in gallery:
             site.open_mock(page, mocks, mock)
             page.evaluate(site.SHOW, [svg, pos, False])
             page.evaluate("new Promise(r => requestAnimationFrame(() => r()))")
@@ -195,13 +206,15 @@ def cover(app):
     return Image.open(io.BytesIO(icon.rasterise(COVER, app["cover"]))).convert("RGB")
 
 
-def heroes(shots, name, work):
-    """Each hero as ghg writes it, into work under its file name: the gallery's pages in LAYOUT."""
+def heroes(shots, app, work):
+    """Each of the app's heroes as ghg writes it, into work under its file name: its gallery's pages
+    in LAYOUT, in its hero's order."""
     if not shutil.which("uvx"):
         sys.exit(f"the heroes need uv's uvx, which runs the hero generator ({GHG}): install uv")
-    pages = {number: shot for (number, *_), shot in zip(GALLERY, shots)}
+    name = app["name"]
+    pages = {number: shot for (number, *_), shot in zip(app["gallery"], shots)}
     faces = []
-    for number in HERO_PAGES:
+    for number in app["hero"]:
         face = work / f"page-{number}.png"
         pages[number].save(face, format="PNG")
         faces.append(str(face))
@@ -224,11 +237,11 @@ def heroes(shots, name, work):
 
 
 def main(argv):
-    demo = argv[1:2] == ["--demo"]
-    argv = argv[:1] + argv[2:] if demo else argv
+    flag = {"--premium": "premium", "--demo": "demo"}.get(argv[1] if len(argv) > 1 else None)
+    argv = argv[:1] + argv[2:] if flag else argv
     if len(argv) > 3 or any(a.startswith("-") for a in argv[1:]):
-        sys.exit("usage: python3 tools/store-graphics.py [--demo] [<mocks-dir> [<out-dir>]]")
-    app = APPS["demo" if demo else "lite"]
+        sys.exit("usage: python3 tools/store-graphics.py [--premium|--demo] [<mocks-dir> [<out-dir>]]")
+    app = APPS[flag or "lite"]
     name = app["name"]
     mocks = pathlib.Path(argv[1]) if len(argv) > 1 else site.FALLBACK
     out = (pathlib.Path(argv[2]) if len(argv) == 3 else app["out"]).resolve()
@@ -243,14 +256,14 @@ def main(argv):
             images[f"{name}Cover.png"] = cover(app)
         except RuntimeError as error:
             sys.exit(str(error))
-        shots = render_pages(mocks)
+        shots = render_pages(mocks, app["gallery"])
         images[f"{name}Capture.png"] = shots[0]
         for k, shot in enumerate(shots, 1):
             images[f"{name}{k}.png"] = in_watch(shot, device)
         for file, image in images.items():
             image.save(work / file, format="PNG", optimize=True)
         sizes = {file: image.size for file, image in images.items()}
-        sizes.update(heroes(shots, name, work))
+        sizes.update(heroes(shots, app, work))
         for file, (w, h) in sizes.items():
             os.replace(work / file, out / file)
             shown = out / file

@@ -205,6 +205,7 @@ def test_mark_replacement_refuses_a_broken_page(page, error):
 @pytest.mark.rsvg
 @pytest.mark.parametrize("cover, svg", [
     ("store/lite/graphics/FerrataCover.png", "store-ferrata.svg"),
+    ("store/premium/graphics/FerrataPremiumCover.png", "store-premium.svg"),
     ("store/demo/graphics/FerrataDemoCover.png", "phone-play.svg"),
 ])
 def test_store_covers_are_the_logo(cover, svg):
