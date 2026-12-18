@@ -1,0 +1,9 @@
+<resources>
+    <!-- Overrides resources/strings/strings.xml's AppName (and premium/resources-base's, before this
+         directory on dev.jungle's path) in the development build only (#311): its name on the watch,
+         manifest-dev.xml's name="@Strings.AppName", so it is told apart from Ferrata and Ferrata
+         Premium in the launcher (owner, 2026-12-18; playbook, reference/testing.md: name the build
+         "... Dev"). One name, sideloaded and from the store beta, Ferrata Beta, which exports this
+         same build under another id (as Heartrate Time Dev's beta did). -->
+    <string id="AppName">Ferrata Dev</string>
+</resources>

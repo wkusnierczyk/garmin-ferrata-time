@@ -318,11 +318,15 @@ def test_the_apps_are_this_repository_s():
     spec.loader.exec_module(notes)
     assert set(notes.MANIFESTS) == set(notes.APPS) == set(notes.NAMES) == set(notes.MAKE)
     makefile = (REPO / "Makefile").read_text(encoding="utf-8")
-    sides = re.search(r"^ifeq \(\$\(DEMO\),1\)\n(.*?)^else ifeq \(\$\(EDITION\),premium\)\n(.*?)^else\n(.*?)^endif$",
-                      makefile, re.M | re.S)
-    assert sides, "the Makefile has no ifeq ($(DEMO),1) ... else ifeq ($(EDITION),premium) ... else ... endif"
-    side = {"DEMO=1": sides.group(1), "EDITION=premium": sides.group(2), "EDITION=lite": sides.group(3)}
-    assert re.search(r"^EDITION \?= lite$", makefile, re.M), "Lite is the Makefile's default edition"
+    sides = re.search(r"^ifeq \(\$\(DEMO\),1\)\n(.*?)^else ifeq \(\$\(EDITION\),premium\)\n(.*?)"
+                      r"^else ifeq \(\$\(EDITION\),dev\)\n(.*?)^else\n(.*?)^endif$", makefile, re.M | re.S)
+    assert sides, ("the Makefile has no ifeq ($(DEMO),1) ... else ifeq ($(EDITION),premium) ... "
+                   "else ifeq ($(EDITION),dev) ... else ... endif")
+    side = {"DEMO=1": sides.group(1), "EDITION=premium": sides.group(2), "EDITION=lite": sides.group(4)}
+    # The development build is the default (#311), which no released app is: each names its variable.
+    assert re.search(r"^EDITION \?= dev$", makefile, re.M), "the development build is the Makefile's default"
+    assert "MANIFEST := manifest-dev.xml\n" in sides.group(3)
+    assert set(notes.MAKE.values()) == set(side), notes.MAKE
     app = re.search(r"^APP\s*:= (\S+)$", makefile, re.M).group(1)
     betas = re.findall(r"^BETA_ID\s*:= (\S+)$", makefile, re.M)
     assert betas

@@ -116,6 +116,7 @@ tasks.withType<Test>().configureEach {
         repo.file("manifest.xml"),
         repo.file("manifest-demo.xml"),
         repo.file("manifest-premium.xml"),
+        repo.file("manifest-dev.xml"),
         repo.file("source/PageSet.mc"),
         repo.file("source/Sounds.mc"),
     ).withPropertyName("repositoryFiles").withPathSensitivity(PathSensitivity.RELATIVE)

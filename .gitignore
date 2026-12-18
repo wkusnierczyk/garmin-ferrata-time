@@ -7,6 +7,16 @@ export/
 *.prg
 *.prg.*
 
+# The About page's build stamps (#311), which make writes before every build into each app's
+# <app>/resources-stamp (STAMP in the Makefile); make clean removes them. And bin/, where CI's build
+# job puts every family's builds: a directory it builds into that git did not ignore would make the
+# stamp's commit -dirty (playbook, reference/settings.md).
+/lite/resources-stamp/
+/premium/resources-stamp/
+/dev/resources-stamp/
+/demo/resources-stamp/
+/bin/
+
 # monkeyc writes <prg>-settings.json beside a .prg once the app has settings (none yet; as in
 # wkusnierczyk/garmin-matrix-time#32).
 FerrataTime*-settings.json

@@ -1,0 +1,32 @@
+# The development build (#311; playbook, reference/editions.md, Three builds): Ferrata Premium's code
+# with a master switch between Lite and Premium on the watch (DevEdition), for the owner to test both
+# editions with one install, sideloaded or as Ferrata Beta, the store beta (make export VERSION=beta).
+# What a bare make builds. Layered over monkey.jungle and ferrata.jungle, and always last:
+#
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;dev.jungle" ...    (make build, EDITION=dev)
+#
+# It is an app of its own (manifest-dev.xml, its own id and name), so it sits on a watch beside a
+# store install of either edition. It has no listing of its own.
+
+project.manifest = manifest-dev.xml
+
+# Everything Premium has, so that the switch has something to turn on, and the development build's
+# own code (dev/source: the switch), which is on no other build's sourcePath.
+base.sourcePath = $(base.sourcePath);premium/source;dev/source
+
+# Appended, and this jungle last, for the reason lite.jungle gives. Premium's side of the code:
+# (:lite) out, (:premium) kept, as premium.jungle has them. (:store) marks what the production builds
+# have and this one replaces with a (:dev) declaration of its own: Edition.isPremium, which here reads
+# the switch, and FlowMenus' switch rows.
+base.excludeAnnotations = $(base.excludeAnnotations);lite;store
+
+# Premium's resources, then the development build's own: its name, Ferrata Dev, sideloaded and from
+# the store beta alike. The later directory wins.
+base.resourcePath = $(base.resourcePath);premium/resources-base;dev/resources-base
+
+# The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
+# writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.
+# Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does
+# not exist, so a build that does not go through make shows the fallbacks, or the stamp the last make
+# build left. See STAMP in the Makefile.
+base.resourcePath = $(base.resourcePath);dev/resources-stamp

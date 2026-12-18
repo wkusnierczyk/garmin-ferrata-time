@@ -18,9 +18,9 @@ name: companion
 on:
   push:
     branches: [main, 'dev-*']
-    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, manifest-premium.xml, Makefile, source/PageSet.mc, source/Sounds.mc, 'docs/stills/**', 'docs/gifs/**']
+    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, manifest-premium.xml, manifest-dev.xml, Makefile, source/PageSet.mc, source/Sounds.mc, 'docs/stills/**', 'docs/gifs/**']
   pull_request:
-    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, manifest-premium.xml, Makefile, source/PageSet.mc, source/Sounds.mc, 'docs/stills/**', 'docs/gifs/**']
+    paths: ['companion/**', '.github/workflows/companion.yml', manifest.xml, manifest-demo.xml, manifest-premium.xml, manifest-dev.xml, Makefile, source/PageSet.mc, source/Sounds.mc, 'docs/stills/**', 'docs/gifs/**']
 
 permissions:
   contents: read
