@@ -8,8 +8,8 @@ import org.junit.Test
 
 /** Which edition's features the screens show (#296): the Ferrata running, else the one installed. */
 class ShownEditionTest {
-    private fun watch(id: Long, installed: FerrataApp? = null, running: FerrataApp? = null) =
-        Watch(id, "Watch $id", connected = true, installedApps = setOfNotNull(installed), runningApp = running)
+    private fun watch(id: Long, installed: FerrataApp? = null, running: FerrataApp? = null, connected: Boolean = true) =
+        Watch(id, "Watch $id", connected = connected, installedApps = setOfNotNull(installed), runningApp = running)
 
     private fun shown(vararg watches: Watch) = LinkState(watches = watches.toList()).edition
 
@@ -76,6 +76,30 @@ class ShownEditionTest {
         val running = watch(3, installed = FerrataApp.PREMIUM, running = FerrataApp.FERRATA)
         assertEquals(running, LinkState(watches = listOf(premium, running)).ferrataWatch)
         assertNull(LinkState(watches = listOf(watch(4))).ferrataWatch)
+    }
+
+    @Test
+    fun `a connected watch's Ferrata wins over one last seen on a watch not connected`() {
+        val away = watch(1, installed = FerrataApp.PREMIUM, connected = false)
+        val lite = watch(2, installed = FerrataApp.FERRATA)
+        assertEquals(Edition.LITE, shown(away, lite))
+        assertEquals(lite, LinkState(watches = listOf(away, lite)).ferrataWatch)
+    }
+
+    @Test
+    fun `of two watches with the edition shown, the checklist names the connected one`() {
+        val away = watch(1, installed = FerrataApp.PREMIUM, connected = false)
+        val here = watch(2, installed = FerrataApp.PREMIUM)
+        assertEquals(here, LinkState(watches = listOf(away, here)).ferrataWatch)
+        val running = watch(3, installed = FerrataApp.PREMIUM, running = FerrataApp.PREMIUM)
+        assertEquals(running, LinkState(watches = listOf(away, here, running)).ferrataWatch)
+    }
+
+    @Test
+    fun `with no watch connected, the Ferrata last seen is shown`() {
+        val away = watch(1, installed = FerrataApp.DEMO, connected = false)
+        assertEquals(Edition.DEMO, shown(away, watch(2, connected = false)))
+        assertEquals(away, LinkState(watches = listOf(watch(2, connected = false), away)).ferrataWatch)
     }
 
     @Test
