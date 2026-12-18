@@ -27,7 +27,7 @@ module InputsTest {
         t.basePace = Climb.PACE;
         t.demoRests = true;
         t.start(:head, input.read(0));
-        var worst = 0.0, checked = 0, worstDown = 0.0, down = 0;
+        var worst = 0.0, checked = 0, worstDown = 0.0, down = 0, worstAt = 0.0;
         for (var ms = 250; ms <= DemoInput.LOOP_MS + 4000; ms += 250) {
             var rd = input.read(ms);
             t.demoRestS = input.restS();
@@ -38,21 +38,23 @@ module InputsTest {
             if (Climb.UP[st.cur] > 0) {
                 if (e > worst) { worst = e; }
                 checked++;
-            } else {
-                if (e > worstDown) { worstDown = e; }
+            } else if (Climb.netAtDistance(st.d) - Climb.netAt(st.cur + 1) > Climb.CREST) {
+                // Down the descent, short of its foot's turn allowance (below).
+                if (e > worstDown) { worstDown = e; worstAt = input.minute; }
                 down++;
             }
             Test.assertMessage(e <= 15.0, "minute " + input.minute + ": tracker " + t.d + ", demo " + st.d);
         }
-        logger.debug("checked " + checked + ", worst " + worst + " m; descending " + down + ", worst " + worstDown + " m");
+        logger.debug("checked " + checked + ", worst " + worst + " m; descending " + down + ", worst " + worstDown + " m at minute " + worstAt);
         Test.assertMessage(checked > 100, "climbing readings checked: " + checked);
         Test.assertMessage(down > 50, "descending readings checked: " + down);
         // The Dihedral falls 4.4 m a metre along, so the height alone places the climber to a fraction of
         // a metre there: a metre and a half is room enough, and lag on the descent shows (the review of
-        // #101). Not one metre since the demo's climber tires (#196): at the Dihedral's foot, where the
-        // descent turns into the Band, time moves the place on at the pace so far, a little faster than
-        // the pace of the moment, and the turn allowance (Climb.turnAhead, CREST) lets it pass the foot
-        // by about a metre before the height holds it.
+        // #101). Not one metre since the demo's climber tires (#196). Down to CREST above its foot only:
+        // there, where the descent turns into the Band, the turn allowance (Climb.turnAhead) lets time
+        // carry the place past the foot at the pace so far before the height holds it, the further the
+        // more readings fall in that last metre: some 4.6 m at the demo's half speed (owner, #231's
+        // review), within the 15 m bar above.
         Test.assertMessage(worstDown <= 1.5, "on the descent, worst " + worstDown + " m");
         Test.assertMessage(near(t.d, Climb.totalD().toFloat(), 0.01), "at the top, d " + t.d);
         return true;
