@@ -1,8 +1,10 @@
-Ferrata Demo is a preview of the forthcoming Ferrata, a watch app for climbing via ferratas. The demo simulates a climb on a made-up route, from the approach to the top, showing actual screens and menus of the app, so you can see at home what Ferrata shows when you climb a wall and how it behaves there.
+Ferrata Demo is a preview of Ferrata, a via ferrata app for Garmin watches, and of its paid edition, Ferrata Premium. The demo simulates a climb on a made-up route, from the approach to the top, showing actual screens and menus of the app, so you can see at home what Ferrata shows when you climb a wall and how it behaves there.
 
 Each part of the climb, the approach and the ferrata, plays by itself once started, in about four minutes: section by section, vertical walls slowly and horizontal walks quickly, at the pace of a climber who gets tired as they go. At the end of the approach the demo waits at the head of the ferrata and asks whether to start from the head or continue the approach; at the top it waits for you to end the climb. Move between the screens with the Up and Down buttons.
 
 By default, the app shows a few selected screens. Turn any of the others on or off in the list of all available screens, in the app's settings in Garmin Connect.
+
+The demo has every screen of Ferrata Premium. Those only Premium has are marked Premium: the route as a gauge by length or by ascent, and the section preview (12, 13 and 15); the distance, ascent and time done and left, each on a screen of its own (17 to 19, and 17L to 19L); the time and the height climbed in each grade (20 and 21); the last cable car or bus, the daylight and the battery, each also as time from now (22 to 27); the vertical speed against the guidebook, your last climb and a partner (32 to 34); the time moving, resting and in all, side by side (35); and what is ahead in the hard grades (37). The free edition, Ferrata, has the others, comes with one route and saves nothing to Garmin Connect; Ferrata Premium has every bundled route and saves each climb as a Mountaineering activity.
 
 Choose the grade scale: A to F, or K1 to K6.
 

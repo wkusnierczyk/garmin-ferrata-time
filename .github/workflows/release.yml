@@ -178,11 +178,13 @@ jobs:
       # The image is ubuntu:noble plus the SDK. As build.yml's build job: make, because the export is
       # spelled in the Makefile; git, so that actions/checkout clones; git-lfs, so that its lfs: true
       # does anything -- without it checkout fails outright; python3, for tools/check-manifests.py,
-      # which make export runs first (make check-manifests), named though the image has it.
-      - name: Install make, git, git-lfs and python3
+      # which make export runs first (make check-manifests), named though the image has it; and
+      # libarchive-tools, whose bsdtar reads the bundle, a 7-zip archive, for tools/check-dev-leak.py,
+      # which make export runs last (#311: nothing of the development build in a listing's bundle).
+      - name: Install make, git, git-lfs, python3 and bsdtar
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends make git git-lfs python3
+          apt-get install -y --no-install-recommends make git git-lfs python3 libarchive-tools
 
       # lfs: true because the images, the launcher icons and the bitmap fonts' pages among them, are LFS
       # objects, and a checkout without them leaves a pointer file that monkeyc compiles as a drawable
@@ -221,7 +223,11 @@ jobs:
       # entry's, from tools/release-notes.py: EDITION=lite for Ferrata, EDITION=premium for Ferrata
       # Premium, under manifest-premium.xml's id (it has no beta), DEMO=1 for Ferrata Demo, under
       # manifest-demo.xml's public id (never the demo's BETA_ID). Read into an array, so that its
-      # words reach make as arguments, unglobbed; make refuses an EDITION other than lite or premium.
+      # words reach make as arguments, unglobbed; make refuses an EDITION other than lite, premium or
+      # dev, and refuses to export the development build, make's default (#311), but as its beta. make
+      # export stamps the bundle with the commit (the About page's Build), refusing a tree with
+      # uncommitted work, which a fresh checkout is not, and then searches it for the development
+      # build's code (tools/check-dev-leak.py).
       #
       # Ferrata's Makefile names the bundle export/<app>.iq, without the version (FerrataTime.iq), so
       # that a beta's, FerrataTime-beta.iq, cannot be mistaken for it. The bundle is built under that

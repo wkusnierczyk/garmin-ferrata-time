@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# make export [DEMO=1] VERSION=beta (#140, #183): Ferrata Lite's or Ferrata Demo's store bundle under the
-# application id of its store beta, a separate Connect IQ app, with the public id left in the
-# tracked manifest. Matrix Time's tools/export-beta.sh (its #201), cut down: apps have betas here,
-# not editions.
+# make export [DEMO=1] VERSION=beta (#140, #183, #311): Ferrata Beta's store bundle, the development
+# build's (manifest-dev.xml), or Ferrata Demo's, under the application id of its store beta, a separate
+# Connect IQ app, with the public id left in the tracked manifest. Matrix Time's tools/export-beta.sh
+# (its #201), cut down: apps have betas here, not editions.
 #
 # A beta is the public export of a copy of the tree whose manifest carries the beta id. The copy is
 # the point: monkeyc takes the manifest from the app jungle's project.manifest, will not let a later
@@ -14,10 +14,14 @@
 # sources, same jungles, same flags.
 #
 # Usage, through the Makefile:
-#   SDK_BIN=... DEV_KEY=... DEMO=1 EDITION=lite MANIFEST=manifest-demo.xml BETA_ID=<uuid> \
-#   tools/export-beta.sh export/FerrataTime-demo-beta.iq
-#   (Ferrata Lite: DEMO= EDITION=lite MANIFEST=manifest.xml, export/FerrataTime-beta.iq. Ferrata
-#   Premium has no beta, #294: make export refuses EDITION=premium VERSION=beta before this runs.)
+#   SDK_BIN=... DEV_KEY=... DEMO= EDITION=dev MANIFEST=manifest-dev.xml BETA_ID=<uuid> \
+#   tools/export-beta.sh export/FerrataTime-dev-beta.iq
+#   (Ferrata Demo: DEMO=1 EDITION= MANIFEST=manifest-demo.xml, export/FerrataTime-demo-beta.iq. Ferrata
+#   Beta Lite and Ferrata Beta Premium: EDITION=lite or premium, once their BETA_IDs are set; make
+#   export refuses them before this runs while they are empty.) APP_COMMIT, the About page's stamp (STAMP in the Makefile), comes from the Makefile's
+#   environment too, as the copy has no .git to read it from. The beta's name on the watch (Ferrata
+#   Beta, Ferrata Beta Lite, Ferrata Beta Premium) is the Makefile's BETA_NAME, which the copy's make
+#   stamps (BETA_COPY=1).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -31,8 +35,9 @@ output="$1"
 rm -f "$output"
 : "${SDK_BIN:?SDK_BIN is not set; run this through \"make export [DEMO=1] VERSION=beta\"}"
 : "${DEV_KEY:?DEV_KEY is not set; run this through \"make export [DEMO=1] VERSION=beta\"}"
-: "${DEMO?DEMO is not set (empty for Ferrata, 1 for Ferrata Demo)}"
-: "${EDITION:?EDITION is not set (lite or premium)}"
+: "${DEMO?DEMO is not set (empty for the development build, 1 for Ferrata Demo)}"
+: "${EDITION?EDITION is not set (dev, lite or premium, or empty for Ferrata Demo)}"
+: "${APP_COMMIT:?APP_COMMIT is not set; run this through \"make export [DEMO=1] VERSION=beta\"}"
 : "${MANIFEST:?MANIFEST is not set}"
 : "${BETA_ID:?BETA_ID is not set}"
 
@@ -87,10 +92,11 @@ diff "$MANIFEST" "$copy/$MANIFEST" | grep -c '^[<>]' | grep -qx 2 ||
 # purpose, which the public export otherwise refuses; and BETA_COPY=1 lets make check-manifests take
 # that app's pinned beta id in place of its public one (tools/check-manifests.py --beta).
 inner="export/$(basename "$output")"
-app="Ferrata"; [ "$EDITION" = premium ] && app="Ferrata Premium"; [ "$DEMO" = 1 ] && app="Ferrata Demo"
+app="the development build, as Ferrata Beta"; [ "$EDITION" = lite ] && app="Ferrata, as Ferrata Beta Lite"
+[ "$EDITION" = premium ] && app="Ferrata Premium, as Ferrata Beta Premium"; [ "$DEMO" = 1 ] && app="Ferrata Demo"
 echo "Exporting $app as its beta, $BETA_ID, from a copy of the tree..."
-MAKEFLAGS= MFLAGS= make -C "$copy" --no-print-directory export DEMO="$DEMO" EDITION="$EDITION" \
-     VERSION=public BETA_ID= BETA_COPY=1 EXPORT="$inner" SDK_BIN="$sdk" DEV_KEY="$key"
+MAKEFLAGS= MFLAGS= make -C "$copy" --no-print-directory export DEMO="$DEMO" ${EDITION:+EDITION="$EDITION"} \
+     VERSION=public BETA_ID= BETA_COPY=1 EXPORT="$inner" SDK_BIN="$sdk" DEV_KEY="$key" APP_COMMIT="$APP_COMMIT"
 
 # The bundle, not the copy's manifest, is what gets uploaded: check it, and only then give it its
 # name under export/. First the whole archive, every entry read and its checksum tested; then the

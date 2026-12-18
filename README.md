@@ -14,7 +14,7 @@
 
 A via ferrata app for Garmin watches, which goes with you up the climb: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
 
-![Ferrata on four epix Pro watches: the route from the front, the time per grade, the profile and the climb done](store/lite/graphics/FerrataHero-small.png)
+![Ferrata Premium on four epix Pro watches: the route from the front, the time per grade, the profile and the climb done](store/premium/graphics/FerrataPremiumHero-small.png)
 
 **Ferrata Demo** is in the Connect IQ store: it plays Ferrata's climb on a made-up route, so that you can see Ferrata at work before a climb ([its listing](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)). The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. Ferrata itself is not in the store yet: to try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
 
@@ -29,6 +29,7 @@ A via ferrata app for Garmin watches, which goes with you up the climb: it knows
 ## Contents
 
 * [Ferrata on the wrist](#ferrata-on-the-wrist)
+* [Editions](#editions)
 * [Features](#features)
 * [Fonts](#fonts)
 * [Build, test, deploy](#build-test-deploy)
@@ -42,11 +43,32 @@ Your watch measures altitude with a barometer, and the weather moves that readin
 
 The grades run from A, easy, to F, very hard, with half steps such as C/D, or K1 to K6 if you prefer; W is walking and R a rest. Each grade has its own colour, cool for the easy ones and hot for the hard ones.
 
-Ferrata comes with two real routes, the Daubenhorn above Leukerbad and the Sulzfluh above St. Antönien. A second app, **Ferrata Demo**, plays a made-up climb on the same pages, to see them at work without climbing ([The two apps](docs/apps.md)).
+Ferrata comes with two real routes, the Daubenhorn above Leukerbad and the Sulzfluh above St. Antönien: Ferrata Premium both, the free edition the Daubenhorn ([Editions](#editions)). Another app, **Ferrata Demo**, plays a made-up climb on the same pages, to see them at work without climbing ([The two apps](docs/apps.md)).
+
+## Editions
+
+From 0.6.0 Ferrata comes in two editions, built from one source tree as two Connect IQ apps that install side by side (#255, #294):
+
+* **Ferrata**, the free edition: the climb followed live on the watch, on one route, with the pages that answer where you are and what comes next.
+* **Ferrata Premium**, the paid edition: every bundled route, the climb saved to Garmin Connect, and every page.
+
+| | Ferrata | Ferrata Premium |
+|:--|:--|:--|
+| Store cover | <img src="store/lite/graphics/FerrataCover.png" width="80" alt="Ferrata's cover: a white mountain and a rust route on black"> | <img src="store/premium/graphics/FerrataPremiumCover.png" width="80" alt="Ferrata Premium's cover: Ferrata's with a gold star in the top-right corner"> |
+| Launcher icon on the watch | the orange mountain | the same: the name, Ferrata Premium, tells it apart |
+| Routes | the Daubenhorn | every bundled route: the Daubenhorn and the Sulzfluh |
+| Recording | none: the climb is shown live, and nothing is saved to Garmin Connect | each climb saved as a Mountaineering activity, with Ferrata's own fields ([Recording](docs/recording.md)) |
+| Pages | the approach (F4); the route (1 to 4); the grades ahead (5 to 7); the current grade (14); done and left (16, 16L); what is ahead (28 to 31); the vertical speed (32P); moving and resting (36) | every page: also the gauges and the section preview (12, 13, 15); each figure done and left on its own (17 to 19, 17L to 19L); per grade (20, 21); time, light and battery (22 to 27); pace against the guidebook, your last climb and a partner (32 to 34); moving and resting side by side (35); the hard grades ahead (37) |
+| Default pages | F4, 1, 5, 14, 28, 31, 32P | F4, 1, 5, 14, 28, 31, 32P, 37 |
+| The phone app | the watch's cues, spoken or played on the phone | also the Pages screen, *Say what's ahead*, the phone's battery on pages 26 and 27, voice mode (#232) and a partner's vertical speed (#82) |
+| Both | the climb flow, the approach by GPS, calibration, Auto Pause, Sounds, the grade scale, resuming after a crash, the page switches in Garmin Connect's settings | the same |
+| Price | free | paid |
+
+The free edition lists Premium's routes and menu rows too, marked Premium; they do nothing when picked, and their code is not in it at all, so nothing the phone sends can turn it into Premium (#295). Ferrata Premium is bought in the Connect IQ store, which ties it to your Garmin account; the phone app is free for both and has no purchase of its own. Ferrata Demo, free, shows every page, Premium's marked as Premium (#297).
 
 ## Features
 
-During the climb, Up and Down move through the pages that are on, each answering a different question ([Pages](docs/pages.md)). A default set is on (the approach's screen and pages 1, 5, 14, 28, 31, 32P and 37); turn others on or off in Garmin Connect's settings for Ferrata, or choose and order them with pictures in the Ferrata phone app's Pages screen (#235). Every height and distance follows the watch's units, metres or feet.
+During the climb, Up and Down move through the pages that are on, each answering a different question ([Pages](docs/pages.md)). A default set is on (the approach's screen and pages 1, 5, 14, 28, 31 and 32P, and 37 in Ferrata Premium); turn others on or off in Garmin Connect's settings for Ferrata, or, with Ferrata Premium, choose and order them with pictures in the Ferrata phone app's Pages screen (#235). Every height and distance follows the watch's units, metres or feet.
 
 | Screenshot | Description |
 |-|:-|
@@ -84,27 +106,27 @@ The font sizes, per screen resolution, and how the bitmaps are made: [Fonts](doc
 You need the [Garmin Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/), a developer key, and [Git LFS](https://git-lfs.com) before cloning, as images and fonts are stored with it. The included `Makefile` drives everything from the command line:
 
 ```sh
-make build       # FerrataTime.prg for the epix Pro (Gen 2) 47 mm; another watch: make build DEVICE=fenix7x
-make sideload    # build for the watch on USB and copy it over (brew install libmtp)
-make run         # build, start the simulator, load it
-make test        # the unit tests, in the simulator, which it starts
-make export      # export/FerrataTime.iq, the store bundle for every product
+make build              # FerrataTime-dev.prg, the development build, for the epix Pro (Gen 2) 47 mm; another watch: make build DEVICE=fenix7x
+make sideload           # build for the watch on USB and copy it over (brew install libmtp)
+make run                # build, start the simulator, load it
+make test               # the unit tests, in the simulator, which it starts
+make export EDITION=lite  # export/FerrataTime.iq, Ferrata's store bundle for every product
 ```
 
-Each builds Ferrata's free edition, Lite, unless told otherwise: `EDITION=premium` builds Ferrata Premium, the paid edition, an app of its own (`FerrataTime-premium.prg`; #294), and `DEMO=1` Ferrata Demo: `make sideload DEMO=1` puts it on the watch beside Ferrata. `REPLAY=1` builds the replay build, which plays a recorded climb in the simulator in place of the sensors (`make replay FIT=/path/to/track.fit`, then `make run REPLAY=1`). No build runs every unit test: a full check is `make test`, `make test EDITION=premium`, `make test REPLAY=1` and `make test DEMO=1`, as CI runs them. The store's bundles are named for where they go: `make export VERSION=beta` for Ferrata's store beta and `make export` for the public app; `make export EDITION=premium` for Ferrata Premium's listing; `make export DEMO=1 VERSION=beta` for Ferrata Demo's store beta, and `make export DEMO=1` for the public demo. Every release's tag builds and signs the three public bundles.
+Each builds the development build unless told otherwise (#311): Ferrata Premium's code with a switch between Lite and Premium in the hold-Up list, an app of its own named Ferrata Dev on the watch, and Ferrata Beta as the store beta (every app's name says what it is: [the names](docs/apps.md#the-names-on-the-watch); [The development build](docs/apps.md#the-development-build)). `EDITION=lite` builds Ferrata, the free edition (`FerrataTime.prg`), `EDITION=premium` Ferrata Premium, the paid edition (`FerrataTime-premium.prg`; #294), and `DEMO=1` Ferrata Demo: `make sideload DEMO=1` puts it on the watch beside the others. `REPLAY=1` builds the replay build, which plays a recorded climb in the simulator in place of the sensors (`make replay FIT=/path/to/track.fit`, then `make run REPLAY=1`). No build runs every unit test: a full check is `make test`, `make test EDITION=lite`, `make test EDITION=premium`, `make test REPLAY=1` and `make test DEMO=1`, as CI runs them. The store's bundles are named for where they go: `make export EDITION=lite` for Ferrata's listing and `make export EDITION=premium` for Ferrata Premium's; `make export VERSION=beta` for Ferrata Beta, the store beta, which is the development build, and `make export EDITION=lite VERSION=beta` (or `premium`) for the focused betas, Ferrata Beta Lite and Ferrata Beta Premium, once their listings exist; `make export DEMO=1 VERSION=beta` for Ferrata Demo's store beta, and `make export DEMO=1` for the public demo. A bare `make export` is refused: the development build has no listing. Every release's tag builds and signs the three public bundles. Every app's hold-Up list ends with About, from the first screen on: its version, the commit it was built from and its edition ("dev, as Premium" in the development build).
 
 The key, the variants, CI, releases, the store and its graphics (`make store-graphics`), and the replay in full: [Development](docs/development.md).
 
 ## Documentation
 
-* [The two apps](docs/apps.md): Ferrata and Ferrata Demo, their settings and controls, and the demo climb.
+* [The two apps](docs/apps.md): Ferrata and Ferrata Demo, their settings and controls, the development build (Ferrata Dev), and the demo climb.
 * [The climb flow](docs/climb-flow.md): the screens and menus from the route list to the summary, the GPS prompts, Auto Pause and resuming after a crash.
 * [Pages](docs/pages.md): every page, in order, and how the grades are shown.
 * [Recording](docs/recording.md): the activity saved to Garmin Connect, and its fields.
 * [Routes](docs/routes.md): the route format, the bundled routes, and the route tool.
 * [Devices](docs/devices.md): the supported watches, their palettes and launcher icons.
 * [Fonts](docs/fonts.md): the typeface, its sizes per resolution, and how the bitmaps are made.
-* [Development](docs/development.md): building, testing, CI, releases, the store, the launcher icons, the replay and the site.
+* [Development](docs/development.md): building, testing, CI, releases, the device gate, the store, the launcher icons, the replay and the site.
 * [The phone app](companion/android/README.md): the Android companion app, which plays the watch's sound cues on the phone, with Ferrata and Ferrata Premium alike; with Ferrata Premium (or Ferrata Demo) it also says what is ahead, answers questions asked on the watch, out loud too, sets the watch's pages and sends the phone's battery to the watch. How to build it.
 * [Privacy](https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html): what the watch app and the phone app read, keep and send.
 * [Design notes](docs/design.md): the design record in `design/`, the repository's layout, and the browser demo.

@@ -2,6 +2,13 @@
     <!-- The two apps' names (#140): Ferrata's (manifest.xml) and Ferrata Demo's (manifest-demo.xml). -->
     <string id="AppName">Ferrata</string>
     <string id="DemoAppName">Ferrata Demo</string>
+    <!-- The About page's version, build and edition (#311, FlowDraw.about): fallbacks for a build that
+         did not go through make, which stamps every build's own after these (STAMP in the Makefile; each
+         app's <app>/resources-stamp, gitignored, last on its jungle's resource path). They say the
+         build was not stamped rather than showing a value that may be wrong (owner, 2026-12-18). -->
+    <string id="AppVersion">not stamped</string>
+    <string id="AppCommit">not stamped</string>
+    <string id="AppEdition">not stamped</string>
     <!-- The phone's setting for the grade scale (#58), also in pages 20 and 21's menu. -->
     <string id="GradeScaleTitle">Grade scale</string>
     <string id="GradeScaleAf">A to F</string>

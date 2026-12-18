@@ -1,10 +1,12 @@
 # Build verification (#10), cut down from Climber Time's build.yml
 # (wkusnierczyk/garmin-climber-time#5), itself from Matrix Time's. Every push to main or a dev-*
 # release branch, and every pull request from this repository (not a fork's, below), compiles the
-# three apps, Ferrata Lite, Ferrata Premium (#294) and Ferrata Demo (#140), for one product per device
-# family, the set derived at run time from manifest.xml and the image's device definitions
-# (tools/ci-devices.py, #11), and checks that Premium's files leave Lite's release build alone (make
-# check-lite). The build job also compiles the replay variant (#57). The signed store bundle is built
+# four apps, Ferrata Lite, Ferrata Premium (#294), Ferrata Demo (#140) and the development build
+# (#311), for one product per device family, the set derived at run time from manifest.xml and the
+# image's device definitions (tools/ci-devices.py, #11), checks that none of the three production
+# builds holds anything of the development build (tools/check-dev-leak.py) and that Premium's and the
+# development build's files leave Lite's release build alone (make check-lite). The build job also
+# compiles the replay variant (#57). The signed store bundle is built
 # on a release tag, by release.yml (#233); an export on every push, with the throwaway key (#12), and
 # the checks that need no SDK (#14) come later, but for the fonts' (#230), in the build job. Beside
 # the build: the unit tests, in a job per build (#217), in the same container under a virtual display
@@ -167,20 +169,22 @@ jobs:
       # container job runs with HOME=/github/home; monkeyc and tools/ci-devices.py find them by
       # expanding ~.
       #
-      # The three apps, one product per device family (#11): resource qualifiers resolve per family,
+      # The four apps, one product per device family (#11): resource qualifiers resolve per family,
       # so that compiles every resolution any app ships. The product is the family's lowest Connect IQ
       # version, so an API too new for the oldest watch fails here; every product is built by make
       # export, today only in release.yml (#233), on every push once #12 is done. Ferrata Premium
-      # (#294) and Ferrata Demo (#140) are the same source under manifests of their own
-      # (premium.jungle, manifest-premium.xml; demo.jungle, manifest-demo.xml), with the same products
-      # (make check-manifests), published on their own, so each is built for each family too.
+      # (#294), Ferrata Demo (#140) and the development build (#311, Ferrata Beta in the store) are the
+      # same source under manifests of their own (premium.jungle, manifest-premium.xml; demo.jungle,
+      # manifest-demo.xml; dev.jungle, manifest-dev.xml), with the same products (make
+      # check-manifests), each published or sideloaded on its own, so each is built for each family
+      # too. Into bin/, which .gitignore names, so the About page's stamp (#311) is not -dirty.
       #
       # The set is resolved into a variable first, under bash's -e, so a failure to resolve it stops
       # the step; read straight into the loop from a process substitution, its exit status would be
       # lost and the step would build nothing and pass (playbook, reference/ci.md). The empty-set guard
       # is the other half of that rule. Past that, every build runs even after one fails, so a run
       # reports all the damage: a make in an if condition is exempt from -e.
-      - name: Build the three apps for one product per device family
+      - name: Build the four apps for one product per device family
         shell: bash
         env:
           HOME: /root
@@ -193,11 +197,12 @@ jobs:
           mkdir -p bin
           status=0
           while read -r family device; do
-            for app in lite premium demo; do
+            for app in lite premium demo dev; do
               case $app in
                 lite)    args=(EDITION=lite);    name="Ferrata Lite" ;;
                 premium) args=(EDITION=premium); name="Ferrata Premium" ;;
                 demo)    args=(DEMO=1);          name="Ferrata Demo" ;;
+                dev)     args=(EDITION=dev);     name="the development build" ;;
               esac
               out="bin/$device-$app.prg"
               echo "::group::$family -- $device ($name)"
@@ -213,9 +218,36 @@ jobs:
           done <<< "$devices"
           exit $status
 
+      # The About page's stamp (#311, STAMP in the Makefile): each app's the checkout's commit, not
+      # -dirty, as a fresh checkout's must be, since make export refuses a listing's bundle from
+      # uncommitted work and release.yml exports on such a checkout. bin/ and the stamps are ignored; a
+      # directory CI wrote and git did not ignore would show here.
+      - name: Check that the About page's stamp is the commit
+        shell: bash
+        run: |
+          commit=$(git -c safe.directory="$PWD" rev-parse HEAD | cut -c1-7)
+          test -n "$commit" || { echo "::error::no commit to compare the stamps with"; exit 1; }
+          for app in lite premium demo dev; do
+            grep -F "<string id=\"AppCommit\">$commit</string>" "$app/resources-stamp/strings/stamp.xml" || {
+              echo "::error::$app's stamp is not the bare commit:"; cat "$app/resources-stamp/strings/stamp.xml"
+              git -c safe.directory="$PWD" status --porcelain --untracked-files=all; exit 1; }
+          done
+
+      # Nothing of the development build in a production build (#311, tools/check-dev-leak.py): the
+      # jungles, and every family's Ferrata, Ferrata Premium and Ferrata Demo searched for the
+      # development build's strings, which every family's development build must hold, as the control.
+      # A family whose build failed above has no file here, and fails its read.
+      - name: Check that the production builds hold nothing of the development build
+        shell: bash
+        run: |
+          args=()
+          for f in bin/*-dev.prg; do args+=(--control "$f"); done
+          python3 tools/check-dev-leak.py --require "${args[@]}" bin/*-lite.prg bin/*-premium.prg bin/*-demo.prg
+
       # The Lite invariant (#294, playbook reference/editions.md): Lite's release PRG, built with and
-      # without Premium's files (premium/, premium.jungle, manifest-premium.xml), byte for byte the
-      # same, for one product per family, as above. A Premium file on Lite's path fails it; a
+      # without Premium's files (premium/, premium.jungle, manifest-premium.xml) and the development
+      # build's (dev/, dev.jungle, manifest-dev.xml; #311), byte for byte the same, for one product per
+      # family, as above. A Premium file on Lite's path fails it; a
       # (:premium) member leaking from a shared file is the unit tests' (source/tests/EditionTest.mc).
       # The set resolved first, for the reason the step above gives.
       - name: Check that Premium leaves Lite's build alone
@@ -230,31 +262,33 @@ jobs:
       # The replay build (#57) compiles too, so the code only it holds does not rot: for the epix Pro
       # (Gen 2) 47 mm only, as it plays in the simulator and is never shipped. Its recording is never
       # in the repository (a climber's own track), so a two-entry stand-in is written here, in the
-      # shape tools/fit2replay.py writes.
+      # shape tools/fit2replay.py writes. The development build's, make's default since #311, as make
+      # run REPLAY=1 builds it.
       - name: Build the replay variant
         env:
           HOME: /root
         run: |
           printf '[\n[30000,1000,null,null],\n[30010,1001,46.0,7.0]\n]\n' > resources-replay/replay.json
           make build REPLAY=1 DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key
-          ls -l FerrataTime-replay.prg
+          ls -l FerrataTime-dev-replay.prg
 
   # The unit tests (#46), as Matrix Time runs them: jobs of their own, so a red here is not read as a
   # compile failure. monkeydo pushes the test build into a running simulator, a GUI application;
   # the image carries the simulator and xvfb, and xvfb-run gives it a display. timeout-minutes,
   # because a hung monkeydo is this job's characteristic failure.
   #
-  # One job per build, side by side (#217): Ferrata's (Lite's); Ferrata Premium's (#294); the replay
-  # build (#57), on a stand-in recording, so the code only that build holds (loading the recording,
-  # its nulls) runs, not only compiles; and Ferrata Demo's (#140), whose tests hold that it plays the
-  # demo. Each test runs in the builds where it exercises something of that build's own: the drawing
+  # One job per build, side by side (#217): Ferrata's (Lite's); Ferrata Premium's (#294); the
+  # development build's (#311), with dev/source/tests, its switch; the replay build (#57), the
+  # development build's as make's default, on a stand-in recording, so the code only that build holds
+  # (loading the recording, its nulls) runs, not only compiles; and Ferrata Demo's (#140), whose tests
+  # hold that it plays the demo. Each test runs in the builds where it exercises something of that build's own: the drawing
   # tests, which every build draws with the same code, in Ferrata's two editions (source/tests/,
   # (:nodemo) beside (:noreplay)), so theirs are the long runs, Premium's with Premium's side of each
   # (:lite)/(:premium) pair and premium/source/tests; the zoom test that plays the demo frame by
   # frame, and the pages whose figures Ferrata Demo works out its own way (24 to 27, 35 and 36), in
   # Ferrata Demo's ((:demo)); ReplayTest.replayMatchesDemo in the replay build's ((:replay)). No build
-  # runs every test: a full check locally is make test, make test EDITION=premium, make test REPLAY=1
-  # and make test DEMO=1. make test streams the run, so the log's timestamps time each test. Measured
+  # runs every test: a full check locally is make test (the development build's), make test
+  # EDITION=lite, make test EDITION=premium, make test REPLAY=1 and make test DEMO=1. make test streams the run, so the log's timestamps time each test. Measured
   # on #217's PR: Ferrata's step 5 minutes, the replay's and Ferrata Demo's about 1 each (all three in
   # one step, one after another, took 24 minutes before #217). The limits leave wide room over that on
   # a slow runner.
@@ -269,9 +303,11 @@ jobs:
       matrix:
         include:
           - build: Ferrata
-            make: ''
+            make: EDITION=lite
           - build: Ferrata Premium
             make: EDITION=premium
+          - build: development build
+            make: EDITION=dev
           - build: replay
             make: REPLAY=1
           - build: Ferrata Demo
@@ -305,7 +341,7 @@ jobs:
       # simulator must see the same display. make test gates on the anchored "PASSED (" line, not on
       # monkeydo's exit status, which is 1 either way. HOME and DEVICE as in the build job. The
       # replay build's recording is the build job's stand-in, written for every build (the others do
-      # not read it). matrix.make unquoted, so Ferrata's empty one adds no argument.
+      # not read it). matrix.make unquoted, so that REPLAY=1's and the others are each one argument.
       - name: Run the unit tests in the ${{ matrix.build }} build
         timeout-minutes: 15
         env:
@@ -314,7 +350,7 @@ jobs:
           printf '[\n[30000,1000,null,null],\n[30010,1001,46.0,7.0]\n]\n' > resources-replay/replay.json
           xvfb-run -a make test ${{ matrix.make }} DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key
 
-  # The four builds' results as the one check the unit tests have always had, "unit tests": green
+  # The five builds' results as the one check the unit tests have always had, "unit tests": green
   # only when every build's is. always(), so a failed build reports red here rather than skipped.
   unit-tests:
     name: unit tests

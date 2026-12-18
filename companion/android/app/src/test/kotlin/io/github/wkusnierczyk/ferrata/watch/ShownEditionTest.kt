@@ -22,7 +22,8 @@ class ShownEditionTest {
     @Test
     fun `an installed Ferrata shows its edition`() {
         assertEquals(Edition.LITE, shown(watch(1, installed = FerrataApp.FERRATA)))
-        assertEquals(Edition.LITE, shown(watch(1, installed = FerrataApp.FERRATA_BETA)))
+        assertEquals(Edition.PREMIUM, shown(watch(1, installed = FerrataApp.FERRATA_BETA)))
+        assertEquals(Edition.PREMIUM, shown(watch(1, installed = FerrataApp.FERRATA_DEV)))
         assertEquals(Edition.PREMIUM, shown(watch(1, installed = FerrataApp.PREMIUM)))
         assertEquals(Edition.DEMO, shown(watch(1, installed = FerrataApp.DEMO_BETA)))
     }

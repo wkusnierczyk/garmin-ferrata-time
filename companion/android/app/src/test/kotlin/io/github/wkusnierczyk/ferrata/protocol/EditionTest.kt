@@ -74,7 +74,10 @@ class EditionTest {
     @Test
     fun `an app's edition comes from its id, and an id not Ferrata's is treated as Lite`() {
         assertEquals(Edition.PREMIUM, Edition.of(FerrataApp.PREMIUM.id))
-        assertEquals(Edition.LITE, Edition.of(FerrataApp.FERRATA_BETA.id))
+        // Ferrata Beta and Ferrata Dev are the development build, Premium's code: the switch's Lite
+        // side is the watch's to keep (#311).
+        assertEquals(Edition.PREMIUM, Edition.of(FerrataApp.FERRATA_BETA.id))
+        assertEquals(Edition.PREMIUM, Edition.of(FerrataApp.FERRATA_DEV.id))
         assertEquals(Edition.DEMO, Edition.of(FerrataApp.DEMO.id.uppercase()))
         assertEquals(Edition.LITE, Edition.of("00000000-0000-0000-0000-000000000000"))
         // The SDK's form, upper case with no hyphens, as Garmin Connect hands it over.

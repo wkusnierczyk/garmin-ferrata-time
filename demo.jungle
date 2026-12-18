@@ -15,8 +15,9 @@ base.excludeAnnotations = $(base.excludeAnnotations);nodemo
 # The editions (#294): Ferrata Demo shows every page, Premium's marked as Premium (#255, #297), so it
 # is built from Premium's side of the code: (:lite) left out, (:premium) and premium/source kept, as
 # premium.jungle has them. Not Premium's resources (premium/resources-base): the demo's name is its own
-# (manifest-demo.xml, DemoAppName). APPEND, as above.
-base.excludeAnnotations = $(base.excludeAnnotations);lite
+# (manifest-demo.xml, DemoAppName). And (:dev), as lite.jungle says (#311): the demo is a store app,
+# with the production builds' (:store) side. APPEND, as above.
+base.excludeAnnotations = $(base.excludeAnnotations);lite;dev
 base.sourcePath = $(base.sourcePath);premium/source
 
 # Ferrata Demo's launcher icons (#149, #264): the logo inverted on an orange disc, to tell the two
@@ -92,3 +93,10 @@ base.resourcePath = $(base.resourcePath);resources-sounds
 # The pages' switches (#125), Garmin Connect's last settings: their own folder, after every other one
 # (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above.
 base.resourcePath = $(base.resourcePath);resources-pages
+
+# The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
+# writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.
+# Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does
+# not exist, so a build that does not go through make shows the fallbacks, or the stamp the last make
+# build left. See STAMP in the Makefile.
+base.resourcePath = $(base.resourcePath);demo/resources-stamp

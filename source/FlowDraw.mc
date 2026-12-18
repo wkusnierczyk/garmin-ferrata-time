@@ -217,10 +217,12 @@ module FlowDraw {
                 } else {
                     outline(d, 0.08, top, 0.84, h, h / 2, it.colour, 0.009);
                 }
-                // Lite's Premium row (#255, #295): its label raised, Premium on the second line.
-                var ly = it.premium ? y - PREMIUM_RAISE : y;
+                // Lite's Premium row (#255, #295), or a row with a second line (the development build's
+                // Edition, #311): its label raised, the tag on the second line.
+                var tag = it.premium ? "Premium" : it.sub;
+                var ly = tag != null ? y - PREMIUM_RAISE : y;
                 d.textCapCentre(0.5, ly, f, it.shown[2] as String, it.fill ? Graphics.COLOR_BLACK : Flow.WHITE);
-                if (it.premium) { d.textCapCentre(0.5, y + PREMIUM_DROP, font(d, false, size(false, PREMIUM_TAG)), "Premium", Flow.GREY); }
+                if (tag != null) { d.textCapCentre(0.5, y + PREMIUM_DROP, font(d, false, size(false, PREMIUM_TAG)), tag, Flow.GREY); }
                 // Voice mode's rows (#232): the microphone at the pill's left, in the row's colour.
                 if (it.id == :speak || it.id == :askChoice) { Symbols.mic(d, 0.2, y + 0.01, 0.05, it.colour); }
             } else {

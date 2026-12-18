@@ -17,10 +17,21 @@ owner's picks, 2026-12-17, on #264):
     phone-mono.svg       the phone's notification and themed icon: the mountain, the route cut out
     store-ferrata.svg    Ferrata's Connect IQ store icon: black ground, white mountain, rust route
                          (Ferrata Demo's is phone-play.svg)
+    store-premium.svg    Ferrata Premium's store icon: store-ferrata.svg with the gold star
     site-mark-light.svg  the product page's mark, rust, cropped to the mountain; on the page it is
     site-mark-dark.svg   inline (site_mark()) and takes the site's --accent, these are its two colours
     favicon.svg          the site's tab icon: the mark, rust, #ff7a4a in a dark browser (written to
                          docs/favicon.svg too)
+
+Ferrata Premium's store cover is Ferrata's with the family's Premium mark (#298; playbook,
+reference/graphics.md, #189), as Rockits Premium's is beside Rockits' (owner, 2026-12-18, over #255's
+"no star"): a five-point gold star in the top-right corner, 0.19 of the edge, as Matrix Time,
+Heartrate Time and Rockits have it. It stands on the black ground with no disc, 0.02 of the edge from
+the top and the right rather than the family's 0.04, so that it clears the second summit's slope, the
+summit and the route's last dot (a disc there, or the 0.04 inset, cut into the summit). Drawn here,
+in the SVG, so rsvg-convert draws the cover in one pass, as it draws the others. Premium's launcher
+icon has no star: it is Ferrata's, watch-ferrata.svg (owner, 2026-12-18: a watch holds one of the two,
+told apart by its name, Ferrata or Ferrata Premium).
 
 A vector drawable cannot mask, so the phone's one-colour icons take the cut-out as an outline:
 outline() is the mountain and the route's outline, a stroke with round joins and a disc at each end,
@@ -54,6 +65,12 @@ PHONE_SCALE = PHONE_SAFE / 48
 PHONE_OFFSET = (PHONE_LAYER - PHONE_SAFE) / 2
 # The mark on the product page: the box cropped to the mountain, so its foot is the box's bottom.
 MARK_BOX = "6 17 36 21"
+# Ferrata Premium's mark on its store cover (#298): Matrix Time's star (its
+# premium/tools/launcher_icon.py), as fractions of the box's edge. Its outer radius; from the top and
+# right edges to its bounding circle, nearer the corner than the family's 0.04 and with no disc, clear
+# of the mountain; the inner vertices as a fraction of the outer radius.
+GOLD = "#FFC42E"
+STAR_RADIUS, STAR_INSET, STAR_INNER = 0.19, 0.02, 0.45
 
 
 def num(v):
@@ -130,15 +147,29 @@ def cut_out(fill, box, transform, style=""):
     return svg(style + masked(fill, transform), box)
 
 
+def star(edge=48):
+    """Ferrata Premium's mark in a box of the given edge: the gold star in the top-right corner."""
+    r = edge * STAR_RADIUS
+    cx, cy = edge - r - edge * STAR_INSET, r + edge * STAR_INSET
+    points = []
+    for i in range(10):
+        radius = r if i % 2 == 0 else r * STAR_INNER
+        angle = -math.pi / 2 + i * math.pi / 5
+        points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
+    return f'<polygon points="{poly(points)}" fill="{GOLD}"/>'
+
+
 def designs():
     """Every design, file name to SVG."""
     dark = f"<style>@media (prefers-color-scheme: dark) {{ .m {{ fill: {SITE_DARK}; }} }}</style>"
+    store = f'<rect width="48" height="48" fill="#000000"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'
     return {
         "watch-ferrata.svg": svg(drawing(THICKER, 1.2, BRIGHT, "#000")),
         "watch-demo.svg": svg(f'<circle cx="24" cy="24" r="24" fill="{BRIGHT}"/>{drawing(THICKER, 0.95, "#000", BRIGHT)}'),
         "phone-play.svg": svg(f'<rect width="48" height="48" fill="{RUST}"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
         "phone-mono.svg": cut_out("#000000", "0 0 48 48", CENTRE),
-        "store-ferrata.svg": svg(f'<rect width="48" height="48" fill="#000000"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
+        "store-ferrata.svg": svg(store),
+        "store-premium.svg": svg(store + star()),
         "site-mark-light.svg": cut_out(RUST, MARK_BOX, ""),
         "site-mark-dark.svg": cut_out(SITE_DARK, MARK_BOX, ""),
         "favicon.svg": cut_out(RUST, "0 0 48 48", CENTRE, dark),

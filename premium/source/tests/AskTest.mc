@@ -181,12 +181,21 @@ module AskTest {
     function theAskList(logger as Logger) as Boolean {
         done();
         var f = new VoiceFlow();
-        Test.assertMessage(!f.openAsk(), "not before the start");
+        Test.assertMessage(f.openAsk(), "before the start too (#311)");
+        var m = f.menu as FlowMenu;
+        eq(m.items[m.items.size() - 1].id, :about, "About last");
+        for (var i = 0; i < m.items.size(); i++) {
+            Test.assertMessage(m.items[i].id != :askRow && m.items[i].id != :speak, "no question before the climb: " + FlowTest.ids(m));
+        }
+        f.press(:back);
+        Test.assertMessage(f.menu == null, "Back closes it");
         f.feed.start(:head);
         Test.assertMessage(f.openAsk(), "during the climb");
-        var m = f.menu as FlowMenu;
+        m = f.menu as FlowMenu;
         eq(m.id, :ask, "the Ask list");
-        eq(FlowTest.ids(m), "Next, Exit, Time left, Grade, Where, Last ride, Battery", "no Speak: the phone app does not offer it");
+        Test.assertMessage(FlowTest.ids(m).find("Next, Exit, Time left, Grade, Where, Last ride, Battery, ") == 0,
+            "no Speak: the phone app does not offer it: " + FlowTest.ids(m));
+        eq(m.items[m.items.size() - 1].id, :about, "About last");
         Test.assertMessage(!f.feed.paused(), "the climb goes on");
         Test.assertMessage(!m.items[0].premium, "nothing tagged in Premium");
         f.press(:start);
@@ -214,7 +223,8 @@ module AskTest {
         m = f.menu as FlowMenu;
         eq(m.items[0].id, :speak, "Speak first, offered");
         eq(m.items[0].colour, Flow.VOICE, "in the voice's orange");
-        eq(m.items.size(), 8, "then the questions");
+        eq(m.items[7].label, "Battery", "then the questions");
+        eq(m.items[m.items.size() - 1].label, "About", "then About");
         f.feed.discard();
         done();
         return true;

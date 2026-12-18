@@ -15,7 +15,11 @@ import Toybox.Test;
 //
 // Ferrata Demo is built from Premium's side (demo.jungle: (:lite) out, #255's "every page"), under a
 // name of its own that is not AppName, so it cannot be told apart here: the Premium test is (:nodemo),
-// and make check-manifests holds demo.jungle's exclusions instead.
+// and make check-manifests holds demo.jungle's exclusions instead. The development build (#311,
+// dev.jungle) is Premium's side too, with (:store) out in place of (:premium), under its own name: the
+// Premium test is (:store), and dev/source/tests/DevEditionTest.mc is the development build's.
+//
+// Each also asserts the edition Edition.isPremium gives, the run-time check shared code asks (#311).
 //
 // Unit tests are stripped from a release build, so this file leaves Lite's release PRG byte for byte
 // what it was (make check-lite). Functions of the file's own, not in a module as the other tests
@@ -24,12 +28,21 @@ import Toybox.Test;
 function liteDeclarationsStayOutOfPremium(logger as Logger) as Boolean {
     Test.assertEqualMessage(WatchUi.loadResource(Rez.Strings.AppName), "Ferrata",
         "a (:lite) declaration is compiled only into Lite, which is named Ferrata");
+    Test.assertMessage(!Edition.isPremium(), "Lite is not Premium");
     return true;
 }
 
-(:test, :premium, :nodemo)
+(:test, :premium, :store, :nodemo)
 function premiumDeclarationsStayOutOfLite(logger as Logger) as Boolean {
     Test.assertEqualMessage(WatchUi.loadResource(Rez.Strings.AppName), "Ferrata Premium",
         "a (:premium) declaration is compiled only into Premium, which is named Ferrata Premium");
+    Test.assertMessage(Edition.isPremium(), "Premium is Premium");
+    return true;
+}
+
+// Ferrata Demo shows every page, Premium's too (#255), so it is Premium to the code that asks.
+(:test, :demo)
+function theDemoIsPremium(logger as Logger) as Boolean {
+    Test.assertMessage(Edition.isPremium(), "Ferrata Demo is built from Premium's side");
     return true;
 }

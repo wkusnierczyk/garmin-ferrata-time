@@ -18,6 +18,9 @@ class FlowItem {
     // Lite's Premium row (#255, #295; the playbook's reference/editions.md): tagged Premium on its
     // second line, inert (Start on it does nothing), not dimmed.
     var premium as Boolean = false;
+    // A second line of its own, drawn as Lite's Premium tag is: the development build's Edition row's
+    // way (#311).
+    var sub as String? = null;
     var shown as Array<String?> = new Array<String?>[5];
     var fonts as Array<Number> = [0, 0, 0, 0, 0] as Array<Number>;
 
@@ -551,6 +554,11 @@ class FlowMenus {
             // Back to the pause menu, the climb still paused.
             menu = m.parent;
             keepSounds(id == :soundsOn ? Sounds.ON : (id == :soundsPrompts ? Sounds.PROMPTS : Sounds.OFF));
+        } else if (id == :about) {
+            // About's page over the list (#311); Back there returns to it.
+            showAbout();
+        } else if (id == :devEdition) {
+            flipEdition(m, it);
         } else if (id == :askChoice) {
             // Pages 20 and 21's Ask row (#232): the Ask list, Back returning to GRADES.
             open(askMenu(), m);
@@ -666,45 +674,78 @@ class FlowMenus {
     }
 
     // Pages 20 and 21's Ask row (#232; owner, 2026-12-18): there holding Up opens GRADES, so Ask is
-    // its last row, in the voice's orange; Start on it opens the Ask list. Tagged Premium in Lite.
+    // its last row, in the voice's orange; Start on it opens the Ask list. Tagged Premium in Lite (by
+    // Edition.isPremium, so the development build's switch reaches it, #311).
     function askItem() as FlowItem {
         var it = new FlowItem(:askChoice, "Ask", Flow.VOICE);
-        it.premium = lite();
+        it.premium = !Edition.isPremium();
         return it;
     }
 
-    // Whether this is Lite, whose Premium rows are tagged and inert (#255, #295).
-    (:lite) function lite() as Boolean { return true; }
-    (:premium) function lite() as Boolean { return false; }
-
     // ---------------------------------------------------------------- Ask (#232)
 
-    // Holding Up elsewhere than pages 20 and 21 (Delegate.onMenu): the Ask list (232.1 A), while the
-    // climb goes on, over the pages or the approach's screen; not while anything of the flow is open
-    // over them, nor while the phone listens. Over an answer or an error, the list again. Auto Pause's
-    // toast over the page closes first (#218). False when none opens.
+    // Holding Up elsewhere than pages 20 and 21 (Delegate.onMenu): the Ask list (232.1 A), from every
+    // screen, the first ones too (#311): over the pages, the approach's screen, the ready screen or the
+    // route list (which Back returns to); not over another menu, the altitude entry or a point's
+    // details, CALIBRATED or a toast, nor while the phone listens. Over an answer or an error, the list
+    // again. Auto Pause's toast over the page closes first (#218). False when none opens.
     function openAsk() as Boolean {
         if (toastOverPages()) { closeToast(); }
-        if (!feed.climbing() || isOpen() || calibrated != null || toast != null || voiceWaiting()) { return false; }
+        var m = menu, routes = m != null && m.id == :routes;
+        if ((isOpen() && !routes) || calibrated != null || toast != null || voiceWaiting()) { return false; }
         voiceClose();
-        open(askMenu(), null);
+        open(askMenu(), routes ? m : null);
         feed.recorder.menuOpened(false);
         return true;
     }
 
-    // ASK in Lite (#255, #295): Speak and the questions, every row tagged Premium and inert; none of
-    // voice mode's code is in Lite.
-    (:lite)
+    // ASK (232.1 A): during the climb, Speak first while the phone app offers it (Ask.offered: its Ask by
+    // voice switch on, 232.7 A), in the voice's orange, then the questions (Answers.QUESTIONS); in Lite
+    // (#255, #295) Speak and the questions all tagged Premium and inert, none of voice mode's code in
+    // it. Lite or Premium by Edition.isPremium, so the development build's switch reaches it (#311).
+    // Before the climb starts, and after it, the questions have nothing to answer: none. Last, in every
+    // app, the development build's Edition, then About (#311), so both are reached from the first screen.
     function askMenu() as FlowMenu {
-        var rows = [new FlowItem(:speak, "Speak", Flow.VOICE)] as Array<FlowItem>;
-        for (var i = 0; i < Flow.ASK_ROWS.size(); i++) {
-            var it = new FlowItem(:askRow, Flow.ASK_ROWS[i], Flow.WHITE);
-            it.point = i;
-            rows.add(it);
+        var rows = [] as Array<FlowItem>;
+        if (feed.climbing()) {
+            var lite = !Edition.isPremium();
+            if (lite || speakOffered()) { rows.add(new FlowItem(:speak, "Speak", Flow.VOICE)); }
+            for (var i = 0; i < Flow.ASK_ROWS.size(); i++) {
+                var it = new FlowItem(:askRow, Flow.ASK_ROWS[i], Flow.WHITE);
+                it.point = i;
+                rows.add(it);
+            }
+            for (var i = 0; i < rows.size(); i++) { rows[i].premium = lite; }
         }
-        for (var i = 0; i < rows.size(); i++) { rows[i].premium = lite(); }
+        var last = switchRows();
+        for (var i = 0; i < last.size(); i++) { rows.add(last[i]); }
+        rows.add(new FlowItem(:about, "About", Flow.WHITE));
         return new FlowMenu(:ask, rows);
     }
+
+    // The production apps have no switch: their edition is a fact of the build (Edition.isPremium).
+    (:store)
+    function switchRows() as Array<FlowItem> { return [] as Array<FlowItem>; }
+
+    (:dev)
+    function switchRows() as Array<FlowItem> { return [DevEdition.row()] as Array<FlowItem>; }
+
+    // The development build's Edition row: the switch flipped (DevEdition.flip), and the list made
+    // again, so its questions are tagged or not as the edition now is, the row still selected.
+    (:store)
+    function flipEdition(m as FlowMenu, it as FlowItem) as Void {}
+
+    (:dev)
+    function flipEdition(m as FlowMenu, it as FlowItem) as Void {
+        DevEdition.flip(it);
+        var again = askMenu(), sel = again.indexOf(DevEdition.ROW);
+        open(again, m.parent);
+        again.sel = sel;
+    }
+
+    // Whether the phone app offers Speak (Ask.offered): Premium's; Lite shows it tagged anyway.
+    (:lite) function speakOffered() as Boolean { return false; }
+    (:premium) function speakOffered() as Boolean { return Ask.offered && Phone.listening; }
 
     (:lite) function voiceUp() as Boolean { return false; }
     (:lite) function voiceWaiting() as Boolean { return false; }
@@ -713,20 +754,6 @@ class FlowMenus {
     (:lite) function pressVoice(key as Symbol) as Boolean { return false; }
     (:lite) function speak() as Void {}
     (:lite) function askRow(i as Number) as Void {}
-
-    // ASK in Premium (232.1 A): Speak first while the phone app offers it (Ask.offered: its Ask by
-    // voice switch on, 232.7 A), in the voice's orange, then the questions (Answers.QUESTIONS).
-    (:premium)
-    function askMenu() as FlowMenu {
-        var rows = [] as Array<FlowItem>;
-        if (Ask.offered && Phone.listening) { rows.add(new FlowItem(:speak, "Speak", Flow.VOICE)); }
-        for (var i = 0; i < Flow.ASK_ROWS.size(); i++) {
-            var it = new FlowItem(:askRow, Flow.ASK_ROWS[i], Flow.WHITE);
-            it.point = i;
-            rows.add(it);
-        }
-        return new FlowMenu(:ask, rows);
-    }
 
     (:premium) function voiceUp() as Boolean { return Ask.up(); }
     (:premium) function voiceWaiting() as Boolean { return Ask.waiting(); }
@@ -796,6 +823,9 @@ class FlowMenus {
         if (q.length() > 0) { answer(q, false); }
         return true;
     }
+
+    // About's page (#311); a test's flow counts it instead.
+    function showAbout() as Void { About.show(); }
 
     // Whether the phone is connected; a test's flow says.
     function phoneConnected() as Boolean { return System.getDeviceSettings().phoneConnected; }
