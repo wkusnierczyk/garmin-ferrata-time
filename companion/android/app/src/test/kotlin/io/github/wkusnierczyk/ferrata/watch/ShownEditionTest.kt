@@ -9,7 +9,7 @@ import org.junit.Test
 /** Which edition's features the screens show (#296): the Ferrata running, else the one installed. */
 class ShownEditionTest {
     private fun watch(id: Long, installed: FerrataApp? = null, running: FerrataApp? = null) =
-        Watch(id, "Watch $id", connected = true, ferrata = installed, runningApp = running)
+        Watch(id, "Watch $id", connected = true, installedApps = setOfNotNull(installed), runningApp = running)
 
     private fun shown(vararg watches: Watch) = LinkState(watches = watches.toList()).edition
 
@@ -43,6 +43,38 @@ class ShownEditionTest {
             shown(watch(1, running = FerrataApp.FERRATA), watch(2, running = FerrataApp.DEMO), watch(3, running = FerrataApp.PREMIUM)),
         )
         assertEquals(Edition.DEMO, shown(watch(1, installed = FerrataApp.FERRATA), watch(2, installed = FerrataApp.DEMO)))
+    }
+
+    @Test
+    fun `an app removed gives way to the one still installed`() {
+        val demoThenLite = watch(1).installed(FerrataApp.DEMO).installed(FerrataApp.FERRATA)
+        assertEquals(Edition.DEMO, shown(demoThenLite))
+        assertEquals(Edition.LITE, shown(demoThenLite.notInstalled(FerrataApp.DEMO)))
+        val premiumAndLite = watch(1).installed(FerrataApp.FERRATA).installed(FerrataApp.PREMIUM)
+        assertEquals(Edition.PREMIUM, shown(premiumAndLite))
+        assertEquals(Edition.LITE, shown(premiumAndLite.notInstalled(FerrataApp.PREMIUM)))
+        assertEquals(FerrataApp.FERRATA, premiumAndLite.notInstalled(FerrataApp.PREMIUM).ferrata)
+    }
+
+    @Test
+    fun `the last app removed leaves none`() {
+        assertNull(watch(1).installed(FerrataApp.FERRATA).notInstalled(FerrataApp.FERRATA).ferrata)
+    }
+
+    @Test
+    fun `an app not installed, never seen, changes nothing`() {
+        val lite = watch(1).installed(FerrataApp.FERRATA)
+        assertEquals(FerrataApp.FERRATA, lite.notInstalled(FerrataApp.PREMIUM).ferrata)
+    }
+
+    @Test
+    fun `the checklist names the watch whose Ferrata is the edition shown`() {
+        val lite = watch(1, installed = FerrataApp.FERRATA)
+        val premium = watch(2, installed = FerrataApp.PREMIUM)
+        assertEquals(premium, LinkState(watches = listOf(lite, premium)).ferrataWatch)
+        val running = watch(3, installed = FerrataApp.PREMIUM, running = FerrataApp.FERRATA)
+        assertEquals(running, LinkState(watches = listOf(premium, running)).ferrataWatch)
+        assertNull(LinkState(watches = listOf(watch(4))).ferrataWatch)
     }
 
     @Test

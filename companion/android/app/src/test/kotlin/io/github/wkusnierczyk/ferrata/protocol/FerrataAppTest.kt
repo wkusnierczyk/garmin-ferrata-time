@@ -69,9 +69,4 @@ class FerrataAppTest {
             FerrataApp.entries.associateWith { it.edition },
         )
     }
-
-    @Test
-    fun `on a watch with several, Ferrata Premium is the one shown first`() {
-        assertEquals(FerrataApp.PREMIUM, FerrataApp.entries.first())
-    }
 }

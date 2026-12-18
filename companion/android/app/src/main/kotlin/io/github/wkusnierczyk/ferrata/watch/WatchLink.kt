@@ -53,13 +53,31 @@ data class Watch(
     val id: Long,
     val name: String,
     val connected: Boolean,
-    /** Which of Ferrata's apps is on the watch (Premium first); null when none is, or not known yet. */
-    val ferrata: FerrataApp? = null,
+    /**
+     * Ferrata's apps Garmin Connect says are on the watch: added as it finds each, taken out as it
+     * says one is not there, kept through a refresh until it says otherwise.
+     */
+    val installedApps: Set<FerrataApp> = emptySet(),
     /** The Ferrata that said hello (or sent a cue) since the watch last connected; null when none runs. */
     val runningApp: FerrataApp? = null,
 ) {
+    /**
+     * Which of Ferrata's apps is on the watch: of several, Premium, then the Demo, then Lite
+     * ([FerrataApp.shownFirst]); null when none is, or not known yet.
+     */
+    val ferrata: FerrataApp? get() = FerrataApp.shownFirst(installedApps)
+
     /** Ferrata on the watch said hello since the watch last connected: it is running. */
     val running: Boolean get() = runningApp != null
+
+    /** The Ferrata the watch stands for: the one running, else the one installed. */
+    val app: FerrataApp? get() = runningApp ?: ferrata
+
+    /** Garmin Connect says [app] is on the watch. */
+    fun installed(app: FerrataApp): Watch = copy(installedApps = installedApps + app)
+
+    /** Garmin Connect says [app] is not on the watch: removed, the next one ranked is shown. */
+    fun notInstalled(app: FerrataApp): Watch = copy(installedApps = installedApps - app)
 }
 
 /**
@@ -102,6 +120,13 @@ data class LinkState(
             val known = running.ifEmpty { watches.mapNotNull { it.ferrata?.edition } }
             return known.minByOrNull { it.shownRank }
         }
+
+    /**
+     * The watch the setup checklist names with its Ferrata ([Watch.app]): the one whose Ferrata is
+     * the [edition] shown, so the checklist and the climb screen agree; null while none is known.
+     */
+    val ferrataWatch: Watch?
+        get() = edition?.let { shown -> watches.firstOrNull { it.app?.edition == shown } }
 }
 
 /**
@@ -236,7 +261,7 @@ object WatchLink {
                         id = device.deviceIdentifier,
                         name = device.friendlyName ?: "Watch",
                         connected = status == IQDeviceStatus.CONNECTED,
-                        ferrata = old?.ferrata,
+                        installedApps = old?.installedApps.orEmpty(),
                         runningApp = old?.runningApp.takeIf { status == IQDeviceStatus.CONNECTED },
                     )
                 },
@@ -254,11 +279,11 @@ object WatchLink {
         FerrataApp.entries.forEach { app ->
             runCatching {
                 ciq.getApplicationInfo(app.id, device, object : IQApplicationInfoListener {
-                    override fun onApplicationInfoReceived(info: IQApp) = setWatch(device.deviceIdentifier) {
-                        it.copy(ferrata = FerrataApp.shownFirst(listOfNotNull(it.ferrata, app)))
-                    }
+                    override fun onApplicationInfoReceived(info: IQApp) =
+                        setWatch(device.deviceIdentifier) { it.installed(app) }
 
-                    override fun onApplicationNotInstalled(id: String) = Unit
+                    override fun onApplicationNotInstalled(id: String) =
+                        setWatch(device.deviceIdentifier) { it.notInstalled(app) }
                 })
             }
         }

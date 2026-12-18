@@ -76,7 +76,8 @@ class EditionTest {
         assertEquals(Edition.PREMIUM, Edition.of(FerrataApp.PREMIUM.id))
         assertEquals(Edition.LITE, Edition.of(FerrataApp.FERRATA_BETA.id))
         assertEquals(Edition.DEMO, Edition.of(FerrataApp.DEMO.id.uppercase()))
-        assertEquals(Edition.LITE, Edition.of("00000000-0000-0000-0000-000000000000"))        // The SDK's form, upper case with no hyphens, as Garmin Connect hands it over.
+        assertEquals(Edition.LITE, Edition.of("00000000-0000-0000-0000-000000000000"))
+        // The SDK's form, upper case with no hyphens, as Garmin Connect hands it over.
         assertEquals(Edition.PREMIUM, Edition.of("EA5A762A838B4802B6FC31595110D76F"))
         assertEquals(Edition.DEMO, Edition.of(FerrataApp.DEMO_BETA.id.replace("-", "")))
     }
