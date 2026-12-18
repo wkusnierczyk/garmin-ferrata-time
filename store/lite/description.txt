@@ -1,5 +1,7 @@
 Ferrata is a via ferrata app for Garmin watches. It follows your climb on the route from the watch's altitude and GPS position, and shows where you are and what is ahead on pages you move between with the Up and Down buttons.
 
+Ferrata keeps two things on the watch: the route you used last, and the climb in progress, until it ends, so that it can carry on after the app is closed. They stay on the watch and go nowhere else.
+
 This is the free edition. It comes with one route, the Daubenhorn above Leukerbad, and shows your climb live on the watch without saving it to Garmin Connect.
 
 Its pages show the route's profile with your place on it and the grade of each section, from the side and from the front, each also close up; a column of the grades ahead; the current grade; the distance, ascent and time done and left; the distance, ascent and time to the next exit, rest, danger and the top; your vertical speed; and the time moving and resting, with the stops. A short set of pages is on at first; turn the others on, or off, in Garmin Connect's settings. Grades are named A to F or K1 to K6, as you choose.
