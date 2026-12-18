@@ -18,7 +18,8 @@ holds them together:
     manifest may carry its own app's store beta id instead, pinned beside it, and never another's;
   - each asks for exactly the permissions in PERMISSIONS: the demo reads no sensors (SensorInput is
     (:nodemo)) and records nothing (GarminSession is (:nodemo), #53), so it asks for the
-    communications alone. Pinned per app, so Lite's may change on its own (#295);
+    communications alone; Lite records nothing either (#255, #295: GarminSession is Premium's,
+    premium/source), so it asks for no Fit permission. Pinned per app;
   - Premium's version may differ from Lite's: each edition gets a new version on its own terms; and
     the development build's, raised before each beta upload. The demo's may not: it follows Ferrata's
     releases. The demo's name differs (DemoAppName); Premium's and the development build's do not,
@@ -68,7 +69,7 @@ PINNED = {
 }
 # The permissions each app asks for, exactly. The development build's are Premium's, whose code it is.
 PERMISSIONS = {
-    LITE: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
+    LITE: ["Communications", "Positioning", "Sensor"],
     PREMIUM: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
     DEMO: ["Communications"],
     DEV: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],

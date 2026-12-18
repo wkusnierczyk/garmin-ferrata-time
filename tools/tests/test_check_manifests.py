@@ -153,6 +153,8 @@ def test_the_demo_needs_its_own_name(tree):
     ("manifest-demo.xml", "Positioning"),
     ("manifest-premium.xml", "Background"),
     ("manifest.xml", "Background"),
+    # Lite records nothing (#295).
+    ("manifest.xml", "Fit"),
 ])
 def test_the_permissions_are_pinned(tree, manifest, permission):
     change(tree, manifest, '<iq:uses-permission id="Communications"/>',

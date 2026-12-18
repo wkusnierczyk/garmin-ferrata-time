@@ -173,7 +173,7 @@ class Recorder extends NullRecorder {
     static const LAP = 19;
     static const RECORD = 20;
 
-    // The fields' ids, as resources-ferrata/fit/fit.xml names them; never renumbered, so old activities read
+    // The fields' ids, as premium/resources-base/fit/fit.xml names them; never renumbered, so old activities read
     // the same.
     static const F_SECTION = 0;
     static const F_PLACE = 1;

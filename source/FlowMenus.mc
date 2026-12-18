@@ -897,15 +897,13 @@ class FlowMenus {
 
     // ---------------------------------------------------------------- the resume (#54)
 
-    // The climb as kept for a resume (Resume's format): the tracker, the activity's counts, the
-    // prompts' state, and when and on which route; null when the recorder keeps nothing (not
-    // recording).
+    // The climb as kept for a resume (Resume's format): the tracker, the activity's counts (none in
+    // Lite, which records nothing, #295: an empty "r"), the prompts' state, and when and on which route.
     function kept() as Dictionary? {
         var rec = feed.recorder.toDict();
-        if (rec == null) { return null; }
         var d = {
             "v" => Resume.VERSION, "route" => feed.route.id, "at" => Resume.now(), "day" => Resume.today(),
-            "t" => feed.tracker.toDict(), "r" => rec,
+            "t" => feed.tracker.toDict(), "r" => rec != null ? rec : {} as Dictionary<String, Object>,
             "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted, "spoken" => Spoken.done()}
         } as Dictionary<String, Object>;
         var s = feed.settleFrom;
@@ -916,10 +914,10 @@ class FlowMenus {
     // Kept at each change of the climb (Feed.changed), and once KEEP_MS while it is going or
     // auto-paused (#208: its resting grows; paused by the climber, nothing moves that the restore does
     // not set again; the pause and Continue are changes);
-    // removed once it has ended, been saved or discarded. Only a climb that records (never the demo
-    // or a replay), and not while RESUME CLIMB? asks.
+    // removed once it has ended, been saved or discarded. Only a climb the feed keeps (in both
+    // editions, never the demo or a replay; Feed.keeps), and not while RESUME CLIMB? asks.
     function keep(ms as Number) as Void {
-        if (!feed.records() || resumable != null) { return; }
+        if (!feed.keeps() || resumable != null) { return; }
         keptMs += ms;
         if (!feed.changed && !((feed.running() || feed.autoPaused()) && keptMs >= KEEP_MS)) { return; }
         var why = feed.changed ? "change" : "tick";
@@ -933,9 +931,9 @@ class FlowMenus {
     // The app stops (App.onStop) with a climb not saved (owner, #54): one going or paused is kept, to
     // resume, and its activity so far saved, as it stands, as is an ended one's; the resume starts a
     // new one, so one climb may become two activities. A crash calls nothing: the climb as last kept
-    // resumes, its activity is lost.
+    // resumes, its activity is lost. Lite keeps the climb alike, and has no activity to save (#295).
     function closing() as Void {
-        if (!feed.records()) { return; }
+        if (!feed.keeps()) { return; }
         var p = phase();
         if (p == Tracker.IDLE) { return; }
         if (feed.climbing()) {
@@ -948,10 +946,10 @@ class FlowMenus {
 
     // At launch, a climb kept and not stale (Resume.check): RESUME CLIMB? when it is on this route,
     // in this format, and reads whole; else dropped, without a word. Over the route list, which
-    // Discard leaves open. A feed that does not record (the demo, a replay build) neither offers nor
+    // Discard leaves open. A feed that keeps nothing (the demo, a replay build) neither offers nor
     // drops it: it never touches the climb kept (review of #185).
     function offerResume(d as Dictionary) as Void {
-        if (!feed.records()) { return; }
+        if (!feed.keeps()) { return; }
         var k = new Kept(d);
         var why = k.num("v") != Resume.VERSION ? "format" : (!feed.route.id.equals(k.str("route")) ? "route"
             : (restored(k) == null ? "corrupt" : null));
@@ -965,8 +963,9 @@ class FlowMenus {
         open(resumeMenu(), null);
     }
 
-    // The tracker of the climb kept, with everything else in it checked: the activity's counts, the
-    // prompts' points and the waiting offset; null when anything is missing or wrong.
+    // The tracker of the climb kept, with everything else in it checked: the activity's counts (when
+    // the feed records: Lite has none to check, #295), the prompts' points and the waiting offset; null
+    // when anything is missing or wrong.
     function restored(k as Kept) as Tracker? {
         var t = Tracker.fromDict(feed.route, k.sub("t"));
         var f = k.sub("f"), n = feed.route.points.size();
@@ -975,8 +974,8 @@ class FlowMenus {
         f.nums("quieted", n);
         if (f.d.hasKey("spoken")) { f.nums("spoken", 0); }
         k.maybeFloat("s");
-        var probe = new Recorder(new FitSession());
-        if (!probe.restore(k.sub("r")) || !f.ok || !k.ok) { return null; }
+        var r = k.sub("r");
+        if ((feed.records() && !(new Recorder(new FitSession())).restore(r)) || !f.ok || !k.ok) { return null; }
         return t;
     }
 
@@ -1253,12 +1252,12 @@ class FlowMenus {
         return new FlowMenu(:head, [new FlowItem(:continue, "Continue approach", Flow.WHITE), startAscentItem()]);
     }
 
-    // Save, Resume or Discard, so Discard is last.
+    // Save, Resume or Discard, so Discard is last. Lite records nothing (#255, #295): its Save is tagged
+    // Premium and inert, by Edition.isPremium, so the development build's switch reaches it.
     function summaryMenu() as FlowMenu {
-        return new FlowMenu(:summary, [
-            new FlowItem(:save, "Save", Widgets.GREEN),
-            new FlowItem(:resume, "Resume", Flow.WHITE),
-            discardItem()]);
+        var save = new FlowItem(:save, "Save", Widgets.GREEN);
+        save.premium = !Edition.isPremium();
+        return new FlowMenu(:summary, [save, new FlowItem(:resume, "Resume", Flow.WHITE), discardItem()]);
     }
 
     // RESUME CLIMB? (#54), as DISCARD? asks: Resume first and selected, Discard its pill filled red.

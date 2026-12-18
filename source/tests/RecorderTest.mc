@@ -210,9 +210,9 @@ module RecorderTest {
         return true;
     }
 
-    // Ferrata's feed on the sensors records (Feed.records, not RecFeed's): a Recorder and one session
-    // from the start, none before.
-    (:test, :noreplay)
+    // Ferrata Premium's feed on the sensors records (Feed.records, not RecFeed's): a Recorder and one
+    // session from the start, none before.
+    (:test, :premium, :noreplay)
     function sensorsRecord(logger as Logger) as Boolean {
         var f = new RecFeed(RouteTest.demo(), false);
         f.forced = false;
@@ -221,6 +221,24 @@ module RecorderTest {
         f.start(:head);
         Test.assertMessage(f.recorder instanceof Recorder, "a recorder");
         Test.assertEqualMessage(f.sessions, 1, "one session");
+        return true;
+    }
+
+    // Lite's feed on the sensors records nothing (#255, #295): no Recorder, no session, from the start
+    // to the end; the summary's Save is tagged Premium and inert (FlowTest), so nothing is ever saved.
+    (:test, :lite, :noreplay)
+    function liteNeverRecords(logger as Logger) as Boolean {
+        var f = new RecFeed(RouteTest.demo(), false);
+        f.forced = false;
+        Test.assertMessage(!f.records(), "Lite does not record");
+        f.start(:head);
+        Test.assertMessage(!(f.recorder instanceof Recorder), "no recorder");
+        for (var k = 0; k < 5; k++) { f.tick(); }
+        f.pause();
+        f.resume();
+        f.end(-1);
+        f.discard();
+        Test.assertEqualMessage(f.sessions, 0, "no session");
         return true;
     }
 

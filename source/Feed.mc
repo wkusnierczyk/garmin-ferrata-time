@@ -23,7 +23,7 @@ class Feed {
     var input as Input;
     var tracker as Tracker;
     // The climb's activity (#53): a Recorder from the start to Save or Discard when the climb may be
-    // recorded (records()), else one that records nothing.
+    // recorded (records(), Ferrata Premium's alone), else one that records nothing.
     var recorder as NullRecorder = new NullRecorder();
     // The offset before the last calibration, while it waits for a reading with an altitude (the
     // tracker's pending): its change goes to the recorder when it settles.
@@ -88,12 +88,23 @@ class Feed {
     }
 
     // Whether the climb may be recorded as a Garmin activity (the Recorder, #53, keys on this, not on
-    // demo): never in the demo, never in a replay build, whose input is not the watch's.
+    // demo): in Ferrata Premium alone (#255, #295: Lite shows the climb live and saves nothing; by
+    // Edition.isPremium, so the development build's switch reaches it; Lite has neither the session's
+    // code, GarminSession, nor the Fit permissions), never in the demo, never in a replay build, whose
+    // input is not the watch's.
     (:noreplay)
-    function records() as Boolean { return !demo; }
+    function records() as Boolean { return !demo && Edition.isPremium(); }
 
     (:replay)
     function records() as Boolean { return false; }
+
+    // Whether the climb is kept for a resume after a crash or a restart (#54; FlowMenus.keep): in both
+    // editions (#295), never in the demo or a replay build, which neither offer nor drop a climb kept.
+    (:noreplay)
+    function keeps() as Boolean { return !demo; }
+
+    (:replay)
+    function keeps() as Boolean { return false; }
 
     // The climb's recorder, made at its start: a Recorder only when records() says so.
     function newRecorder() as NullRecorder {
@@ -442,15 +453,17 @@ class Feed {
 }
 
 // The app's feed, made only by App.getInitialView for the app's view: its Recorder writes the watch's own activity
-// (#53), and the climb is kept in the watch's storage for a resume (#54). Ferrata Demo has no session
-// (it never records, and asks for no Fit permission), and keeps no climb (records() is false there).
+// (#53), in Ferrata Premium, and the climb is kept in the watch's storage for a resume (#54). Ferrata
+// (Lite) and Ferrata Demo have no session (neither records, and neither asks for the Fit permissions:
+// GarminSession is Premium's, premium/source, and (:nodemo)), and Ferrata Demo keeps no climb (keeps()
+// is false there).
 class AppFeed extends Feed {
 
     function initialize(r as Route) {
         Feed.initialize(r);
     }
 
-    (:nodemo)
+    (:premium, :nodemo)
     function newSession(name as String) as FitSession { return new GarminSession(name); }
 
     // In the watch's storage, for the next launch (#54).

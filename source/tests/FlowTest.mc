@@ -587,7 +587,8 @@ module FlowTest {
         return true;
     }
 
-    (:test)
+    // Ferrata Premium's Save (Lite records nothing, #295: liteSaveIsTaggedAndInert).
+    (:test, :premium)
     function saveReturnsToReady(logger as Logger) as Boolean {
         var f = flow();
         f.feed.start(:approachPoint);
@@ -603,6 +604,38 @@ module FlowTest {
         f.press(:back);
         Test.assertMessage(f.toast == null && !f.quit, "Back closes it at once");
         Test.assertEqualMessage(f.phase(), Tracker.IDLE, "on the ready screen");
+        return true;
+    }
+
+    // Lite records nothing (#255, #295): its summary has Premium's rows, Save tagged Premium and inert,
+    // Resume and Discard as in Premium; Discard ends it. Premium's Save is not tagged.
+    (:test, :lite)
+    function liteSaveIsTaggedAndInert(logger as Logger) as Boolean {
+        var f = flow();
+        f.feed.start(:approachPoint);
+        f.press(:start);
+        choose(f, :endHere);
+        var m = f.menu as FlowMenu;
+        Test.assertMessage(rows(m, [:save, :resume, :discard]), "Save, Resume, Discard: " + ids(m));
+        Test.assertMessage(m.items[0].premium, "Save tagged Premium");
+        Test.assertMessage(!m.items[1].premium && !m.items[2].premium, "Resume and Discard not");
+        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "the summary draws");
+        choose(f, :save);
+        Test.assertMessage(f.menu == m && f.phase() == Tracker.ENDED && f.toast == null, "inert: still ended, nothing saved");
+        choose(f, :discard);
+        choose(f, :yes);
+        Test.assertEqualMessage(f.phase(), Tracker.IDLE, "Discard: ready");
+        text(f.toast, "DISCARDED", "DISCARDED shows");
+        return true;
+    }
+
+    (:test, :premium)
+    function premiumSaveIsNotTagged(logger as Logger) as Boolean {
+        var f = flow();
+        f.feed.start(:approachPoint);
+        f.press(:start);
+        choose(f, :endHere);
+        Test.assertMessage(!(f.menu as FlowMenu).items[0].premium, "Save not tagged");
         return true;
     }
 
@@ -1032,8 +1065,9 @@ module FlowTest {
         Test.assertMessage(FlowDraw.draw(d, f), "F23, End with no exit in reach");
         choose(f, :endAt);
         f.press(:start);
+        // Lite's Save is tagged Premium and inert (#295): the summary stays, drawn with the tag.
         choose(f, :save);
-        Test.assertMessage(FlowDraw.draw(d, f), "F16, SAVED");
+        Test.assertMessage(FlowDraw.draw(d, f), Edition.isPremium() ? "F16, SAVED" : "the summary, Save tagged");
         return true;
     }
 

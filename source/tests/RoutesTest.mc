@@ -209,9 +209,10 @@ module RoutesTest {
         FlowTest.choose(f, :end);
         FlowTest.choose(f, :endAt);
         f.press(:start);
-        FlowTest.choose(f, :save);
+        FlowTest.choose(f, :discard);
+        FlowTest.choose(f, :yes);
         f.press(:back);
-        Test.assertMessage(f.toast == null && f.phase() == Tracker.IDLE && f.menu == null, "F1 after SAVED");
+        Test.assertMessage(f.toast == null && f.phase() == Tracker.IDLE && f.menu == null, "F1 after DISCARDED");
         f.press(:back);
         Test.assertMessage(f.menu != null && (f.menu as FlowMenu).id == :routes && !f.quit, "Back: F0");
         return true;
@@ -220,8 +221,9 @@ module RoutesTest {
     // A climb on the Daubenhorn, saved, then the Sulzfluh picked: nothing of the Daubenhorn's climb is
     // left (its tracker, its sections, its range of altitudes, the head offered, the landmark prompted,
     // the large altitude's size, the page), and the Sulzfluh's climb opens on the first page, its dots
-    // showing. Through the view, as the buttons drive it.
-    (:test)
+    // showing. Through the view, as the buttons drive it. Premium's: Lite saves nothing, and climbs the
+    // Daubenhorn alone (#295).
+    (:test, :premium)
     function nothingOfTheLastRouteLeft(logger as Logger) as Boolean {
         var list = entries(), a = Routes.open(list[0]) as Route;
         var v = new View(list, 0, Feed.on(a)), fl = v.flow as FlowMenus;

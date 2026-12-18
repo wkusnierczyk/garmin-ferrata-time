@@ -12,9 +12,10 @@
 # (:demo) is the demo app's side of Feed's choice of input (source/Feed.mc); the app keeps (:nodemo).
 base.excludeAnnotations = $(base.excludeAnnotations);demo
 
-# Ferrata's own resources (#53): the custom FIT fields its recording writes, and their labels.
-# Ferrata Demo records nothing, so its build and its store package carry none. Appended to the base
-# path, the default resources or replay.jungle's list, which the device-qualified folders follow.
+# Ferrata's own resources: its phone setting, Auto Pause (#208), which Ferrata Demo, without sensors,
+# has not. (The custom FIT fields the recording writes, #53, are Ferrata Premium's alone since #295,
+# premium/resources-base: Lite records nothing.) Appended to the base path, the default resources or
+# replay.jungle's list, which the device-qualified folders follow.
 base.resourcePath = $(base.resourcePath);resources-ferrata
 
 # Sounds (#122), both apps' setting: its own folder, so Garmin Connect shows it after Ferrata's Auto

@@ -5,7 +5,9 @@ using Toybox.FitContributor;
 import Toybox.Lang;
 
 // The watch's own activity (ActivityRecording, #53): Mountaineering, named after the route's short name.
-// Only in Ferrata: Ferrata Demo never records, and asks for none of the Fit permissions (#140).
+// Only in Ferrata Premium (and the development build): Ferrata (Lite) records nothing (#255, #295) and
+// Ferrata Demo never records (#140), and neither asks for the Fit permissions. Premium's directory
+// keeps it out of Lite, (:nodemo) out of the demo.
 (:nodemo)
 class GarminSession extends FitSession {
 

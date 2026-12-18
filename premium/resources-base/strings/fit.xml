@@ -1,5 +1,6 @@
-<!-- The labels of the climb's custom FIT fields (#53, resources-ferrata/fit/fit.xml): Ferrata's only,
-     as is this folder (ferrata.jungle), since Ferrata Demo records nothing. -->
+<!-- The labels of the climb's custom FIT fields (#53, premium/resources-base/fit/fit.xml): Ferrata
+     Premium's only, as is this folder (premium.jungle, dev.jungle), since Ferrata (Lite) and Ferrata Demo
+     record nothing (#295, #140). -->
 <resources>
     <string id="FitSection">Section</string>
     <string id="FitPlace">Place from the head</string>
