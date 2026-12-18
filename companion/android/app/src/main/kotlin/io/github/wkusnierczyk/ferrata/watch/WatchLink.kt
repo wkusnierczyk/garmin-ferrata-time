@@ -340,6 +340,9 @@ object WatchLink {
         val step = watch(id)?.let { Presence.status(it, connected) }
         step?.let { setWatch(id) { _ -> it.watch } }
         if (!connected) {
+            // Out of reach: as its bye, no more battery nor pages, and a question its Ferrata asked
+            // is not listened for any longer (the review of PR #317).
+            greeted[id]?.let { app -> voice?.cancel(from = owner(device, app)) }
             greeted.remove(id)
             subscribers.gone(id)
         }
