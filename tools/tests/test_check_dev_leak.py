@@ -71,7 +71,7 @@ def test_the_strings_are_read_from_dev():
     strings = leak.markers()
     # The storage key (a constant), the switch's title (six characters or more) and the build's name
     # (a string resource); not what ALLOWED lets a production build hold, nor what dev's tests hold.
-    assert {"devLite", "EDITION", "Ferrata Beta"} <= set(strings)
+    assert {"devLite", "EDITION", "Ferrata Dev"} <= set(strings)
     assert not set(leak.ALLOWED) & set(strings)
     assert len(strings) >= leak.MIN_MARKERS
 
@@ -95,11 +95,11 @@ def test_a_string_is_found_as_the_prg_stores_it():
 def test_a_production_binary_with_a_string_fails_and_a_control_without_one(tmp_path):
     clean, dirty, control = tmp_path / "a.prg", tmp_path / "b.prg", tmp_path / "c.prg"
     clean.write_bytes(leak.record("Ferrata"))
-    dirty.write_bytes(leak.record("Ferrata") + leak.record("Ferrata Beta"))
+    dirty.write_bytes(leak.record("Ferrata") + leak.record("Ferrata Dev"))
     control.write_bytes(b"".join(leak.record(s) for s in leak.markers() if s != "devLite"))
     leak.check_binaries([str(clean), str(dirty)], [str(control)], require=False)
     assert not any(f.startswith(f"{clean} ") for f in leak.fail), leak.fail
-    assert any(f.startswith(f"{dirty} must hold none") and "Ferrata Beta" in f for f in leak.fail), leak.fail
+    assert any(f.startswith(f"{dirty} must hold none") and "Ferrata Dev" in f for f in leak.fail), leak.fail
     assert any(f.startswith(f"{control}, the control") and "devLite" in f for f in leak.fail), leak.fail
 
 

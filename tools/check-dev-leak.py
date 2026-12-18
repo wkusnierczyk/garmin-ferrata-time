@@ -3,7 +3,7 @@
 
 The development build (dev.jungle, manifest-dev.xml, dev/; playbook, reference/editions.md, Three
 builds) is Ferrata Premium's code with a master switch between Lite and Premium on the watch, and its
-own name, Ferrata Beta. None of what is its own may reach Ferrata's, Ferrata Premium's or Ferrata
+own name, Ferrata Dev. None of what is its own may reach Ferrata's, Ferrata Premium's or Ferrata
 Demo's build, the three that go to a store listing. Heartrate Time's tools/check-dev-leak.py, cut down
 to Ferrata's development build. Two checks:
 
@@ -14,7 +14,7 @@ to Ferrata's development build. Two checks:
   2. The binaries: each production binary is searched for the development build's strings. They are
      read from every file under dev/ but the tests, so a string added there is looked for here: in
      each .mc file, every string constant (the storage key) and every other string of six characters
-     or more (the switch's title); in each .xml file, every string resource (Ferrata Beta's name) and
+     or more (the switch's title, About's "Dev · "); in each .xml file, every string resource (Ferrata Dev's name) and
      property id. The build stamp, dev/resources-stamp, is left out: its version and commit are every
      app's. A .prg holds a string as 0x01, its length in two bytes, the text and a zero byte, and that
      whole record is what is searched for, so that a word cannot match inside a longer string. Some of
@@ -63,7 +63,7 @@ DEV_IDS = {_manifests.normal(i) for i in _manifests.PINNED[_manifests.DEV] if i}
 # a production build may well hold for reasons of its own.
 MIN_LENGTH = 6
 # The fewest strings dev/ must yield, or the reading is taken to be broken: the storage key, the
-# switch's title and the build's name at #311.
+# switch's title, About's "Dev · " and the build's name at #311 (one under that, as slack).
 MIN_MARKERS = 3
 
 # Strings of the development build that a production build may hold too, each for a reason.

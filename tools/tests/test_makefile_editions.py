@@ -19,8 +19,8 @@ def make(*arguments, target="build"):
 
 
 @pytest.mark.parametrize("arguments, name, jungle, stamp", [
-    ((), "Ferrata Beta (the development build)", "ferrata.jungle;dev.jungle", "dev"),
-    (("EDITION=dev",), "Ferrata Beta (the development build)", "ferrata.jungle;dev.jungle", "dev"),
+    ((), "Ferrata Dev (the development build)", "ferrata.jungle;dev.jungle", "dev"),
+    (("EDITION=dev",), "Ferrata Dev (the development build)", "ferrata.jungle;dev.jungle", "dev"),
     (("EDITION=lite",), "Ferrata", "ferrata.jungle;lite.jungle", "lite"),
     (("EDITION=premium",), "Ferrata Premium", "ferrata.jungle;premium.jungle", "premium"),
     (("DEMO=1",), "Ferrata Demo", "phone.jungle;demo.jungle", "demo"),
@@ -65,7 +65,7 @@ def test_an_edition_in_the_environment_is_ignored():
                             env={"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "EDITION": "premium",
                                  "HOME": str(Path.home())})
     assert result.returncode == 0, result.stderr
-    assert "Building Ferrata Beta (the development build) for" in result.stdout
+    assert "Building Ferrata Dev (the development build) for" in result.stdout
 
 
 def run(*arguments, tmp):

@@ -80,6 +80,27 @@ module AboutTest {
         return true;
     }
 
+    // The page's Edition (owner, 2026-12-18): the build, Lite or Premium in the editions, Demo in Ferrata
+    // Demo; the development build's is DevEditionTest's.
+    (:test, :lite)
+    function theLitePageSaysLite(logger as Logger) as Boolean {
+        Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Lite", "Lite");
+        return true;
+    }
+
+    (:test, :premium, :store, :nodemo)
+    function thePremiumPageSaysPremium(logger as Logger) as Boolean {
+        Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Premium", "Premium");
+        return true;
+    }
+
+    (:test, :demo)
+    function theDemoPageSaysDemo(logger as Logger) as Boolean {
+        var f = new UnitsFlow(new TestFeed(RouteTest.demo(), true, false), false);
+        Test.assertEqualMessage(FlowDraw.aboutEdition(f), "Demo", "Demo");
+        return true;
+    }
+
     // The page's title is the app's name, read once.
     (:test, :nodemo)
     function thePageIsTitledByTheApp(logger as Logger) as Boolean {

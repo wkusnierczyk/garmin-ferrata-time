@@ -31,4 +31,17 @@ module Edition {
     function isPremium() as Boolean {
         return !DevEdition.lite();
     }
+
+    // The build as the About page names it (owner, 2026-12-18): Lite or Premium, the edition this build
+    // behaves as; the development build's says it is the development build, and which way its switch
+    // is (DevEdition.label: Dev · Lite or Dev · Premium). Ferrata Demo's page says Demo (FlowDraw).
+    (:store)
+    function label() as String {
+        return isPremium() ? "Premium" : "Lite";
+    }
+
+    (:dev)
+    function label() as String {
+        return DevEdition.label();
+    }
 }

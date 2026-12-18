@@ -342,11 +342,13 @@ module FlowDraw {
     }
 
     // About (#311; playbook, reference/settings.md, An About entry), from the pause menu's last row: the
-    // app's name as the title (Ferrata, Ferrata Premium, Ferrata Demo or the development build's), then
-    // Version and Build, each a grey label over its value, white: the manifest's version and the commit
+    // app's name as the title (Ferrata, Ferrata Premium, Ferrata Demo or Ferrata Dev), then Version,
+    // Build and Edition, each a grey label over its value, white: the manifest's version and the commit
     // the app was built from, seven hex digits and -dirty for uncommitted work, which make stamps in
-    // (STAMP in the Makefile; Unknown in a build that did not go through make). The name is read once,
-    // into the page's name.
+    // (STAMP in the Makefile; Unknown in a build that did not go through make), and the build (owner,
+    // 2026-12-18, as Heartrate Time's #128): Lite, Premium, Demo, or the development build's Dev · Lite
+    // or Dev · Premium, its switch's way, asked as the page is drawn. The name is read once, into the
+    // page's name.
     const ABOUT_LABEL = 0.0769;
     const ABOUT_VALUE = 0.085;
 
@@ -357,13 +359,20 @@ module FlowDraw {
             m.name = name;
         }
         title(d, name, Flow.WHITE);
-        var pairs = [["Version", Rez.Strings.AppVersion], ["Build", Rez.Strings.AppCommit]];
+        var pairs = [["Version", WatchUi.loadResource(Rez.Strings.AppVersion) as String],
+            ["Build", WatchUi.loadResource(Rez.Strings.AppCommit) as String],
+            ["Edition", aboutEdition(f)]];
         var lf = font(d, false, size(false, ABOUT_LABEL)), vf = font(d, true, size(true, ABOUT_VALUE));
         for (var i = 0; i < pairs.size(); i++) {
-            var y = 0.38 + i * 0.23, value = WatchUi.loadResource(pairs[i][1] as ResourceId) as String;
+            var y = 0.34 + i * 0.18, value = pairs[i][1] as String;
             d.textCapCentre(0.5, y, lf, pairs[i][0] as String, Flow.GREY);
-            d.textCapCentre(0.5, y + 0.08, vf, cut(d, vf, value, chord(y + 0.08) * 0.8), Flow.WHITE);
+            d.textCapCentre(0.5, y + 0.075, vf, cut(d, vf, value, chord(y + 0.075) * 0.8), Flow.WHITE);
         }
+    }
+
+    // The About page's Edition: Demo in Ferrata Demo, which has no edition; else Edition.label's.
+    function aboutEdition(f as FlowMenus) as String {
+        return f.feed.demo ? "Demo" : Edition.label();
     }
 
     // F11: "CALIBRATED at", the altitude calibrated to large in the middle, and under it the point's

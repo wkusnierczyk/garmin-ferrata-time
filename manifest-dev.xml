@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!-- The development build (#311, dev.jungle; playbook, reference/editions.md, Three builds): Ferrata
      Premium's code with a switch between Lite and Premium, an app of its own, so that it sits on a
-     watch beside a store install of either edition. Its name on the watch comes from
-     dev/resources-base's AppName. It has no listing: sideloaded (make sideload), or exported as
+     watch beside a store install of either edition. Its name on the watch, Ferrata Dev, comes
+     from dev/resources-base's AppName. It has no listing: sideloaded (make sideload), or exported as
      Ferrata Beta, the store beta, under BETA_ID in the Makefile, which only the bundle carries
      (make export VERSION=beta, tools/export-beta.sh), never this file. Its version is its own, raised
      before each later beta upload (playbook, reference/store.md); make check-manifests holds

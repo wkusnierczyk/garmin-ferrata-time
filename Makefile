@@ -17,7 +17,7 @@ APP      := FerrataTime
 # (premium.jungle, manifest-premium.xml, premium/). The development build (#311; playbook,
 # reference/editions.md, Three builds), EDITION=dev and the default, is Premium's code with a switch
 # between Lite and Premium on the watch, an app of its own (dev.jungle, manifest-dev.xml, dev/), named
-# Ferrata Beta, which is also its store beta's name (make export VERSION=beta). DEMO=1 builds Ferrata
+# Ferrata Dev on the watch, sideloaded or from its store beta, Ferrata Beta (make export VERSION=beta). DEMO=1 builds Ferrata
 # Demo (#140), the made-up climb always on and nothing recorded, an app of its own with its own id and
 # name (demo.jungle, manifest-demo.xml), built from Premium's side of the code (it shows every page,
 # #255) and in no edition: it refuses an EDITION other than lite. Each its own .prg, so all four can be
@@ -204,7 +204,7 @@ define refuse_demo_replay
 endef
 
 # The app's name in what make prints.
-NAME := $(if $(filter 1,$(DEMO)),Ferrata Demo,$(if $(filter premium,$(EDITION)),Ferrata Premium,$(if $(filter dev,$(EDITION)),Ferrata Beta (the development build),Ferrata)))
+NAME := $(if $(filter 1,$(DEMO)),Ferrata Demo,$(if $(filter premium,$(EDITION)),Ferrata Premium,$(if $(filter dev,$(EDITION)),Ferrata Dev (the development build),Ferrata)))
 
 ## Build the .prg for DEVICE: the development build [EDITION=lite: Ferrata; EDITION=premium: Ferrata Premium; DEMO=1: Ferrata Demo; REPLAY=1: the replay build; RELEASE=1]
 build:
@@ -697,7 +697,7 @@ check-lite:
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make check-lite DEV_KEY=/path/to/developer_key"; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" tools/check-lite-invariant.sh $(DEVICES)
 
-# Nothing of the development build (#311: dev/, the switch, Ferrata Beta's name) may be in a
+# Nothing of the development build (#311: dev/, the switch, Ferrata Dev's name) may be in a
 # production build, Ferrata's, Ferrata Premium's or Ferrata Demo's. tools/check-dev-leak.py checks the
 # jungles, and searches each production .prg here and each export/*.iq for the development build's
 # strings, which it reads from dev/; the development build's .prg, and a bundle under its id or Ferrata

@@ -13,9 +13,9 @@ module DevEditionTest {
     // dev/resources-base's AppName, over Premium's: the build is told apart from both editions on the
     // watch, and a (:dev) declaration compiled into another build fails here.
     (:test)
-    function theDevelopmentBuildIsNamedFerrataBeta(logger as Logger) as Boolean {
-        Test.assertEqualMessage(WatchUi.loadResource(Rez.Strings.AppName), "Ferrata Beta",
-            "the development build is named Ferrata Beta");
+    function theDevelopmentBuildIsNamedFerrataDev(logger as Logger) as Boolean {
+        Test.assertEqualMessage(WatchUi.loadResource(Rez.Strings.AppName), "Ferrata Dev",
+            "the development build is named Ferrata Dev");
         return true;
     }
 
@@ -30,8 +30,10 @@ module DevEditionTest {
             Test.assertMessage(Edition.isPremium(), "not a boolean: Premium");
             DevEdition.setLite(true);
             Test.assertMessage(!Edition.isPremium() && DevEdition.lite(), "set to Lite: Lite");
+            Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Dev · Lite", "About: Dev · Lite");
             DevEdition.setLite(false);
             Test.assertMessage(Edition.isPremium() && !DevEdition.lite(), "set back: Premium");
+            Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Dev · Premium", "About: Dev · Premium");
         } finally {
             if (was != null) { Application.Storage.setValue(DevEdition.KEY, was); } else { Application.Storage.deleteValue(DevEdition.KEY); }
         }
