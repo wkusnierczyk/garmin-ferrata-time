@@ -95,9 +95,10 @@ class VoiceSession(
     private val record: (said: String, words: String) -> Unit,
     private val understand: (String) -> Question? = Question::match,
 ) {
-    /** What was heard, and its request's id, until the watch's answer comes. */
+    /** What was heard, its request's id and the watch that asked, until the watch's answer comes. */
     private var asked: String? = null
     private var askedId: Int? = null
+    private var askedOwner: Any? = null
 
     /** The listen under way: its request's id and its way back to the watch, until it ends or is cancelled. */
     private var current: Pending? = null
@@ -120,6 +121,7 @@ class VoiceSession(
         current = pending
         asked = null
         askedId = null
+        askedOwner = null
         listener.start(object : ListenEvents {
             override fun started(headset: Boolean) {
                 if (current === pending) reply(Messages.listening(headset, id))
@@ -134,7 +136,7 @@ class VoiceSession(
                     return
                 }
                 reply(Messages.heard(text, id))
-                understood(text, understand(text), id, reply)
+                understood(text, understand(text), id, owner, reply)
             }
 
             override fun failed(why: Why) {
@@ -158,7 +160,7 @@ class VoiceSession(
         pending.reply(Messages.notHeard(why.id, pending.id))
     }
 
-    private fun understood(text: String, question: Question?, id: Int, reply: (Map<String, Any>) -> Unit) {
+    private fun understood(text: String, question: Question?, id: Int, owner: Any?, reply: (Map<String, Any>) -> Unit) {
         when {
             question == null -> {
                 reply(Messages.notHeard(Why.NOMATCH.id, id))
@@ -176,6 +178,7 @@ class VoiceSession(
             else -> {
                 asked = text
                 askedId = id
+                askedOwner = owner
                 reply(Messages.ask(question.id, id))
             }
         }
@@ -188,12 +191,17 @@ class VoiceSession(
      */
     fun cancel(id: Int? = null, from: Any? = null) {
         val pending = current
-        if (id != null && pending != null && pending.id != id) return
-        if (from != null && pending != null && pending.owner != from) return
-        current = null
-        asked = null
-        askedId = null
-        listener.cancel()
+        if (pending != null && (id == null || pending.id == id) && (from == null || pending.owner == from)) {
+            current = null
+            listener.cancel()
+        }
+        // The words heard for a question asked go only with a cancel of that request by that watch
+        // (the review of PR #306): another's, with nothing listening, leaves them for its answer.
+        if (asked != null && (id == null || id == askedId) && (from == null || from == askedOwner)) {
+            asked = null
+            askedId = null
+            askedOwner = null
+        }
     }
 
     /**
@@ -208,6 +216,7 @@ class VoiceSession(
         val text = asked.takeIf { id != null && id == askedId && figures["row"] != true }
         asked = null
         askedId = null
+        askedOwner = null
         val by = text?.let(::said) ?: "${Question.ofId(figures["q"] as? String ?: "")?.row ?: "Ask"} row"
         record(by, words)
     }
