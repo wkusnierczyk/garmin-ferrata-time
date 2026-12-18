@@ -168,6 +168,13 @@ class Tracker {
     // kept for a resume (#54): the place is kept as it was.
     var lastRest as Number = 0;
     var restDebt as Number = 0;
+    // Page 20 (#171): the ferrata's active seconds in each grade, by grade (Climb.GRADE: 0 the walk to
+    // 12 F/G), counted as the climb goes: each reading's active time (pauses left out, an auto pause's
+    // too, as the activity's timer) to the grade of the section the place was in until it, so the rows
+    // and the rests' time add up to the ferrata's active time (page 16's stopwatch). A rest's time and the
+    // approach's count in none. Kept for a resume (#54) and written to the activity (Recorder,
+    // F_GRADE_TIME).
+    var gradeS as Array<Number>;
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     static const PACE_AFTER = 10;
@@ -202,6 +209,7 @@ class Tracker {
     function initialize(r as Route) {
         route = r;
         drain = new Drain();
+        gradeS = noGrades();
         headAt = r.headPosition();
         // A track that does not cover the whole approach is no track (Codex on #139): snapped to one that
         // stops short of the head, the distance could never fall below its last point's; to one that
@@ -772,7 +780,7 @@ class Tracker {
     // again, and a charge while the app was stopped starts it again. The resting time to now, whether a stop
     // was going on, and the stops (#75); not the samples. The time auto-paused, and when the part
     // started, it and the resting (#208); not whether it was auto-paused: a climb kept so resumes
-    // paused, as any.
+    // paused, as any. The time in each grade (#171), so page 20 and the activity go on from it.
     function toDict() as Dictionary<String, Object> {
         var k = {
             "phase" => phase as Number, "drifts" => drifts, "d" => d, "u" => u, "pace" => pace, "m0" => m0,
@@ -781,7 +789,7 @@ class Tracker {
             "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed,
             "bounds" => bounds, "d0" => startD,
             "rest" => resting(), "stops" => stops, "still" => stillFrom != null,
-            "auto" => autoS, "auto0" => partAutoS, "rest0" => partRestS
+            "auto" => autoS, "auto0" => partAutoS, "rest0" => partRestS, "grades" => gradeS
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
@@ -868,6 +876,9 @@ class Tracker {
                 t.partRestS = r0 >= 0 && r0 <= rs ? r0 : rs;
             }
         }
+        // The time in each grade (#171): a climb kept before has none, and one out of range (keptGrades)
+        // has it dropped, the climb kept: both count from the resume on.
+        t.gradeS = keptGrades(k.d["grades"] as Object?, t.activeS - t.partActiveS);
         t.lastRest = t.restNow();
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
         if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
@@ -897,14 +908,53 @@ class Tracker {
         stillEnd = null;
         autoS = 0;
         autoPaused = false;
+        gradeS = noGrades();
     }
 
     // The time of reading rd: the activity's time runs on while not paused, and the time auto-paused
     // while auto-paused (#208).
     function takeTime(rd as Reading) as Void {
-        if ((phase == APPROACH || phase == ASCENT) && rd.t > lastT) { activeS += rd.t - lastT; }
+        if ((phase == APPROACH || phase == ASCENT) && rd.t > lastT) {
+            activeS += rd.t - lastT;
+            if (phase == ASCENT) { countGrade(rd.t - lastT); }
+        }
         if (phase == PAUSED && autoPaused && rd.t > lastT) { autoS += rd.t - lastT; }
         lastT = rd.t;
+    }
+
+    // Page 20's count (#171): s seconds of the ferrata's active time to the grade of the section the
+    // place is in, the one the pages show as current (Climb.State.placed: at a boundary, the section it
+    // starts); none on a rest.
+    function countGrade(s as Number) as Void {
+        var n = Climb.count();
+        if (!Climb.FERRATA || n == 0) { return; }
+        var i = n - 1;
+        for (var k = 0; k < n; k++) { if (d < Climb.dAt(k + 1)) { i = k; break; } }
+        var g = Climb.GRADE[i];
+        if (g >= 0 && g <= 12) { gradeS[g] += s; }
+    }
+
+    // No time in any grade: 13 zeros.
+    static function noGrades() as Array<Number> {
+        var z = new Array<Number>[13];
+        for (var g = 0; g < 13; g++) { z[g] = 0; }
+        return z;
+    }
+
+    // The time in each grade kept (toDict's grades), checked: 13 whole seconds, none negative, together
+    // at most the ferrata's active time (most); else none, the count starting again from the resume.
+    // Each is checked against what is left of most before it is added, so a sum never wraps a 32-bit
+    // Number past it (Codex on PR #300).
+    static function keptGrades(x as Object?, most as Number) as Array<Number> {
+        if (!(x instanceof Array) || x.size() != 13) { return noGrades(); }
+        var out = noGrades(), sum = 0;
+        for (var g = 0; g < 13; g++) {
+            var v = x[g];
+            if (!(v instanceof Number) || v < 0 || v > most - sum) { return noGrades(); }
+            out[g] = v;
+            sum += v;
+        }
+        return out;
     }
 
     // The place set by the climber: time moves it on from here, the band starts again, and the pace
