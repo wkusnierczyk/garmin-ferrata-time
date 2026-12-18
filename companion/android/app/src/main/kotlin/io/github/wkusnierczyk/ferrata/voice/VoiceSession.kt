@@ -102,11 +102,13 @@ class VoiceSession(
     /** The listen under way: its request's id and its way back to the watch, until it ends or is cancelled. */
     private var current: Pending? = null
 
-    private class Pending(val id: Int, val reply: (Map<String, Any>) -> Unit)
+    /** A listen under way: its request's [id], the watch that sent it ([owner]), and the way back. */
+    private class Pending(val id: Int, val owner: Any?, val reply: (Map<String, Any>) -> Unit)
 
     /**
      * Speak on the watch, request [id]: listen, then ask it, through [reply] (to the watch that sent
-     * the listen). Every reply echoes [id], so the watch drops one that comes after it asked again.
+     * the listen, [owner]: its device and app). Every reply echoes [id], so the watch drops one that
+     * comes after it asked again.
      */
     fun listen(id: Int, owner: Any? = null, reply: (Map<String, Any>) -> Unit) {
         ready().why?.let { why ->
@@ -114,7 +116,7 @@ class VoiceSession(
             why.words?.let(say)
             return
         }
-        val pending = Pending(id, reply)
+        val pending = Pending(id, owner, reply)
         current = pending
         asked = null
         askedId = null
@@ -180,12 +182,14 @@ class VoiceSession(
     }
 
     /**
-     * Back on the watch while the phone listens for request [id] (null: whichever): it stops, and says
-     * nothing. A cancel of another request than the one listening is dropped.
+     * Back on the watch while the phone listens for request [id] (null: whichever), or its bye: it
+     * stops, and says nothing. A cancel of another request than the one listening is dropped, and so
+     * is one [from] another watch than the one that asked (Codex on PR #306: its bye).
      */
     fun cancel(id: Int? = null, from: Any? = null) {
         val pending = current
         if (id != null && pending != null && pending.id != id) return
+        if (from != null && pending != null && pending.owner != from) return
         current = null
         asked = null
         askedId = null

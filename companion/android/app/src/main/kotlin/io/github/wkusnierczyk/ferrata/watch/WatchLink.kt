@@ -330,7 +330,7 @@ object WatchLink {
             Message.Bye -> {
                 // Ferrata closed: no more battery, nor pages until its next hello, and a question it
                 // asked is not listened for any longer (the review of PR #306).
-                voice?.cancel()
+                voice?.cancel(from = owner(device, app))
                 greeted.remove(device.deviceIdentifier)
                 subscribers.gone(device.deviceIdentifier)
                 mutable.update { it.copy(greeted = takingPages()) }
@@ -375,12 +375,12 @@ object WatchLink {
                 greet(device, app)
                 val session = voice
                 if (mutable.value.listening && session != null && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) {
-                    session.listen(message.id) { send(device, app, it) }
+                    session.listen(message.id, owner(device, app)) { send(device, app, it) }
                 } else {
                     send(device, app, Messages.notHeard(Why.OFF.id, message.id))
                 }
             }
-            is Message.Cancel -> voice?.cancel(message.id)
+            is Message.Cancel -> voice?.cancel(message.id, owner(device, app))
             is Message.Answer -> {
                 greet(device, app)
                 if (mutable.value.listening && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) voice?.answer(message.figures)
@@ -388,6 +388,9 @@ object WatchLink {
             is Message.Unknown -> Log.i(TAG, "Ignored a message: ${message.why}")
         }
     }
+
+    /** A watch's app, as voice mode tells who asked (#232): only it can cancel its question. */
+    private fun owner(device: IQDevice, app: IQApp): Pair<Long, String> = device.deviceIdentifier to app.applicationId
 
     /**
      * Listening starts or stops ([ListenService]). The phone answers a hello only while it listens,
