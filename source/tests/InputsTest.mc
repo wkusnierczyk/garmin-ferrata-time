@@ -38,7 +38,7 @@ module InputsTest {
             if (Climb.UP[st.cur] > 0) {
                 if (e > worst) { worst = e; }
                 checked++;
-            } else if (Climb.netAtDistance(st.d) - Climb.netAt(st.cur + 1) > Climb.CREST) {
+            } else if (Climb.UP[st.cur] < 0 && Climb.netAtDistance(st.d) - Climb.netAt(st.cur + 1) > Climb.CREST) {
                 // Down the descent, short of its foot's turn allowance (below).
                 if (e > worstDown) { worstDown = e; worstAt = input.minute; }
                 down++;

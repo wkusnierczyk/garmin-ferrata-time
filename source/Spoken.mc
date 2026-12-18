@@ -195,14 +195,15 @@ module Spoken {
         return message(ordered(pick), pc);
     }
 
-    // The end confirmed at the top (End at the top, #231's review): the end said if it has not been,
-    // what was still ahead dropped; null below the top, or with the end said.
-    function atTop(d as Float, pace as Float) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? {
+    // The end confirmed at the top (End at the top, #231's review): the end alone said, if it has not
+    // been; the other moments left as they are, for a Resume on the summary that goes back below the top.
+    // Null below the top, or with the end said.
+    function atTop(d as Float) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? {
         if (kinds == null) { build(); }
-        var ks = kinds as Array<Number>, e = ks.indexOf(END);
+        var e = (kinds as Array<Number>).indexOf(END);
         if (e < 0 || said[e] || d + 0.01 < dueD[e]) { return null; }
-        for (var j = 0; j < ks.size(); j++) { if (j != e) { said[j] = true; } }
-        return check(d, pace);
+        said[e] = true;
+        return message([e] as Array<Number>, Widgets.pathAtDistance(d));
     }
 
     // The moments of a breath in the order said: by place, and within SAME metres by kind.

@@ -467,6 +467,24 @@ module ResumeTest {
 
     // ---------------------------------------------------------------- when it is kept
 
+    // The spoken cues said (#231), from 0.5.0: a climb kept before, without them, resumes; a value
+    // that is not a list of moments drops the climb, as any corrupt one.
+    (:test)
+    function spokenCuesKeptOrNot(logger as Logger) as Boolean {
+        var d = walked().kept() as Dictionary;
+        Test.assertMessage(part(d, "f").hasKey("spoken"), "kept from 0.5.0");
+        part(d, "f").remove("spoken");
+        var g = resumedFrom(d, 1000000);
+        Test.assertEqualMessage(g.phase(), Tracker.PAUSED, "without it: resumed");
+        d = walked().kept() as Dictionary;
+        part(d, "f")["spoken"] = "x";
+        Test.assertMessage(dropped(d), "not a list: dropped");
+        d = walked().kept() as Dictionary;
+        part(d, "f")["spoken"] = [-1];
+        Test.assertMessage(dropped(d), "a negative moment: dropped");
+        return true;
+    }
+
     // Kept at the start and each change, again after a minute, removed at the end; never in the demo.
     (:test)
     function keptAtChangesAndRemovedAtEnd(logger as Logger) as Boolean {

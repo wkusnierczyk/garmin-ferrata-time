@@ -280,19 +280,20 @@ class FlowMenus {
         return entry != null;
     }
 
-    // Each tick, after the feed's reading: the GPS prompts, then the spoken cues due (after them, so a
-    // prompt's cue goes to the phone first), the climb kept, the toast's time runs out, and what Auto
-    // Pause did announced (after the time, so its toast has all of TOAST_MS).
+    // Each tick, after the feed's reading: the GPS prompts, the toast's time runs out, what Auto Pause
+    // did announced (after the time, so its toast has all of TOAST_MS), then the spoken cues due (after
+    // the moments, so theirs go to the phone first and an auto resume's joins them), and the climb kept
+    // (last, so a spoken cue is kept in its tick).
     function tick(ms as Number) as Void {
         prompt();
-        ahead();
-        keep(ms);
         if (toast != null) {
             toastMs -= ms;
             if (toastMs <= 0) { closeToast(); }
         }
         if (!announcedHolds()) { closeToast(); }
         announce();
+        ahead();
+        keep(ms);
     }
 
     function closeToast() as Void {
@@ -925,7 +926,7 @@ class FlowMenus {
     function aheadWith(m as Number) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? {
         if (!Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return null; }
         var t = feed.tracker;
-        if (m == Sounds.ENDED) { return Climb.FERRATA ? Spoken.atTop(t.d, t.pace) : null; }
+        if (m == Sounds.ENDED) { return Climb.FERRATA ? Spoken.atTop(t.d) : null; }
         return phase() == Tracker.ASCENT ? Spoken.check(t.d, t.pace) : null;
     }
 

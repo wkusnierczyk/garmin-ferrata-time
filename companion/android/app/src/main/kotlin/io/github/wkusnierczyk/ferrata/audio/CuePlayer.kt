@@ -269,6 +269,9 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
         }
         val release = focus.hold(then = done)::release
         // In the order they came, after the watch's tone, then one at a time: a tone never over words.
+        // The parts are tested on the JVM (AfterToneTest, TurnsTest, CueActionTest); this wiring, and
+        // ListenService's withhold before a say, run on Android's audio and speech only: not testable
+        // there, checked on a phone.
         afterTone.add(wait) {
             turns.add { finished ->
                 sound(said, style, attributes, volume, {

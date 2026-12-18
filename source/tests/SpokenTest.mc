@@ -338,4 +338,29 @@ module SpokenTest {
         Phone.reset();
         return true;
     }
+
+    // End at the top says the end only: Resume on the summary, Continue, and a danger further on is
+    // still said (the second review of #284).
+    (:test)
+    function endAtTheTopThenResumeSaysWhatIsLeft(logger as Logger) as Boolean {
+        Phone.reset();
+        Sounds.setting = Sounds.ON;
+        Phone.take({"t" => "hello", "v" => 1, "ahead" => true});
+        var f = FlowTest.ascentAt(100.0) as UnitsFlow;
+        f.press(:start);
+        FlowTest.choose(f, :end);
+        FlowTest.choose(f, :endAt);
+        f.press(:start);
+        Test.assertEqualMessage(text(f.said[f.said.size() - 1]), "end", "the end at the top");
+        FlowTest.choose(f, :resume);
+        f.press(:start);
+        FlowTest.choose(f, :continue);
+        Test.assertEqualMessage(f.phase(), Tracker.ASCENT, "going again");
+        // 5 m before the danger at 520 m.
+        f.feed.tracker.d = 515.0;
+        f.tick(1000);
+        Test.assertMessage(text(f.said[f.said.size() - 1]).find("danger") != null, "the danger: " + text(f.said[f.said.size() - 1]));
+        Phone.reset();
+        return true;
+    }
 }
