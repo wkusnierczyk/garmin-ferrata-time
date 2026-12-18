@@ -1,9 +1,19 @@
-Ferrata Premium is the full edition of Ferrata, a watch app for climbing via ferratas. It follows your climb on the route from the watch's altitude and GPS position, and shows where you are and what is ahead on pages you move between with the Up and Down buttons.
+Ferrata Premium is the paid edition of Ferrata, a via ferrata app for Garmin watches. It follows your climb on the route from the watch's altitude and GPS position, and shows where you are and what is ahead on pages you move between with the Up and Down buttons.
 
-A short set of pages is on at first; turn the others on, or off, in Garmin Connect's settings. Besides the free edition's pages (the route's profile with your place on it and the grade of each section, a front view with the current grade in a box, the difficulty column, what is done and left, the next exit, rest and danger, the time to the top and your vertical speed), Premium has: gauges of the route by length and by ascent; a preview of each section; the distance, ascent and time done and left; the time and the height climbed in each grade; the last departure from the destination, and the daylight and the battery left, each also from now; what is ahead in the hard grades; your pace against the guidebook and against your last climb on the route; and the time moving and resting. Grades are named A to F or K1 to K6, as you choose.
+It keeps everything in the free edition, Ferrata: the route's profile with your place on it and the grade of each section, from the side and from the front, each also close up; a column of the grades ahead; the current grade; the distance, ascent and time done and left; the distance, ascent and time to the next exit, rest, danger and the top; your vertical speed; and the time moving and resting, with the stops. And it adds:
+- Every bundled route, the Daubenhorn above Leukerbad and the Sulzfluh above St. Antönien, picked from a list when the app opens
+- Each climb saved to Garmin Connect as a Mountaineering activity, the approach and the ferrata a lap each, with Ferrata's own fields: the section, the place, the calibrations and the drift
+- The route as a gauge around the edge of the screen, by length or by ascent, and a preview of any section, ahead or behind
+- The distance, ascent and time done and left, each on a page of its own
+- The time spent and the height climbed in each grade
+- Forecasts at your pace: the last cable car or bus, the daylight, and the battery, the watch's and the phone's, each as a clock time and as time from now
+- What is left in the hardest grades ahead
+- Your vertical speed against the guidebook, against your last climb of the route, and against a partner climbing live
 
-Start at the head of the ferrata or on the approach, calibrate the altitude at a landmark along the way, pause, and end at the top, at an exit or wherever you are. Each climb is saved as a Mountaineering activity in Garmin Connect. Auto Pause is available and off by default. On watches with a speaker, Ferrata plays a tone when it offers a landmark or when a climb starts, is calibrated or ends; Sounds can be set to prompts only, or off.
+A short set of pages is on at first; turn the others on, or off, in Garmin Connect's settings. Grades are named A to F or K1 to K6, as you choose.
 
-Ferrata Premium comes with every bundled route, the Daubenhorn and the Sulzfluh among them, picked from a list when the app opens.
+Start at the head of the ferrata or on the approach, which the watch follows by GPS to the head; calibrate the altitude at a landmark along the way, pause, and end at the top, at an exit or wherever you are. If the watch restarts during a climb, Ferrata Premium offers to resume it where it was. Auto Pause is available and off by default. On watches with a speaker, Ferrata Premium plays a tone when it offers a landmark or when a climb starts, is calibrated or ends; Sounds can be set to prompts only, or off.
 
-With the Ferrata phone app, the phone says what is ahead on the ferrata (the next grade, exits, rests and dangers), shows the pages and lets you choose them, and sends the phone's battery to the watch.
+With the Ferrata phone app for Android, the phone speaks or plays each of the watch's cues, says what is ahead on the ferrata (the next grade, exits, rests and dangers), lets you choose and order the pages with their pictures, sends the phone's battery to the watch, and answers questions about the climb in a voice mode.
+
+Ferrata Premium is a separate app and installs alongside the free edition rather than over it.
