@@ -197,7 +197,8 @@ module GradesTest {
     // Through the climb of every ferrata, the time counted as at each state's pace (counted), the layout
     // chosen at the start holds (the size, the grades' size and the "in" column) until a grade passes
     // ten hours; then it is chosen again for the wider time, as afresh, and kept for the rest of the
-    // part, even should the time come back under (a resume that drops it; review of #168). Every row, all of them shown, keeps 6 % of the width clear of the edge.
+    // part, even should the time come back under (review of #168; a safeguard since #171: the time
+    // counted never does within a part, and a resume or a new climb lays the page out afresh). Every row, all of them shown, keeps 6 % of the width clear of the edge.
     // The left column is as wide as the widest time or page 21's ascent in the unit shown, both units
     // checked: on the Daubenhorn in metres the times at 44 (0.1058), as in the mock (the simulator may
     // show feet). Logged: the size per part.

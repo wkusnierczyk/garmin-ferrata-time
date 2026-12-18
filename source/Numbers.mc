@@ -531,7 +531,8 @@ module Numbers {
     }
 
     // Page 20's layout, once per part (again once when a grade passes ten hours, then kept for the part,
-    // so a resume that drops the time counted does not switch it back): [the size, the grades'
+    // a safeguard: the time counted never comes back under within a part, and a resume or a new climb
+    // lays the page out afresh, Climb.use): [the size, the grades'
     // size, the "in" column's centre across, 1 past ten hours, 1 in feet, 1 on the K scale]. The size the largest from 64 down the
     // table (64, 58, 52 ... 32, the mock's STEPS) at which a row for every grade of the part keeps 6 % of
     // the width clear of the edge, each row's own box (from the widest time to the widest grade name,

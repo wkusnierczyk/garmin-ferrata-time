@@ -21,7 +21,7 @@ The time spent in each grade so far, after pages 16 to 19 and 16L to 19L (`desig
 - The times in SemiBold, at the largest size from 0.1538 (64 px) down the size table (58, 52, 46, 44, 40, 36, 32: the mock's steps) at which a row for every grade of the part keeps 6 % of the width clear of the edge, each row's own box measured (from the widest time to the widest grade name, from the digits' top to the baseline), so the middle rows use the round screen's extra width; 32 if none does. The grades Bold at the largest size not above it (52 px at most).
 - The rows 1.05 of the size apart, centred on the screen as a block, the "in" column off the middle by half the difference of the two columns' widths.
 - The left column is as wide as the widest time (`0:00`, or `00:00` past ten hours in one grade) and as page 21's widest ascent in the unit the watch shows (as many digits as the most the part climbs in one grade, with its unit; the mock's, in metres): pages 20 and 21 share one size (the mock). The digits are tabular. On the Daubenhorn in metres the times are at 44 (0.1058), as in the mock.
-- Chosen once per part from every grade of the part, shown or not, so nothing moves through the climb; chosen again once when a grade passes ten hours, then kept for the rest of the part, even should the time come back under (a resume that drops a count out of range).
+- Chosen once per part from every grade of the part, shown or not, so nothing moves through the climb; chosen again once when a grade passes ten hours, then kept for the rest of the part. The time counted never comes back under within a part (a resume or a new climb lays the page out afresh, `Climb.use`); the rule stays as a safeguard.
 
 ## The menu
 
