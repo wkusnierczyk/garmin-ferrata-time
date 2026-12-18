@@ -3,8 +3,8 @@
 Everything in Ferrata Time that a user could notice, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A section is a code release, tagged `vX.Y.Z`,
-and each app's version is the one in its manifest: Ferrata's `manifest.xml`, Ferrata Demo's
-`manifest-demo.xml`.
+and each app's version is the one in its manifest: Ferrata's `manifest.xml`, Ferrata Premium's
+`manifest-premium.xml` (from 0.6.0) and Ferrata Demo's `manifest-demo.xml`.
 
 Each section is headed `## X.Y.Z -- YYYY-MM-DD`, two hyphens and the date the tag is pushed.
 
