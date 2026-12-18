@@ -47,6 +47,20 @@ module AskTest {
         Phone.reset();
     }
 
+    // A reply from the phone app to the request id (Codex on PR #306: every reply echoes it).
+    function re(m as Dictionary<String, Object>, id as Object?) as Dictionary<String, Object> {
+        if (id != null) { m["id"] = id; }
+        return m;
+    }
+
+    // The id of the last listen the flow sent.
+    function lastId(f as VoiceFlow) as Object? {
+        for (var i = f.sent.size() - 1; i >= 0; i--) {
+            if ("listen".equals(f.sent[i]["t"] as Object?)) { return f.sent[i]["id"] as Object?; }
+        }
+        return null;
+    }
+
     // The phone app's hello says whether it offers Speak (its Ask by voice switch, 232.7 A); its bye
     // takes it back; another version, or anything else, changes nothing.
     (:test)
@@ -81,17 +95,18 @@ module AskTest {
         eq(Ask.take({"t" => "ask", "v" => 1, "q" => "exit"}), "", "a question nothing waits for: dropped");
         var c = Ask.speak(true) as Dictionary;
         eq(c["t"] as Object?, "listen", "the listen");
+        var id = c["id"] as Object?;
         eq(Ask.state, Ask.LISTENING, "listening");
         Test.assertMessage(Ask.take({"t" => "pages", "v" => 1, "list" => []}) == null, "not voice's");
-        Test.assertMessage(Ask.take({"t" => "ask", "v" => 2, "q" => "exit"}) == null, "another version");
-        eq(Ask.take({"t" => "listening", "v" => 1, "mic" => "headset"}), "", "taken");
+        Test.assertMessage(Ask.take(re({"t" => "ask", "v" => 2, "q" => "exit"}, id)) == null, "another version");
+        eq(Ask.take(re({"t" => "listening", "v" => 1, "mic" => "headset"}, id)), "", "taken");
         eq(Ask.mic, "HEADSET", "the headset's microphone");
-        eq(Ask.take({"t" => "heard", "v" => 1, "ok" => true, "text" => "how far to the exit"}), "", "heard");
+        eq(Ask.take(re({"t" => "heard", "v" => 1, "ok" => true, "text" => "how far to the exit"}, id)), "", "heard");
         eq(Ask.state, Ask.HEARD, "HEARD");
         eq(Ask.text, "'how far to the exit'", "the words, quoted");
-        eq(Ask.take({"t" => "ask", "v" => 1, "q" => "rain"}), "", "a question not known: taken, not answered");
-        eq(Ask.take({"t" => "ask", "v" => 1, "q" => "exit"}), "exit", "the question to answer");
-        eq(Ask.take({"t" => "ask", "v" => 1, "q" => "aheadOff"}), "aheadOff", "a command to show");
+        eq(Ask.take(re({"t" => "ask", "v" => 1, "q" => "rain"}, id)), "", "a question not known: taken, not answered");
+        eq(Ask.take(re({"t" => "ask", "v" => 1, "q" => "exit"}, id)), "exit", "the question to answer");
+        eq(Ask.take(re({"t" => "ask", "v" => 1, "q" => "aheadOff"}, id)), "aheadOff", "a command to show");
         Ask.show(["EXIT", "In 120 metres."], true);
         eq(Ask.state, Ask.ANSWER, "the answer");
         Test.assertMessage(Ask.spoken, "said by the phone too");
@@ -108,8 +123,8 @@ module AskTest {
         var titles = ["NOTHING HEARD", "NOT UNDERSTOOD", "NO OFFLINE SPEECH", "ASK BY VOICE OFF", "NOTHING HEARD", "NOTHING HEARD"] as Array<String>;
         for (var i = 0; i < whys.size(); i++) {
             Ask.reset();
-            Ask.speak(true);
-            Ask.take({"t" => "heard", "v" => 1, "ok" => false, "why" => whys[i]});
+            var c = Ask.speak(true) as Dictionary;
+            Ask.take(re({"t" => "heard", "v" => 1, "ok" => false, "why" => whys[i]}, c["id"] as Object?));
             eq(Ask.state, Ask.ERROR, whys[i] + ": an error");
             eq(Ask.title, titles[i], whys[i]);
             eq((Ask.lines as Array<String>).size(), 2, "two lines");
@@ -125,8 +140,8 @@ module AskTest {
         eq(Ask.title, "NOTHING HEARD", "nothing came");
         Ask.tick(60000);
         eq(Ask.state, Ask.ERROR, "an error stays");
-        Ask.speak(true);
-        Ask.take({"t" => "heard", "v" => 1, "ok" => true, "text" => "hm"});
+        var h = Ask.speak(true) as Dictionary;
+        Ask.take(re({"t" => "heard", "v" => 1, "ok" => true, "text" => "hm"}, h["id"] as Object?));
         Ask.tick(Ask.HEARD_MS);
         eq(Ask.title, "NOT UNDERSTOOD", "no question followed");
         Ask.show(["NEXT", "In 40 metres."], false);
@@ -222,17 +237,19 @@ module AskTest {
         Test.assertMessage(!f.openAsk(), "holding Up while it listens: nothing");
         f.press(:down);
         eq(Ask.state, Ask.LISTENING, "Down does nothing");
-        Test.assertMessage(f.takeVoice({"t" => "heard", "v" => 1, "ok" => true, "text" => "what's next"}), "heard");
-        Test.assertMessage(f.takeVoice({"t" => "ask", "v" => 1, "q" => "time"}), "the question");
+        var id = lastId(f);
+        Test.assertMessage(f.takeVoice(re({"t" => "heard", "v" => 1, "ok" => true, "text" => "what's next"}, id)), "heard");
+        Test.assertMessage(f.takeVoice(re({"t" => "ask", "v" => 1, "q" => "time"}, id)), "the question");
         eq(Ask.title, "TIME LEFT", "answered");
         eq(f.last(), "answer", "its figures to the phone app");
         Test.assertMessage((f.sent[f.sent.size() - 1]["row"] as Object?) == null, "asked by voice");
+        eq(f.sent[f.sent.size() - 1]["id"] as Object?, id as Object, "the answer carries the request's id");
         Test.assertMessage(!f.takeVoice({"t" => "battery", "v" => 1}), "not voice's");
         f.press(:start);
         f.openAsk();
         f.press(:start);
         var n = f.sent.size();
-        f.takeVoice({"t" => "ask", "v" => 1, "q" => "aheadOn"});
+        f.takeVoice(re({"t" => "ask", "v" => 1, "q" => "aheadOn"}, lastId(f)));
         eq(Ask.text, "Say what's ahead: on.", "the phone's command shown");
         eq(f.sent.size(), n, "and nothing sent back");
         f.press(:start);
@@ -255,6 +272,38 @@ module AskTest {
         f.tick(1000);
         Test.assertMessage(!Ask.up(), "a menu over it closes it");
         eq(f.last(), "cancel", "cancelling the listening");
+        f.feed.discard();
+        done();
+        return true;
+    }
+
+    // Every request has an id, and only replies that echo the active one count (Codex on PR #306): a
+    // late ask or heard from a question cancelled, or one before it, never lands in the next; a reply
+    // with no id is dropped too. A row's answer carries an id of its own, which supersedes a listen.
+    (:test)
+    function repliesAreTiedToTheirRequest(logger as Logger) as Boolean {
+        done();
+        var first = Ask.speak(true) as Dictionary, a = first["id"] as Object?;
+        Test.assertMessage(a instanceof Number, "the listen carries an id: " + a);
+        Ask.press(:back);
+        var second = Ask.speak(true) as Dictionary, b = second["id"] as Object?;
+        Test.assertMessage(b instanceof Number && !b.equals(a), "a new id for the next listen: " + b);
+        eq(Ask.take(re({"t" => "ask", "v" => 1, "q" => "exit"}, a)), "", "the cancelled question's late ask: dropped");
+        eq(Ask.state, Ask.LISTENING, "still listening for the second");
+        Ask.take(re({"t" => "heard", "v" => 1, "ok" => false, "why" => "nothing"}, a));
+        eq(Ask.state, Ask.LISTENING, "the first's late error does not end the second");
+        Ask.take({"t" => "heard", "v" => 1, "ok" => false, "why" => "nothing"});
+        eq(Ask.state, Ask.LISTENING, "nor a reply with no id");
+        eq(Ask.take(re({"t" => "ask", "v" => 1, "q" => "next"}, b)), "next", "the second's own ask");
+        Ask.close();
+        var f = new VoiceFlow();
+        f.feed.start(:head);
+        hello(false);
+        Test.assertMessage(f.openAsk(), "the list");
+        f.press(:start);
+        var row = f.sent[f.sent.size() - 1], rid = row["id"] as Object?;
+        eq(row["t"] as Object?, "answer", "a row's answer");
+        Test.assertMessage(rid instanceof Number && !rid.equals(b), "with an id of its own: " + rid);
         f.feed.discard();
         done();
         return true;

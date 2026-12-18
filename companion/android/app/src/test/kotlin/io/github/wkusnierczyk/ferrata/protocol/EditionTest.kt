@@ -101,10 +101,10 @@ class EditionTest {
     @Test
     fun `Lite takes nothing of voice mode (#232), not even Speak in the hello`() {
         assertEquals(Messages.hello(), Outgoing.to(Edition.LITE, Messages.hello(ahead = true, ask = true)))
-        listOf(Messages.listening(true), Messages.heard("what's next"), Messages.notHeard("nomatch"), Messages.ask("exit"))
+        listOf(Messages.listening(true, 1), Messages.heard("what's next", 1), Messages.notHeard("nomatch", 1), Messages.ask("exit", 1))
             .forEach { assertNull("$it", Outgoing.to(Edition.LITE, it)) }
         listOf(Edition.PREMIUM, Edition.DEMO).forEach { edition ->
-            assertEquals(Messages.ask("exit"), Outgoing.to(edition, Messages.ask("exit")))
+            assertEquals(Messages.ask("exit", 1), Outgoing.to(edition, Messages.ask("exit", 1)))
             assertEquals(Messages.hello(ask = true), Outgoing.to(edition, Messages.hello(ask = true)))
         }
     }

@@ -369,16 +369,16 @@ object WatchLink {
             }
             // Voice mode (#232), Premium's and the Demo's: the phone listens and asks only while it
             // listens itself; otherwise the watch hears that Ask by voice is off.
-            Message.Listen -> {
+            is Message.Listen -> {
                 greet(device, app)
                 val session = voice
                 if (mutable.value.listening && session != null && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) {
-                    session.listen { send(device, app, it) }
+                    session.listen(message.id ?: 0) { send(device, app, it) }
                 } else {
                     send(device, app, Messages.notHeard(Why.OFF.id))
                 }
             }
-            Message.Cancel -> voice?.cancel()
+            is Message.Cancel -> voice?.cancel()
             is Message.Answer -> {
                 greet(device, app)
                 if (mutable.value.listening && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) voice?.answer(message.figures)

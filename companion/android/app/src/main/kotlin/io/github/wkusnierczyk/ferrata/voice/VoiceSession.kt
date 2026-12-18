@@ -102,7 +102,9 @@ class VoiceSession(
     private var current: Any? = null
 
     /** Speak on the watch: listen, then ask it, through [reply] (to the watch that sent the listen). */
-    fun listen(reply: (Map<String, Any>) -> Unit) {
+    fun recheck() {}
+
+    fun listen(id: Int, reply: (Map<String, Any>) -> Unit) {
         ready().why?.let { why ->
             reply(Messages.notHeard(why.id))
             why.words?.let(say)

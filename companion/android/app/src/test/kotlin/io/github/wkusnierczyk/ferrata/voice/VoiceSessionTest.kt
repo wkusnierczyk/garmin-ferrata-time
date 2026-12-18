@@ -23,6 +23,7 @@ class VoiceSessionTest {
         }
     }
 
+    private val ID = 7
     private var ready = VoiceReady.ON
     private val listener = FakeListener()
     private val said = mutableListOf<String>()
@@ -33,10 +34,10 @@ class VoiceSessionTest {
 
     @Test
     fun `a question heard is asked, and the watch's answer said`() {
-        session.listen { sent += it }
+        session.listen(ID) { sent += it }
         listener.events!!.started(headset = true)
         listener.events!!.heard("how far to the exit")
-        assertEquals(listOf(Messages.listening(true), Messages.heard("how far to the exit"), Messages.ask("exit")), sent)
+        assertEquals(listOf(Messages.listening(true, ID), Messages.heard("how far to the exit", ID), Messages.ask("exit", ID)), sent)
         assertTrue(said.isEmpty())
         session.answer(mapOf("q" to "exit", "in" to 120, "min" to 9, "name" to "Obere Freiheit"))
         assertEquals(listOf("The exit at Obere Freiheit: 120 metres, about 9 minutes."), said)
@@ -54,32 +55,32 @@ class VoiceSessionTest {
 
     @Test
     fun `a command sets the switch, and the watch shows it`() {
-        session.listen { sent += it }
+        session.listen(ID) { sent += it }
         listener.events!!.heard("stop feedback")
         assertEquals(listOf(false), ahead)
-        assertEquals(Messages.ask("aheadOff"), sent.last())
+        assertEquals(Messages.ask("aheadOff", ID), sent.last())
         assertEquals(listOf("Say what's ahead: off."), said)
-        session.listen { sent += it }
+        session.listen(ID) { sent += it }
         listener.events!!.heard("enable feedback")
         assertEquals(listOf(false, true), ahead)
-        assertEquals(Messages.ask("aheadOn"), sent.last())
+        assertEquals(Messages.ask("aheadOn", ID), sent.last())
     }
 
     @Test
     fun `words not understood, nothing heard, no pack - the watch is told why, and the phone says it`() {
-        session.listen { sent += it }
+        session.listen(ID) { sent += it }
         listener.events!!.heard("is it going to rain")
-        assertEquals(Messages.notHeard("nomatch"), sent.last())
+        assertEquals(Messages.notHeard("nomatch", ID), sent.last())
         assertEquals(Why.NOMATCH.words, said.last())
-        session.listen { sent += it }
+        session.listen(ID) { sent += it }
         listener.events!!.failed(Why.NOTHING)
-        assertEquals(Messages.notHeard("nothing"), sent.last())
+        assertEquals(Messages.notHeard("nothing", ID), sent.last())
         assertEquals("I didn't hear anything.", said.last())
         listener.events!!.heard("what's next")
-        assertEquals("nothing after the end", Messages.notHeard("nothing"), sent.last())
+        assertEquals("nothing after the end", Messages.notHeard("nothing", ID), sent.last())
         ready = VoiceReady.NO_PACK
-        session.listen { sent += it }
-        assertEquals(Messages.notHeard("pack"), sent.last())
+        session.listen(ID) { sent += it }
+        assertEquals(Messages.notHeard("pack", ID), sent.last())
         assertEquals("Offline English is not installed.", said.last())
     }
 
@@ -88,8 +89,8 @@ class VoiceSessionTest {
         listOf(VoiceReady.OFF, VoiceReady.OLD_ANDROID, VoiceReady.NO_MICROPHONE).forEach { r ->
             ready = r
             val before = said.size
-            session.listen { sent += it }
-            assertEquals("$r", Messages.notHeard("off"), sent.last())
+            session.listen(ID) { sent += it }
+            assertEquals("$r", Messages.notHeard("off", ID), sent.last())
             assertEquals("$r", before, said.size)
         }
         assertEquals("no listening started", null, listener.events)
@@ -97,7 +98,7 @@ class VoiceSessionTest {
 
     @Test
     fun `Back on the watch stops the listening, and what it hears after is dropped`() {
-        session.listen { sent += it }
+        session.listen(ID) { sent += it }
         val events = listener.events!!
         session.cancel()
         assertEquals(1, listener.cancelled)
@@ -105,6 +106,52 @@ class VoiceSessionTest {
         events.started(false)
         assertTrue(sent.isEmpty())
         assertTrue(said.isEmpty())
+    }
+
+    @Test
+    fun `every reply echoes the request's id, and an answer is the voice question's only by its id`() {
+        session.listen(ID) { sent += it }
+        listener.events!!.started(headset = false)
+        listener.events!!.heard("what's next")
+        assertTrue(sent.all { it["id"] == ID })
+        session.answer(mapOf("q" to "next", "kind" to "top", "in" to 120, "id" to 8))
+        assertEquals("another request's answer is a row's", "Next row", records.last().first)
+        session.listen(9) { sent += it }
+        listener.events!!.heard("how far to the exit")
+        session.answer(mapOf("q" to "exit", "in" to 120, "min" to 9, "id" to 9))
+        assertEquals("“How far to the exit”", records.last().first)
+    }
+
+    @Test
+    fun `Ask by voice turned off while listening - the listening stops, the watch is told, nothing is run`() {
+        session.listen(ID) { sent += it }
+        ready = VoiceReady.OFF
+        session.recheck()
+        assertEquals(1, listener.cancelled)
+        assertEquals(Messages.notHeard("off", ID), sent.last())
+        listener.events!!.heard("stop feedback")
+        assertTrue("no command run", ahead.isEmpty())
+        assertTrue(said.isEmpty())
+    }
+
+    @Test
+    fun `a result after Ask by voice went off is not acted on`() {
+        session.listen(ID) { sent += it }
+        ready = VoiceReady.NO_MICROPHONE
+        listener.events!!.heard("stop feedback")
+        assertTrue("no command run", ahead.isEmpty())
+        assertEquals(Messages.notHeard("off", ID), sent.last())
+        assertTrue(said.isEmpty())
+    }
+
+    @Test
+    fun `a recheck with Ask by voice still on, or nothing listening, changes nothing`() {
+        session.recheck()
+        assertEquals(0, listener.cancelled)
+        session.listen(ID) { sent += it }
+        session.recheck()
+        assertEquals(0, listener.cancelled)
+        assertTrue(sent.isEmpty())
     }
 
     @Test

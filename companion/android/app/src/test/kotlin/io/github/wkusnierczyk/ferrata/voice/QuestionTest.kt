@@ -49,4 +49,20 @@ class QuestionTest {
         assertEquals(Question.EXIT, Question.ofId("exit"))
         assertNull(Question.ofId("rain"))
     }
+
+    @Test
+    fun `the action word decides a command, whatever "on" follows it (Codex on PR #306)`() {
+        asks(
+            Question.AHEAD_OFF,
+            "stop feedback on the phone", "turn off feedback on this phone", "disable the cues on my phone",
+            "mute the spoken cues on the phone", "stop say what's ahead", "turn the feedback off", "feedback off",
+            "switch off the cues", "switch the feedback off on the phone", "silence the cues on my watch",
+        )
+        asks(
+            Question.AHEAD_ON,
+            "turn on feedback", "enable feedback on the phone", "start the cues on this phone", "feedback on",
+            "turn the cues back on", "say what's ahead on", "switch on the feedback", "resume the spoken cues",
+            "turn feedback on on the phone",
+        )
+    }
 }
