@@ -16,9 +16,11 @@ package io.github.wkusnierczyk.ferrata.voice
  *   "say what is ahead off"), so "on this section" is no action.
  *
  * And never when it is a question or a report: a question word or an auxiliary anywhere before the name
- * ("is the feedback on?", "can you turn off the feedback?"), "if" or "whether" anywhere ("check if the
- * feedback is off"), or a copula anywhere once the name is taken out ("the feedback's on", "cues are
- * off"). The danger warnings are never changed by mistake: a phrase in doubt is no command. What is not
+ * ("is the feedback on?", "can I turn off the feedback?"), "if" or "whether" anywhere ("check if the
+ * feedback is off", "can you tell me if the feedback is on"), or a copula anywhere once the name is
+ * taken out ("the feedback's on", "cues are off"). A polite request is not a question (the owner, Q24 on
+ * PR #306): "can you", "could you", "would you" or "will you", with or without please, at the start
+ * counts as please does, so "can you turn off the feedback?" is a command. The danger warnings are never changed by mistake: a phrase in doubt is no command. What is not
  * a command falls to the questions, in this order, the first that matches winning, so the last ride
  * comes before the time ("when's the last cable car"), and the next of a kind is next ("how long to the
  * next rest").
@@ -86,6 +88,9 @@ enum class Question(val id: String, val row: String?, private val pattern: Strin
                 """may|might|must|what|what's|whats|which|why|how|how's|hows|when|where|who|whose)\b""",
         )
         private val IF = Regex("""\b(?:if|whether)\b""")
+
+        /** A polite request's opening, which is no question: taken off before looking for one. */
+        private val POLITE = Regex("""^(?:please )?(?:(?:can|could|would|will) you (?:please )?)?""")
         private val COPULA = Regex("""\b(?:is|are|was|were|am|isn't|aren't|wasn't|weren't|isnt|arent)\b|\b(?!let's\b)[a-z]+'s\b""")
 
         private fun direction(word: String) = if (word == "on" || word in ON_WORDS) AHEAD_ON else AHEAD_OFF
@@ -96,7 +101,7 @@ enum class Question(val id: String, val row: String?, private val pattern: Strin
             if (IF.containsMatchIn(s)) return null
             val name = NAME.find(s) ?: return null
             val before = s.substring(0, name.range.first)
-            if (ASKING.containsMatchIn(before)) return null
+            if (ASKING.containsMatchIn(POLITE.replaceFirst(before, ""))) return null
             if (COPULA.containsMatchIn(NAME.replace(s, " "))) return null
             val action = ACTION.findAll(before).lastOrNull()
             // "what's ahead" names the feature only after "say" or an action: alone it is the question.
