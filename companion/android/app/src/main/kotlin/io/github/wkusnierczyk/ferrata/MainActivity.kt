@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,8 +58,6 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private enum class Screen { SETUP, CLIMB, PAGES, ABOUT }
-
     @Composable
     private fun App() {
         val settings by FerrataApplication.settings.flow.collectAsStateWithLifecycle()
@@ -86,12 +85,9 @@ class MainActivity : ComponentActivity() {
         var screen by rememberSaveable {
             mutableStateOf(if (settings.setupDone) Screen.CLIMB else Screen.SETUP)
         }
-        // Pages is Premium's (#296): with Ferrata (Lite) on the watch it is not shown, the climb screen is.
-        val shown = when {
-            missing && screen == Screen.CLIMB -> Screen.SETUP
-            screen == Screen.PAGES && !PhoneFeature.PAGES.shownFor(link.edition) -> Screen.CLIMB
-            else -> screen
-        }
+        val route = Route.of(screen, missing, PhoneFeature.PAGES.shownFor(link.edition))
+        SideEffect { if (screen != route.screen) screen = route.screen }
+        val shown = route.shown
         BackHandler(enabled = shown == Screen.ABOUT || shown == Screen.PAGES) { screen = Screen.CLIMB }
 
         val notifications = when {
