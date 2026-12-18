@@ -20,9 +20,12 @@ DEV_ID, DEV_BETA = check.PINNED["manifest-dev.xml"]
 
 @pytest.fixture
 def tree(tmp_path):
-    """A copy of the repository's manifests and jungles, to change."""
+    """A copy of the repository's manifests, jungles and the string files with the apps' names, to change."""
     for f in list(REPO.glob("manifest*.xml")) + list(REPO.glob("*.jungle")):
         shutil.copy(f, tmp_path / f.name)
+    for _, path, _ in check.APP_NAMES.values():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / path, tmp_path / path)
     return tmp_path
 
 
@@ -232,3 +235,31 @@ def test_main_refuses_an_argument(capsys):
 def test_main_exits_0_on_the_repository():
     assert check.main(["check-manifests.py"]) == 0
     assert check.main(["check-manifests.py", "--beta"]) == 0
+
+
+@pytest.mark.parametrize("path, old, new", [
+    # The owner's watch (2026-12-18): two apps named Ferrata could not be told apart.
+    ("dev/resources-base/strings/strings.xml", ">Ferrata Dev<", ">Ferrata<"),
+    ("dev/resources-base/strings/strings.xml", ">Ferrata Dev<", ">Ferrata Premium<"),
+    ("resources/strings/strings.xml", '"AppName">Ferrata<', '"AppName">Ferrata Beta<'),
+    ("premium/resources-base/strings/strings.xml", ">Ferrata Premium<", ">Ferrata Premium Dev<"),
+    ("resources/strings/strings.xml", ">Ferrata Demo<", ">Ferrata Demo Beta<"),
+])
+def test_each_app_s_name_is_pinned(tree, path, old, new):
+    change(tree, path, old, new)
+    assert any(f.startswith(path) and "pinned" in f for f in found(tree)), found(tree)
+
+
+def test_the_pinned_names_say_what_each_build_is(monkeypatch):
+    monkeypatch.setitem(check.APP_NAMES, check.DEV, ("AppName", "dev/resources-base/strings/strings.xml", "Ferrata"))
+    monkeypatch.setitem(check.APP_NAMES, check.LITE, ("AppName", "resources/strings/strings.xml", "Ferrata Beta"))
+    found_ = check.name_problems(REPO)
+    assert any("must say Ferrata Dev" in f for f in found_), found_
+    assert any("must say neither Dev nor Beta" in f for f in found_), found_
+
+
+def test_each_beta_s_name_is_the_makefile_s(tmp_path):
+    shutil.copy(REPO / "Makefile", tmp_path / "Makefile")
+    assert check.makefile_problems(tmp_path) == []
+    change(tmp_path, "Makefile", "BETA_NAME := Ferrata Beta Lite", "BETA_NAME := Ferrata")
+    assert any("MANIFEST := manifest.xml is 'Ferrata'" in f for f in check.makefile_problems(tmp_path))

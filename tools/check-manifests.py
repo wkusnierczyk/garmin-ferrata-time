@@ -30,7 +30,14 @@ holds them together:
     the list. A jungle that excluded the wrong edition (lite.jungle excluding lite) builds the other
     edition's code into it and every other check passes (playbook, reference/editions.md, as
     garmin-sauna-app found). premium/ is on the paths of premium.jungle, demo.jungle and dev.jungle
-    alone, and dev/ on dev.jungle's alone (make check-dev-leak checks the builds).
+    alone, and dev/ on dev.jungle's alone (make check-dev-leak checks the builds);
+  - the names on the watch (owner, 2026-12-18: up to four Ferratas on one watch, each saying what it
+    is), in the resources the manifests' name="@Strings..." reach: Ferrata, Ferrata Premium and Ferrata
+    Demo, which never say Dev or Beta, and the development build's Ferrata Dev, which never is the
+    plain product's name (a pull request's sideload may say more, DEV_NAME in the Makefile); and each
+    store beta's name, the Makefile's BETA_NAME, which make stamps over the app's in the copy it exports
+    the beta from: Ferrata Beta (the development build), Ferrata Beta Lite and Ferrata Beta Premium;
+    Ferrata Demo's beta keeps its name. tools/check-dev-leak.py checks the builds and bundles.
 
 Checked rather than generated, as Matrix Time's edition manifests are: the duplicate is small, and a
 check in CI cannot be forgotten. Pure Python, no SDK.
@@ -84,6 +91,17 @@ EXCLUDES = {
 # The jungles that may put premium/, and dev/, on a path.
 PREMIUM_PATHS = ("premium.jungle", "demo.jungle", "dev.jungle")
 DEV_PATHS = ("dev.jungle",)
+
+# Each app's name on the watch: the string resource, the file it is in, and its text, pinned.
+APP_NAMES = {
+    LITE: ("AppName", "resources/strings/strings.xml", "Ferrata"),
+    PREMIUM: ("AppName", "premium/resources-base/strings/strings.xml", "Ferrata Premium"),
+    DEMO: ("DemoAppName", "resources/strings/strings.xml", "Ferrata Demo"),
+    DEV: ("AppName", "dev/resources-base/strings/strings.xml", "Ferrata Dev"),
+}
+
+# Each app's store beta's name on the watch (BETA_NAME in the Makefile), or None for its own name.
+BETA_NAMES = {LITE: "Ferrata Beta Lite", PREMIUM: "Ferrata Beta Premium", DEMO: None, DEV: "Ferrata Beta"}
 
 APPEND = re.compile(r"^\$\(base\.excludeAnnotations\);(.+)$")
 
@@ -191,9 +209,43 @@ def jungle_problems(root):
     return found
 
 
+def name_problems(root):
+    found = []
+    for manifest, (key, path, want) in APP_NAMES.items():
+        file = root / path
+        text = file.read_text(encoding="utf-8") if file.is_file() else ""
+        got = re.findall(rf'<string\s+id="{key}"\s*>([^<]*)</string>', re.sub(r"<!--.*?-->", "", text, flags=re.S))
+        if got != [want]:
+            found.append(f"{path}: {key} is {got or 'missing'}, {NAMES[manifest]}'s pinned {want!r} wanted")
+        words = set(want.split())
+        if manifest == DEV and not want.startswith("Ferrata Dev"):
+            found.append(f"APP_NAMES: the development build's name {want!r} must say Ferrata Dev")
+        if manifest != DEV and words & {"Dev", "Beta"}:
+            found.append(f"APP_NAMES: {NAMES[manifest]}'s name {want!r} must say neither Dev nor Beta")
+    return found
+
+
+def makefile_problems(root):
+    """The Makefile's BETA_NAME beside each MANIFEST, against BETA_NAMES."""
+    text = (root / "Makefile").read_text(encoding="utf-8")
+    got = dict(re.findall(r"^MANIFEST := (\S+)\n(?:(?!MANIFEST := ).*\n)*?BETA_NAME :=[ \t]*(.*)$", text, re.M))
+    want = {manifest: name or "" for manifest, name in BETA_NAMES.items()}
+    found = []
+    for manifest in sorted(want):
+        if got.get(manifest) != want[manifest]:
+            found.append(f"Makefile: BETA_NAME beside MANIFEST := {manifest} is {got.get(manifest)!r}, "
+                         f"{want[manifest]!r} wanted")
+    for name in filter(None, BETA_NAMES.values()):
+        if not name.startswith("Ferrata Beta"):
+            found.append(f"BETA_NAMES: {name!r} must say Ferrata Beta")
+    return found
+
+
 def problems(root=REPO, beta=False):
-    """Every problem with the manifests and the jungles under root."""
-    return manifest_problems(Path(root), beta) + jungle_problems(Path(root))
+    """Every problem with the manifests, the jungles and the names under root (and its Makefile's)."""
+    root = Path(root)
+    return (manifest_problems(root, beta) + jungle_problems(root) + name_problems(root)
+            + (makefile_problems(root) if (root / "Makefile").is_file() else []))
 
 
 def main(argv):

@@ -32,16 +32,16 @@ module Edition {
         return !DevEdition.lite();
     }
 
-    // The build as the About page names it (owner, 2026-12-18): Lite or Premium, the edition this build
-    // behaves as; the development build's says it is the development build, and which way its switch
-    // is (DevEdition.label: Dev · Lite or Dev · Premium). Ferrata Demo's page says Demo (FlowDraw).
+    // The way the switch is, for the About page's edition (owner, 2026-12-18: "dev, as Premium"): in
+    // the hybrids, Ferrata Dev and Ferrata Beta, Lite or Premium; in every other build, whose edition is
+    // a fact of the build, null.
     (:store)
-    function label() as String {
-        return isPremium() ? "Premium" : "Lite";
+    function switched() as String? {
+        return null;
     }
 
     (:dev)
-    function label() as String {
-        return DevEdition.label();
+    function switched() as String? {
+        return isPremium() ? "Premium" : "Lite";
     }
 }

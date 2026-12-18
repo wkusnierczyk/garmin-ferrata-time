@@ -14,14 +14,21 @@ to Ferrata's development build. Two checks:
   2. The binaries: each production binary is searched for the development build's strings. They are
      read from every file under dev/ but the tests, so a string added there is looked for here: in
      each .mc file, every string constant (the storage key) and every other string of six characters
-     or more (the switch's title, About's "Dev · "); in each .xml file, every string resource (Ferrata Dev's name) and
-     property id. The build stamp, dev/resources-stamp, is left out: its version and commit are every
+     or more (the switch's title); in each .xml file, every string resource and property id. The build stamp, dev/resources-stamp, is left out: its version and commit are every
      app's. A .prg holds a string as 0x01, its length in two bytes, the text and a zero byte, and that
      whole record is what is searched for, so that a word cannot match inside a longer string. Some of
      the development build's strings are every build's for a reason of their own (ALLOWED).
 
      The development build's own binary is the control: it must hold every one of the strings, or this
      check could not have found them in a production build either.
+
+  3. The names (owner, 2026-12-18: every Ferrata on a watch says what it is). The development build
+     is named Ferrata Dev, or Ferrata Dev and more for a pull request's sideload (DEV_NAME in the
+     Makefile); a store beta is named its BETA_NAME, Ferrata Beta (the development build), Ferrata Beta
+     Lite or Ferrata Beta Premium (tools/check-manifests.py, BETA_NAMES), which make stamps over the
+     app's own. No listing's binary may hold a name that says Dev or Beta; the development build's
+     .prg must hold a Ferrata Dev name, and a bundle under a beta's id exactly its beta's name, never
+     the plain product's (make check-manifests pins the resources' names).
 
 Which binaries: with no FILE, every one here, the production .prg files make build writes
 (FerrataTime.prg, FerrataTime-premium.prg, FerrataTime-demo.prg), the development build's
@@ -62,9 +69,16 @@ DEV_IDS = {_manifests.normal(i) for i in _manifests.PINNED[_manifests.DEV] if i}
 # A string that is not a named constant is looked for from this length on: shorter ones are fragments
 # a production build may well hold for reasons of its own.
 MIN_LENGTH = 6
-# The fewest strings dev/ must yield, or the reading is taken to be broken: the storage key, the
-# switch's title, About's "Dev · " and the build's name at #311 (one under that, as slack).
-MIN_MARKERS = 3
+# The fewest strings dev/ must yield, or the reading is taken to be broken: the storage key and the
+# switch's title at #311. The build's name is checked on its own (NAME).
+MIN_MARKERS = 2
+# The development build's names, as a string record: 0x01, the length in two bytes, the text, a zero.
+NAME = re.compile(rb"\x01([\x00-\xff]{2})(Ferrata (?:Dev|Beta)[A-Za-z0-9 ]*)\x00")
+# The name a bundle under each id must carry: a store beta's BETA_NAME; None for a listing's, which
+# holds no Dev or Beta name (Ferrata Demo's beta keeps the demo's name, so it counts as a listing's).
+BUNDLE_NAMES = {_manifests.normal(beta): _manifests.BETA_NAMES[manifest]
+                for manifest, (_, beta) in _manifests.PINNED.items() if beta}
+DEV_NAME = "Ferrata Dev"
 
 # Strings of the development build that a production build may hold too, each for a reason.
 ALLOWED = {
@@ -130,7 +144,7 @@ def markers(root=REPO):
         found.update(re.findall(r'<string\s+id="[^"]*"\s*>([^<]+)</string>', text))
         found.update(re.findall(r'<property\s+id="([^"]+)"', text))
     check(len(sources) >= 1 and len(resources) >= 1, "dev/ must hold the development build's sources and resources")
-    return sorted(found - set(ALLOWED))
+    return sorted(s for s in found - set(ALLOWED) if not re.match(r"Ferrata (Dev|Beta)\b", s))
 
 
 def record(text):
@@ -140,6 +154,12 @@ def record(text):
 
 def present(binary, strings):
     return [s for s in strings if record(s) in binary]
+
+
+def names(binary):
+    """The development build's names the binary holds, as whole string records."""
+    return sorted({m.group(2).decode() for m in NAME.finditer(binary)
+                   if struct.unpack(">H", m.group(1))[0] == len(m.group(2))})
 
 
 def application_id(manifest):
@@ -181,12 +201,28 @@ def binaries(paths, controls):
             if not read:
                 continue
             dev = _manifests.normal(read[0]) in DEV_IDS
+            name = BUNDLE_NAMES.get(_manifests.normal(read[0])) or (DEV_NAME if dev else None)
             print(f"  --    {path}: application id {read[0]}, "
-                  + ("the development build's: a control" if dev else "a production bundle"))
-            (control if dev else production).extend(read[1])
+                  + ("the development build's: a control" if dev else "a production bundle")
+                  + (f", to be named {name}" if name else ""))
+            (control if dev else production).extend((label, binary, name) for label, binary in read[1])
         else:
-            (control if is_control else production).append((str(path), Path(path).read_bytes()))
+            (control if is_control else production).append(
+                (str(path), Path(path).read_bytes(), DEV_NAME if is_control else None))
     return production, control
+
+
+def check_name(label, held, name):
+    """The binary's Dev or Beta names, `held`, against the one it must carry: None, none at all (a
+    listing's); DEV_NAME, Ferrata Dev or Ferrata Dev and more; else exactly that beta's name."""
+    shown = ", ".join(held) or "none"
+    if name is None:
+        check(not held, f"{label} must hold no name that says Dev or Beta (holds: {shown})")
+    elif name == DEV_NAME:
+        check(len(held) == 1 and (held[0] == DEV_NAME or held[0].startswith(DEV_NAME + " ")),
+              f"{label} must be named Ferrata Dev, or Ferrata Dev and more (holds: {shown})")
+    else:
+        check(held == [name], f"{label} must be named {name} (holds: {shown})")
 
 
 def check_binaries(paths, controls, require):
@@ -206,13 +242,15 @@ def check_binaries(paths, controls, require):
     if not control:
         missing = f"a control must be there: {CONTROL} (make build EDITION=dev), or a bundle under its id"
         check(False, missing) if require else print(f"  --    no control: {missing}")
-    for label, binary in control:
+    for label, binary, name in control:
         missing = sorted(set(strings) - set(present(binary, strings)))
         check(not missing, f"{label}, the control, must hold every one of them"
               + (f" (not found: {', '.join(missing)})" if missing else ""))
-    for label, binary in production:
+    for label, binary, name in production:
         held = present(binary, strings)
         check(not held, f"{label} must hold none of them" + (f" (found: {', '.join(held)})" if held else ""))
+    for label, binary, name in control + production:
+        check_name(label, names(binary), name)
     if not production:
         print("  --    no production binary here: only the jungles were checked.")
 

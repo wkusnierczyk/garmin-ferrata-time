@@ -4,9 +4,10 @@ import Toybox.Lang;
 import Toybox.Test;
 
 // The About page (#311; playbook, reference/settings.md, An About entry): the pause menu's last row in
-// every app, and the version and the commit make stamps into every build (STAMP in the Makefile). A
-// suite built without the stamp, on the Unknown fallbacks in resources/strings, fails here, so a make
-// target that stopped writing it is found.
+// every app, and the version, the commit and the edition make stamps into every build (STAMP in the
+// Makefile). A suite built without the stamp, on the "not stamped" fallbacks in resources/strings,
+// fails here, so a make target that stopped writing it is found; that a build without one says so is
+// tools/tests/test_makefile_editions.py's.
 module AboutTest {
 
     // MAJOR.MINOR.PATCH, each part digits alone.
@@ -47,9 +48,9 @@ module AboutTest {
         Test.assertMessage(isVersion(v), "the version is MAJOR.MINOR.PATCH: " + v);
         Test.assertMessage(isCommit(c), "the build is seven hex digits, -dirty or not: " + c);
         Test.assertMessage(isVersion("0.6.0") && isVersion("10.20.300") && !isVersion("0.6") && !isVersion("0.6.0.1")
-            && !isVersion("Unknown") && !isVersion("0..1") && !isVersion(".6.0"), "isVersion");
+            && !isVersion("not stamped") && !isVersion("0..1") && !isVersion(".6.0"), "isVersion");
         Test.assertMessage(isCommit("0123abc") && isCommit("0123abc-dirty") && !isCommit("0123ABC")
-            && !isCommit("0123abcd") && !isCommit("0123abc-clean") && !isCommit("Unknown"), "isCommit");
+            && !isCommit("0123abcd") && !isCommit("0123abc-clean") && !isCommit("not stamped"), "isCommit");
         return true;
     }
 
@@ -80,24 +81,23 @@ module AboutTest {
         return true;
     }
 
-    // The page's Edition (owner, 2026-12-18): the build, Lite or Premium in the editions, Demo in Ferrata
-    // Demo; the development build's is DevEditionTest's.
+    // The page's edition (owner, 2026-12-18): each build's own, stamped (lite, premium, demo; the
+    // development build's is DevEditionTest's, with its switch's way).
     (:test, :lite)
     function theLitePageSaysLite(logger as Logger) as Boolean {
-        Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Lite", "Lite");
+        Test.assertEqualMessage(FlowDraw.aboutEdition(), "lite", "lite");
         return true;
     }
 
     (:test, :premium, :store, :nodemo)
     function thePremiumPageSaysPremium(logger as Logger) as Boolean {
-        Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Premium", "Premium");
+        Test.assertEqualMessage(FlowDraw.aboutEdition(), "premium", "premium");
         return true;
     }
 
     (:test, :demo)
     function theDemoPageSaysDemo(logger as Logger) as Boolean {
-        var f = new UnitsFlow(new TestFeed(RouteTest.demo(), true, false), false);
-        Test.assertEqualMessage(FlowDraw.aboutEdition(f), "Demo", "Demo");
+        Test.assertEqualMessage(FlowDraw.aboutEdition(), "demo", "demo");
         return true;
     }
 

@@ -10,12 +10,15 @@ import Toybox.Test;
 // job). Each test puts the switch back as it found it.
 module DevEditionTest {
 
-    // dev/resources-base's AppName, over Premium's: the build is told apart from both editions on the
-    // watch, and a (:dev) declaration compiled into another build fails here.
+    // The development build's name, which make stamps over Premium's (DEV_NAME; owner, 2026-12-18):
+    // Ferrata Dev, or Ferrata Dev and more for a pull request's sideload, or Ferrata Beta as the store
+    // beta; never the plain product's name, so it is told apart from both editions on the watch. A
+    // (:dev) declaration compiled into another build fails here too.
     (:test)
-    function theDevelopmentBuildIsNamedFerrataDev(logger as Logger) as Boolean {
-        Test.assertEqualMessage(WatchUi.loadResource(Rez.Strings.AppName), "Ferrata Dev",
-            "the development build is named Ferrata Dev");
+    function theDevelopmentBuildIsNamedDevOrBeta(logger as Logger) as Boolean {
+        var name = WatchUi.loadResource(Rez.Strings.AppName) as String;
+        var dev = name.equals("Ferrata Dev") || (name.length() > 12 && "Ferrata Dev ".equals(name.substring(0, 12)));
+        Test.assertMessage(dev || name.equals("Ferrata Beta"), "the development build is Ferrata Dev or Ferrata Beta: " + name);
         return true;
     }
 
@@ -30,10 +33,10 @@ module DevEditionTest {
             Test.assertMessage(Edition.isPremium(), "not a boolean: Premium");
             DevEdition.setLite(true);
             Test.assertMessage(!Edition.isPremium() && DevEdition.lite(), "set to Lite: Lite");
-            Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Dev · Lite", "About: Dev · Lite");
+            Test.assertEqualMessage(FlowDraw.aboutEdition(), "dev, as Lite", "About: dev, as Lite");
             DevEdition.setLite(false);
             Test.assertMessage(Edition.isPremium() && !DevEdition.lite(), "set back: Premium");
-            Test.assertEqualMessage(FlowDraw.aboutEdition(FlowTest.flow()), "Dev · Premium", "About: Dev · Premium");
+            Test.assertEqualMessage(FlowDraw.aboutEdition(), "dev, as Premium", "About: dev, as Premium");
         } finally {
             if (was != null) { Application.Storage.setValue(DevEdition.KEY, was); } else { Application.Storage.deleteValue(DevEdition.KEY); }
         }

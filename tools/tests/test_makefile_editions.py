@@ -107,3 +107,54 @@ def test_a_commit_of_another_shape_is_refused(commit):
                             capture_output=True, text=True, check=False)
     assert result.returncode != 0
     assert "APP_COMMIT must be seven hex digits" in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("name, ok", [
+    ("Ferrata Dev", True), ("Ferrata Dev 306", True),
+    # The plain product's name, another app's, the store beta's outside its export, or a quote.
+    ("Ferrata", False), ("Ferrata Premium", False), ("Ferrata Beta", False), ("Ferrata Dev'x", False),
+])
+def test_the_development_build_s_name(name, ok, tmp_path):
+    result = subprocess.run(["make", "--no-print-directory", "build", "EDITION=dev", f"DEV_NAME={name}",
+                             f"DEV_KEY={REPO / 'Makefile'}", "SDK_BIN=/nonexistent", "APP_COMMIT=0123abc",
+                             f"STAMP_DIR={tmp_path}"],
+                            cwd=REPO, capture_output=True, text=True, check=False)
+    out = result.stdout + result.stderr
+    if ok:
+        # Past the stamp: it fails only at monkeyc, which SDK_BIN does not have.
+        assert "nonexistent" in out and "DEV_NAME" not in out and "Ferrata Dev, or" not in out, out
+        stamp = (tmp_path / "strings" / "stamp.xml").read_text()
+        assert f'<string id="AppName">{name}</string>' in stamp
+    else:
+        assert result.returncode != 0
+        assert "Ferrata Dev" in out and "monkeyc" not in out, out
+
+
+@pytest.mark.parametrize("arguments, edition, name", [
+    (("EDITION=lite",), "lite", None),
+    (("EDITION=premium",), "premium", None),
+    (("DEMO=1",), "demo", None),
+    (("EDITION=dev",), "dev", "$DEV_NAME"),
+    # In the copy tools/export-beta.sh exports a beta from: the beta's edition and name (owner, 2026-12-18).
+    (("EDITION=dev", "BETA_COPY=1"), "beta", "Ferrata Beta"),
+    (("EDITION=lite", "BETA_COPY=1"), "beta lite", "Ferrata Beta Lite"),
+    (("EDITION=premium", "BETA_COPY=1"), "beta premium", "Ferrata Beta Premium"),
+    (("DEMO=1", "BETA_COPY=1"), "demo", None),
+])
+def test_the_stamp_names_each_build_s_edition(arguments, edition, name):
+    result = make(*arguments)
+    assert result.returncode == 0, result.stderr
+    assert f'<string id="AppEdition">{edition}</string>' in result.stdout
+    if name is None:
+        assert 'id="AppName"' not in result.stdout
+    else:
+        assert f'<string id=\\"AppName\\">{name}</string>' in result.stdout or \
+            f'<string id="AppName">{name}</string>' in result.stdout, result.stdout
+
+
+def test_a_build_without_a_stamp_says_so():
+    # The fallbacks the stamp replaces: a build outside make (the device gate's) says it was not
+    # stamped rather than showing a version, a commit or an edition that may be wrong.
+    text = (REPO / "resources" / "strings" / "strings.xml").read_text(encoding="utf-8")
+    for key in ("AppVersion", "AppCommit", "AppEdition"):
+        assert f'<string id="{key}">not stamped</string>' in text, key

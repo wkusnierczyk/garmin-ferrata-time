@@ -342,13 +342,14 @@ module FlowDraw {
     }
 
     // About (#311; playbook, reference/settings.md, An About entry), from the pause menu's last row: the
-    // app's name as the title (Ferrata, Ferrata Premium, Ferrata Demo or Ferrata Dev), then Version,
-    // Build and Edition, each a grey label over its value, white: the manifest's version and the commit
-    // the app was built from, seven hex digits and -dirty for uncommitted work, which make stamps in
-    // (STAMP in the Makefile; Unknown in a build that did not go through make), and the build (owner,
-    // 2026-12-18, as Heartrate Time's #128): Lite, Premium, Demo, or the development build's Dev · Lite
-    // or Dev · Premium, its switch's way, asked as the page is drawn. The name is read once, into the
-    // page's name.
+    // app's name, which says which build it is, as the title (Ferrata, Ferrata Premium, Ferrata Demo,
+    // Ferrata Beta or Ferrata Dev; owner, 2026-12-18), then Version, Build and Edition, each a grey label
+    // over its value, white: the manifest's version and the commit the app was built from, seven hex
+    // digits and -dirty for uncommitted work, and the edition (owner, 2026-12-18, as Heartrate Time's
+    // #128): lite, premium, dev, beta, beta lite, beta premium or demo, all three stamped by make (STAMP
+    // in the Makefile; "not stamped" in a build that did not go through make, rather than a value that
+    // may be wrong), the hybrids' followed by their switch's way, asked as the page is drawn ("dev, as
+    // Premium"). The name is read once, into the page's name.
     const ABOUT_LABEL = 0.0769;
     const ABOUT_VALUE = 0.085;
 
@@ -361,7 +362,7 @@ module FlowDraw {
         title(d, name, Flow.WHITE);
         var pairs = [["Version", WatchUi.loadResource(Rez.Strings.AppVersion) as String],
             ["Build", WatchUi.loadResource(Rez.Strings.AppCommit) as String],
-            ["Edition", aboutEdition(f)]];
+            ["Edition", aboutEdition()]];
         var lf = font(d, false, size(false, ABOUT_LABEL)), vf = font(d, true, size(true, ABOUT_VALUE));
         for (var i = 0; i < pairs.size(); i++) {
             var y = 0.34 + i * 0.18, value = pairs[i][1] as String;
@@ -370,9 +371,10 @@ module FlowDraw {
         }
     }
 
-    // The About page's Edition: Demo in Ferrata Demo, which has no edition; else Edition.label's.
-    function aboutEdition(f as FlowMenus) as String {
-        return f.feed.demo ? "Demo" : Edition.label();
+    // The About page's edition: the stamped one, and in a hybrid the way its switch is.
+    function aboutEdition() as String {
+        var e = WatchUi.loadResource(Rez.Strings.AppEdition) as String, s = Edition.switched();
+        return s != null ? e + ", as " + s : e;
     }
 
     // F11: "CALIBRATED at", the altitude calibrated to large in the middle, and under it the point's

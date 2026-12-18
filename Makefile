@@ -71,24 +71,39 @@ APP_JUNGLE := demo.jungle
 MANIFEST := manifest-demo.xml
 BUILD    := $(APP)-demo
 BETA_ID  := 11675b84-e77b-4984-9d82-9222aa076932
+BETA_NAME :=
+STAMP_EDITION := demo
+BETA_EDITION := demo
 STAMP_DIR := demo/resources-stamp
 else ifeq ($(EDITION),premium)
 APP_JUNGLE := ferrata.jungle;premium.jungle
 MANIFEST := manifest-premium.xml
 BUILD    := $(APP)-premium
+# Ferrata Beta Premium's id goes here once the owner creates its listing (owner, 2026-12-18).
 BETA_ID  :=
+BETA_NAME := Ferrata Beta Premium
+STAMP_EDITION := premium
+BETA_EDITION := beta premium
 STAMP_DIR := premium/resources-stamp
 else ifeq ($(EDITION),dev)
 APP_JUNGLE := ferrata.jungle;dev.jungle
 MANIFEST := manifest-dev.xml
 BUILD    := $(APP)-dev
 BETA_ID  := b4137550-01a1-442d-8aa7-aa071a4b4517
+BETA_NAME := Ferrata Beta
+STAMP_EDITION := dev
+BETA_EDITION := beta
 STAMP_DIR := dev/resources-stamp
+STAMP_NAMED := 1
 else
 APP_JUNGLE := ferrata.jungle;lite.jungle
 MANIFEST := manifest.xml
 BUILD    := $(APP)
+# Ferrata Beta Lite's id goes here once the owner creates its listing (owner, 2026-12-18).
 BETA_ID  :=
+BETA_NAME := Ferrata Beta Lite
+STAMP_EDITION := lite
+BETA_EDITION := beta lite
 STAMP_DIR := lite/resources-stamp
 endif
 # REPLAY=1: the replay build (#57, replay.jungle): the recording resources-replay/replay.json, made by
@@ -136,7 +151,7 @@ PYTHON   ?= python3
 # the SDK has no call that returns an app's own version, and the manifest's version never reaches the
 # .prg. So every build of every app, make build, make test and make export, first writes both into a
 # string resource, STAMP, which the app's jungle puts last on its resource path, so that its
-# AppVersion and AppCommit replace the Unknown fallbacks in resources/strings. Each app has its own
+# AppVersion, AppCommit and AppEdition replace the "not stamped" fallbacks in resources/strings. Each app has its own
 # directory, STAMP_DIR (<app>/resources-stamp), which no other app's jungle names; all four are
 # gitignored, and make clean removes them. As Heartrate Time's, every edition's (its #66).
 #
@@ -167,6 +182,27 @@ APP_COMMIT := $(shell commit=$$($(GIT) rev-parse HEAD 2>/dev/null | cut -c1-7); 
   test -z "$$commit" || { test -z "$$($(GIT) status --porcelain 2>/dev/null)" && echo "$$commit" || \
   echo "$$commit-dirty"; })
 export APP_COMMIT
+# The names on the watch (owner, 2026-12-18), so that every Ferrata on a watch says what it is:
+# Ferrata and Ferrata Premium, published; Ferrata Beta, the development build (the hybrid, with the
+# switch) from the store beta under BETA_ID; Ferrata Beta Lite and Ferrata Beta Premium, store betas
+# of the two editions under ids of their own (BETA_ID, empty until the owner creates those listings,
+# and refused while empty); Ferrata Dev, the development build sideloaded, or Ferrata Dev and more
+# for a pull request's sideload (DEV_NAME="Ferrata Dev 306"). The betas are the hybrid, or one or two
+# focused ones. The stamp carries the name as AppName, over the resources': DEV_NAME in the
+# development build, and in the copy tools/export-beta.sh exports a beta from (BETA_COPY=1) the app's
+# BETA_NAME, above. Ferrata Demo's beta keeps the demo's name. The stamp carries the About page's
+# edition too (owner, 2026-12-18), AppEdition: STAMP_EDITION, lite, premium, dev or demo, or in a
+# beta's copy BETA_EDITION, beta, beta lite or beta premium. DEV_NAME takes letters, digits and
+# spaces only, read from the recipe's environment and checked whole by case, as APP_COMMIT is. make
+# check-manifests pins the resources' names and the BETA_NAMEs; tools/check-dev-leak.py checks each
+# build's and bundle's: never Beta or Dev in a listing's, never the plain name in a beta's or a
+# development build's.
+## The development build's name on the watch: Ferrata Dev, or e.g. DEV_NAME="Ferrata Dev 306" for a pull request's sideload
+DEV_NAME ?= Ferrata Dev
+ifneq ($(findstring environment,$(origin DEV_NAME)),)
+  override DEV_NAME := Ferrata Dev
+endif
+export DEV_NAME
 # Seven lower-case hex digits, spelt out: a range such as [a-f] matches capitals too in some
 # locales, macOS's among them.
 HEXDIGIT := [0123456789abcdef]
@@ -176,11 +212,17 @@ define stamp
 @test -n "$$APP_COMMIT" || { echo "No git commit to stamp into the About page: build from a git checkout."; exit 1; }
 @case "$$APP_COMMIT" in $(HEX) | $(HEX)-dirty) ;; *) \
   echo "APP_COMMIT must be seven hex digits, with -dirty or not, not \"$$APP_COMMIT\"."; exit 1 ;; esac
+@test "$(STAMP_NAMED)" != 1 || test "$(BETA_COPY)" = 1 || case "$$DEV_NAME" in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\ ]*) \
+  echo "DEV_NAME takes letters, digits and spaces only, not \"$$DEV_NAME\"."; exit 1 ;; \
+  "Ferrata Dev" | "Ferrata Dev "?*) ;; \
+  *) echo "The development build is Ferrata Dev, or Ferrata Dev and more (DEV_NAME=\"Ferrata Dev 306\"), not \"$$DEV_NAME\"."; exit 1 ;; esac
 @mkdir -p $(dir $(STAMP)) && printf '%s\n' \
   '<!-- Written by make before every build (#311); see STAMP in the Makefile. -->' \
   '<resources>' \
   '    <string id="AppVersion">$(APP_VERSION)</string>' \
   "    <string id=\"AppCommit\">$$APP_COMMIT</string>" \
+  '    <string id="AppEdition">$(if $(filter 1,$(BETA_COPY)),$(BETA_EDITION),$(STAMP_EDITION))</string>' \
+  $(if $(filter 1,$(BETA_COPY)),$(if $(BETA_NAME),'    <string id="AppName">$(BETA_NAME)</string>'),$(if $(STAMP_NAMED),"    <string id=\"AppName\">$$DEV_NAME</string>")) \
   '</resources>' > $(STAMP).$$$$ && mv -f $(STAMP).$$$$ $(STAMP)
 endef
 
@@ -616,8 +658,9 @@ replay:
 # store's identity for the app, so never CI's throwaway one), in release mode. About 70 s.
 # Uploading a bundle publishes it at once (playbook, reference/store.md), so which one goes where:
 #   make export VERSION=beta                 export/FerrataTime-dev-beta.iq, Ferrata Beta, the store beta
-#                                            (BETA_ID, #183): the development build (#311), its version
-#                                            typed in the store as manifest-dev.xml's with -beta
+#                                            (BETA_ID, #183): the development build (#311), named Ferrata
+#                                            Beta on the watch too (DEV_NAME), its version typed in the
+#                                            store as manifest-dev.xml's with -beta
 #   make export EDITION=lite                 export/FerrataTime.iq, Ferrata's listing
 #   make export EDITION=premium              export/FerrataTime-premium.iq, Ferrata Premium's listing
 #                                            (#294), paid: priced at its first upload, never published
@@ -637,7 +680,7 @@ export: check-manifests
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make export DEV_KEY=/path/to/developer_key"; exit 1; }
 	@rm -f $(EXPORT)
 ifeq ($(VERSION),beta)
-	@test -n "$(BETA_ID)" || { echo "$(NAME) has no store beta: no BETA_ID is set for it."; exit 1; }
+	@test -n "$(BETA_ID)" || { echo "$(NAME) has no store beta: no BETA_ID is set for it$(if $(BETA_NAME), (its beta, $(BETA_NAME), gets one in the Makefile once the owner creates its listing))."; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" DEMO="$(DEMO)" EDITION="$(if $(filter 1,$(DEMO)),,$(EDITION))" \
 	  MANIFEST="$(MANIFEST)" BETA_ID="$(BETA_ID)" tools/export-beta.sh $(EXPORT)
 	@$(PYTHON) tools/check-dev-leak.py $(EXPORT)

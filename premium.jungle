@@ -26,8 +26,8 @@ base.excludeAnnotations = $(base.excludeAnnotations);lite;dev
 # must stay off every resource path (playbook, reference/editions.md, Fonts).
 base.resourcePath = $(base.resourcePath);premium/resources-base
 
-# The build stamp the About page shows (#311, FlowDraw.about): the version and the commit make writes
-# before every build, last, so that they replace the Unknown fallbacks in resources/strings.
+# The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
+# writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.
 # Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does
 # not exist, so a build that does not go through make shows the fallbacks, or the stamp the last make
 # build left. See STAMP in the Makefile.

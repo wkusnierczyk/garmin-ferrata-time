@@ -69,9 +69,10 @@ def test_a_comment_naming_dev_is_no_path(tree):
 
 def test_the_strings_are_read_from_dev():
     strings = leak.markers()
-    # The storage key (a constant), the switch's title (six characters or more) and the build's name
-    # (a string resource); not what ALLOWED lets a production build hold, nor what dev's tests hold.
-    assert {"devLite", "EDITION", "Ferrata Dev"} <= set(strings)
+    # The storage key (a constant) and the switch's title (six characters or more); not what ALLOWED
+    # lets a production build hold, nor what dev's tests hold, nor the build's name, checked apart.
+    assert {"devLite", "EDITION"} <= set(strings)
+    assert "Ferrata Dev" not in strings
     assert not set(leak.ALLOWED) & set(strings)
     assert len(strings) >= leak.MIN_MARKERS
 
@@ -99,7 +100,7 @@ def test_a_production_binary_with_a_string_fails_and_a_control_without_one(tmp_p
     control.write_bytes(b"".join(leak.record(s) for s in leak.markers() if s != "devLite"))
     leak.check_binaries([str(clean), str(dirty)], [str(control)], require=False)
     assert not any(f.startswith(f"{clean} ") for f in leak.fail), leak.fail
-    assert any(f.startswith(f"{dirty} must hold none") and "Ferrata Dev" in f for f in leak.fail), leak.fail
+    assert any(f.startswith(f"{dirty} must hold no name") and "Ferrata Dev" in f for f in leak.fail), leak.fail
     assert any(f.startswith(f"{control}, the control") and "devLite" in f for f in leak.fail), leak.fail
 
 
@@ -123,3 +124,29 @@ def test_a_bundle_is_a_control_by_its_id_alone():
 def test_main_refuses_an_unknown_option(capsys):
     assert leak.main(["check-dev-leak.py", "--nope"]) == 2
     assert "usage" in capsys.readouterr().err
+
+
+def test_the_names_are_found_as_whole_records():
+    blob = leak.record("Ferrata Dev 306") + leak.record("Ferrata Beta") + leak.record("Ferrata Premium")
+    assert leak.names(blob) == ["Ferrata Beta", "Ferrata Dev 306"]
+    # A length that is not the text's is no record of it.
+    assert leak.names(b"\x01\x00\x05Ferrata Dev\x00") == []
+
+
+@pytest.mark.parametrize("held, name, ok", [
+    ([], None, True), (["Ferrata Dev"], None, False), (["Ferrata Beta Lite"], None, False),
+    (["Ferrata Dev"], "Ferrata Dev", True), (["Ferrata Dev 306"], "Ferrata Dev", True),
+    ([], "Ferrata Dev", False), (["Ferrata Beta"], "Ferrata Dev", False),
+    (["Ferrata Beta"], "Ferrata Beta", True), (["Ferrata Dev"], "Ferrata Beta", False),
+    (["Ferrata Beta Lite"], "Ferrata Beta Lite", True), ([], "Ferrata Beta Premium", False),
+])
+def test_each_build_carries_the_name_its_kind_gives(held, name, ok):
+    leak.check_name("x", held, name)
+    assert (leak.fail == []) == ok, leak.fail
+
+
+def test_a_bundle_s_name_is_its_id_s():
+    # Ferrata Beta's id names the hybrid; Ferrata Demo's beta keeps its name, so it is a listing's.
+    assert leak.BUNDLE_NAMES[leak._manifests.normal("b4137550-01a1-442d-8aa7-aa071a4b4517")] == "Ferrata Beta"
+    demo_beta = leak._manifests.PINNED["manifest-demo.xml"][1]
+    assert leak.BUNDLE_NAMES[leak._manifests.normal(demo_beta)] is None

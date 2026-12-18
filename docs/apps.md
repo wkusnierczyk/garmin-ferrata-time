@@ -33,7 +33,22 @@ A fourth app from the same source (#311; the family's rule, playbook `reference/
 
 The switch is the pause menu's **Edition** row, just before About: EDITION, Premium or Lite, the one in use selected; Start sets it and returns to the pause menu. It is Premium until set to Lite, and holds from one start to the next. The code Lite and Premium share asks `Edition.isPremium()` at run time, which in the development build reads the switch and in the two editions is a fact of the build (in Ferrata Demo, Premium), so the switch reaches every difference written that way; Lite's limits (#295) are. Until they land the switch changes nothing on the screen. Nothing of the development build reaches the production builds, Ferrata's, Ferrata Premium's or Ferrata Demo's ([Development](development.md#the-development-build)).
 
-Every app's pause menu ends with **About** ([The climb flow](climb-flow.md#about)): the app's name, its version, the commit it was built from, and its edition (Lite, Premium, Demo, or in the development build Dev · Lite or Dev · Premium, the way its switch is).
+### The names on the watch
+
+Every Ferrata on a watch says what it is (owner, 2026-12-18): after the public release up to five can be installed at once, the two published editions, a beta (the hybrid, or one or two focused ones) and the sideloaded development build.
+
+| Name on the watch | What it is | Built with | Edition on About |
+|---|---|---|---|
+| Ferrata | Lite, published | `make export EDITION=lite` | lite |
+| Ferrata Premium | Premium, published | `make export EDITION=premium` | premium |
+| Ferrata Beta | the development build, the hybrid with the switch, from the store beta under Ferrata Beta's id; not public | `make export VERSION=beta` | beta, as Lite / beta, as Premium |
+| Ferrata Beta Lite | Lite, from a store beta of its own; not public | `make export EDITION=lite VERSION=beta`, once its listing exists | beta lite |
+| Ferrata Beta Premium | Premium, from a store beta of its own; not public | `make export EDITION=premium VERSION=beta`, once its listing exists | beta premium |
+| Ferrata Dev | the development build, the hybrid with the switch, sideloaded for quick tests; a pull request's sideload may say more (`DEV_NAME="Ferrata Dev 306"`) | `make build`, `make sideload` | dev, as Lite / dev, as Premium |
+
+Ferrata Demo, the public showcase, is named Ferrata Demo, its beta too, and its About says demo. No published app's name says Dev or Beta, and no beta's or development build's is the plain product's name: `make check-manifests` pins the names, and `tools/check-dev-leak.py` checks every build and bundle (each bundle by the id in it).
+
+Every app's pause menu ends with **About** ([The climb flow](climb-flow.md#about)): the app's name, its version, the commit it was built from, and its edition, as the table gives it.
 
 ## Controls
 

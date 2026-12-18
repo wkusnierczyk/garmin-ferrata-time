@@ -41,11 +41,6 @@ module DevEdition {
         return m;
     }
 
-    // The About page's Edition (Edition.label): the development build, and the way its switch is.
-    function label() as String {
-        return "Dev · " + (lite() ? "Lite" : "Premium");
-    }
-
     // Sets the switch when id is one of its menu's rows; false for any other row.
     function pick(id as Symbol) as Boolean {
         if (id != PREMIUM && id != LITE) { return false; }
