@@ -18,8 +18,9 @@ import kotlin.math.roundToInt
  * - grade: `"grade"`, `"k"`, `"name"`, the next grade `"then"` `"in"` metres; or `"rest"` and `"name"`;
  *   or `"approach"` and `"in"`;
  * - where: `"name"`, `"sec"` of `"of"`, `"alt"`, `"pct"`; or `"approach"`, `"in"`, `"alt"`;
- * - ride: `"ride"` (cable, bus or car), `"at"`, and with a last departure `"dep"` and `"spare"`
- *   (negative once missed); or `"none"`;
+ * - ride: `"ride"` (cable, bus or car: the climber's own, never a last departure), `"at"`, and with a
+ *   last departure for the date `"dep"` and `"spare"` (negative once missed; none out of season); or
+ *   `"none"` (no destination for the route);
  * - battery: `"watch"`, `"hours"` at its rate, `"phone"`, each when known.
  */
 object Answer {
@@ -85,14 +86,13 @@ object Answer {
 
     private fun ride(a: Figures): String {
         if (a.flag("none")) return "No ride down is known for this route."
-        val what = when (a.text("ride")) {
-            "bus" -> "bus"
-            "car" -> "car"
-            else -> "cable car"
-        }
-        if (!a.has("dep")) return "You'd be at the $what at ${clock(a.int("at"))}."
+        val at = clock(a.int("at"))
+        if (a.text("ride") == "car") return "No last departure: you go down by car. You'd be at the car at $at."
+        val what = if (a.text("ride") == "bus") "bus" else "cable car"
+        // Out of season (#83's destinations): no last departure today.
+        if (!a.has("dep")) return "No last $what today. You'd be there at $at."
         val m = a.int("spare")
-        return "Last $what down at ${clock(a.int("dep"))}. You'd be there at ${clock(a.int("at"))}: " +
+        return "The last $what leaves at ${clock(a.int("dep"))}. You'd be there at $at: " +
             if (m >= 0) "${dur(m)} to spare." else "${dur(-m)} late."
     }
 

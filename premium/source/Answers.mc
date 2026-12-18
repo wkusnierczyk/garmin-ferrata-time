@@ -199,8 +199,9 @@ module Answers {
     }
 
     // The last ride down, as pages 22 and 23 count it: the ride, the arrival at it, its last departure
-    // and the margin to it (negative once missed); with no destination known for the route, none.
-    // The destination comes with the route from #83; Ferrata Demo has its example.
+    // for the date and the margin to it (negative once missed); by the climber's own car, or a cable
+    // car or bus out of season, no last departure, the arrival only; with no destination known for the
+    // route, none. The destination comes with the route (#83); Ferrata Demo's has its example.
     function ride(a as Dictionary<String, Object>, st as Climb.State) as Void {
         var t = Numbers.times(st), dst = Numbers.destination, at = t[Numbers.T_DEST];
         if (dst == null || at == null) {
@@ -217,10 +218,10 @@ module Answers {
         }
     }
 
-    // The ride's name on the wire. On dev-0.6.0 before #83's route destinations, Numbers.ride is :car
-    // for a cable car or :bus.
+    // The ride's name on the wire, from the route's destination (#83, Route.destinationOf): :cable a
+    // cable car, :bus, :car the climber's own.
     function rideName(s as Symbol) as String {
-        return s == :bus ? "bus" : "cable";
+        return s == :bus ? "bus" : (s == :car ? "car" : "cable");
     }
 
     // The batteries, as pages 26 and 27 count them: the watch's charge now and the hours it lasts at
@@ -347,10 +348,13 @@ module Answers {
 
     function rideWords(a as Dictionary<String, Object>) as String {
         if (flag(a, "none")) { return "No ride down is known for this route."; }
-        var r = a["ride"] as String, what = r.equals("bus") ? "bus" : (r.equals("car") ? "car" : "cable car");
-        if (a["dep"] == null) { return "You'd be at the " + what + " at " + clock(num(a, "at")) + "."; }
+        var r = a["ride"] as String, at = clock(num(a, "at"));
+        if (r.equals("car")) { return "No last departure: you go down by car. You'd be at the car at " + at + "."; }
+        var what = r.equals("bus") ? "bus" : "cable car";
+        // Out of season: no last departure today.
+        if (a["dep"] == null) { return "No last " + what + " today. You'd be there at " + at + "."; }
         var m = num(a, "spare");
-        return "Last " + what + " down at " + clock(num(a, "dep")) + ". You'd be there at " + clock(num(a, "at")) + ": " +
+        return "The last " + what + " leaves at " + clock(num(a, "dep")) + ". You'd be there at " + at + ": " +
             (m >= 0 ? dur(m) + " to spare." : dur(-m) + " late.");
     }
 
