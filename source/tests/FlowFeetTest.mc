@@ -17,6 +17,11 @@ class UnitsFlow extends FlowMenus {
 
     function feet() as Boolean { return ft; }
 
+    // About's page (#311), counted: a test cannot push a view.
+    var abouts as Number = 0;
+
+    function showAbout() as Void { abouts++; }
+
     // The grade scale (#58), not kept in the watch's storage.
     function keepGradeScale(k as Boolean) as Void { Widgets.kScale = k; }
 

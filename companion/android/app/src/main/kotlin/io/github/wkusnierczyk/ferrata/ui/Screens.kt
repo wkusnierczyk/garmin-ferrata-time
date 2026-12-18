@@ -83,7 +83,11 @@ import io.github.wkusnierczyk.ferrata.pages.PagesState
 import io.github.wkusnierczyk.ferrata.protocol.Edition
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
+import io.github.wkusnierczyk.ferrata.voice.Pack
+import io.github.wkusnierczyk.ferrata.voice.VoiceInfo
+import io.github.wkusnierczyk.ferrata.voice.VoiceReady
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
+import io.github.wkusnierczyk.ferrata.watch.LastCue
 import io.github.wkusnierczyk.ferrata.watch.LinkState
 import java.text.DateFormat
 import java.util.Date
@@ -261,7 +265,8 @@ private fun ItemRow(
 /**
  * The climb screen (screen 2): cards for the watch, listening, the last cue, the sounds, and the
  * watch's pages. The menu switches between Voice and Sounds and opens Pages and About. With Ferrata
- * (Lite) on the watch, Premium's features (Say what's ahead, Pages) are tagged Premium and inert (#296).
+ * (Lite) on the watch, Premium's features (Say what's ahead, Ask by voice, Pages) are tagged Premium
+ * and inert (#296).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -279,6 +284,7 @@ fun ClimbScreen(
     onNotifications: () -> Unit,
     onPages: () -> Unit,
     onAbout: () -> Unit,
+    ask: AskByVoice = AskByVoice(),
 ) {
     var menu by remember { mutableStateOf(false) }
     val edition = link.edition
@@ -329,7 +335,9 @@ fun ClimbScreen(
             WatchCard(link)
             ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
             LastCueCard(link)
-            SoundsCard(settings, voice, PhoneFeature.SAY_AHEAD.shownFor(edition), onSettings, onTest, onTestAhead)
+            SoundsCard(settings, voice, PhoneFeature.SAY_AHEAD.shownFor(edition), onSettings, onTest, onTestAhead) {
+                AskByVoiceRow(settings, ask, PhoneFeature.VOICE.shownFor(edition))
+            }
             PagesCard(pages, pagesLive, onPages)
             Spacer(Modifier.height(Gutter))
         }
@@ -440,7 +448,9 @@ private fun LastCueCard(link: LinkState) {
             return@FerrataCard
         }
         val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(last.atMillis))
-        Text("LAST CUE · ${last.label} · $at", style = MaterialTheme.typography.labelMedium)
+        // A question asked (#232): ASKED, what asked it, and the answer.
+        val head = if (last.label == LastCue.ASKED) "ASKED · $at" else "LAST CUE · ${last.label} · $at"
+        Text(head, style = MaterialTheme.typography.labelMedium)
         Text(last.words, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(last.outcome, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -458,6 +468,7 @@ private fun SoundsCard(
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
     onTest: (Moment) -> Unit,
     onTestAhead: () -> Unit,
+    askByVoice: @Composable () -> Unit = {},
 ) {
     FerrataCard {
         Text("Sounds", style = MaterialTheme.typography.titleMedium)
@@ -488,6 +499,7 @@ private fun SoundsCard(
                 onCheckedChange = if (aheadLive) { on -> onSettings { it.copy(sayAhead = on) } } else null,
             )
         }
+        askByVoice()
         Text(
             "As ${settings.style.label.lowercase()}: change it in the menu.",
             style = MaterialTheme.typography.bodySmall,
@@ -548,6 +560,82 @@ private fun SoundsCard(
         } else {
             InertButton(tagged("Test what's ahead", live = false), Modifier.fillMaxWidth())
         }
+    }
+}
+
+/**
+ * Ask by voice's state and actions for the Sounds card (#232): whether it can listen and the offline
+ * pack ([VoiceInfo]), a headset connected, the microphone refused, and what the switch, the pack's
+ * download and Android's settings do.
+ */
+data class AskByVoice(
+    val info: VoiceInfo = VoiceInfo(),
+    val headset: Boolean = false,
+    val refused: Boolean = false,
+    val onSwitch: (Boolean) -> Unit = {},
+    val onDownload: (() -> Unit)? = null,
+    val onAppSettings: () -> Unit = {},
+)
+
+/**
+ * 232.7 A: Ask by voice in the Sounds card, off by default; turning it on asks for the microphone.
+ * While on, the microphone it listens with and the offline English pack, with its download where
+ * Android offers one (13 and later). Not [live] (Ferrata, Lite, on the watch): tagged Premium and
+ * inert, the switch shown off, as the other Premium features (#296).
+ */
+@Composable
+private fun AskByVoiceRow(settings: SettingsState, ask: AskByVoice, live: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Ask by voice", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                tagged("Hold Up on the watch, then Speak, while the app listens", live),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = live && settings.askByVoice,
+            onCheckedChange = if (live) ask.onSwitch else null,
+        )
+    }
+    if (!live) return
+    if (ask.refused && !settings.askByVoice) {
+        Note("It needs the microphone: allow it in Android's settings, then turn it on.")
+        TextButton(onClick = ask.onAppSettings) { Text("Open Android's settings") }
+        return
+    }
+    if (!settings.askByVoice) return
+    when (ask.info.ready) {
+        VoiceReady.OLD_ANDROID -> Note("Needs Android 12 or later, for speech recognition on the phone.")
+        VoiceReady.NO_MICROPHONE -> {
+            Note("The microphone is not allowed: allow it in Android's settings.")
+            TextButton(onClick = ask.onAppSettings) { Text("Open Android's settings") }
+        }
+        else -> {
+            Note(
+                if (ask.headset) "Listens with the headset's microphone" else "Listens with this phone's microphone, a headset's when one is connected. The voice stays on the phone",
+            )
+            when (ask.info.pack) {
+                Pack.INSTALLED -> Note("Offline English installed")
+                Pack.UNKNOWN -> Note("Needs offline English: Android installs it with its speech recognition")
+                Pack.MISSING -> {
+                    Note("Offline English needed: Speak says so until it is installed")
+                    ask.onDownload?.let { download ->
+                        FilledTonalButton(onClick = download, modifier = Modifier.fillMaxWidth()) { Text("Download English (about 40 MB)") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }
 

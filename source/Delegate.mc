@@ -5,8 +5,9 @@ import Toybox.Lang;
 
 // The buttons go to the climb flow (#51) first: Start and Back open its menus (before the start Back
 // closes the app at once, #121), and Up and Down move in them while the flow has the
-// screen, else change page. Holding Up opens page 20 or 21's menu there (#68, #69), else Ask, from
-// every screen, the first ones too, ending with About (and the development build's Edition; #311).
+// screen, else change page. Holding Up opens page 20 or 21's menu there (#68, #69), else the Ask list
+// (#232), from every screen, the first ones too, ending with About (and the development build's
+// Edition; #311).
 // On page 15 a tap on a chevron steps the previewed section; other taps do nothing.
 // A button's behaviour (onSelect, onBack, onNextPage ...) comes first, and onKey only when it returns
 // false (BehaviorDelegate's documented order, #117).
@@ -96,75 +97,11 @@ class Delegate extends WatchUi.BehaviorDelegate {
         return view.press(:back);
     }
 
-    // Holding Up: on page 20 or 21 its menu (#68, #69), elsewhere Ask.
+    // Holding Up: on page 20 or 21 its menu (#68, #69), with an Ask row; elsewhere the Ask list (#232),
+    // drawn by the flow (FlowMenus.openAsk), the climb going on, or before it starts with only its last
+    // rows, About and the development build's Edition (#311).
     function onMenu() as Boolean {
         if (view.openPageMenu()) { return true; }
-        view.menuOpened();
-        var menu = new WatchUi.Menu2({:title => "Ask"});
-        menu.addItem(new WatchUi.MenuItem("Next", "what comes", :next, null));
-        menu.addItem(new WatchUi.MenuItem("So far", "summary", :soFar, null));
-        menu.addItem(new WatchUi.MenuItem("Pace", "vs guidebook", :pace, null));
-        menu.addItem(new WatchUi.MenuItem("Exits", "ways off", :exits, null));
-        var last = lastItems();
-        for (var i = 0; i < last.size(); i++) { menu.addItem(last[i]); }
-        showAsk(menu);
-        return true;
-    }
-
-    // The list's last rows (#311; owner, 2026-12-18), so that they are reached from the app's first
-    // screen, before any activity: the development build's Edition switch (DevEdition), then About
-    // (About), in every app.
-    function lastItems() as Array<WatchUi.MenuItem> {
-        var rows = switchItems();
-        rows.add(new WatchUi.MenuItem("About", "version and build", :about, null));
-        return rows;
-    }
-
-    // The production apps have no switch: their edition is a fact of the build (Edition.isPremium).
-    (:store)
-    function switchItems() as Array<WatchUi.MenuItem> {
-        return [] as Array<WatchUi.MenuItem>;
-    }
-
-    (:dev)
-    function switchItems() as Array<WatchUi.MenuItem> {
-        return [DevEdition.item()] as Array<WatchUi.MenuItem>;
-    }
-
-    // The Ask list on the screen; a test's delegate keeps it instead.
-    function showAsk(menu as WatchUi.Menu2) as Void {
-        WatchUi.pushView(menu, new AskDelegate(), WatchUi.SLIDE_UP);
-    }
-}
-
-// The phone app does not exist yet: choosing a question only closes the list. About opens its page
-// over the list; the development build's Edition flips its switch and stays (#311).
-class AskDelegate extends WatchUi.Menu2InputDelegate {
-
-    function initialize() {
-        Menu2InputDelegate.initialize();
-    }
-
-    function onSelect(item as WatchUi.MenuItem) as Void {
-        var id = item.getId();
-        if (id == :about) {
-            About.show();
-        } else if (!flip(item)) {
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
-        }
-    }
-
-    // The development build's switch: true when the row was its and it flipped.
-    (:store)
-    function flip(item as WatchUi.MenuItem) as Boolean {
-        return false;
-    }
-
-    (:dev)
-    function flip(item as WatchUi.MenuItem) as Boolean {
-        if (item.getId() != DevEdition.ROW) { return false; }
-        DevEdition.flip(item);
-        WatchUi.requestUpdate();
-        return true;
+        return view.openAsk();
     }
 }

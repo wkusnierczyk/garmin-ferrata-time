@@ -2,7 +2,7 @@
 
 [Ferrata for Android](../../companion/android/README.md) · [Releasing Ferrata for Android](../../companion/android/release.md)
 
-The answers for Play Console's *App content* and the store listing of `app.ferrata` (#258), for the owner to enter. Each is checked against the app as of 0.4.0, the phone's battery to the watch of 0.5.0 (#81), and the editions of 0.6.0 (#296): `companion/android/app/src/main/AndroidManifest.xml`, the merged manifest of the release build (`app/build/intermediates/merged_manifests/release/`), and the code that stores or sends anything (`Settings.kt`, `pages/PageStore.kt`, `watch/WatchLink.kt`, `battery/PhoneBattery.kt`). Change this file with the app: a new permission, a new place data goes, or a library that brings either, changes the answers below and the [privacy policy](../../docs/privacy.html).
+The answers for Play Console's *App content* and the store listing of `app.ferrata` (#258), for the owner to enter. Each is checked against the app as of 0.4.0, the phone's battery to the watch of 0.5.0 (#81), the editions of 0.6.0 (#296) and voice mode (#232, the microphone): `companion/android/app/src/main/AndroidManifest.xml`, the merged manifest of the release build (`app/build/intermediates/merged_manifests/release/`), and the code that stores or sends anything (`Settings.kt`, `pages/PageStore.kt`, `watch/WatchLink.kt`, `battery/PhoneBattery.kt`). Change this file with the app: a new permission, a new place data goes, or a library that brings either, changes the answers below and the [privacy policy](../../docs/privacy.html).
 
 ## Owner's choices
 
@@ -89,7 +89,8 @@ Play counts as *collected* only data transmitted off the user's device, and as *
 | Financial info | No | No | no purchases |
 | Health and fitness | No | No | the app receives only which moment of the climb it is; the activity, heart rate included, goes from the watch to Garmin Connect, not to this app |
 | Messages (email, SMS, other in-app messages) | No | No | the watch's messages are the app's own protocol, not messages between people, and are used on the phone only |
-| Photos and videos, Audio files, Files and docs | No | No | no access to any; the app plays sound, records none |
+| Photos and videos, Files and docs | No | No | no access to any |
+| Audio (voice or sound recordings, music files, other audio) | No | No | with *Ask by voice* on (#232, off by default), after Speak on the watch, the microphone is heard for at most 7 s by Android's on-device speech recognition (`createOnDeviceSpeechRecognizer`, the offline English pack; never Google's online recognizer), on the phone: no audio is recorded, kept or transmitted. The words recognised are matched on the phone and sent only through Garmin Connect to the user's own watch, at the user's own action, to show what was heard. Play counts as collected only data transmitted off the device (above), so this is not collected |
 | Calendar, Contacts | No | No | no access |
 | App activity (interactions, search, installed apps, other user content, other actions) | No | No | the settings stay on the phone; the page list goes through Garmin Connect to the user's own watch only, at the user's own action, never to the developer or a third party; whether Garmin Connect is installed is checked on the phone only |
 | Web browsing | No | No | no browser, no internet |
@@ -107,6 +108,7 @@ Two transfers happen that are not this app's, and neither makes an answer above 
 
 - **Advertising ID:** *No*, the app does not use an advertising ID (the merged manifest has no `com.google.android.gms.permission.AD_ID`).
 - **Government apps:** No. **Financial features:** none. **Health apps:** no health features (the app plays a climbing watch app's cues; it reads no health data). **News apps:** No.
+- **Foreground service permissions, the microphone** (#232, from 0.6.0): declare `FOREGROUND_SERVICE_MICROPHONE` too, task type *Microphone* (*user-initiated* audio capture). Description, to paste: *With the user's Ask by voice switch on (off by default; the microphone permission is asked when it is turned on), the listening service is also of the microphone type, so that when the user chooses Speak on their Garmin watch during a climb, the app can hear one spoken question for at most 7 seconds, with the phone in a pack and the screen off, through Android's on-device speech recognition. The audio stays on the phone and is not recorded.* Play asks for a **video** of this task too: to record by the owner on a phone (the switch turned on and the microphone allowed, Listen tapped, the screen off, Speak on the watch, a question asked and its answer heard). Until it is declared, Play refuses a bundle with the microphone's type.
 - **Foreground service permissions** (Play asks it of every app targeting Android 14 or later with a foreground service type): declare `FOREGROUND_SERVICE_CONNECTED_DEVICE`, task type *Connected device* (*Interactions with external devices that require a Bluetooth, NFC, IR, USB or network connection*, the type Play lists wearables under). Description, to paste: *While the user has Ferrata listen during a climb (the Listen during the climb button), a foreground service keeps the app receiving the climb's cues from the user's Garmin watch, through the Garmin Connect app, and plays them on the phone with the screen off. The user starts it; it shows a notification with Stop, and stops by itself when the climb is saved or discarded on the watch.* Play asks for a **video** link showing the task: [`https://youtu.be/AC5T7nOnkPE`](https://youtu.be/AC5T7nOnkPE), unlisted on YouTube (owner, 2026-12-17). It shows Listen during the climb tapped, the notification with Stop, the screen off, the watch's head-offer cue (*Ferrata head. Start the climb?*) heard on the phone, and back to the app. It was recorded as the screenshots were ([Store listing](#store-listing)), over wireless adb from the 0.4.0 debug build with Ferrata Demo 0.4.0 on the watch. Record it again if what the service does, or how it is started or stopped, changes.
 
 ## Permissions
@@ -120,8 +122,10 @@ From `AndroidManifest.xml`; no library adds one Play shows the user (the android
 | `CHANGE_NETWORK_STATE` | No | Android 14 requires a `connectedDevice` service to hold one of a few permissions (Bluetooth's, the network's, NFC's, USB's and the like); this is the one that asks nothing. The app changes no network, and it gives no internet access |
 | `POST_NOTIFICATIONS` | Yes, on Android 13 and later | the notice while listening, with Stop and a test sound; refused, the notice shows under Active apps and the app still works |
 | `WAKE_LOCK` | No | a partial wake lock of at most 1.5 s while a cue waits for the watch's own tone (#245), so the word is not late with the screen off |
+| `RECORD_AUDIO` | Yes, when *Ask by voice* is turned on (#232) | the microphone, for the on-device speech recognition to hear a question after Speak on the watch; refused, the switch stays off |
+| `FOREGROUND_SERVICE_MICROPHONE` | No | the listening service is also of type `microphone` while *Ask by voice* is on and the microphone allowed, so it hears with the screen off ([Other declarations](#other-declarations)) |
 
-None for location, Bluetooth, contacts, microphone, camera, storage or the internet.
+None for location, Bluetooth, contacts, camera, storage or the internet.
 
 ## Store listing
 

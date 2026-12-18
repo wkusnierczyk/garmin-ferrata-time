@@ -10,11 +10,20 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A cue waiting for the watch's tone (#245) keeps the processor awake through the wait. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Ask by voice (#232), off by default and asked for when it is turned on: the on-device
+         recognizer hears the climber's question; the audio stays on the phone. While listening, the
+         service is of type microphone too, so it hears with the screen off. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- Android's text to speech, for Voice. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Android's speech recognizer, for Ask by voice (#232). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
@@ -44,6 +53,6 @@
         <service
             android:name=".ListenService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|microphone" />
     </application>
 </manifest>

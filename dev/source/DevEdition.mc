@@ -1,5 +1,4 @@
 using Toybox.Application;
-using Toybox.WatchUi;
 
 import Toybox.Lang;
 
@@ -8,8 +7,8 @@ import Toybox.Lang;
 // behaves as Ferrata Premium unless it is set to Lite. Kept in the app's storage under devLite, so it
 // holds from one start to the next; anything but true, nothing kept included, is Premium.
 //
-// On the watch it is the hold-Up list's Edition row, before About (Delegate.lastItems; owner,
-// 2026-12-18: reachable from the app's first screen, before any activity): its value line says which
+// On the watch it is the hold-Up list's Edition row, before About (FlowMenus.switchRows; owner,
+// 2026-12-18: reachable from the app's first screen, before any activity): its second line says which
 // way the switch is, and Start on it flips it there. Nothing in dev/ reaches a production build:
 // dev/source is on dev.jungle's sourcePath alone, and make check-dev-leak looks for this file's
 // strings in the production builds.
@@ -33,13 +32,16 @@ module DevEdition {
         return lite() ? "as Lite" : "as Premium";
     }
 
-    function item() as WatchUi.MenuItem {
-        return new WatchUi.MenuItem("Edition", state(), ROW, null);
+    // The hold-Up list's Edition row (FlowMenus.switchRows), its second line the way the switch is.
+    function row() as FlowItem {
+        var it = new FlowItem(ROW, "Edition", Flow.WHITE);
+        it.sub = state();
+        return it;
     }
 
-    // Start on the row: the switch flipped, and the row's value line with it.
-    function flip(item as WatchUi.MenuItem) as Void {
+    // Start on the row: the switch flipped, and the row's second line with it.
+    function flip(it as FlowItem) as Void {
         setLite(!lite());
-        item.setSubLabel(state());
+        it.sub = state();
     }
 }

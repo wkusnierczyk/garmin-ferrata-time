@@ -8,6 +8,7 @@ With Ferrata Premium on the watch, from Garmin's Connect IQ store, you can also:
 • Change Ferrata's settings from your phone, and choose and order the watch's pages from their pictures.
 • Hear what is ahead on the ferrata: the next grade, exits, rests, dangers, the top and the end, said before you reach them (Say what's ahead, in Sounds).
 • See the phone's battery on the watch, beside the watch's own, on Ferrata's battery pages.
+• Ask during the climb: hold Up on the watch for what's next, the next exit, the time to the top, the grade, where you are, the last ride down or the batteries, and hear the answer. Turn on Ask by voice and ask out loud, through a headset's microphone too: the phone's own speech recognition hears you offline, and your voice never leaves the phone.
 
 Ferrata for Android itself is free, with no purchases: it does what the Ferrata app on your watch offers, and shows Premium's features tagged Premium with Ferrata. Ferrata Demo on the watch shows them all.
 
@@ -15,4 +16,4 @@ Before you set off, tap Listen; listening stops by itself once the climb is save
 
 You need Ferrata, Ferrata Premium or Ferrata Demo on a Garmin watch, and Garmin Connect on the phone with the watch paired.
 
-Ferrata for Android asks for no location, Bluetooth, contacts or internet permission. It sends nothing to its developer: no analytics or crash reports of its own, no ads, no account.
+Ferrata for Android asks for no location, Bluetooth, contacts or internet permission, and for the microphone only if you turn on Ask by voice. It sends nothing to its developer: no analytics or crash reports of its own, no ads, no account.

@@ -284,7 +284,7 @@ module GradesTest {
             Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "on page 20");
             var g = f.menu as FlowMenu;
             Test.assertEqualMessage(g.id, :grades, "the page's menu");
-            Test.assertMessage(FlowTest.rows(g, [:zeroChoice, :scaleChoice] as Array<Symbol>), "Rows at 0:00, Scale");
+            Test.assertMessage(FlowTest.rows(g, [:zeroChoice, :scaleChoice, :askChoice] as Array<Symbol>), "Rows at 0:00, Scale, Ask (#232)");
             Test.assertEqualMessage(g.items[0].label, "Rows at 0:00", "the rows' label");
             Test.assertEqualMessage(g.sel, 0, "on the rows");
             f.press(:start);
