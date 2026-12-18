@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 /**
  * What a spoken cue says is ahead on the ferrata (#231; `mocks/spoken-cues`, the owner's picks 231 A A
  * A A A), and its words. The watch knows the route and the climber's place, so it decides when and
- * sends each thing with its figures (its `source/Spoken.mc`); the phone only turns them into words:
+ * sends each thing with its figures (its `premium/source/Spoken.mc`); the phone only turns them into words:
  * metric and short, "Next: 100 metres of grade D", "Exit in 30 metres", "Danger here", "The top. End
  * of the ferrata." Distances are along the path, said to the nearest ten metres ([tens]).
  *

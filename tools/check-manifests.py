@@ -94,7 +94,8 @@ EXCLUDES = {
 PREMIUM_PATHS = ("premium.jungle", "demo.jungle", "dev.jungle")
 # The folders of premium/ a jungle not in PREMIUM_PATHS may put on its path, and nothing else of it:
 # test.jungle, the unit tests' alone, the routes only Premium bundles, which every build's tests climb
-# (#295; Lite's app has not their files).
+# (#295; Lite's app has not their files). The device gate builds with test.jungle too
+# (tools/device-gate.sh), so its Lite carries the Sulzfluh's file, unread.
 PREMIUM_FOLDERS = {"test.jungle": ("premium/resources-routes",)}
 DEV_PATHS = ("dev.jungle",)
 

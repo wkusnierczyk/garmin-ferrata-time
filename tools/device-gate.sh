@@ -42,8 +42,11 @@
 # simulator's modal "no data connection" dialog, which stops the app before its first frame; the
 # phone app listens with its spoken cues on all the same (Phone.reset sets listening and ahead), so
 # the Start on Head also works out the climb's spoken cues (Spoken.build, #231) as it does with the
-# phone app on, in the call that already costs the most; and the line above. The cues go nowhere:
-# without the hello's jungle, Sounds.send is its (:nophone) twin. Not covered: the band at its widest (50 m, after four hours without a calibration), which
+# phone app on, in the call that already costs the most (in Premium and the Demo: Lite has no Spoken,
+# #295, so its Start works out no cues); and the line above. The cues go nowhere:
+# without the hello's jungle, Sounds.send is its (:nophone) twin. Lite's copy also carries the
+# Sulzfluh's route (test.jungle puts premium/resources-routes on the unit tests' path, for their
+# sake), which Lite's code never reads: its route list names it, tagged Premium, as the store build's. Not covered: the band at its widest (50 m, after four hours without a calibration), which
 # the gate cannot wait for; the other unit (the simulator shows feet, and the ascent numbers Pages.prepare
 # measures differ in metres); and a debug build is counted, not the store's.
 set -u
