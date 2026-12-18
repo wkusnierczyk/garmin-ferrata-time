@@ -60,7 +60,11 @@ EXPECT_OK=0
 
 common=(--run --view View --image "$IMAGE" --jobs "${JOBS:-3}" --updates "${UPDATES:-5}")
 [ -n "$REF" ] && common+=(--ref "$REF")
-[ -n "${DEV_KEY:-}" ] && common+=(--key "$DEV_KEY")
+# Docker mounts the key by its path, which must be absolute and resolved (make's has a ..).
+if [ -n "${DEV_KEY:-}" ]; then
+  [ -f "$DEV_KEY" ] || { echo "No developer key at $DEV_KEY."; exit 1; }
+  common+=(--key "$(cd "$(dirname "$DEV_KEY")" && pwd -P)/$(basename "$DEV_KEY")")
+fi
 for d in ${DEVICES:-}; do common+=(-d "$d"); done
 
 failed=()
@@ -76,7 +80,7 @@ for app in "${APPS[@]}"; do
   if [ $EXPECT_OK = 1 ]; then
     extra+=(--expect "GATE page 1 $ROUTE ")
   else
-    echo "note: $TOOL has no --expect (garmin-playbook's app gate): nothing checks that the steps reached page 1. Look at the screens it saves."
+    echo "note: $TOOL has no --expect (wkusnierczyk/garmin-playbook#144): nothing checks that the steps reached page 1. Look at the screens it saves."
   fi
   "$TOOL" "${common[@]}" "${extra[@]}" --jungle "$JUNGLE" --keys "$STEPS" || failed+=("$NAME")
 done
