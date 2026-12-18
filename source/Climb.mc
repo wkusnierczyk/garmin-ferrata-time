@@ -113,6 +113,7 @@ module Climb {
         ferrataSums(r.sections);
         ferrataPoints(r);
         Widgets.forgetRoute();
+        Spoken.forget();
 
         // Points: at is metres from the head, so the approach's are shifted by its length.
         var shift = ferrata ? 0 : Route.lengthOf(r.approach);

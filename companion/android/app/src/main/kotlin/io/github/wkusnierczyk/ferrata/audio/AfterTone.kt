@@ -71,6 +71,12 @@ class AfterTone(
         awake(false)
     }
 
+    /**
+     * A silent cue: nothing sounds, but the cues after it wait [waitMs] from now as they would behind a
+     * cue (#231: a moment left to the spoken cue's words, whose watch tone still sounds first).
+     */
+    fun hold(waitMs: Long) = add(waitMs) {}
+
     /** Drops the cues still waiting and their timers; they never sound. */
     fun clear() {
         queue.clear()

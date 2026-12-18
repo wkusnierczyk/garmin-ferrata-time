@@ -28,6 +28,37 @@ class MessagesTest {
     }
 
     @Test
+    fun `a spoken cue is read with its items, in order, the ones not known left out`() {
+        val raw = hashMapOf<Any, Any>(
+            "t" to "cue", "v" to 1, "id" to "ahead",
+            "list" to listOf(
+                mapOf("kind" to "exit", "in" to 30, "last" to true),
+                mapOf("kind" to "lap"),
+                mapOf("kind" to "next", "grade" to 6, "len" to 72),
+            ),
+        )
+        assertEquals(
+            Message.Ahead(listOf(Ahead.Point(Ahead.Kind.EXIT, 30, last = true), Ahead.Next(6, 72))),
+            Messages.parse(raw),
+        )
+    }
+
+    @Test
+    fun `a spoken cue with nothing to say is unknown`() {
+        val cue = hashMapOf<Any, Any>("t" to "cue", "v" to 1, "id" to "ahead")
+        assertTrue(Messages.parse(cue) is Message.Unknown)
+        assertTrue(Messages.parse(cue + ("list" to "danger")) is Message.Unknown)
+        assertTrue(Messages.parse(cue + ("list" to emptyList<Any>())) is Message.Unknown)
+        assertTrue(Messages.parse(cue + ("list" to listOf(mapOf("kind" to "lap")))) is Message.Unknown)
+    }
+
+    @Test
+    fun `the phone's hello asks for the spoken cues while the switch is on`() {
+        assertEquals(mapOf("t" to "hello", "v" to 1, "ahead" to true), Messages.hello(ahead = true))
+        assertEquals(mapOf("t" to "hello", "v" to 1), Messages.hello(ahead = false))
+    }
+
+    @Test
     fun `the watch's bye is read`() {
         assertEquals(Message.Bye, Messages.parse(hashMapOf<Any, Any>("t" to "bye", "v" to 1)))
     }
@@ -64,5 +95,13 @@ class MessagesTest {
         assertEquals(mapOf("t" to "battery", "v" to 1, "charge" to 57, "rate" to 3.5f), Messages.battery(57, 3.46f))
         assertEquals(mapOf("t" to "battery", "v" to 1, "charge" to 100, "rate" to 0f), Messages.battery(100, 0f))
         assertEquals(6f, Messages.battery(80, 6f)["rate"])
+    }
+
+    @Test
+    fun `a cue joined by a spoken cue is read, false when absent or not a boolean`() {
+        val start = hashMapOf<Any, Any>("t" to "cue", "v" to 1, "id" to "started")
+        assertEquals(Message.Cue(Moment.STARTED, joined = true), Messages.parse(start + ("joined" to true)))
+        assertEquals(Message.Cue(Moment.STARTED, joined = false), Messages.parse(start))
+        assertEquals(Message.Cue(Moment.STARTED, joined = false), Messages.parse(start + ("joined" to "yes")))
     }
 }

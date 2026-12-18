@@ -28,6 +28,7 @@ import io.github.wkusnierczyk.ferrata.audio.CuePlayer
 import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
 import io.github.wkusnierczyk.ferrata.audio.VoiceStatus
 import io.github.wkusnierczyk.ferrata.audio.shownVoice
+import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.ui.AboutScreen
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
@@ -124,8 +125,13 @@ class MainActivity : ComponentActivity() {
                 notifications = notifications,
                 onListen = { ListenService.start(this) },
                 onStop = { ListenService.stop(this) },
-                onSettings = { change -> FerrataApplication.settings.update(change) },
+                onSettings = { change ->
+                    val ahead = FerrataApplication.settings.value.sayAhead
+                    FerrataApplication.settings.update(change)
+                    if (FerrataApplication.settings.value.sayAhead != ahead) WatchLink.aheadChanged()
+                },
                 onTest = { moment -> test(moment) },
+                onTestAhead = { testAhead() },
                 onNotifications = askOrOpen,
                 onPages = { screen = Screen.PAGES },
                 onAbout = { screen = Screen.ABOUT },
@@ -165,6 +171,26 @@ class MainActivity : ComponentActivity() {
             line.first(tester.styleNow(now.style))
         }
         WatchLink.recordTest(moment, outcome, id)
+    }
+
+    /**
+     * Test what's ahead (#231): a spoken cue said here and now, in words whichever style, on the chosen
+     * stream and volume, Say what's ahead on or not.
+     */
+    private fun testAhead() {
+        val now = FerrataApplication.settings.value
+        val id = WatchLink.newCueId()
+        val items = listOf(Ahead.Next(8, 150))
+        val outcome = if (now.volume == 0) {
+            "Silent: the volume is at 0"
+        } else {
+            val line = PlayedLine({ playedOutcome(it, now.stream, now.volume, test = true) }) { from, to ->
+                WatchLink.reviseLastCue(id, from, to)
+            }
+            tester.say(Ahead.words(items), now, played = line::played)
+            line.first(tester.styleNow(CueStyle.VOICE))
+        }
+        WatchLink.recordTest(items, outcome, id)
     }
 
     private fun notificationsAllowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

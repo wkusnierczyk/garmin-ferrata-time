@@ -1,3 +1,4 @@
+using Toybox.Communications;
 using Toybox.Math;
 
 import Toybox.Lang;
@@ -279,17 +280,20 @@ class FlowMenus {
         return entry != null;
     }
 
-    // Each tick, after the feed's reading: the GPS prompts, the climb kept, the toast's time runs
-    // out, and what Auto Pause did announced (after the time, so its toast has all of TOAST_MS).
+    // Each tick, after the feed's reading: the GPS prompts, the toast's time runs out, what Auto Pause
+    // did announced (after the time, so its toast has all of TOAST_MS), then the spoken cues due (after
+    // the moments, so theirs go to the phone first and an auto resume's joins them), and the climb kept
+    // (last, so a spoken cue is kept in its tick).
     function tick(ms as Number) as Void {
         prompt();
-        keep(ms);
         if (toast != null) {
             toastMs -= ms;
             if (toastMs <= 0) { closeToast(); }
         }
         if (!announcedHolds()) { closeToast(); }
         announce();
+        ahead();
+        keep(ms);
     }
 
     function closeToast() as Void {
@@ -709,7 +713,7 @@ class FlowMenus {
         var d = {
             "v" => Resume.VERSION, "route" => feed.route.id, "at" => Resume.now(), "day" => Resume.today(),
             "t" => feed.tracker.toDict(), "r" => rec,
-            "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted}
+            "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted, "spoken" => Spoken.done()}
         } as Dictionary<String, Object>;
         var s = feed.settleFrom;
         if (s != null) { d["s"] = s; }
@@ -776,6 +780,7 @@ class FlowMenus {
         f.bool("head");
         f.nums("prompted", n);
         f.nums("quieted", n);
+        if (f.d.hasKey("spoken")) { f.nums("spoken", 0); }
         k.maybeFloat("s");
         var probe = new Recorder(new FitSession());
         if (!probe.restore(k.sub("r")) || !f.ok || !k.ok) { return null; }
@@ -808,7 +813,10 @@ class FlowMenus {
         headOffered = f.bool("head");
         prompted = f.nums("prompted", n);
         quieted = f.nums("quieted", n);
+        var spoken = f.d.hasKey("spoken") ? f.nums("spoken", 0) : [] as Array<Number>;
         feed.restore(t, k.sub("r"), k.maybeFloat("s"));
+        // After the restore's Climb.use: the spoken cues said before are not said again (#231).
+        Spoken.restore(spoken);
     }
 
     // The clock and the local date Resume.check judges by; a test's flow sets its own.
@@ -900,9 +908,45 @@ class FlowMenus {
         }
     }
 
-    // A moment of the climb (#122): its vibration, its tone and the phone's cue, as Sounds decides; a
-    // test's flow counts them instead.
-    function cue(m as Number) as Void { Sounds.play(m); }
+    // A moment of the climb (#122): its vibration, its tone and the phone's cue, as Sounds decides; then
+    // a spoken cue due at the same moment (#231: the first grade at a start at the head, the end at End
+    // at the top, any other due as it comes), the #122 cue marked joined, so the phone says the words in
+    // place of its tone (231.5 A).
+    function cue(m as Number) as Void {
+        var c = aheadWith(m);
+        play(m, c != null);
+        if (c != null) { spoken(c); }
+    }
+
+    // The moment's sounds and cue (Sounds.play); a test's flow counts them instead.
+    function play(m as Number, joined as Boolean) as Void { Sounds.play(m, joined); }
+
+    // The spoken cue due with the moment m, if any: on the ferrata while the climb goes, or the end
+    // confirmed at the top (Spoken.atTop), while the phone app listens and asked for them, under On.
+    function aheadWith(m as Number) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? {
+        if (!Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return null; }
+        var t = feed.tracker;
+        if (m == Sounds.ENDED) { return Climb.FERRATA ? Spoken.atTop(t.d) : null; }
+        return phase() == Tracker.ASCENT ? Spoken.check(t.d, t.pace) : null;
+    }
+
+    // The spoken cues due at the place (#231, Spoken): on the ferrata while the climb goes, while the
+    // phone app listens and asked for them, under Sounds On. A comparison a tick until one is due.
+    function ahead() as Void {
+        if (phase() != Tracker.ASCENT || !Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return; }
+        var t = feed.tracker, c = Spoken.check(t.d, t.pace);
+        if (c != null) { spoken(c); }
+    }
+
+    // A spoken cue goes: a change of the climb, kept at once (keep, after it in the tick), so a crash
+    // before the minute's checkpoint does not say it again at the resume (#54).
+    function spoken(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void {
+        feed.changed = true;
+        say(c);
+    }
+
+    // A spoken cue's message to the phone app, with no sound on the watch; a test's flow keeps them.
+    function say(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void { Sounds.send(c); }
 
     // ---------------------------------------------------------------- the menus
 

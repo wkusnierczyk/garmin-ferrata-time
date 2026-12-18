@@ -109,7 +109,7 @@ class Kept {
 //   "at"    when it was written, seconds since the epoch (Time.now())
 //   "day"   the local date it was written, as yyyymmdd
 //   "t"     the tracker (Tracker.toDict), "r" the activity's counts (Recorder.toDict), "f" the
-//           prompts' state (FlowMenus.kept), "s" the offset before a calibration that waits for an
+//           prompts' state and the spoken cues said (FlowMenus.kept; "spoken" optional, from 0.5.0), "s" the offset before a calibration that waits for an
 //           altitude (Feed.settleFrom), when there is one
 //
 // Stale after MAX_AGE, or once the local date has changed (owner, #54: nobody climbs a ferrata at

@@ -12,9 +12,16 @@ package io.github.wkusnierczyk.ferrata.protocol
  *   app stops sending it its battery (#81).
  * - watch to phone, cue: `{"t": "cue", "v": 1, "id": "<moment>"}`, the ids in [Moment]; with
  *   `"quiet": true` when the watch's Sounds setting silences it, sent only for
- *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound.
+ *   the moments that end the climb ([Moment.endsClimb]), so the app stops listening without a sound;
+ *   with `"joined": true` when a spoken cue follows it for the same moment (#231): in Sounds, with Say
+ *   what's ahead on, its words take the place of the moment's tone.
+ * - watch to phone, spoken cue: `{"t": "cue", "v": 1, "id": "ahead", "list": [...]}`, what is ahead on
+ *   the ferrata, said in one breath (#231): the items in [Ahead]; sent only while the phone's hello
+ *   asks for them. A version that does not know the id reads it as unknown and ignores it.
  * - phone to watch, hello: `{"t": "hello", "v": 1}`, the answer to the watch's hello while the
  *   app listens; the watch sends cues only once it has one (80.1), and lights F1's phone sign (80.5).
+ *   With `"ahead": true` while Say what's ahead is on (#231): the watch then sends the spoken cues too.
+ *   Sent again to the watches whose Ferrata said hello when the switch changes while the app listens.
  * - phone to watch, bye: `{"t": "bye", "v": 1}`, when the app stops listening (Stop, or after the
  *   climb is saved or discarded), to the watches that said hello: the watch stops sending cues and
  *   dims the sign until the next answer.
@@ -34,8 +41,14 @@ sealed interface Message {
     /** The watch's Ferrata has stopped. */
     data object Bye : Message
 
-    /** A moment of the climb, to sound; [quiet], to play nothing (only its end of listening counts). */
-    data class Cue(val moment: Moment, val quiet: Boolean = false) : Message
+    /**
+     * A moment of the climb, to sound; [quiet], to play nothing (only its end of listening counts);
+     * [joined], a spoken cue (#231) follows for the same moment, whose words take the place of its tone.
+     */
+    data class Cue(val moment: Moment, val quiet: Boolean = false, val joined: Boolean = false) : Message
+
+    /** What is ahead on the ferrata (#231), [items] said in one breath, in turn. */
+    data class Ahead(val items: List<io.github.wkusnierczyk.ferrata.protocol.Ahead>) : Message
 
     /** Something this version cannot read: a newer format, an unknown type or moment, or junk. */
     data class Unknown(val why: String) : Message
@@ -55,15 +68,27 @@ object Messages {
             "bye" -> Message.Bye
             "cue" -> {
                 val id = map["id"] as? String ?: return Message.Unknown("a cue with no id: $raw")
+                if (id == AHEAD) return ahead(map["list"])
                 val quiet = map["quiet"] as? Boolean ?: false
-                Moment.fromId(id)?.let { Message.Cue(it, quiet) } ?: Message.Unknown("unknown moment $id")
+                val joined = map["joined"] as? Boolean ?: false
+                Moment.fromId(id)?.let { Message.Cue(it, quiet, joined) } ?: Message.Unknown("unknown moment $id")
             }
             else -> Message.Unknown("unknown type $type")
         }
     }
 
-    /** The phone's hello: the answer to the watch's. */
-    fun hello(): Map<String, Any> = mapOf("t" to "hello", "v" to VERSION)
+    /** The id of a spoken cue (#231), which no [Moment] has. */
+    const val AHEAD = "ahead"
+
+    /** A spoken cue's list: the items this version reads, in order; unknown with none. */
+    private fun ahead(list: Any?): Message {
+        val items = (list as? List<*>)?.mapNotNull { Ahead.parse(it) }.orEmpty()
+        return if (items.isEmpty()) Message.Unknown("a spoken cue with nothing to say: $list") else Message.Ahead(items)
+    }
+
+    /** The phone's hello: the answer to the watch's; [ahead] asks for the spoken cues (#231). */
+    fun hello(ahead: Boolean = false): Map<String, Any> =
+        if (ahead) mapOf("t" to "hello", "v" to VERSION, "ahead" to true) else mapOf("t" to "hello", "v" to VERSION)
 
     /** The phone's bye: it stops listening. */
     fun bye(): Map<String, Any> = mapOf("t" to "bye", "v" to VERSION)

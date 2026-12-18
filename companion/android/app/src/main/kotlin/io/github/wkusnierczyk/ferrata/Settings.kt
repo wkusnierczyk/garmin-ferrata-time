@@ -25,6 +25,11 @@ data class SettingsState(
     /** A share of the stream's volume, 0 to 100. */
     val volume: Int = 80,
     val style: CueStyle = CueStyle.VOICE,
+    /**
+     * 231.3 A: Say what's ahead, the spoken cues (#231), off by default. The phone's hello asks the
+     * watch for them while it is on; they are spoken in Sounds too.
+     */
+    val sayAhead: Boolean = false,
     /** The first-run checklist has been passed once. */
     val setupDone: Boolean = false,
 )
@@ -40,6 +45,7 @@ class Settings(context: Context) {
         stream = enumOr(prefs.getString(STREAM, null), Stream.ALARM),
         volume = prefs.getInt(VOLUME, 80).coerceIn(0, 100),
         style = enumOr(prefs.getString(STYLE, null), CueStyle.VOICE),
+        sayAhead = prefs.getBoolean(AHEAD, false),
         setupDone = prefs.getBoolean(SETUP, false),
     )
 
@@ -50,6 +56,7 @@ class Settings(context: Context) {
             putString(STREAM, new.stream.name)
             putInt(VOLUME, new.volume)
             putString(STYLE, new.style.name)
+            putBoolean(AHEAD, new.sayAhead)
             putBoolean(SETUP, new.setupDone)
         }
         state.value = new
@@ -60,6 +67,7 @@ class Settings(context: Context) {
         const val STREAM = "stream"
         const val VOLUME = "volume"
         const val STYLE = "style"
+        const val AHEAD = "say_ahead"
         const val SETUP = "setup_done"
 
         inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

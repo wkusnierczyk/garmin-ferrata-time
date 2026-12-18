@@ -40,4 +40,9 @@ class ToneTest {
         assertTrue(abs(pcm.first().toInt()) < 100)
         assertTrue(abs(pcm.last().toInt()) < 100)
     }
+
+    @Test
+    fun `the spoken cues' Heads-up, for want of a voice, rises E6 A6 on the phone`() {
+        assertEquals(listOf(1318 to 70, 1760 to 140), Tone.HEADS_UP.phoneNotes)
+    }
 }

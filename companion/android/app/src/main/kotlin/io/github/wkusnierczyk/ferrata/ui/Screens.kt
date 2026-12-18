@@ -235,6 +235,7 @@ fun ClimbScreen(
     onStop: () -> Unit,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
     onTest: (Moment) -> Unit,
+    onTestAhead: () -> Unit,
     onNotifications: () -> Unit,
     onPages: () -> Unit,
     onAbout: () -> Unit,
@@ -278,7 +279,7 @@ fun ClimbScreen(
             WatchCard(link)
             ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
             LastCueCard(link)
-            SoundsCard(settings, voice, onSettings, onTest)
+            SoundsCard(settings, voice, onSettings, onTest, onTestAhead)
             PagesCard(pages, onPages)
             Spacer(Modifier.height(Gutter))
         }
@@ -374,14 +375,9 @@ private fun LastCueCard(link: LinkState) {
             )
             return@FerrataCard
         }
-        val kind = when (last.moment.kind) {
-            Moment.Kind.PROMPT -> "PROMPT"
-            Moment.Kind.NOTICE -> "NOTICE"
-            Moment.Kind.CONFIRMATION -> "CONFIRMATION"
-        }
         val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(last.atMillis))
-        Text("LAST CUE · $kind · $at", style = MaterialTheme.typography.labelMedium)
-        Text(last.moment.words, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text("LAST CUE · ${last.label} · $at", style = MaterialTheme.typography.labelMedium)
+        Text(last.words, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(last.outcome, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -392,6 +388,7 @@ private fun SoundsCard(
     voice: Voice?,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
     onTest: (Moment) -> Unit,
+    onTestAhead: () -> Unit,
 ) {
     FerrataCard {
         Text("Sounds", style = MaterialTheme.typography.titleMedium)
@@ -405,6 +402,18 @@ private fun SoundsCard(
                 )
             }
             Switch(checked = settings.playOnPhone, onCheckedChange = { on -> onSettings { it.copy(playOnPhone = on) } })
+        }
+        // 231.3 A: the spoken cues (#231), off by default; the watch's Sounds row mutes them mid-climb.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Say what's ahead", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Grades, exits, rests and dangers, before you reach them. Spoken in Sounds too",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = settings.sayAhead, onCheckedChange = { on -> onSettings { it.copy(sayAhead = on) } })
         }
         Text(
             "As ${settings.style.label.lowercase()}: change it in the menu.",
@@ -444,7 +453,8 @@ private fun SoundsCard(
                 Text(stream.label)
             }
         }
-        val noVoice = settings.style == CueStyle.VOICE && voice == Voice.UNAVAILABLE
+        // Spoken cues are words in either style, so without a voice they too play as a tone.
+        val noVoice = (settings.style == CueStyle.VOICE || settings.sayAhead) && voice == Voice.UNAVAILABLE
         SoundNotes.of(settings.stream, rememberSoundState(settings.stream, settings.style), noVoice).forEach { note ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -460,6 +470,7 @@ private fun SoundsCard(
                 Text("Test confirm")
             }
         }
+        FilledTonalButton(onClick = onTestAhead, modifier = Modifier.fillMaxWidth()) { Text("Test what's ahead") }
     }
 }
 
