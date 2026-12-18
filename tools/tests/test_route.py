@@ -1203,23 +1203,25 @@ def test_destination_last_ranges_do_not_overlap(tmp_path, capsys, last, message)
     rejects(tmp_path, capsys, with_destination(last=last), message)
 
 
-@pytest.mark.parametrize("sos", ["144", "1414", "112", "+41274701201", "12", "123456789012345", "+123456789012345"])
+# The emergency number is drawn on page 22 in the left column at the pages' value size (52 px at 416),
+# which no route widens (Codex on PR #302): at most four digits, as wide as the time "00:00" beside it
+# less its colon. The fonts have no "+" (a short emergency number has none).
+@pytest.mark.parametrize("sos", ["144", "1414", "112", "12", "0000"])
 def test_destination_sos(tmp_path, sos):
     code, out = build(tmp_path, with_destination(sos=sos))
     assert code == 0
     assert out["destination"]["sos"] == sos
 
 
-@pytest.mark.parametrize("sos", ["1", "+1", "1234567890123456", "+1234567890123456", "14 14", "SOS", "", "+", "1+44",
+@pytest.mark.parametrize("sos", ["1", "12345", "123456789012345", "+41144", "+1", "+", "14 14", "SOS", "", "1+44",
                                  "١٤٤", 144])
 def test_destination_sos_rejected(tmp_path, capsys, sos):
-    rejects(tmp_path, capsys, with_destination(sos=sos),
-            "destination: sos is a phone number, 2 to 15 digits after an optional leading +")
+    rejects(tmp_path, capsys, with_destination(sos=sos), "destination: sos is an emergency number, 2 to 4 digits")
 
 
 def test_destination_problems_all_reported(tmp_path, capsys):
     rejects(tmp_path, capsys, with_destination(walk=0, sos="x"), "destination: walk is whole minutes")
-    rejects(tmp_path, capsys, with_destination(walk=0, sos="x"), "destination: sos is a phone number")
+    rejects(tmp_path, capsys, with_destination(walk=0, sos="x"), "destination: sos is an emergency number")
 
 
 # The bundled routes' destinations, as the owner confirmed them (#83, 2026-12-18).

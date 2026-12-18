@@ -29,12 +29,15 @@ KINDS = {"approach", "head", "landmark", "danger", "exit", "top"}
 # The destination (#83, optional): where the walk from the top ends and the ride down leaves, for pages
 # 22 to 27. ride is a cable car, a bus, or the climber's own car (which has no last departure); walk
 # whole minutes from the top; last the ride's last departure by date range, each MM-DD to MM-DD (a
-# range may wrap the year end), the ranges apart; sos the number to call once it is missed.
+# range may wrap the year end), the ranges apart; sos the emergency number to call once it is missed.
 DESTINATION_KEYS = ["name", "ride", "walk", "last", "sos"]
 LAST_KEYS = ["from", "to", "time"]
 RIDES = ("cable car", "bus", "car")
 WALK_MAX = 600
-SOS_LEN = (2, 15)  # digits, as E.164 allows at most 15
+# The emergency number, page 22's hint: digits only, at most four, so its column is no wider than the
+# time "00:00" beside it and the table keeps to the screen at the pages' fixed size (Codex on PR #302);
+# the fonts have no "+". Emergency numbers are short codes (112, 144, 1414).
+SOS_LEN = (2, 4)
 # Days in each month of a leap year: a range may hold 29 February.
 MONTH_DAYS = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 SHORT_MAX = 15  # the SDK's suggested maximum for a session name
@@ -233,11 +236,8 @@ def check_destination(d):
         out.append(f"destination: walk is whole minutes, 1 to {WALK_MAX}")
     if "sos" in d:
         v = d["sos"]
-        digits = v[1:] if isinstance(v, str) and v.startswith("+") else v
-        if not (isinstance(v, str) and SOS_LEN[0] <= len(digits) <= SOS_LEN[1] and digits.isdigit()
-                and digits.isascii()):
-            out.append(f"destination: sos is a phone number, {SOS_LEN[0]} to {SOS_LEN[1]} digits after an optional "
-                       "leading +")
+        if not (isinstance(v, str) and SOS_LEN[0] <= len(v) <= SOS_LEN[1] and v.isdigit() and v.isascii()):
+            out.append(f"destination: sos is an emergency number, {SOS_LEN[0]} to {SOS_LEN[1]} digits")
     if "last" not in d:
         return out
     if d.get("ride") == "car":

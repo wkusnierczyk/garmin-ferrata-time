@@ -109,7 +109,8 @@ class Route {
 
     // The file's destination as Route.destination holds it, or null when it has none or the app cannot
     // read it: not an object, a ride the app does not know, a walk not a whole number above 0, an
-    // emergency number not text, or a last departure not {from, to, time} with dates MM-DD and a time
+    // emergency number not 2 to 4 digits (what page 22's hint has room for, its fonts having no "+";
+    // Codex on PR #302), or a last departure not {from, to, time} with dates MM-DD and a time
     // HH:MM. The route tool checks the rest (the ranges apart, the dates real). A destination the app
     // cannot read is left out and the route climbed without it, as it feeds only pages 22 to 27. The
     // rides by the names the route tool writes (tools/route.py, RIDES), and their signs.
@@ -118,7 +119,8 @@ class Route {
         var rides = ["cable car", "bus", "car"] as Array<String>, signs = [:cable, :bus, :car] as Array<Symbol>;
         var walk = d["walk"], ride = rides.indexOf(d["ride"] as Object?), sos = d["sos"], last = d["last"];
         if (!(walk instanceof Number) || walk <= 0 || ride < 0) { return null; }
-        if (sos != null && !(sos instanceof String)) { return null; }
+        if (sos != null && (!(sos instanceof String) || sos.length() < 2 || sos.length() > 4
+            || digitsOf(sos) == null)) { return null; }
         var lasts = null as Array<Array<Number> >?;
         if (last != null) {
             if (!(last instanceof Array)) { return null; }
@@ -139,11 +141,12 @@ class Route {
     // HH:MM), or null when v is not that.
     static function clockPair(v as Object?, sep as String) as [Number, Number]? {
         if (!(v instanceof String) || v.length() != 5 || !sep.equals(v.substring(2, 3))) { return null; }
-        var a = twoDigits(v.substring(0, 2) as String), b = twoDigits(v.substring(3, 5) as String);
+        var a = digitsOf(v.substring(0, 2) as String), b = digitsOf(v.substring(3, 5) as String);
         return a != null && b != null ? [a, b] : null;
     }
 
-    static function twoDigits(s as String) as Number? {
+    // The number s writes in digits alone, or null when it holds anything else.
+    static function digitsOf(s as String) as Number? {
         var c = s.toCharArray();
         for (var i = 0; i < c.size(); i++) {
             if (c[i] < '0' || c[i] > '9') { return null; }

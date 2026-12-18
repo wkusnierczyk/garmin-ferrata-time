@@ -628,7 +628,8 @@ module RouteTest {
     }
 
     // A destination the app cannot read is left out, the route climbed without it (it feeds only pages
-    // 22 to 27); one with only the walk and the ride is read, a bus too.
+    // 22 to 27); one with only the walk and the ride is read, a bus too. An emergency number the page
+    // cannot draw (more than four digits, a "+" the fonts lack; Codex on PR #302) is one it cannot read.
     (:test)
     function aBadDestinationIsLeftOut(logger as Logger) as Boolean {
         var good = {"name" => "Bus stop", "ride" => "bus", "walk" => 30} as Dictionary;
@@ -637,10 +638,10 @@ module RouteTest {
         var d = (Route.fromJson(data) as Route).destination as Array;
         Test.assertMessage((d[0] as Float) == 30.0 && (d[1] as Symbol) == :bus && (d[2] as Object?) == null && (d[3] as Object?) == null, "a bus, 30 minutes");
         var last = {"from" => "12-01", "to" => "02-28", "time" => "16:05"} as Dictionary;
-        data["destination"] = {"name" => "Top station", "ride" => "cable car", "walk" => 5, "last" => [last], "sos" => "+41144"};
+        data["destination"] = {"name" => "Top station", "ride" => "cable car", "walk" => 5, "last" => [last], "sos" => "1414"};
         d = (Route.fromJson(data) as Route).destination as Array;
         Test.assertEqualMessage((d[3] as Array).toString(), [[1201, 228, 965]].toString(), "across the year end, 16:05");
-        Test.assertEqualMessage(d[2] as String, "+41144", "the number as written");
+        Test.assertEqualMessage(d[2] as String, "1414", "the number as written");
         var bad = [
             "Gemmi",
             {"ride" => "train", "walk" => 30},
@@ -648,6 +649,10 @@ module RouteTest {
             {"ride" => "bus", "walk" => 0},
             {"ride" => "bus", "walk" => "30"},
             {"ride" => "bus", "walk" => 30, "sos" => 144},
+            {"ride" => "bus", "walk" => 30, "sos" => "+41144"},
+            {"ride" => "bus", "walk" => 30, "sos" => "12345"},
+            {"ride" => "bus", "walk" => 30, "sos" => "1"},
+            {"ride" => "bus", "walk" => 30, "sos" => "14 4"},
             {"ride" => "bus", "walk" => 30, "last" => "16:05"},
             {"ride" => "bus", "walk" => 30, "last" => ["16:05"]},
             {"ride" => "bus", "walk" => 30, "last" => [{"from" => "13-01", "to" => "02-28", "time" => "16:05"}]},
