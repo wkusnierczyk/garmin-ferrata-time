@@ -41,9 +41,9 @@ class App extends Application.AppBase {
         phone();
     }
 
-    // The phone app (#80): its list of the pages on comes as a message (PageSet.fromPhone, #125), any
-    // waiting delivered at once, its hello and bye say whether it listens (Phone.take), and its battery
-    // comes for pages 26 and 27 (Phone.takeBattery, #81). The watch's hello tells it the app is open,
+    // The phone app (#80): its hello and bye say whether it listens (Phone.take), and in Premium its list
+    // of the pages on comes as a message (PageSet.fromPhone, #125), and its battery for pages 26 and 27
+    // (Phone.takeBattery, #81), any waiting delivered at once (take). The watch's hello tells it the app is open,
     // so it can send what changed: said at the start, then once a minute while the phone is connected
     // and its app does not listen (Phone.due), on one timer for as long as the app runs, in case its
     // Listen is tapped later or after a bye. No phone app, or no phone, is the usual case: the hello's
@@ -102,31 +102,52 @@ class App extends Application.AppBase {
         helloTimer = null;
     }
 
-    function onPhone(msg as Communications.PhoneAppMessage) as Void {
-        voiceHello(msg.data);
-        if (Phone.take(msg.data)) {
+    function onPhone(msg as Communications.PhoneAppMessage) as Void { take(msg.data); }
+
+    // A message from the phone app. Both editions take its hello and bye (Phone.take): Lite talks to the
+    // phone one way (#255, #295), the watch sending its hello and its cues (Sounds.send), and takes
+    // nothing else, so the phone can't change what it does (with #224, routes too). It asks for no
+    // spoken cues either (Say what's ahead is Premium's: Phone.ahead stays false). Premium takes the
+    // rest (takePremium). By Edition.isPremium, so the development build's switch reaches it (#311).
+    function take(data as Object?) as Void {
+        voiceHello(data);
+        if (Phone.take(data)) {
+            if (!Edition.isPremium()) { Phone.ahead = false; }
             Log.say("app", Phone.listening ? "phone listens" : "phone bye");
             return;
         }
-        if (Phone.takeBattery(msg.data, System.getTimer())) {
+        takePremium(data);
+    }
+
+    // Premium's from the phone (#295: none of it in Lite): its battery for pages 26 and 27 (#81), voice
+    // mode's messages (#232) and the list of pages on (#125, #235).
+    (:premium)
+    function takePremium(data as Object?) as Void {
+        if (!Edition.isPremium()) { return; }
+        if (Phone.takeBattery(data, System.getTimer())) {
             WatchUi.requestUpdate();
             return;
         }
-        if (takeVoice(msg.data)) {
+        if (takeVoice(data)) {
             WatchUi.requestUpdate();
             return;
         }
-        if (!PageSet.fromPhone(msg.data)) { return; }
+        if (!PageSet.fromPhone(data)) { return; }
         Log.say("app", "pages " + PageSet.order());
         var v = view;
         if (v != null) { v.pagesChanged(); }
     }
 
+    (:lite)
+    function takePremium(data as Object?) as Void {}
+
     // Voice mode (#232, Premium's): the phone app's hello says whether it offers Speak (Ask.hello), and
     // its listening, what it heard and the question come to the flow (FlowMenus.takeVoice). Lite takes
     // none of them: none of voice mode is in Lite.
     (:premium)
-    function voiceHello(data as Object?) as Void { Ask.hello(data); }
+    function voiceHello(data as Object?) as Void {
+        if (Edition.isPremium()) { Ask.hello(data); }
+    }
 
     (:premium)
     function takeVoice(data as Object?) as Boolean {
@@ -142,9 +163,6 @@ class App extends Application.AppBase {
 
     (:lite)
     function voiceHello(data as Object?) as Void {}
-
-    (:lite)
-    function takeVoice(data as Object?) as Boolean { return false; }
 
     // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
     // stale, or on a route no longer on the watch, is dropped without a word.
