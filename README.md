@@ -1,11 +1,16 @@
 # Garmin Ferrata Time
 
-[![build](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/build.yml/badge.svg)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/build.yml)
-[![companion](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/companion.yml/badge.svg)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/companion.yml)
-[![Connect IQ Demo](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.latestExternalVersion&label=Connect%20IQ%20Demo&prefix=v&logo=garmin&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
-[![Demo downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.downloadCount&label=Demo%20downloads&suffix=%2B&logo=garmin&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
+![SOURCE](.github/badges/source.svg)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![GitHub release](https://img.shields.io/github/v/release/wkusnierczyk/garmin-ferrata-time?label=GitHub%20release&logo=github)](https://github.com/wkusnierczyk/garmin-ferrata-time/releases/latest)
+[![Garmin build](https://img.shields.io/github/actions/workflow/status/wkusnierczyk/garmin-ferrata-time/build.yml?branch=main&label=Garmin%20build&logo=github)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/build.yml)
+[![Android build](https://img.shields.io/github/actions/workflow/status/wkusnierczyk/garmin-ferrata-time/companion.yml?branch=main&label=Android%20build&logo=github)](https://github.com/wkusnierczyk/garmin-ferrata-time/actions/workflows/companion.yml)
+[![GitHub release](https://img.shields.io/github/v/release/wkusnierczyk/garmin-ferrata-time?label=GitHub%20release&logo=github&color=orange)](https://github.com/wkusnierczyk/garmin-ferrata-time/releases/latest)<br/>
+![DEMO](.github/badges/demo.svg)
+[![Connect IQ Demo](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&search=%22latestExternalVersion%22%3A%22v%3F%28%5B0-9.%5D%2B%29&replace=v%241&label=Connect%20IQ%20Demo&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTggMS41IDE1IDE0LjVIMXoiIGZpbGw9IiNjMGMwYzAiIHN0cm9rZT0iI2MwYzBjMCIgc3Ryb2tlLXdpZHRoPSIxIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)
+[![Demo downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapps.garmin.com%2Fapi%2FappsLibraryExternalServices%2Fapi%2Fasw%2Fapps%2Fea0102a4-cd81-4b17-b558-12c76842373c&query=%24.downloadCount&label=Demo%20downloads&suffix=%2B&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTggMS41IDE1IDE0LjVIMXoiIGZpbGw9IiNjMGMwYzAiIHN0cm9rZT0iI2MwYzBjMCIgc3Ryb2tlLXdpZHRoPSIxIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B&color=007CC3)](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)<br/>
+![COMPANION](.github/badges/companion.svg)
+[![Google Play](https://img.shields.io/badge/Google%20Play-closed%20testing-red?logo=googleplay)](companion/android/README.md)
+[![Play release](https://img.shields.io/badge/Play%20release-v0.5.0-blue?logo=googleplay)](CHANGELOG.md)
 
 A via ferrata app for Garmin watches, which goes with you up the climb: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
 
