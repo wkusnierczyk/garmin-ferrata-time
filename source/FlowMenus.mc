@@ -906,7 +906,7 @@ class FlowMenus {
         var d = {
             "v" => Resume.VERSION, "route" => feed.route.id, "at" => Resume.now(), "day" => Resume.today(),
             "t" => feed.tracker.toDict(), "r" => rec != null ? rec : {} as Dictionary<String, Object>,
-            "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted, "spoken" => Spoken.done()}
+            "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted, "spoken" => spokenDone()}
         } as Dictionary<String, Object>;
         var s = feed.settleFrom;
         if (s != null) { d["s"] = s; }
@@ -1010,7 +1010,7 @@ class FlowMenus {
         var spoken = f.d.hasKey("spoken") ? f.nums("spoken", 0) : [] as Array<Number>;
         feed.restore(t, k.sub("r"), k.maybeFloat("s"));
         // After the restore's Climb.use: the spoken cues said before are not said again (#231).
-        Spoken.restore(spoken);
+        spokenRestore(spoken);
     }
 
     // The clock and the local date Resume.check judges by; a test's flow sets its own.
@@ -1117,6 +1117,7 @@ class FlowMenus {
 
     // The spoken cue due with the moment m, if any: on the ferrata while the climb goes, or the end
     // confirmed at the top (Spoken.atTop), while the phone app listens and asked for them, under On.
+    (:premium)
     function aheadWith(m as Number) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? {
         if (!Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return null; }
         var t = feed.tracker;
@@ -1126,11 +1127,32 @@ class FlowMenus {
 
     // The spoken cues due at the place (#231, Spoken): on the ferrata while the climb goes, while the
     // phone app listens and asked for them, under Sounds On. A comparison a tick until one is due.
+    (:premium)
     function ahead() as Void {
         if (phase() != Tracker.ASCENT || !Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return; }
         var t = feed.tracker, c = Spoken.check(t.d, t.pace);
         if (c != null) { spoken(c); }
     }
+
+    // Say what's ahead (#231) is Premium's (#255, #295): none of Spoken is in Lite, which says nothing
+    // ahead and keeps no cue said for a resume.
+    (:lite)
+    function aheadWith(m as Number) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? { return null; }
+
+    (:lite)
+    function ahead() as Void {}
+
+    (:premium)
+    function spokenDone() as Array<Number> { return Spoken.done(); }
+
+    (:lite)
+    function spokenDone() as Array<Number> { return [] as Array<Number>; }
+
+    (:premium)
+    function spokenRestore(list as Array<Number>) as Void { Spoken.restore(list); }
+
+    (:lite)
+    function spokenRestore(list as Array<Number>) as Void {}
 
     // A spoken cue goes: a change of the climb, kept at once (keep, after it in the tick), so a crash
     // before the minute's checkpoint does not say it again at the resume (#54).

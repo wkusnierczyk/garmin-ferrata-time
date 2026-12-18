@@ -113,7 +113,7 @@ module Climb {
         ferrataSums(r.sections);
         ferrataPoints(r);
         Widgets.forgetRoute();
-        Spoken.forget();
+        forgetSpoken();
 
         // Points: at is metres from the head, so the approach's are shifted by its length.
         var shift = ferrata ? 0 : Route.lengthOf(r.approach);
@@ -667,4 +667,12 @@ module Climb {
             return -1;
         }
     }
+
+    // The spoken cues worked out for the route (#231, Spoken): Premium's (premium/source/Spoken.mc; Say
+    // what's ahead is not in Lite, #295).
+    (:premium)
+    function forgetSpoken() as Void { Spoken.forget(); }
+
+    (:lite)
+    function forgetSpoken() as Void {}
 }
