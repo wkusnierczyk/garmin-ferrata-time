@@ -177,7 +177,7 @@ object WatchLink {
         greeted[device.deviceIdentifier] = app
         subscribers.heard(device.deviceIdentifier, SystemClock.elapsedRealtime())
         mutable.update { it.copy(greeted = takingPages()) }
-        setWatch(device.deviceIdentifier) { it.copy(connected = true, runningApp = FerrataApp.fromId(app.applicationId)) }
+        setWatch(device.deviceIdentifier) { Presence.heard(it, FerrataApp.fromId(app.applicationId)) }
     }
 
     /** The watches greeted whose Ferrata takes the page list (#296: not Lite's). */
@@ -300,16 +300,19 @@ object WatchLink {
      * disconnects, and [deviceListener] asks again when it connects.
      */
     private fun askApps(ciq: ConnectIQ, device: IQDevice) {
+        val id = device.deviceIdentifier
+        val watch = watch(id) ?: return
+        val (asking, round) = Presence.asking(watch)
+        setWatch(id) { asking }
         FerrataApp.entries.forEach { app ->
             runCatching {
                 ciq.getApplicationInfo(app.id, device, object : IQApplicationInfoListener {
                     override fun onApplicationInfoReceived(info: IQApp) =
-                        setWatch(device.deviceIdentifier) { it.installed(app) }
+                        setWatch(id) { Presence.installed(it, app, round) }
 
-                    override fun onApplicationNotInstalled(id: String) {
-                        val status = runCatching { ciq.getDeviceStatus(device) }.getOrNull()
-                        if (status != null && status != IQDeviceStatus.CONNECTED) return
-                        setWatch(device.deviceIdentifier) { it.notInstalled(app) }
+                    override fun onApplicationNotInstalled(appId: String) {
+                        val live = runCatching { ciq.getDeviceStatus(device) == IQDeviceStatus.CONNECTED }.getOrNull()
+                        setWatch(id) { Presence.notInstalled(it, app, round, live) }
                     }
                 })
             }
@@ -317,18 +320,17 @@ object WatchLink {
     }
 
     private val deviceListener = IQDeviceEventListener { device, status ->
+        val id = device.deviceIdentifier
         val connected = status == IQDeviceStatus.CONNECTED
-        val reconnected = connected && mutable.value.watches.any { it.id == device.deviceIdentifier && !it.connected }
-        setWatch(device.deviceIdentifier) {
-            if (!connected) {
-                greeted.remove(device.deviceIdentifier)
-                subscribers.gone(device.deviceIdentifier)
-            }
-            it.copy(connected = connected, runningApp = it.runningApp.takeIf { connected })
+        val step = watch(id)?.let { Presence.status(it, connected) }
+        step?.let { setWatch(id) { _ -> it.watch } }
+        if (!connected) {
+            greeted.remove(id)
+            subscribers.gone(id)
         }
         mutable.update { it.copy(greeted = takingPages()) }
         // Back in reach: what is on the watch now, as it may have changed while it was away (#314).
-        if (reconnected) connectIQ?.let { askApps(it, device) }
+        if (step?.ask == true) connectIQ?.let { askApps(it, device) }
     }
 
     private val appListener = IQApplicationEventListener { device, app, messages, status ->
@@ -563,6 +565,8 @@ object WatchLink {
 
     /** Opens Ferrata's page in the Connect IQ store, in Garmin Connect. */
     fun openStore(): Boolean = runCatching { connectIQ?.openStore(FerrataApp.FERRATA.id) == true }.getOrDefault(false)
+
+    private fun watch(id: Long): Watch? = mutable.value.watches.firstOrNull { it.id == id }
 
     private fun setWatch(id: Long, change: (Watch) -> Watch) = mutable.update { state ->
         state.copy(watches = state.watches.map { if (it.id == id) change(it) else it })
