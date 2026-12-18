@@ -14,7 +14,7 @@
 
 A via ferrata app for Garmin watches, which goes with you up the climb: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
 
-![Ferrata on four epix Pro watches: the route from the front, the time per grade, the profile and the climb done](store/lite/graphics/FerrataHero-small.png)
+![Ferrata Premium on four epix Pro watches: the route from the front, the time per grade, the profile and the climb done](store/premium/graphics/FerrataPremiumHero-small.png)
 
 **Ferrata Demo** is in the Connect IQ store: it plays Ferrata's climb on a made-up route, so that you can see Ferrata at work before a climb ([its listing](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)). The site, [Ferrata on the Wrist](https://wkusnierczyk.github.io/garmin-ferrata-time/), presents the app: a simulated climb, its highlights, and every page as a short animated picture. Ferrata itself is not in the store yet: to try it on a watch, build it and sideload it (see [Build, test, deploy](#build-test-deploy)).
 
@@ -29,6 +29,7 @@ A via ferrata app for Garmin watches, which goes with you up the climb: it knows
 ## Contents
 
 * [Ferrata on the wrist](#ferrata-on-the-wrist)
+* [Editions](#editions)
 * [Features](#features)
 * [Fonts](#fonts)
 * [Build, test, deploy](#build-test-deploy)
@@ -42,7 +43,27 @@ Your watch measures altitude with a barometer, and the weather moves that readin
 
 The grades run from A, easy, to F, very hard, with half steps such as C/D, or K1 to K6 if you prefer; W is walking and R a rest. Each grade has its own colour, cool for the easy ones and hot for the hard ones.
 
-Ferrata comes with two real routes, the Daubenhorn above Leukerbad and the Sulzfluh above St. Antönien. A second app, **Ferrata Demo**, plays a made-up climb on the same pages, to see them at work without climbing ([The two apps](docs/apps.md)).
+Ferrata comes with two real routes, the Daubenhorn above Leukerbad and the Sulzfluh above St. Antönien: Ferrata Premium both, the free edition the Daubenhorn ([Editions](#editions)). Another app, **Ferrata Demo**, plays a made-up climb on the same pages, to see them at work without climbing ([The two apps](docs/apps.md)).
+
+## Editions
+
+From 0.6.0 Ferrata comes in two editions, built from one source tree as two Connect IQ apps that install side by side (#255, #294):
+
+* **Ferrata**, the free edition: the climb followed live on the watch, on one route, with the pages that answer where you are and what comes next.
+* **Ferrata Premium**, the paid edition: every bundled route, the climb saved to Garmin Connect, and every page.
+
+| | Ferrata | Ferrata Premium |
+|:--|:--|:--|
+| Store cover | <img src="store/lite/graphics/FerrataCover.png" width="80" alt="Ferrata's cover: a white mountain and a rust route on black"> | <img src="store/premium/graphics/FerrataPremiumCover.png" width="80" alt="Ferrata Premium's cover: Ferrata's with a gold star in the top-right corner"> |
+| Routes | the Daubenhorn | every bundled route: the Daubenhorn and the Sulzfluh |
+| Recording | none: the climb is shown live, and nothing is saved to Garmin Connect | each climb saved as a Mountaineering activity, with Ferrata's own fields ([Recording](docs/recording.md)) |
+| Pages | the approach (F4); the route (1 to 4); the grades ahead (5 to 7); the current grade (14); done and left (16, 16L); what is ahead (28 to 31); the vertical speed (32P); moving and resting (36) | every page: also the gauges and the section preview (12, 13, 15); each figure done and left on its own (17 to 19, 17L to 19L); per grade (20, 21); time, light and battery (22 to 27); pace against the guidebook, your last climb and a partner (32 to 34); moving and resting side by side (35); the hard grades ahead (37) |
+| Default pages | F4, 1, 5, 14, 28, 31, 32P | F4, 1, 5, 14, 28, 31, 32P, 37 |
+| The phone app | the watch's cues, spoken or played on the phone | also the Pages screen, *Say what's ahead*, the phone's battery on pages 26 and 27, voice mode (#232) and a partner's vertical speed (#82) |
+| Both | the climb flow, the approach by GPS, calibration, Auto Pause, Sounds, the grade scale, resuming after a crash, the page switches in Garmin Connect's settings | the same |
+| Price | free | paid |
+
+The free edition lists Premium's routes and menu rows too, marked Premium; they do nothing when picked, and their code is not in it at all, so nothing the phone sends can turn it into Premium (#295). Ferrata Premium is bought in the Connect IQ store, which ties it to your Garmin account; the phone app is free for both and has no purchase of its own. Ferrata Demo, free, shows every page, Premium's marked as Premium (#297).
 
 ## Features
 

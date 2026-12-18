@@ -16,6 +16,8 @@ what it writes. Change the drawing there, not here.
 | `phone-play.svg` | The phone's launcher icon (`ic_launcher_foreground.xml` on `launcher_background`), Play's icon and feature graphic (`tools/play-graphics.py`), and Ferrata Demo's Connect IQ store icon (cover, `tools/store-graphics.py`) | rust ground, white mountain, rust route |
 | `phone-mono.svg` | The phone's notification icon and themed icon (`ic_notification.xml`, `ic_launcher_monochrome.xml`) | one colour, the route and its dots cut out; Android tints it |
 | `store-ferrata.svg` | Ferrata's Connect IQ store icon (cover, `tools/store-graphics.py`) | black ground, white mountain, rust route |
+| `watch-premium.svg` | Ferrata Premium's watch launcher icon (`tools/launcher_icon.py`, `make icons`) | `watch-ferrata.svg` with the Premium mark: a gold `#FFC42E` star on a black disc in the top-right corner, the star's radius 0.19 of the edge (#298) |
+| `store-premium.svg` | Ferrata Premium's Connect IQ store icon (cover, `tools/store-graphics.py`) | `store-ferrata.svg` with the same star |
 | `site-mark-light.svg`, `site-mark-dark.svg` | The product page's mark (inline in `docs/index.html`, which `tools/logo.py` writes too, in the site's `--accent`) | rust in light mode, `#ff7a4a` in dark mode, the route cut out, no background, cropped to the mountain |
 | `favicon.svg` | The site's tab icon (`docs/favicon.svg`, which `tools/logo.py` writes too) | the mark, rust, `#ff7a4a` in a dark browser |
 
