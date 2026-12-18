@@ -23,7 +23,8 @@ class QuestionTest {
     private val on = Question.AHEAD_ON
     private val off = Question.AHEAD_OFF
 
-    private val table: List<Pair<String, Question?>> = listOf(
+    /** Every phrasing named, with what it must give (also the model's matching step's, #308). */
+    val table: List<Pair<String, Question?>> = listOf(
         // The issue's four questions and two commands.
         "What's next?" to next, "Time remaining?" to time, "How far to the exit?" to exit,
         "What grade is this?" to grade, "Enable feedback" to on, "Stop feedback" to off,

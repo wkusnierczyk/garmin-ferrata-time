@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A debug build never carries the plain product name (the owner, 2026-12-18): it installs beside
+         the store's Ferrata as app.ferrata.debug. A PR's test build names itself more closely with
+         -PdevName="Ferrata Dev 319" (app/build.gradle.kts), which must start with "Ferrata Dev". -->
+    <string name="app_name">Ferrata Dev</string>
+</resources>

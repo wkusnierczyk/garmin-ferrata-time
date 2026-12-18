@@ -54,5 +54,12 @@
             android:name=".ListenService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone" />
+
+        <!-- The optional model for Ask by voice (#308): LiteRT-LM's engine in a process of its own, so a
+             crash in its native code ends that process only, never the listening service and its cues. -->
+        <service
+            android:name=".voice.ModelService"
+            android:exported="false"
+            android:process=":model" />
     </application>
 </manifest>

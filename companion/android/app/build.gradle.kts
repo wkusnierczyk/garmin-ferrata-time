@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -36,6 +38,8 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // A PR's test build's own name (-PdevName, below).
+        resValues = true
     }
 
     compileOptions {
@@ -82,6 +86,20 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // "Ferrata Dev" (src/debug/res), or a PR's test build's own name: -PdevName="Ferrata Dev 319".
+            providers.gradleProperty("devName").orNull?.let { name ->
+                if (!name.startsWith("Ferrata Dev")) throw GradleException("devName must start with \"Ferrata Dev\", not '$name'")
+                resValue("string", "app_name", name)
+            }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // LiteRT-LM's own library is for 64-bit phones only (#308), so LiteRT's 32-bit ARM libraries
+            // would be dead weight there (the owner, 2026-12-18): left out, and the app still installs on
+            // a 32-bit phone, where the import says the model can't load.
+            excludes += listOf("lib/armeabi-v7a/libLiteRt*.so", "lib/armeabi-v7a/liblitert*.so")
         }
     }
 
@@ -100,6 +118,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.connectiq)
+    // The CPU only (#308; the owner, 2026-12-18): LiteRT's GPU accelerator, 4 MB a phone, is left out.
+    implementation(libs.litertlm) {
+        exclude(group = "com.google.ai.edge.litert", module = "litert-gpu")
+    }
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit4)
@@ -120,6 +142,39 @@ tasks.withType<Test>().configureEach {
         repo.file("source/PageSet.mc"),
         repo.file("source/Sounds.mc"),
     ).withPropertyName("repositoryFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+    // The app's names, for AppNameTest.
+    inputs.files(
+        layout.projectDirectory.file("src/main/res/values/strings.xml"),
+        layout.projectDirectory.file("src/debug/res/values/strings.xml"),
+    ).withPropertyName("appNames").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repo.dir("docs/stills")).withPropertyName("stills").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repo.dir("docs/gifs")).withPropertyName("animations").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// No internet permission (#308; the owner, 2026-12-18): the privacy policy and Play's Data safety
+// answers rest on it (store/android/play-console.md). LiteRT-LM and the libraries it brings declare
+// none; should a library ever bring INTERNET into the merged manifest, assembling or bundling fails
+// here, so it is seen and decided, not shipped.
+abstract class NoInternet : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val text = manifest.get().asFile.readText()
+        if (Regex("""android\.permission\.INTERNET\b""").containsMatchIn(text)) {
+            throw GradleException("The merged manifest ${manifest.get().asFile} asks for INTERNET; the app must not (#308)")
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val check = tasks.register<NoInternet>("noInternet$name") {
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.matching { it.name == "assemble$name" || it.name == "bundle$name" }.configureEach { dependsOn(check) }
+    }
 }
