@@ -118,8 +118,8 @@ module GradeTimeTest {
 
     // Kept through a resume (#54): the totals restored exactly, and counting on from them. A climb kept
     // before them resumes with none, and one with them out of range (not 13, a negative, not a whole
-    // number, more than the ferrata's active time in all) with none either: the climb kept, the count
-    // starting again from the resume.
+    // number, more than the ferrata's active time in all, a sum that would wrap a 32-bit Number past
+    // it) with none either: the climb kept, the count starting again from the resume.
     (:test)
     function keptThroughAResume(logger as Logger) as Boolean {
         var r = route(), t = new Tracker(r), want = Tracker.noGrades();
@@ -133,7 +133,8 @@ module GradeTimeTest {
         Test.assertEqualMessage(u.gradeS[5], c + 30, "counting on in C");
         Test.assertEqualMessage(u.gradeS[3], b, "B as it was");
         var bad = [null, [1, 2, 3], [0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 1.5, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, t.activeS + 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]] as Array;
+            [0, 0, 0, 1.5, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, t.activeS + 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 2147483647, 0, 1, 0, 0, 0, 0, 0, 0, 0]] as Array;
         for (var i = 0; i < bad.size(); i++) {
             var x = bad[i];
             if (x == null) { k.remove("grades"); } else { k["grades"] = x as Object; }
