@@ -3,22 +3,16 @@ package io.github.wkusnierczyk.ferrata.voice
 /**
  * What the climber can ask by voice (#232, 232.5 B), and the phrases that ask it: the fixed set of
  * 232.4, matched by their words, no model (the mock-up's, `mocks/voice-mode`). "What's next", "anything
- * ahead" and "what's coming" all mean [NEXT]. Checked in this order, the first that matches wins, so
- * the commands come before the questions whose words they share, and the last ride before the time
- * ("when's the last cable car").
+ * ahead" and "what's coming" all mean [NEXT]. The commands come first ([command]): words about the
+ * spoken cues, their action deciding which. Then the questions, in this order, the first that matches
+ * winning, so the last ride comes before the time ("when's the last cable car").
  *
  * [id] is the question on the wire ([io.github.wkusnierczyk.ferrata.protocol.Messages.ask]); [row] the
  * watch's Ask list row it matches, for the last-ask card when the climber asked by a row.
  */
 enum class Question(val id: String, val row: String?, private val pattern: String) {
-    AHEAD_ON(
-        "aheadOn", null,
-        """\b(say what'?s ahead|feedback|cues?|spoken)\b.*\b(on|back)\b|\b(enable|start|turn on|resume)\b.*\b(feedback|cues?|ahead|spoken)\b""",
-    ),
-    AHEAD_OFF(
-        "aheadOff", null,
-        """\b(say what'?s ahead|feedback|cues?|spoken)\b.*\b(off|quiet)\b|\b(stop|disable|turn off|mute|silence)\b.*\b(feedback|cues?|ahead|spoken)\b""",
-    ),
+    AHEAD_ON("aheadOn", null, """\b(on|back|enable|start|resume)\b"""),
+    AHEAD_OFF("aheadOff", null, """\b(off|stop|disable|mute|silence|quiet)\b"""),
     BATTERY("battery", "Battery", """\b(battery|batteries|charge|power)\b"""),
     RIDE("ride", "Last ride", """\b(cable ?car|gondola|lift|bus|train|ride|departure|last (one|car)|miss)\b"""),
     EXIT("exit", "Exit", """\b(exit|exits|way off|bail|escape)\b"""),
@@ -37,7 +31,27 @@ enum class Question(val id: String, val row: String?, private val pattern: Strin
         /** The question [text] asks, or null when no phrase matches. */
         fun match(text: String): Question? {
             val s = " " + text.lowercase().replace('’', '\'').replace(Regex("[^a-z' ]+"), " ") + " "
-            return entries.firstOrNull { it.regex.containsMatchIn(s) }
+            return command(s) ?: entries.firstOrNull { !it.command && it.regex.containsMatchIn(s) }
+        }
+
+        /** What the spoken cues are called: Say what's ahead, feedback, the cues. */
+        private val CUES = Regex("""\b(say what'?s ahead|feedback|cues?|spoken)\b""")
+
+        /** A verb that says what to do, which makes "ahead" alone name them too ("turn off ahead"). */
+        private val VERB = Regex("""\b(enable|disable|turn (on|off)|switch (on|off)|resume|stop|mute|silence)\b""")
+
+        /**
+         * A command: words about the spoken cues and what to do with them. The action decides, an off
+         * word anywhere winning over an on word (Codex on PR #306: "stop feedback on the phone" is off,
+         * though "on" follows), so a stop is never heard as a start; with neither, none.
+         */
+        private fun command(s: String): Question? {
+            if (!CUES.containsMatchIn(s) && !(VERB.containsMatchIn(s) && Regex("""\bahead\b""").containsMatchIn(s))) return null
+            return when {
+                AHEAD_OFF.regex.containsMatchIn(s) -> AHEAD_OFF
+                AHEAD_ON.regex.containsMatchIn(s) -> AHEAD_ON
+                else -> null
+            }
         }
 
         fun ofId(id: String): Question? = entries.firstOrNull { it.id == id }
