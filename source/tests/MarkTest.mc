@@ -261,37 +261,69 @@ module MarkTest {
         return true;
     }
 
-    // The mock-up's check in the app: every Premium page as the demo plays it, at the head, midway and
-    // near the top, drawn through the view with its mark; nothing of the page within GAP of the mark.
+    // The mock-up's check in the app: every Premium page as the demo plays it, at the start of the
+    // part, midway and near its end, drawn through the view with its mark; nothing of the page within
+    // GAP of the mark. On the ferrata in metres with A to F, on the approach (the ferrata's pages not
+    // started yet), and on the ferrata in feet with the K scale, whose figures and names are others
+    // (review of #316); page 15 near the end with the first and the last section picked too.
     (:test, :demo)
     function theMarkClearsEveryPremiumPage(logger as Logger) as Boolean {
+        clears(:head, "on the ferrata");
+        clears(:approachPoint, "on the approach");
+        try {
+            Widgets.feetSet = true;
+            Widgets.kScale = true;
+            clears(:head, "in feet, on K");
+        } catch (e) {
+            Widgets.feetSet = null;
+            Widgets.kScale = false;
+            throw e;
+        }
+        Widgets.feetSet = null;
+        Widgets.kScale = false;
+        return true;
+    }
+
+    // The check, the demo started where given (:head or :approachPoint).
+    function clears(where as Symbol, part as String) as Void {
         var v = PageSetTest.view(), f = v.feed as Feed, fl = v.flow as FlowMenus, d = recorder();
         var near = nearMark(d);
         var frames = DemoInput.LOOP_MS / Feed.DEMO_TICK_MS, frame = 0;
-        var at = [0, frames / 2, frames - frames / 20] as Array<Number>, names = ["at the head", "midway", "near the top"] as Array<String>;
-        f.start(:head);
+        var at = [0, frames / 2, frames - frames / 20] as Array<Number>, names = ["at its start", "midway", "near its end"] as Array<String>;
+        f.start(where);
+        // The pages, not the approach's own screen (F4) over them.
+        fl.approachShown = false;
         for (var s = 0; s < at.size(); s++) {
             for (; frame < at[s]; frame++) { f.tick(); }
             for (var k = 0; k < PageSet.PREMIUM.size(); k++) {
-                var id = PageSet.PREMIUM[k];
-                v.page = PageSet.placeOf(id);
-                v.dotsMs = 0;
-                d.reset();
-                d.near = near;
-                v.draw(d, f, fl);
-                Test.assertMessage(d.drawn > 0, "page " + id + " drawn " + names[s]);
-                Test.assertEqualMessage(word(d), "PREMIUM", "page " + id + " marked " + names[s]);
-                if (d.hits.size() > 0) { Test.assertMessage(false, "page " + id + ", " + names[s] + ", within the mark's margin: " + d.hits); }
+                checkPage(v, d, near, PageSet.PREMIUM[k], -1, part + ", " + names[s]);
             }
         }
+        var last = Pages.sectionCount() - 1;
+        checkPage(v, d, near, "15", 0, part + ", the first section picked");
+        checkPage(v, d, near, "15", last, part + ", the last section picked");
         // The check sees a page: the same box over page 20's rows comes into them.
         v.page = PageSet.placeOf("20");
         d.reset();
         d.near = [0.3, 0.4, 0.7, 0.6] as Array<Float>;
         v.draw(d, f, fl);
         d.near = null;
-        Test.assertMessage(d.hits.size() > 0, "page 20's rows seen through a box over them");
-        return true;
+        Test.assertMessage(d.hits.size() > 0, part + ": page 20's rows seen through a box over them");
+    }
+
+    // Page id drawn through the view, section sel picked on page 15 (-1: the climber's), marked and clear
+    // of the mark.
+    function checkPage(v as View, d as MarkDraw, near as Array<Float>, id as String, sel as Number, where as String) as Void {
+        v.page = PageSet.placeOf(id);
+        v.dotsMs = 0;
+        v.sel = sel;
+        d.reset();
+        d.near = near;
+        v.draw(d, v.feed as Feed, v.flow as FlowMenus);
+        Test.assertMessage(d.drawn > 0, "page " + id + " drawn, " + where);
+        Test.assertEqualMessage(word(d), "PREMIUM", "page " + id + " marked, " + where);
+        if (sel >= 0) { Test.assertEqualMessage(Pages.selected, sel, "page 15's section picked, " + where); }
+        if (d.hits.size() > 0) { Test.assertMessage(false, "page " + id + ", " + where + ", within the mark's margin: " + d.hits); }
     }
 
     // The pages in both editions carry no mark, nor does a place off the cycle.
