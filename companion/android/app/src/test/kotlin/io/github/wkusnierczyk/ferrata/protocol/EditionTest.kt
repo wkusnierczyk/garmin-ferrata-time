@@ -76,6 +76,24 @@ class EditionTest {
         assertEquals(Edition.PREMIUM, Edition.of(FerrataApp.PREMIUM.id))
         assertEquals(Edition.LITE, Edition.of(FerrataApp.FERRATA_BETA.id))
         assertEquals(Edition.DEMO, Edition.of(FerrataApp.DEMO.id.uppercase()))
-        assertEquals(Edition.LITE, Edition.of("00000000-0000-0000-0000-000000000000"))
+        assertEquals(Edition.LITE, Edition.of("00000000-0000-0000-0000-000000000000"))        // The SDK's form, upper case with no hyphens, as Garmin Connect hands it over.
+        assertEquals(Edition.PREMIUM, Edition.of("EA5A762A838B4802B6FC31595110D76F"))
+        assertEquals(Edition.DEMO, Edition.of(FerrataApp.DEMO_BETA.id.replace("-", "")))
+    }
+
+    @Test
+    fun `a reply is made only for an edition that takes it`() {
+        var made = 0
+        val reply = { made++; Messages.battery(57, 3.5f) }
+        assertNull(Edition.LITE.only(PhoneFeature.BATTERY, reply))
+        assertEquals(0, made)
+        assertEquals(Messages.battery(57, 3.5f), Edition.PREMIUM.only(PhoneFeature.BATTERY, reply))
+        assertEquals(Messages.battery(57, 3.5f), Edition.DEMO.only(PhoneFeature.BATTERY, reply))
+        assertEquals(2, made)
+    }
+
+    @Test
+    fun `Premium is shown before the Demo, and the Demo before Lite`() {
+        assertEquals(listOf(Edition.PREMIUM, Edition.DEMO, Edition.LITE), Edition.entries.sortedBy { it.shownRank })
     }
 }

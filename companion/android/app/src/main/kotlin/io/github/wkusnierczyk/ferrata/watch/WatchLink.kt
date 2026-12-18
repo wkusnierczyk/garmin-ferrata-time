@@ -100,12 +100,8 @@ data class LinkState(
         get() {
             val running = watches.mapNotNull { it.runningApp?.edition }
             val known = running.ifEmpty { watches.mapNotNull { it.ferrata?.edition } }
-            return SHOWN_FIRST.firstOrNull { it in known }
+            return known.minByOrNull { it.shownRank }
         }
-
-    private companion object {
-        val SHOWN_FIRST = listOf(Edition.PREMIUM, Edition.DEMO, Edition.LITE)
-    }
 }
 
 /**
@@ -254,12 +250,12 @@ object WatchLink {
             ciq.registerForDeviceEvents(device, deviceListener)
             FerrataApp.entries.forEach { app -> ciq.registerForAppEvents(device, IQApp(app.id), appListener) }
         }.onFailure { Log.w(TAG, "Not listening to ${device.friendlyName}", it) }
-        // Which Ferrata, if any, is on the watch: in FerrataApp's order, Premium first.
+        // Which Ferrata, if any, is on the watch: of several, Premium, then the Demo, then Lite.
         FerrataApp.entries.forEach { app ->
             runCatching {
                 ciq.getApplicationInfo(app.id, device, object : IQApplicationInfoListener {
                     override fun onApplicationInfoReceived(info: IQApp) = setWatch(device.deviceIdentifier) {
-                        if (it.ferrata == null || app.ordinal < it.ferrata.ordinal) it.copy(ferrata = app) else it
+                        it.copy(ferrata = FerrataApp.shownFirst(listOfNotNull(it.ferrata, app)))
                     }
 
                     override fun onApplicationNotInstalled(id: String) = Unit
@@ -294,7 +290,8 @@ object WatchLink {
                 greet(device, app)
                 if (mutable.value.listening) send(device, app, hello())
                 sendPages(device, app)
-                PhoneBattery.answer()?.let { send(device, app, it) }
+                // Made only for an app that takes it: the answer records its send and sets the alarm.
+                Edition.of(app.applicationId).only(PhoneFeature.BATTERY) { PhoneBattery.answer() }?.let { send(device, app, it) }
             }
             Message.Bye -> {
                 // Ferrata closed: no more battery, nor pages until its next hello.

@@ -13,6 +13,20 @@ enum class Edition {
     /** Whether this edition has [feature] on the phone. */
     fun offers(feature: PhoneFeature): Boolean = !feature.premium || this != LITE
 
+    /**
+     * [make]'s message, made only when this edition has [feature]; null, and [make] not run, when it
+     * has not: so a reply Lite would not take is never made (the battery's records its send, #81).
+     */
+    fun <T> only(feature: PhoneFeature, make: () -> T?): T? = if (offers(feature)) make() else null
+
+    /** Of several, the edition the screens show first: Premium, then the Demo, then Lite (#296). */
+    val shownRank: Int
+        get() = when (this) {
+            PREMIUM -> 0
+            DEMO -> 1
+            LITE -> 2
+        }
+
     companion object {
         /** The edition of the app with [id]: Lite for an id not Ferrata's, so it is never given more. */
         fun of(id: String): Edition = FerrataApp.fromId(id)?.edition ?: LITE

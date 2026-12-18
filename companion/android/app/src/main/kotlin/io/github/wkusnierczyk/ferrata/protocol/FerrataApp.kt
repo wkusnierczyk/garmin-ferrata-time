@@ -4,8 +4,8 @@ package io.github.wkusnierczyk.ferrata.protocol
  * The Connect IQ apps this app listens to: Ferrata Premium, Ferrata (Lite) and Ferrata Demo, and the
  * store betas of the last two, each a separate app with its own id and its [edition] (#296). Kept in
  * step with `manifest-premium.xml`, `manifest.xml`, `manifest-demo.xml` and the Makefile's `BETA_ID`s
- * at the repository's root (`FerrataAppTest` reads them). In this order a watch with several shows
- * the first: Premium, then the public apps before their betas.
+ * at the repository's root (`FerrataAppTest` reads them). A watch with several shows the one
+ * [shownFirst] picks.
  */
 enum class FerrataApp(val id: String, val label: String, val edition: Edition) {
     PREMIUM("ea5a762a-838b-4802-b6fc-31595110d76f", "Ferrata Premium", Edition.PREMIUM),
@@ -16,6 +16,22 @@ enum class FerrataApp(val id: String, val label: String, val edition: Edition) {
     ;
 
     companion object {
-        fun fromId(id: String): FerrataApp? = entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+        /**
+         * The app with [id], in either form: the manifest's (lower case, with hyphens) or the SDK's,
+         * which `IQApp` keeps upper-cased with white space and hyphens taken out, and hands back so
+         * with every message (SDK 2.4.0).
+         */
+        fun fromId(id: String): FerrataApp? = key(id).let { k -> entries.firstOrNull { key(it.id) == k } }
+
+        private fun key(id: String) = id.replace(SEPARATORS, "").lowercase()
+
+        private val SEPARATORS = Regex("""[\s-]""")
+
+        /**
+         * Of the apps installed on a watch, the one shown: its edition's [Edition.shownRank] first
+         * (Premium, the Demo, Lite), then the public app before its beta.
+         */
+        fun shownFirst(apps: Collection<FerrataApp>): FerrataApp? =
+            apps.minWithOrNull(compareBy({ it.edition.shownRank }, { it.ordinal }))
     }
 }
