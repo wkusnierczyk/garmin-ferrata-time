@@ -7,16 +7,22 @@ whole files under premium/source, and in the shared files the members annotated 
 by mistake, still compiles into Lite, and no compiler error says so: it is simply never called there.
 This finds such helpers. It reads the shared code as Lite's build has it (source/*.mc, not the tests,
 without the members of the annotations lite.jungle and the jungles before it leave out), and walks the
-calls from the app's entry points (the system's callbacks, the methods a Toybox class calls) to a
-fixed point; whatever is left is compiled into Lite and never called there.
+calls from the app's entry points to a fixed point: App's callbacks, and a class's callbacks (the
+system's onUpdate, onKey, initialize ...) once something live constructs that class (new Class, or new
+of a class extending it). Whatever is left is compiled into Lite and never called there.
 
 By name, so approximate: a function counts as called when a live function names it, a module's by
-Module.name (or by its bare name inside the module), a class's by .name or its bare name anywhere.
-It over-counts calls (a name shared by two functions keeps both), never under-counts, so what it
-reports is uncalled indeed. KNOWN lists what is uncalled in Lite on purpose: the probes the unit tests
-use, in every build, and code parked or kept for a later page. tools/tests/test_lite_reach.py holds
-the report to KNOWN exactly, both ways, so a new uncalled helper fails, and so does a KNOWN entry that
-is called again or gone.
+Module.name (or by its bare name in its file, a class nested in the module included), a class's by
+.name or its bare name anywhere. It over-counts calls (a name shared by two functions keeps both),
+never under-counts, so what it reports is uncalled indeed; a bare-name match can hide a Premium method
+of the same name as a live one. KNOWN lists what is uncalled in Lite on purpose: the probes the unit
+tests use, in every build. tools/tests/test_lite_reach.py holds the report to KNOWN exactly, both ways,
+so a new uncalled helper fails, and so does a KNOWN entry that is called again or gone.
+
+What it cannot find: code Lite calls whose result only Premium reads (a producer: a count kept, a value
+stored for a Premium page), which is called, so live. Those were taken out of Lite by hand (#295: the
+battery's Drain, the time per grade, the boundaries passed, page 37's sums, the destination, the time
+per screen) and EditionTest.premiumNames names them.
 
     python3 tools/lite-reach.py          the uncalled functions, Module.name each, one a line
 """
@@ -41,6 +47,9 @@ KNOWN = {
     "Widgets.columnFilledCorner",
     # Ferrata Demo's stops (#208), which ActivityTest checks in every build.
     "Numbers.demoRested",
+    # The replay's input (#57), made only by the replay build's Feed.sensors, which the tests drive in
+    # every build.
+    "ReplayInput.initialize",
 }
 
 
@@ -48,6 +57,12 @@ def strip(line):
     line = re.sub(r'"([^"\\]|\\.)*"', '""', line)
     line = re.sub(r"'([^'\\]|\\.)*'", "''", line)
     return re.sub(r"//.*", "", line)
+
+
+# Each class's parent, its name alone, as functions() reads them.
+PARENTS = {}
+# The app's entry, the manifest's entry="App": constructed by the system.
+ENTRY = "App"
 
 
 def functions(root=REPO):
@@ -85,10 +100,13 @@ def functions(root=REPO):
                 pending = []
                 i = j + 1
                 continue
-            block = re.match(r"^\s*(module|class)\s+(\w+)", line)
+            block = re.match(r"^\s*(module|class)\s+(\w+)(?:\s+extends\s+([\w.]+))?", line)
             if block and not set(pending) & EXCLUDED:
                 stack.append((block.group(1), block.group(2), depth))
-            if re.match(r"^\s*(var|const|class|module|enum)\b", line):
+                if block.group(1) == "class":
+                    PARENTS[block.group(2)] = (block.group(3) or "").split(".")[-1]
+            # Any other declaration, with modifiers or not (static const ...), takes its annotation.
+            if re.match(r"^\s*(?:(?:static|hidden|private|public|protected)\s+)*(var|const|class|module|enum)\b", line):
                 pending = []
             depth += line.count("{") - line.count("}")
             while stack and depth <= stack[-1][2]:
@@ -97,9 +115,23 @@ def functions(root=REPO):
     return out
 
 
+def constructed(name, text, seen=None):
+    """Whether live code constructs the class name, or one extending it."""
+    seen = seen if seen is not None else set()
+    if name == ENTRY:
+        return True
+    if name in seen:
+        return False
+    seen.add(name)
+    kids = [c for c, p in PARENTS.items() if p == name and c != name]
+    return (re.search(r"\bnew\s+(?:\w+\.)*" + name + r"\s*\(", text) is not None
+            or any(constructed(c, text, seen) for c in kids))
+
+
 def uncalled(root=REPO):
+    PARENTS.clear()
     fs = functions(root)
-    live = {k for k, f in enumerate(fs) if f[3] in ROOTS}
+    live = set()
     grown = True
     while grown:
         grown = False
@@ -107,7 +139,10 @@ def uncalled(root=REPO):
         for k, (_, cname, kind, name, _, file) in enumerate(fs):
             if k in live:
                 continue
-            if kind == "module":
+            if name in ROOTS:
+                # A callback: the system calls it once its class is made, or the module's (none here).
+                hit = kind == "module" or constructed(cname, text)
+            elif kind == "module":
                 # By its bare name inside the module, a class nested in it included: its file.
                 inside = "\n".join(fs[m][4] for m in live if fs[m][5] == file)
                 hit = (re.search(r"\b" + cname + r"\." + name + r"\b", text)
