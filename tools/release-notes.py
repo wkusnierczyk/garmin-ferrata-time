@@ -29,7 +29,8 @@ Four things have to agree before anything is built:
   - the manifest of each released app, manifest.xml for Ferrata,
     manifest-premium.xml for Ferrata Premium and manifest-demo.xml for Ferrata
     Demo, carrying that app's version: Ferrata's and Ferrata Demo's the same
-    one (make check-manifests), Premium's its own;
+    one (make check-manifests), Premium's its own, and from Premium's first
+    release (FIRST_RELEASE, 0.6.0) on, never below it;
   - CHANGELOG.md, which must already carry a section for that version;
   - the store's texts in store/<edition>/: a What's New,
     whats-new-<version>.txt, when the app has a new version at the tag, and
@@ -99,6 +100,12 @@ MAKE = {'lite': 'EDITION=lite', 'premium': 'EDITION=premium', 'demo': 'DEMO=1'}
 # The apps whose versions move together: one source, and make check-manifests holds
 # manifest-demo.xml to manifest.xml's version. Premium's is its own (#294).
 IN_STEP = ('lite', 'demo')
+# An app's first release, for an app that joined after 0.1.0: from a tag at or above
+# it, the app's manifest may not be below it. Otherwise Ferrata Premium, made at
+# Ferrata's 0.5.0 and never released then, would ship from a 0.6.0 tag as "carried
+# over" from 0.5.0. Its first version is the owner's, 0.6.0 or later (1.0.0 with a
+# v1.0.0 tag): any version from this one on passes.
+FIRST_RELEASE = {'premium': '0.6.0'}
 CHANGELOG = 'CHANGELOG.md'
 # The store's texts, one directory per app.
 STORE = 'store'
@@ -171,6 +178,11 @@ def released_editions(version):
         if parse(declared, manifest) > tagged:
             fail(f'{manifest} ({declared}) is ahead of the tag ({version}); tag '
                  f'v{declared}, or change the manifest first')
+        first = FIRST_RELEASE.get(edition)
+        if first and tagged >= parse(first, 'first release') > parse(declared, manifest):
+            fail(f'{manifest} is at {declared}, below {first}, {NAMES[edition]}\'s first '
+                 f'release: set its first version ({first} or later, and not ahead of the '
+                 f'tag) before tagging v{version}')
         if declared == version:
             released.append(edition)
     return released

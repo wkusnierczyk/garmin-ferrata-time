@@ -343,3 +343,43 @@ def test_the_apps_are_this_repository_s():
         text = (REPO / manifest).read_text(encoding="utf-8").replace("-", "").lower()
         for beta in betas:
             assert beta.replace("-", "").lower() not in text, f"{manifest} carries the store beta id {beta}"
+
+
+# Each app's first release (FIRST_RELEASE): Ferrata Premium is released from 0.6.0 (#294). A tag at or
+# above it with Premium's manifest below it would ship a Premium bundle "carried over" from a version
+# Premium never had. Whether Premium starts at 0.6.0 or at 1.0.0 (tagged v1.0.0) is the owner's: both
+# pass.
+def premium_first(tree, version, premium):
+    tree.write("CHANGELOG.md", CHANGELOG.replace("## 0.2.0 -- 2026-12-24", f"## {version} -- 2026-12-24"))
+    tree.bump(version)
+    tree.write("manifest-premium.xml", MANIFEST.format(version=premium))
+    if premium != version:
+        tree.remove(f"store/premium/whats-new-{version}.txt")
+    return tree
+
+
+@pytest.mark.parametrize("version", ["0.6.0", "0.7.0", "1.0.0"])
+def test_premium_below_its_first_release_is_refused(tree, version):
+    premium_first(tree, version, "0.5.0")
+    tree.refused(f"v{version}", "manifest-premium.xml is at 0.5.0, below 0.6.0, Ferrata Premium's first release",
+                 "set its first version")
+
+
+@pytest.mark.parametrize("version", ["0.6.0", "1.0.0"])
+def test_premium_s_first_release_at_the_tag(tree, version):
+    premium_first(tree, version, version)
+    result = tree.run(f"v{version}", "-b", "bundles.json")
+    assert result.returncode == 0, result.stderr
+    assert f"`FerrataTime-premium-{version}.iq`: Ferrata Premium {version}, a new version" in result.stdout
+
+
+def test_premium_carried_over_once_released(tree):
+    premium_first(tree, "0.7.0", "0.6.0")
+    result = tree.run("v0.7.0")
+    assert result.returncode == 0, result.stderr
+    assert "`FerrataTime-premium-0.6.0.iq`: Ferrata Premium 0.6.0, carried over" in result.stdout
+
+
+def test_a_tag_below_premium_s_first_release_leaves_it_alone(tree):
+    # Releases before 0.6.0 (the made-up 0.2.0 tree): no Premium yet to hold to its first version.
+    assert tree.run("v0.2.0").returncode == 0
