@@ -500,22 +500,97 @@ module PagesTest {
 
     // The work of the ascent's inset as a climb starts at the head of the real Daubenhorn (#309: the
     // Start on Head, Pages.prepare, came near the watchdog on every watch): the heights whose numbers
-    // are measured, the numbers traced and their outline points, in metres and in feet. Before #309:
-    // both numbers at every change of their text within the route, 210 heights in metres and 170 in
-    // feet, each measured.
+    // are measured, the numbers traced and their outline points, in metres and in feet. Before #309,
+    // both numbers at every change of their text within the route were measured, 210 heights in
+    // metres and 170 in feet, and at 416 px 38 and 24 numbers traced, about 1,000 outline points
+    // each (the model of it, .dev/scratchpad's, at the fonts' sizes); now a width at a time, the
+    // furthest-reaching first, and only the glyphs whose boxes reach further than the ink found: at
+    // 416 px about 64 and 40 heights, 4 and 14 numbers, 24 and 126 points. The bounds leave room for
+    // the fonts' whole pixels: under half the heights and a third of the points before.
     (:test, :noreplay, :nodemo)
     function ascentInsetWorkAtTheHead(logger as Logger) as Boolean {
         Climb.use(GradesTest.daubenhorn(), :ferrata);
-        var d = draw(), heights = [210, 170] as Array<Number>;
+        var d = draw();
         for (var u = 0; u < 2; u++) {
             var ft = u == 1, name = ft ? "in feet: " : "in metres: ";
             Widgets.ascentInsetFor = null;
             var inset = Widgets.ascentInsetIn(d, Pages.PROFILE_X0, Pages.PROFILE_Y0, Pages.PROFILE_H, ft);
             var work = Widgets.ascentInsetWork;
             logger.debug(name + "inset " + inset * d.w + " px; " + work[0] + " heights, " + work[1] + " traced, " + work[2] + " points");
-            Test.assertEqualMessage(work[0], heights[u], name + "the heights measured");
+            Test.assertMessage(work[0] <= 80, name + work[0] + " heights measured, more than 80");
+            Test.assertMessage(work[1] <= 24, name + work[1] + " numbers traced, more than 24");
+            Test.assertMessage(work[2] <= 300, name + work[2] + " outline points traced, more than 300");
         }
         return true;
+    }
+
+    // The inset worked out a width at a time (#309) is the one worked out at every change before it,
+    // to the bit, so page 1 looks as it did: on the real routes, the mock's stand-in, and routes that
+    // dip under the head, rise above the top, end lower than the head or climb into four digits, in
+    // both units, with the line where page 1 has it and a little either side.
+    (:test, :noreplay, :nodemo)
+    function ascentInsetAsBefore(logger as Logger) as Boolean {
+        var d = draw(), y0 = Pages.PROFILE_Y0, h = Pages.PROFILE_H;
+        var routes = [RouteTest.demo(), daubenhorn(true), GradesTest.daubenhorn(), GradesTest.sulzfluh(),
+            RouteTest.made([[100, -50], [100, 20]] as Array<Array<Number> >),
+            RouteTest.made([[50, -40], [100, 300], [60, 12]] as Array<Array<Number> >),
+            RouteTest.made([[100, 1200], [100, -300]] as Array<Array<Number> >),
+            RouteTest.made([[1000, 2500], [200, -7]] as Array<Array<Number> >)] as Array<Route>;
+        var xs = [Pages.PROFILE_X0, Pages.PROFILE_X0 - 0.03, Pages.PROFILE_X0 + 0.02] as Array<Float>;
+        for (var r = 0; r < routes.size(); r++) {
+            Climb.use(routes[r], :ferrata);
+            for (var u = 0; u < 2; u++) {
+                for (var i = 0; i < xs.size(); i++) {
+                    var ft = u == 1, name = "route " + r + (ft ? " in feet" : " in metres") + " at " + xs[i] + ": ";
+                    Widgets.ascentInsetFor = null;
+                    var now = Widgets.ascentInsetIn(d, xs[i], y0, h, ft), before = insetBefore309(d, xs[i], y0, h, ft);
+                    Test.assertEqualMessage(now, before, name + "the inset " + now * d.w + " px, before " + before * d.w);
+                }
+            }
+        }
+        return true;
+    }
+
+    // Widgets.ascentInsetIn as it was before #309, uncached: both numbers at each change of their text
+    // within the route and at its ends, each number's box first.
+    function insetBefore309(d as Draw, x as Float, y0 as Float, h as Float, ft as Boolean) as Float {
+        var font = d.semi(Widgets.NUMBER_SIZE), nx = x - Widgets.RING_OUTER - Widgets.NUMBER_SPACE;
+        var digit = d.dc.getTextWidthInPixels("0", font), minus = d.dc.getTextWidthInPixels("-", font);
+        var top = Climb.netAt(Climb.count()), lo = Climb.netLow(), hi = Climb.netHigh(), need = 0.0;
+        var step = ft ? 5 : 1, k = ft ? 3.28084 : 1.0, topU = Widgets.ascentHeight(top.toFloat(), ft);
+        var heights = [[lo.toFloat(), hi.toFloat()], [lo.toFloat(), hi.toFloat()]] as Array<Array<Float>>;
+        var pts = [0] as Array<Number>;
+        for (var t = 1; t <= 10000; t *= 10) {
+            for (var g = 1; g <= 9; g++) {
+                var v = g * t;
+                if (v % step != 0) { continue; }
+                pts.addAll(v == step ? [v, -v] : [v, v - step, -v, step - v]);
+            }
+        }
+        for (var i = 0; i < pts.size(); i++) {
+            for (var j = 0; j < 2; j++) {
+                var a = j == 0 ? pts[i] : topU + pts[i];
+                for (var side = -1; side <= 1; side += 2) {
+                    var n = (a + side * 0.49 * step) / k;
+                    if (n > lo && n < hi) { heights[j].add(n.toFloat()); }
+                }
+            }
+        }
+        var em = Graphics.getFontAscent(font) / 1000.0, r = d.w / 2, right = d.s(nx);
+        var lift = Graphics.getFontAscent(font) - Graphics.getFontHeight(font) / 2;
+        for (var e = 0; e < 2; e++) {
+            var hs = heights[e];
+            for (var q = 0; q < hs.size(); q++) {
+                var n = hs[q];
+                var num = Widgets.numbersAt(n, ft)[e];
+                var base = d.s(Widgets.numberYs(y0 - Widgets.shareAt(n) * h, y0, h)[e]) + lift;
+                var pen = right - Widgets.numberWidth(num, digit, minus);
+                if (Widgets.inkBox(r, em, pen, base) <= need) { continue; }
+                var over = Widgets.inkTrace(num.format("%d").toCharArray(), em, r, pen, base, digit, minus, -d.w);
+                if (over > need) { need = over; }
+            }
+        }
+        return (Math.ceil(need - 0.0001) / d.w).toFloat();
     }
 
     // A route of sections [len, up, grade], from a head at 1000 m, with the points given.

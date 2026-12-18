@@ -472,8 +472,6 @@ module Widgets {
     function ascentInsetIn(d as Draw, x as Float, y0 as Float, h as Float, ft as Boolean) as Float {
         var c = ascentInsetFor, f = ft ? 1.0 : 0.0;
         if (c != null && c[0] == x && c[1] == y0 && c[2] == h && c[4] == f) { return c[3]; }
-        var font = d.semi(NUMBER_SIZE), nx = x - RING_OUTER - NUMBER_SPACE;
-        var digit = d.dc.getTextWidthInPixels("0", font), minus = d.dc.getTextWidthInPixels("-", font);
         // Each number's y falls as the climber rises, and its first glyph, the one whose ink reaches
         // furthest left, changes only where it gains a digit or a sign or its first digit changes; the
         // screen's edge is convex, so the ink of a number of one width and first glyph reaches furthest
@@ -487,58 +485,141 @@ module Widgets {
         // either the sides of a change (the head's 0, the top) or drawn as the end itself, the climber's
         // share clamped and the number rounded. In feet (#148) the same, the numbers in steps of 5 ft
         // (0, 5, 10, 15, 20 ... 95, 100 ...), the sides of each 2.45 ft from it, in metres: the line
-        // stands where the numbers in feet need it.
-        var top = Climb.netAt(Climb.count()), lo = Climb.netLow(), hi = Climb.netHigh(), need = 0.0;
-        var step = ft ? 5 : 1, k = ft ? 3.28084 : 1.0, topU = ascentHeight(top.toFloat(), ft);
-        // Each number at the changes of its own text: the one below the climber where its height above
-        // the head changes, the one above where the height left to the top does. Checking both numbers at
-        // every height, two hundred heights or more on the real routes, tripped the watchdog on page 1's
-        // first frame on the watch (#153).
-        var heights = [[lo.toFloat(), hi.toFloat()], [lo.toFloat(), hi.toFloat()]] as Array<Array<Float>>;
-        var pts = [0] as Array<Number>;
-        for (var t = 1; t <= 10000; t *= 10) {
-            for (var g = 1; g <= 9; g++) {
-                // Each first digit's first number and the one before it, once: the step's own number
-                // follows the head's 0.
-                var v = g * t;
-                if (v % step != 0) { continue; }
-                pts.addAll(v == step ? [v, -v] : [v, v - step, -v, step - v]);
-            }
-        }
-        for (var i = 0; i < pts.size(); i++) {
-            for (var j = 0; j < 2; j++) {
-                var a = j == 0 ? pts[i] : topU + pts[i];
-                for (var side = -1; side <= 1; side += 2) {
-                    var n = (a + side * 0.49 * step) / k;
-                    if (n > lo && n < hi) { heights[j].add(n.toFloat()); }
-                }
-            }
-        }
-        // Each number's box first (inkBox), from its width, without the text: the ink is inside the box
-        // and reaches no further, so only a number whose box reaches further than the furthest ink so
-        // far is traced.
-        var em = Graphics.getFontAscent(font) / 1000.0, r = d.w / 2, right = d.s(nx);
-        var lift = Graphics.getFontAscent(font) - Graphics.getFontHeight(font) / 2;
-        var work = [0, 0, 0] as Array<Number>;
-        inkPoints = 0;
+        // stands where the numbers in feet need it. Each number at the changes of its own text: the one
+        // below the climber where its height above the head changes, the one above where the height left
+        // to the top does (#153: both at every height tripped the watchdog on page 1's first frame).
+        var m = new InkReach(d, x, y0, h, ft);
         for (var e = 0; e < 2; e++) {
-            var hs = heights[e];
-            for (var q = 0; q < hs.size(); q++) {
-                var n = hs[q];
-                var num = numbersAt(n, ft)[e], base = d.s(numberYs(y0 - shareAt(n) * h, y0, h)[e]) + lift;
-                var pen = right - numberWidth(num, digit, minus);
-                work[0] += 1;
-                if (inkBox(r, em, pen, base) <= need) { continue; }
-                work[1] += 1;
-                var over = inkTrace(num.format("%d").toCharArray(), em, r, pen, base, digit, minus, -d.w);
-                if (over > need) { need = over; }
-            }
+            m.check(m.lo, e);
+            m.check(m.hi, e);
         }
-        work[2] = inkPoints;
-        ascentInsetWork = work;
-        var inset = (Math.ceil(need - 0.0001) / d.w).toFloat();
+        // Then a width at a time, the furthest-reaching first (#309: every change of the Daubenhorn's,
+        // 170 heights in feet, came near the watchdog with the rest of the Start on Head): a width's box
+        // reaches furthest at an end of the heights it is drawn over (InkReach.widths), so a width whose
+        // box there reaches no further than the ink found so far has no change to check, and once one
+        // does not, nor do the rest. The changes and the result are as before; fewer are measured.
+        var ws = m.widths();
+        for (var i = 0; i < ws.size() && ws[i][0] > m.need; i++) {
+            m.width(ws[i][1].toNumber(), ws[i][2].toNumber(), ws[i][3].toNumber());
+        }
+        m.work[2] = inkPoints;
+        ascentInsetWork = m.work;
+        var inset = (Math.ceil(m.need - 0.0001) / d.w).toFloat();
         ascentInsetFor = [x, y0, h, inset, f] as Array<Float>;
         return inset;
+    }
+
+    // The ascent's numbers measured against the round screen's edge, for ascentInsetIn: with the line
+    // at x from y0 up to y0 - h, in the unit ft, the furthest any ink checked so far reaches past the
+    // edge (need, in pixels; 0 while none does), and the work done (ascentInsetWork).
+    class InkReach {
+        var dw as Draw, ft as Boolean, y0 as Float, h as Float;
+        var top as Number, topU as Number, lo as Float, hi as Float, step as Number, k as Float;
+        var digit as Number, minus as Number, em as Float, r as Float, right as Number, lift as Number;
+        var need as Float = 0.0;
+        var work as Array<Number> = [0, 0, 0] as Array<Number>;
+
+        function initialize(d as Draw, x as Float, y0_ as Float, h_ as Float, ft_ as Boolean) {
+            var font = d.semi(NUMBER_SIZE), nx = x - RING_OUTER - NUMBER_SPACE;
+            dw = d; ft = ft_; y0 = y0_; h = h_;
+            digit = d.dc.getTextWidthInPixels("0", font);
+            minus = d.dc.getTextWidthInPixels("-", font);
+            top = Climb.netAt(Climb.count());
+            lo = Climb.netLow().toFloat();
+            hi = Climb.netHigh().toFloat();
+            step = ft ? 5 : 1;
+            k = ft ? 3.28084 : 1.0;
+            topU = ascentHeight(top.toFloat(), ft);
+            // Each number's box first (inkBox), from its width, without the text: the ink is inside the
+            // box and reaches no further, so only a number whose box reaches further than the furthest
+            // ink so far is traced.
+            em = Graphics.getFontAscent(font) / 1000.0;
+            r = d.w / 2;
+            right = d.s(nx);
+            lift = Graphics.getFontAscent(font) - Graphics.getFontHeight(font) / 2;
+            inkPoints = 0;
+        }
+
+        // The baseline of number e's row, 0 below the climber and 1 above, with the climber at net height
+        // n: as Widgets.ascent draws it (shareAt, numberYs).
+        function base(n as Float, e as Number) as Number {
+            var s = 0.0;
+            if (top > 0) {
+                s = n / top;
+                s = s < 0 ? 0.0 : (s > 1 ? 1.0 : s);
+            }
+            return dw.s(numberYs(y0 - s * h, y0, h)[e]) + lift;
+        }
+
+        // Number e with the climber at net height n (numbersAt's): traced if its box reaches further
+        // than the ink found so far.
+        function check(n as Float, e as Number) as Void {
+            var up = ascentHeight(n, ft), num = top <= 0 ? 0 : (e == 0 ? up : topU - up);
+            var b = base(n, e), pen = right - numberWidth(num, digit, minus);
+            work[0] += 1;
+            if (inkBox(r, em, pen, b) <= need) { return; }
+            work[1] += 1;
+            need = inkTrace(num.format("%d").toCharArray(), em, r, pen, b, digit, minus, need);
+        }
+
+        // Number e's changes within one width, the values s t to s (10 t - 1) (the one digit's from 0):
+        // either side of each first digit's first value and the one before it, within the route.
+        function width(e as Number, s as Number, t as Number) as Void {
+            for (var g = 1; g <= 10; g++) {
+                var v = g * t;
+                if (v % step != 0) { continue; }
+                if (g < 10) { sides(s * v, e); }
+                // The value before a first digit's first: in metres the last digit's own (2's 1).
+                if (g > 1 && step != t) { sides(s * (v - step), e); }
+            }
+            if (t == 1 && s > 0) { sides(0, e); }
+        }
+
+        // Number e either side of where it changes to or from the value v: 0.49 of a step from v's
+        // height, within the route.
+        function sides(v as Number, e as Number) as Void {
+            var a = e == 0 ? v : topU - v;
+            for (var side = -1; side <= 1; side += 2) {
+                var n = (a + side * 0.49 * step) / k;
+                if (n > lo && n < hi) { check(n.toFloat(), e); }
+            }
+        }
+
+        // The widths each number takes within the route, as [bound, number, sign, t], its values s t to
+        // s (10 t - 1), the furthest-reaching first. The bound is how far a box as wide reaches past the
+        // edge at either end of the heights the width is drawn over (half a step either side, within
+        // the route): its row moves one way as the climber rises, and the edge cuts in further the
+        // further a row is from the screen's middle, so no height between reaches further. None when
+        // the top is at or below the head: every number is 0 there, as at the ends.
+        function widths() as Array<Array<Numeric> > {
+            var out = [] as Array<Array<Numeric> >;
+            if (top <= 0) { return out; }
+            var u0 = ascentHeight(lo, ft), u1 = ascentHeight(hi, ft);
+            for (var e = 0; e < 2; e++) {
+                var vmin = e == 0 ? u0 : topU - u1, vmax = e == 0 ? u1 : topU - u0;
+                for (var t = 1; t <= 10000; t *= 10) {
+                    for (var s = 1; s >= -1; s -= 2) {
+                        var a = s > 0 ? (t == 1 ? 0 : t) : 1 - 10 * t, b = s > 0 ? 10 * t - 1 : -t;
+                        if (b < vmin || a > vmax) { continue; }
+                        var ua = e == 0 ? a : topU - b, ub = e == 0 ? b : topU - a;
+                        var na = (ua - 0.5 * step) / k, nb = (ub + 0.5 * step) / k;
+                        var pen = right - numberWidth(s * t, digit, minus);
+                        var bound = inkBox(r, em, pen, base(na < lo ? lo : na.toFloat(), e));
+                        var other = inkBox(r, em, pen, base(nb > hi ? hi : nb.toFloat(), e));
+                        if (other > bound) { bound = other; }
+                        // Into its place, the furthest first: a few widths a number.
+                        var i = out.size();
+                        out.add([bound, e, s, t] as Array<Numeric>);
+                        while (i > 0 && out[i - 1][0] < bound) {
+                            out[i] = out[i - 1];
+                            i--;
+                        }
+                        out[i] = [bound, e, s, t] as Array<Numeric>;
+                    }
+                }
+            }
+            return out;
+        }
     }
 
     // How far the ink of a number reaches past the round screen's left edge, in pixels across (below
@@ -595,7 +676,9 @@ module Widgets {
             digit as Number, minus as Number, worst as Float) as Float {
         for (var i = 0; i < cs.size(); i++) {
             var k = DigitInk.CHARS.find(cs[i].toString());
-            if (k != null) {
+            // After the first glyph, one whose box (inkBox) reaches no further than worst has no ink
+            // that does (#309); the first's box is the number's, which a caller checks when it may.
+            if (k != null && (i == 0 || inkBox(r, em, pen, base) > worst)) {
                 var p = DigitInk.LEFT[k];
                 inkPoints += p.size() / 2;
                 for (var j = 0; j < p.size(); j += 2) {
