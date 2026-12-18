@@ -34,13 +34,19 @@
 # A change of the routes an app carries (Lite with the Daubenhorn alone, #295) changes its steps: the
 # gate then fails as ELSEWHERE until STEPS below follows.
 #
-# Two differences from the store build, both in the container's copy only: the phone app's hello is
+# Three differences from the store build, all in the container's copy only: the phone app's hello is
 # left out, as in the unit tests (test.jungle in phone.jungle's place): its transmit opens the
-# simulator's modal "no data connection" dialog, which stops the app before its first frame; and the
-# line above. Not covered: the band at its widest (50 m, after four hours without a calibration), which
+# simulator's modal "no data connection" dialog, which stops the app before its first frame; the
+# phone app listens with its spoken cues on all the same (Phone.reset sets listening and ahead), so
+# the Start on Head also works out the climb's spoken cues (Spoken.build, #231) as it does with the
+# phone app on, in the call that already costs the most; and the line above. The cues go nowhere:
+# without the hello's jungle, Sounds.send is its (:nophone) twin. Not covered: the band at its widest (50 m, after four hours without a calibration), which
 # the gate cannot wait for; the other unit (the simulator shows feet, and the ascent numbers Pages.prepare
 # measures differ in metres); and a debug build is counted, not the store's.
 set -u
+# Ctrl-C ends the whole gate, not only the app running: check-devices.py takes the signal and exits 1,
+# and the next app's containers would start.
+trap 'echo "interrupted"; exit 130' INT TERM
 cd "$(dirname "$0")/.." || exit 1
 TOOL=${CHECK_DEVICES:-$HOME/dev/garmin/playbook/tools/check-devices.py}
 [ -x "$TOOL" ] || { echo "No check-devices.py at $TOOL: the playbook (CHECK_DEVICES= names another)."; exit 1; }
@@ -59,7 +65,19 @@ IMAGE=$(printf '%s\n' "$build" | grep -oE 'ghcr\.io/[a-z0-9_./-]*connectiq-teste
 [ "$(printf '%s\n' "$IMAGE" | grep -c .)" = 1 ] || { echo "build.yml pins not one tester image but: ${IMAGE:-none}"; exit 1; }
 
 # The line page 1 on the ferrata prints, after View.draw's Pages.draw: GATE page 1 <route> <d>.
-EDIT='source/View.mc:(\n        Pages\.draw\(page, d, f\.tracker\.state\(\)\);):\1\n        if (page == 0 && Climb.FERRATA) { System.println("GATE page 1 " + f.route.id + " " + f.tracker.d); }'
+EDIT_PAGE='source/View.mc:(\n        Pages\.draw\(page, d, f\.tracker\.state\(\)\);):\1\n        if (page == 0 && Climb.FERRATA) { System.println("GATE page 1 " + f.route.id + " " + f.tracker.d); }'
+# The phone app listening, with the spoken cues on, from the start.
+EDIT_PHONE='source/Phone.mc:(function reset\(\) as Void \{\n        )listening = false;\n        ahead = false;:\1listening = true;\n        ahead = true;'
+
+# Each edit must match exactly once in the source gated, or the gate would measure something else
+# (check-devices.py refuses it too, but per product, as a SETUP row): checked here first, loudly.
+for e in "$EDIT_PAGE" "$EDIT_PHONE"; do
+  f=${e%%:*}
+  if [ -n "$REF" ]; then src=$(git show "$REF:$f") || { echo "No $f at $REF."; exit 1; }; else src=$(cat "$f") || exit 1; fi
+  n=$(printf '%s' "$src" | python3 -c 'import re, sys; print(len(re.findall(sys.argv[1].split(":", 2)[1], sys.stdin.read())))' "$e")
+  [ "$n" = 1 ] || { echo "FAIL: the gate's edit of $f matches $n times, not once: update tools/device-gate.sh."; exit 1; }
+done
+
 # --expect and --stack are wkusnierczyk/garmin-playbook#144's: used when the tool has them.
 HELP=$("$TOOL" --help 2>/dev/null)
 EXPECT_OK=0; grep -q -- '--expect' <<<"$HELP" && EXPECT_OK=1
@@ -83,7 +101,7 @@ for app in "${APPS[@]}"; do
     *) echo "Not an app: $app (lite, premium or demo)."; exit 1;;
   esac
   echo; echo "== $NAME: a climb started at the head of the $ROUTE route, and page 1 there${REF:+, at $REF}"
-  extra=(--edit "$EDIT")
+  extra=(--edit "$EDIT_PAGE" --edit "$EDIT_PHONE")
   if [ $EXPECT_OK = 1 ]; then
     extra+=(--expect "GATE page 1 $ROUTE ")
   else
