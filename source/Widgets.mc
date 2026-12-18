@@ -462,6 +462,9 @@ module Widgets {
     // measured, the numbers traced, and the outline points traced (inkTrace counts those).
     var ascentInsetWork as Array<Number> = [0, 0, 0] as Array<Number>;
     var inkPoints as Number = 0;
+    // How far, in pixels, the furthest ink the last inset found reached past the edge, before it was
+    // rounded up to whole pixels (0 when none did), for the tests (#309).
+    var ascentInsetNeed as Float = 0.0;
 
     function ascentInset(d as Draw, x as Float, y0 as Float, h as Float) as Float {
         return ascentInsetIn(d, x, y0, h, feet());
@@ -504,6 +507,7 @@ module Widgets {
         }
         m.work[2] = inkPoints;
         ascentInsetWork = m.work;
+        ascentInsetNeed = m.need;
         var inset = (Math.ceil(m.need - 0.0001) / d.w).toFloat();
         ascentInsetFor = [x, y0, h, inset, f] as Array<Float>;
         return inset;
@@ -559,7 +563,7 @@ module Widgets {
             work[0] += 1;
             if (inkBox(r, em, pen, b) <= need) { return; }
             work[1] += 1;
-            need = inkTrace(num.format("%d").toCharArray(), em, r, pen, b, digit, minus, need);
+            need = inkTrace(num.format("%d").toCharArray(), em, r, pen, b, digit, minus, need, true);
         }
 
         // Number e's changes within one width, the values s t to s (10 t - 1) (the one digit's from 0):
@@ -638,10 +642,10 @@ module Widgets {
         // the screen so is the ink, and the box's overshoot (below 0) stands for it without tracing the
         // outlines (#119); the edge cuts in furthest at one of those corners, as it does more the
         // further a row is from the screen's middle.
-        if (!boxFirst) { return inkTrace(cs, em, r, pen, base, digit, minus, -d.w); }
+        if (!boxFirst) { return inkTrace(cs, em, r, pen, base, digit, minus, -d.w, false); }
         var box = inkBox(r, em, pen, base);
         if (box < 0) { return box; }
-        return inkTrace(cs, em, r, pen, base, digit, minus, -d.w);
+        return inkTrace(cs, em, r, pen, base, digit, minus, -d.w, false);
     }
 
     // How far the box round a number's ink reaches past the edge of a screen of radius r, in pixels
@@ -671,14 +675,15 @@ module Widgets {
     const INK_TOP = 1000;
 
     // The ink's overshoot traced along each glyph's outline (DigitInk), the pen at the first glyph's
-    // left and the baseline at base, in pixels; worst is the floor to start from.
+    // left and the baseline at base, in pixels; worst is the floor to start from. With skip, a glyph
+    // after the first whose box (inkBox) reaches no further than worst so far is not traced: it has no
+    // ink that does (#309; the first's box is the number's, which InkReach checks). Without, every
+    // glyph is traced in full, as the tests' references want, so a wrong box cannot hide there.
     function inkTrace(cs as Array<Char>, em as Float, r as Float, pen as Numeric, base as Numeric,
-            digit as Number, minus as Number, worst as Float) as Float {
+            digit as Number, minus as Number, worst as Float, skip as Boolean) as Float {
         for (var i = 0; i < cs.size(); i++) {
             var k = DigitInk.CHARS.find(cs[i].toString());
-            // After the first glyph, one whose box (inkBox) reaches no further than worst has no ink
-            // that does (#309); the first's box is the number's, which a caller checks when it may.
-            if (k != null && (i == 0 || inkBox(r, em, pen, base) > worst)) {
+            if (k != null && (i == 0 || !skip || inkBox(r, em, pen, base) > worst)) {
                 var p = DigitInk.LEFT[k];
                 inkPoints += p.size() / 2;
                 for (var j = 0; j < p.size(); j += 2) {
