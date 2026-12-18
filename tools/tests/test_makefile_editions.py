@@ -158,3 +158,12 @@ def test_a_build_without_a_stamp_says_so():
     text = (REPO / "resources" / "strings" / "strings.xml").read_text(encoding="utf-8")
     for key in ("AppVersion", "AppCommit", "AppEdition"):
         assert f'<string id="{key}">not stamped</string>' in text, key
+
+
+@pytest.mark.parametrize("demo", ["0", "yes", "2"])
+def test_only_the_demo_exempts_a_public_export_of_the_default(demo, tmp_path):
+    # DEMO=0 picked the development build (only exactly 1 is the demo) but passed the refusal, so
+    # make export DEMO=0 exported Ferrata Dev under its development id (Codex on #312).
+    result = run("export", f"DEMO={demo}", tmp=tmp_path)
+    assert result.returncode != 0
+    assert "The development build has no store listing" in result.stdout + result.stderr

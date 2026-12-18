@@ -160,8 +160,9 @@ PYTHON   ?= python3
 # none fails the build. The commit rather than the day of the build, so that a build is a function of
 # its commit: the first seven hex digits of HEAD, cut rather than taken from git's --short, whose
 # length grows with the repository; with -dirty after it when the tree differs from that commit -- a
-# tracked file changed, or a new one git does not ignore -- so that a build of uncommitted work cannot
-# pass for the commit. safe.directory because CI's container jobs run as another user than the one
+# tracked file changed, or a new one git does not ignore, whatever status.showUntrackedFiles says
+# (--untracked-files=all; Codex on #312) -- so that a build of uncommitted work cannot pass for the
+# commit. safe.directory because CI's container jobs run as another user than the one
 # owning the checkout. Without git, or outside a repository, it is empty, and the build fails: the
 # copies of the tree tools/check-lite-invariant.sh and tools/export-beta.sh build in have no .git,
 # and are given the tree's APP_COMMIT.
@@ -179,7 +180,7 @@ STAMP := $(STAMP_DIR)/strings/stamp.xml
 STAMP_DIRS := lite/resources-stamp premium/resources-stamp dev/resources-stamp demo/resources-stamp
 GIT := git -c safe.directory="$(CURDIR)"
 APP_COMMIT := $(shell commit=$$($(GIT) rev-parse HEAD 2>/dev/null | cut -c1-7); \
-  test -z "$$commit" || { test -z "$$($(GIT) status --porcelain 2>/dev/null)" && echo "$$commit" || \
+  test -z "$$commit" || { test -z "$$($(GIT) status --porcelain --untracked-files=all 2>/dev/null)" && echo "$$commit" || \
   echo "$$commit-dirty"; })
 export APP_COMMIT
 # The names on the watch (owner, 2026-12-18), so that every Ferrata on a watch says what it is:
@@ -687,7 +688,7 @@ ifeq ($(VERSION),beta)
 	@echo "In the store, type the version as $(APP_VERSION)-beta ($(MANIFEST)'s, with -beta)."
 else
 	@test "$(VERSION)" = public || { echo 'VERSION must be public or beta, not "$(VERSION)".'; exit 1; }
-	@test "$(EDITION)" != dev || test -n "$(DEMO)" || test "$(BETA_COPY)" = 1 || { \
+	@test "$(EDITION)" != dev || test "$(DEMO)" = 1 || test "$(BETA_COPY)" = 1 || { \
 	  echo "The development build has no store listing: make export VERSION=beta exports it as Ferrata Beta."; \
 	  echo "A listing's bundle names its app:  make export EDITION=lite,  EDITION=premium  or  DEMO=1"; exit 1; }
 	@test "$(BETA_COPY)" = 1 || case "$$APP_COMMIT" in *-dirty) \
