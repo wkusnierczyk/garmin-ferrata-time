@@ -137,8 +137,9 @@ class View extends WatchUi.View {
         draw(new Draw(dc), f, fl);
     }
 
-    // The screen, through d (a test's records it): the flow's, or the page, the pause symbol while
-    // paused, and Auto Pause's toast over them (#218).
+    // The screen, through d (a test's records it): the flow's, or the page, in Ferrata Demo with the
+    // Premium mark on a Premium page (#297), the page dots, the pause symbol while paused, and Auto
+    // Pause's toast over them (#218).
     function draw(d as Draw, f as Feed, fl as FlowMenus) as Void {
         // The flow's screen; on the approach's own (F4) its dots too, under the toast, as on the pages (#244).
         if (FlowDraw.screen(d, fl)) {
@@ -155,6 +156,7 @@ class View extends WatchUi.View {
         Numbers.clockOffset = f.input.offset;
         Numbers.drain = f.tracker.drain;
         Pages.draw(page, d, f.tracker.state());
+        Pages.premiumMark(d, page);
         if (dotsMs > 0) { pageDots(d); }
         if (f.paused()) { FlowDraw.band(d); }
         // Auto Pause's toast over the page (#218).

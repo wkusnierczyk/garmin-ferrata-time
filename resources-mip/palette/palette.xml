@@ -9,7 +9,8 @@
               D/E FF0055, E to F/G FF0000.
      colours  each other colour the code names (source/*.mc), as hex, to the MIP colour drawn for it:
               the greys to AAAAAA or 555555, the climber FF5500, rest, path and pause 0055FF, exit
-              green 55FF55, top red FF0000, warning FFFF00, sync grade A. White stays white.
+              green 55FF55, top red FF0000, warning FFFF00, sync grade A, Ferrata Demo's Premium mark
+              (#297) AA5500. White stays white.
 
      Dims are one level down per channel (FF to AA to 55 to 00) for every factor, never to black
      (Palette.down). tools/tests/test_mip_palette.py holds every colour in the source to a key here. -->

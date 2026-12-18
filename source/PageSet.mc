@@ -15,6 +15,11 @@ module PageSet {
     const IDS = ["1", "2", "3", "4", "5", "6", "7", "12", "13", "14", "15", "16", "17", "18", "19",
         "16L", "17L", "18L", "19L", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31",
         "32P", "32", "33", "34", "35", "36", "37"] as Array<String>;
+    // The pages only Ferrata Premium has (#255, the owner's picks of 2026-12-18): Ferrata Demo, which
+    // shows every page, marks them (#297, Pages.premiumMark), and Ferrata leaves them out (#295). The
+    // rest, F4, pages 1 to 7, 14, 16, 16L, 28 to 31, 32P and 36, are in both editions.
+    const PREMIUM = ["12", "13", "15", "17", "18", "19", "17L", "18L", "19L", "20", "21", "22", "23", "24",
+        "25", "26", "27", "32", "33", "34", "35", "37"] as Array<String>;
     // The approach's own screen, first on the approach while on; no place in the cycle.
     const F4 = "F4";
     // The default set (owner, 2026-12-06, 125.2), as properties.xml's defaults have it.
@@ -42,6 +47,11 @@ module PageSet {
             if (IDS[p].equals(id)) { return p; }
         }
         return -1;
+    }
+
+    // Whether the page at a place in the cycle is one only Ferrata Premium has (PREMIUM).
+    function premium(place as Number) as Boolean {
+        return place >= 0 && place < IDS.size() && named(PREMIUM, IDS[place]);
     }
 
     // Where a place is among the pages on; -1 when off.

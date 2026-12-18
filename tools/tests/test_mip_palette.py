@@ -29,6 +29,7 @@ OWNERS_COLOURS = {
     "ffd60a": "FFFF00",                                                          # warning
     "8ecae6": "AAFFFF",                                                          # sync = grade A
     "ff8c1a": "FFAA00",                                                          # call sign (pages 22, 23)
+    "c24e22": "AA5500",                                                          # Ferrata Demo's Premium mark (#297)
 }
 
 

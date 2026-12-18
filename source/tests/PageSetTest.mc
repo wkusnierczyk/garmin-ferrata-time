@@ -55,6 +55,25 @@ module PageSetTest {
         return true;
     }
 
+    // The pages only Ferrata Premium has (#255, the owner's picks): 22 of the cycle's 38, each a page
+    // of the cycle, named once; F4, pages 1 to 7, 14, 16, 16L, 28 to 31, 32P and 36 in both editions.
+    (:test)
+    function premiumPagesAreTheOwnersPicks(logger as Logger) as Boolean {
+        Test.assertEqualMessage(PageSet.PREMIUM.size(), 22, "22 pages");
+        var n = 0;
+        for (var p = 0; p < PageSet.IDS.size(); p++) {
+            if (PageSet.premium(p)) { n++; }
+        }
+        Test.assertEqualMessage(n, 22, "each a page of the cycle, named once");
+        var both = ["1", "2", "3", "4", "5", "6", "7", "14", "16", "16L", "28", "29", "30", "31", "32P", "36"] as Array<String>;
+        for (var k = 0; k < both.size(); k++) {
+            Test.assertMessage(!PageSet.premium(PageSet.placeOf(both[k])), "page " + both[k] + " in both editions");
+        }
+        Test.assertMessage(!PageSet.named(PageSet.PREMIUM, PageSet.F4), "F4 in both editions");
+        Test.assertMessage(!PageSet.premium(-1) && !PageSet.premium(PageSet.IDS.size()), "no place off the cycle");
+        return true;
+    }
+
     // The default set (owner, 2026-12-06, 125.2): F4 and pages 1, 5, 14, 28, 31, 32P and 37, in the
     // app's order; every other page off.
     (:test)

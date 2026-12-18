@@ -48,6 +48,8 @@ Every Ferrata on a watch says what it is (owner, 2026-12-18): after the public r
 
 Ferrata Demo, the public showcase, is named Ferrata Demo, its beta too, and its About says demo. No published app's name says Dev or Beta, and no beta's or development build's is the plain product's name: `make check-manifests` pins the names, and `tools/check-dev-leak.py` checks every build and bundle (each bundle by the id in it).
 
+Ferrata Demo shows every page, Ferrata Premium's included (#255). On the 22 only Premium has (`PageSet.PREMIUM`: 12, 13, 15, 17 to 19, 17L to 19L, 20 to 27, 32 to 35 and 37) it draws a small **PREMIUM** in rust, `#C24E22` (`AA5500` on the 64-colour screens), in the app's Bold at 0.048 of the screen's width, letter-spaced and centred in the free arc at the bottom edge (its capitals from 0.910 to 0.944 of the height down), always, over the page and under the page dots (#297; the owner's pick on the mock-up). Ferrata draws no mark.
+
 Every app's hold-Up list (Ask) ends with **About**, from every screen, the first ones included ([The climb flow](climb-flow.md#about)): the app's name, its version, the commit it was built from, and its edition, as the table gives it.
 
 ## Controls
