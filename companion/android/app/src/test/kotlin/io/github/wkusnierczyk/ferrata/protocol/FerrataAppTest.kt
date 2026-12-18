@@ -1,5 +1,6 @@
 package io.github.wkusnierczyk.ferrata.protocol
 
+import com.garmin.android.connectiq.IQApp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
@@ -14,8 +15,9 @@ class FerrataAppTest {
         Regex("""<iq:application id="([^"]+)"""").find(File(root, name).readText())!!.groupValues[1]
 
     @Test
-    fun `Ferrata and Ferrata Demo are the manifests' ids`() {
+    fun `Ferrata, Ferrata Premium and Ferrata Demo are the manifests' ids`() {
         assertEquals(manifestId("manifest.xml"), FerrataApp.FERRATA.id)
+        assertEquals(manifestId("manifest-premium.xml"), FerrataApp.PREMIUM.id)
         assertEquals(manifestId("manifest-demo.xml"), FerrataApp.DEMO.id)
     }
 
@@ -31,5 +33,40 @@ class FerrataAppTest {
     @Test
     fun `an id is found whatever its case`() {
         assertEquals(FerrataApp.FERRATA, FerrataApp.fromId(FerrataApp.FERRATA.id.uppercase()))
+        assertEquals(FerrataApp.PREMIUM, FerrataApp.fromId(FerrataApp.PREMIUM.id.uppercase()))
+    }
+
+    @Test
+    fun `an id is found in the SDK's form, upper case with no hyphens`() {
+        // IQApp(id) keeps its id upper-cased, with white space and hyphens taken out (SDK 2.4.0), and
+        // hands it back so with every message.
+        FerrataApp.entries.forEach { app ->
+            assertEquals(app, FerrataApp.fromId(app.id.uppercase().replace("-", "")))
+            assertEquals(app, FerrataApp.fromId(IQApp(app.id).applicationId))
+        }
+    }
+
+    @Test
+    fun `of two installed, the edition shown first wins, then the public app`() {
+        assertEquals(FerrataApp.DEMO, FerrataApp.shownFirst(listOf(FerrataApp.FERRATA, FerrataApp.DEMO)))
+        assertEquals(FerrataApp.DEMO, FerrataApp.shownFirst(listOf(FerrataApp.DEMO, FerrataApp.FERRATA)))
+        assertEquals(FerrataApp.PREMIUM, FerrataApp.shownFirst(listOf(FerrataApp.DEMO_BETA, FerrataApp.PREMIUM)))
+        assertEquals(FerrataApp.FERRATA, FerrataApp.shownFirst(listOf(FerrataApp.FERRATA_BETA, FerrataApp.FERRATA)))
+        assertEquals(FerrataApp.DEMO, FerrataApp.shownFirst(listOf(FerrataApp.DEMO_BETA, FerrataApp.DEMO)))
+        assertEquals(null, FerrataApp.shownFirst(emptyList()))
+    }
+
+    @Test
+    fun `each app is its edition's`() {
+        assertEquals(
+            mapOf(
+                FerrataApp.PREMIUM to Edition.PREMIUM,
+                FerrataApp.FERRATA to Edition.LITE,
+                FerrataApp.FERRATA_BETA to Edition.LITE,
+                FerrataApp.DEMO to Edition.DEMO,
+                FerrataApp.DEMO_BETA to Edition.DEMO,
+            ),
+            FerrataApp.entries.associateWith { it.edition },
+        )
     }
 }
