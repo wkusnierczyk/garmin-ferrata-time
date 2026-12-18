@@ -189,6 +189,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <p class="lede">Ferrata goes with you up a via ferrata. It knows the route: every section and its grade, the rests, the exits and the top. As you climb it shows where you are, what comes next and how much is left.</p>
     <p>Note: Your watch measures altitude with a barometer, and the weather moves that reading through the day. Ferrata checks the altitude at points whose height the route knows, and its drawings show the stretch of rock you are likely to be on rather than a dot that pretends to be exact.</p>
     <p class="muted">The pictures show the Daubenhorn via ferrata above Leukerbad, Switzerland, a showcase route Ferrata comes with out of the box.</p>
+    <p>Ferrata comes in two editions, each an app of its own in the Connect IQ store. <b>Ferrata</b>, free, follows the climb live on the Daubenhorn, with the pages that show where you are on the route, what comes next and how much is left, and saves nothing. <b>Ferrata Premium</b>, paid, adds every bundled route, every page, and each climb saved to Garmin Connect. <b>Ferrata Demo</b>, free, plays a made-up climb on every page, Premium's marked as Premium.</p>
     <div class="links"><a class="primary" href="https://github.com/wkusnierczyk/garmin-ferrata-time#readme">Source</a></div>
     <nav aria-label="On this page"><a href="#walk">The climb, simulated</a><a href="#ideas">Highlights</a><a href="#pages">Every page</a></nav>
   </header>
@@ -243,14 +244,14 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
         <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Three more presses of Start confirm that you are there: the landmark, its details, then Start to calibrate.</p>
         <div class="thumbs" data-thumbs="14"></div></div>
       <div class="idea"><h3>Ending where you are</h3>
-        <p>End at the top, at an exit while one is near, or right where you are, confirming the altitude. The summary shows the height climbed, the active time without pauses and how much the altitude was corrected. Save keeps the climb as a Mountaineering activity, which goes to Garmin Connect like any other; Resume cancels the end, and Discard asks you to confirm before exiting the activity without saving it.</p>
+        <p>End at the top, at an exit while one is near, or right where you are, confirming the altitude. The summary shows the height climbed, the active time without pauses and how much the altitude was corrected. In Ferrata Premium, Save keeps the climb as a Mountaineering activity, which goes to Garmin Connect like any other (the free edition shows the climb live and saves nothing); Resume cancels the end, and Discard asks you to confirm before exiting the activity without saving it.</p>
         <div class="thumbs" data-thumbs="23,0" data-bare="0"></div></div>
     </div>
   </section>
 
   <section id="pages" aria-labelledby="pages-h">
     <h2 id="pages-h">Every page</h2>
-    <p>During the climb, the Up and Down buttons move through a sequence of screens, each answering a different question. Each picture plays the climb from the head to the top. On the approach, pages 1 to 7 and 12 to 15 show the ferrata not started yet, with HEAD and the distance and time to it; the others count the approach in or show the ferrata's totals. Every height and distance follows the watch's units, metres or feet. A default set of pages is on, pages 1, 5, 14, 28, 31, 32P and 37 after the approach's screen; turn the others on or off in Garmin Connect's settings for Ferrata, or choose and order them with their pictures in the Ferrata phone app for Android.</p>
+    <p>During the climb, the Up and Down buttons move through a sequence of screens, each answering a different question. Each picture plays the climb from the head to the top. On the approach, pages 1 to 7 and 12 to 15 show the ferrata not started yet, with HEAD and the distance and time to it; the others count the approach in or show the ferrata's totals. Every height and distance follows the watch's units, metres or feet. A default set of pages is on, pages 1, 5, 14, 28, 31 and 32P after the approach's screen, and 37 in Ferrata Premium; turn the others on or off in Garmin Connect's settings for Ferrata, or, with Ferrata Premium, choose and order them with their pictures in the Ferrata phone app for Android.</p>
     <p class="muted">The ferrata difficulty grades run from A, easy, to F, very hard, with half steps such as C/D, or K1 to K6 if you prefer; W is walking and R a rest. Each grade has its own colour, cool for the easy ones and hot for the hard ones. The orange outline indicates your position on the route.</p>
     <div class="legend" id="legend"></div>
     <div class="controls"><button type="button" id="motion">Pause animations</button></div>
@@ -974,11 +975,11 @@ const GROUPS = [
   ["Time, light and battery", "Forecasts at your pace: will you make the last cable car, the daylight, the battery. Each comes twice, as clock times and as durations from now.", [
     ["22", "Last departure", "The time now, at the top and at the cable car or bus, and its last departure. The margin is green from an hour up, yellow if between 30 and 60 minutes, and red if shorter than half an hour; once the last departure is estimated as missed, the emergency number is shown."],
     ["23", "Last departure, from now", "The same but as durations from now instead of clock times."],
-    ["24", "Daylight", "The time now, at the top and at the cable car or bus, each with a sign indicating the daylight conditions: a sun by day, an outlined sun at dusk and dawn, a moon at night."],
+    ["24", "Daylight", "The time now, at the top and at the ride down (a cable car, a bus or your car), each with a sign indicating the daylight conditions: a sun by day, an outlined sun at dusk and dawn, a moon at night."],
     ["25", "Daylight, from now", "The same as durations from now."],
-    ["26", "Battery", "Whether the watch and the phone will last: now, at the top and at the cable car or bus, each coloured by the charge expected then, orange under 25 %, red under 10 %."],
+    ["26", "Battery", "Whether the watch and the phone will last: now, at the top and at the ride down, each coloured by the charge expected then, orange under 25 %, red under 10 %."],
     ["27", "Battery, from now", "The same as durations from now."],
-  ], "Note: The routes do not carry their cable car or bus position and target time yet, so for now Ferrata shows only estimates at the current time and the top; the phone's battery comes from the Ferrata phone app. The animations show Ferrata as it will look when those features are implemented."],
+  ], "Note: Each route carries its ride down: the Daubenhorn the Gemmi's cable car, with its last departure by season (outside the season, only the arrival), the Sulzfluh your own car at Garstett P6 (the arrival, no last departure); the phone's battery comes from the Ferrata phone app."],
   ["What is ahead", "Distance, ascent and time to the next point that matters.", [
     ["28", "Next exit", "What is left to the next way off the ferrata. Past the last exit it shows the same to the top, the only way out."],
     ["29", "Next rest", "What is left to the start of the next rest."],

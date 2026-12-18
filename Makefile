@@ -118,7 +118,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 .PHONY: all build sim run sideload export check-manifests check-lite clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
   check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
-  play-graphics check-release
+  play-graphics check-release gate
 
 all: build
 
@@ -469,13 +469,14 @@ site-gifs:
 # Ferrata's store listing's images (#183): tools/store-graphics.py renders the cover from the
 # logo's store icon (design/logo/, #264), and the gallery and the raw capture from the page mocks,
 # into store/lite/graphics/; the heroes are the hero generator's (ghg, pinned in the script and run
-# with uvx, #270), its layout 4b-white filled with those pages. With DEMO=1 Ferrata Demo's, its cover
-# from the phone app's icon, into store/demo/graphics/ (#256). Without MOCKS it takes the mocks from
-# design/demo/, whose copies of the gallery's mocks are the working copies'; a mock missing from MOCKS
-# is taken from there too.
-## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [DEMO=1: Ferrata Demo's, store/demo/graphics/; MOCKS SITE_PYTHON]
+# with uvx, #270), its layout 4b-white filled with those pages. With EDITION=premium Ferrata
+# Premium's, its cover Ferrata's with the gold star, into store/premium/graphics/ (#298); with
+# DEMO=1 Ferrata Demo's, its cover from the phone app's icon, into store/demo/graphics/ (#256).
+# Without MOCKS it takes the mocks from design/demo/, whose copies of the gallery's mocks are the
+# working copies'; a mock missing from MOCKS is taken from there too.
+## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [EDITION=premium: Ferrata Premium's, store/premium/graphics/; DEMO=1: Ferrata Demo's, store/demo/graphics/; MOCKS SITE_PYTHON]
 store-graphics:
-	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(filter 1,$(DEMO)),--demo) $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
+	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(filter 1,$(DEMO)),--demo,$(if $(filter premium,$(EDITION)),--premium)) $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
 
 # The phone app's Google Play listing images (#258): tools/play-graphics.py renders the 512 x 512
 # icon and the 1024 x 500 feature graphic from the logo's design/logo/phone-play.svg (#264) into
@@ -597,6 +598,25 @@ check-manifests:
 check-lite:
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make check-lite DEV_KEY=/path/to/developer_key"; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" tools/check-lite-invariant.sh $(DEVICES)
+
+# The device gate (#280; playbook reference/devices.md, tools/device-gate.sh): a climb started at the
+# head of the ferrata and page 1's first frames there, the app's costliest calls (the Start on Head's
+# Pages.prepare, page 1's uncertain stretch), on one product of each group of limits the manifest
+# lists, within 75 % of its watchdog, with the family's check-devices.py in the tester image build.yml
+# pins (Docker), in each app: Ferrata, Ferrata Premium and Ferrata Demo, or those GATE_APPS
+# names. GATE_REF gates a commit or branch instead of the working tree (the release's preflight:
+# GATE_REF=origin/dev-<version>); GATE_DEVICES runs those products instead of the survey's. About 20
+# minutes an app with JOBS=4 (containers at a time, 3 by default).
+## The apps make gate runs: lite, premium, demo
+GATE_APPS ?= lite premium demo
+## A commit or branch for make gate instead of the working tree
+GATE_REF ?=
+## Products for make gate instead of one of each group of limits
+GATE_DEVICES ?=
+## Start a climb at the head and draw page 1 on the listed watches, within 75 % of their limits (Docker) [GATE_APPS GATE_REF GATE_DEVICES]
+gate:
+	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make gate DEV_KEY=/path/to/developer_key"; exit 1; }
+	@DEV_KEY="$(KEY)" REF="$(GATE_REF)" DEVICES="$(GATE_DEVICES)" tools/device-gate.sh $(GATE_APPS)
 
 # What release.yml checks before it builds anything (#233), run here before the tag exists: the
 # released apps' manifests (Ferrata's, Ferrata Premium's and Ferrata Demo's, tools/release-notes.py)

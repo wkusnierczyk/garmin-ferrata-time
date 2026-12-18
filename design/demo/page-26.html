@@ -1118,13 +1118,14 @@ function page16single(st, opt, kind) {
 }
 
 // Page 22, draft: the margin to the last cable car. The route's destination after the top, the walk
-// there and its last departure: examples until the route file carries them.
+// there and its last departure: examples (the route file carries its own since #83: a ride "cable"
+// for a cable car, "bus", or "car" for the climber's own, which the watch draws and the mock does not).
 const START_CLOCK = 10 * 60 + 45;
-const DEST = { name: "Gemmi", walk: 105, deadline: 1110, what: "last car", sos: "112", ride: "car" };
+const DEST = { name: "Gemmi", walk: 105, deadline: 1110, what: "last car", sos: "112", ride: "cable" };
 const clk = m => { const t = ((Math.round(m) % 1440) + 1440) % 1440; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 const dur = m => { const a = Math.abs(Math.round(m)); return `${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`; };
 const MARGIN_GREEN = "#3fd77f", MARGIN_AMBER = "#ffd60a", MARGIN_RED = "#ff4b4b", MARGIN_GREY = "#6b7280";
-// Not available yet (the route has no destination, #83; no companion app for the phone, #80, #81): the
+// Not available (a route without a destination, or no last departure, #83; no phone app, #80, #81): the
 // element stays in its place, its sign in the dim box grey and its value as dashes in the dim label grey.
 const EN_DASH = "\u2013", DIM_SIGN = "#4a5050", DIM_TEXT = "#7f8a8a", DASH_TIME = `${EN_DASH}:${EN_DASH}${EN_DASH}`;
 // A time not known yet (owner, 2026-11-23): "–:––", with en dashes (owner, 2026-11-23: were hyphens;
@@ -1228,7 +1229,7 @@ function symbol22(kind, cx, cy, size, colour) {
     const scaled = P.limbs.map(l => l.map(([a, b2, rr]) => [X(a), Y(b2), rr * k / 100]));
     return `<g fill="${colour}">${scaled.map(taper).join("")}<circle cx="${X(P.head[0]).toFixed(1)}" cy="${Y(P.head[1]).toFixed(1)}" r="${(P.head[2] * k / 100).toFixed(1)}"/></g>`;
   }
-  if (kind === "car") // A cable car: the cable, the hanger and the cabin with its window band.
+  if (kind === "cable") // A cable car: the cable, the hanger and the cabin with its window band.
     return `<path d="M${x(.04)} ${y(.2)}L${x(.96)} ${y(.06)}" stroke="${colour}" stroke-width="${sw}" stroke-linecap="round"/>` +
       `<path d="M${x(.5)} ${y(.13)}V${y(.32)}M${x(.38)} ${y(.18)}H${x(.62)}" stroke="${colour}" stroke-width="${sw}" stroke-linecap="round"/>` +
       `<path d="M${x(.22)} ${y(.36)}H${x(.78)}V${y(.7)}A${(.28 * k).toFixed(1)} ${(.26 * k).toFixed(1)} 0 0 1 ${x(.22)} ${y(.7)}Z" fill="${colour}"/>` +
@@ -1367,7 +1368,7 @@ function page24(st, opt) {
   let s = "";
   rows.forEach(([kind, colour, m], i) => {
     const y = 208 - pitch + CAP * fs / 2 + i * pitch, mid = y - fs * 0.36;
-    // Without the route's destination (#83; opt.destKnown false, the default for now) its row stays,
+    // Without the route's destination (#83; opt.destKnown false, the Demo data off) its row stays,
     // dim: its signs in the dim box grey, dashes for the time. The phone's sign is dim on every row
     // until a companion app reports its charge (#80, #81; opt.companion false, the default).
     const dim = i === 2 && opt.destKnown === false, phoneDim = dim || opt.companion === false;
