@@ -133,8 +133,8 @@ module ApproachTest {
     }
 
     // The ascent not started (page 12's along the gauge's gap): 0 and the ferrata's whole ascent, not
-    // the approach's.
-    (:test)
+    // the approach's. Premium's, as page 12 is (#295).
+    (:test, :premium)
     function ascentNotStarted(logger as Logger) as Boolean {
         var r = GradesTest.daubenhorn(), d = NextTest.recorder();
         Climb.use(r, :ferrata);
@@ -511,7 +511,7 @@ module ApproachTest {
             for (var i = 0; i < 9; i++) { Test.assertEqualMessage(b[i], a[i], "row value " + i + ": " + a + " then " + b); }
             for (var k = 0; k < 3; k++) { Test.assertEqualMessage(a[6 + k], a[2 * k + 1], "the whole " + a[2 * k + 1] + " left at the head"); }
             var sa = frames[0][1] as Array<Float>, sb = frames[1][1] as Array<Float>;
-            for (var k = 0; k < 4; k++) { Test.assertEqualMessage(sb[k], sa[k], "page " + (16 + k) + "'s size"); }
+            for (var k = 0; k < sa.size(); k++) { Test.assertEqualMessage(sb[k], sa[k], "page " + (16 + k) + "'s size"); }
         } catch (e) {
             Widgets.feetSet = null;
             Numbers.activeMin = 0.0;
