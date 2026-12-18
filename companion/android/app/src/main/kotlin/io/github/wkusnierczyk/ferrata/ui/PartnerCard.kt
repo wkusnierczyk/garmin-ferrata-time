@@ -52,6 +52,7 @@ data class PartnerCard(
     val refused: Boolean = false,
     val location: Boolean = false,
     val onFind: (String) -> Unit = {},
+    val onLookAgain: () -> Unit = {},
     val onPick: (Found) -> Unit = {},
     val onAccept: () -> Unit = {},
     val onCancel: () -> Unit = {},
@@ -64,17 +65,18 @@ data class PartnerCard(
  * a partner; the first time, the name a partner sees; the phones nearby to pick from; the four digits
  * to check, and Accept, on both phones; then whom the climber shares with, the partner's values and how
  * fresh they are, and Stop sharing. Only while the app listens: the link lives in the listening service.
- * Not [live] (Ferrata, Lite, on the watch, #296): tagged Premium and inert.
+ * Not [live] (Ferrata, Lite, on the watch, #296): tagged Premium and inert. With Ferrata Demo on the
+ * watch ([demo]): inert too, as the demo's page 34 uses a made-up partner and sends no rates.
  */
 @Composable
-internal fun PartnerCardView(card: PartnerCard, live: Boolean, listening: Boolean) {
+internal fun PartnerCardView(card: PartnerCard, live: Boolean, listening: Boolean, demo: Boolean = false) {
     val s = card.state
     var naming by rememberSaveable { mutableStateOf(false) }
     FerrataCard {
         Text("PARTNER", style = MaterialTheme.typography.labelMedium)
         when {
-            !live || s.phase == Phase.OFF && !naming -> Off(card, live, listening) { naming = true }
-            s.phase == Phase.OFF -> Naming(card.name) { name ->
+            !live || demo || s.phase == Phase.OFF && !naming -> Off(card, live, listening, demo) { naming = true }
+            s.phase == Phase.OFF -> Naming(card.name, listening) { name ->
                 naming = false
                 card.onFind(name)
             }
@@ -82,11 +84,11 @@ internal fun PartnerCardView(card: PartnerCard, live: Boolean, listening: Boolea
             else -> Linked(card)
         }
     }
-    s.confirm?.takeIf { live }?.let { ConfirmDialog(it, card) }
+    s.confirm?.takeIf { live && !demo }?.let { ConfirmDialog(it, card) }
 }
 
 @Composable
-private fun Off(card: PartnerCard, live: Boolean, listening: Boolean, onName: () -> Unit) {
+private fun Off(card: PartnerCard, live: Boolean, listening: Boolean, demo: Boolean, onName: () -> Unit) {
     Text("Climb with a partner", style = MaterialTheme.typography.titleMedium)
     Text(
         tagged("Page 34 on your watch compares your vertical speed with your partner's, live. Phone to phone, no signal needed: keep within about 100 m", live),
@@ -99,6 +101,11 @@ private fun Off(card: PartnerCard, live: Boolean, listening: Boolean, onName: ()
     )
     if (!live) {
         InertButton(tagged("Find a partner", live = false), Modifier.fillMaxWidth())
+        return
+    }
+    if (demo) {
+        Note("Ferrata Demo's page 34 uses a made-up partner: climbing with a real one needs Ferrata Premium.")
+        InertButton("Find a partner", Modifier.fillMaxWidth())
         return
     }
     card.state.problem?.let { Note(it) }
@@ -122,7 +129,7 @@ private fun Off(card: PartnerCard, live: Boolean, listening: Boolean, onName: ()
 }
 
 @Composable
-private fun Naming(current: String, onNext: (String) -> Unit) {
+private fun Naming(current: String, listening: Boolean, onNext: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(current) }
     Text("Your name for partners", style = MaterialTheme.typography.titleMedium)
     OutlinedTextField(
@@ -133,36 +140,50 @@ private fun Naming(current: String, onNext: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     )
     Text(
-        "Only a partner you accept sees it, on their phone (their watch shows “partner”).",
+        "Only the partner you link with sees it, once you both accept: it goes over your phones' encrypted link, " +
+            "never in the search, where your phone shows only a random code. Their watch shows “partner”.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Button(onClick = { onNext(Wire.name(name)) }, enabled = Wire.name(name).isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+    if (!listening) Note("Start listening first: the link lasts while the app listens.")
+    Button(onClick = { onNext(Wire.name(name)) }, enabled = listening && Wire.name(name).isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
         Text("Next")
     }
 }
 
 @Composable
 private fun Looking(card: PartnerCard) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Looking for partners nearby", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Ask your partner to tap Find a partner too.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val s = card.state
+    if (s.paused) {
+        Text("Not looking", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Looking stops after a few minutes, or when you leave the app, to save the battery.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = card.onLookAgain, modifier = Modifier.fillMaxWidth()) { Text("Look again") }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Looking for partners nearby", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Ask your partner to tap Find a partner too, and pick the code their phone shows.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
-    card.state.problem?.let { Note(it) }
-    card.state.found.forEach { found ->
+    s.tag?.let { Text("Your phone shows as $it", style = MaterialTheme.typography.labelLarge) }
+    s.problem?.let { Note(it) }
+    s.found.forEach { found ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Initial(found.name)
+            Initial(found.tag)
             Spacer(Modifier.width(16.dp))
-            Text(found.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = { card.onPick(found) }, enabled = card.state.confirm == null) { Text("Climb with") }
+            Text("Phone ${found.tag}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            FilledTonalButton(onClick = { card.onPick(found) }, enabled = s.confirm == null) { Text("Climb with") }
         }
     }
     OutlinedButton(onClick = card.onStop, modifier = Modifier.fillMaxWidth()) { Text("Stop looking") }
@@ -219,17 +240,17 @@ private fun Linked(card: PartnerCard) {
 private fun ConfirmDialog(confirm: Confirm, card: PartnerCard) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Climb with ${confirm.name}?") },
+        title = { Text("Climb with phone ${confirm.tag}?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Check that ${confirm.name}'s phone shows the same code:")
+                Text("Check that your partner's phone shows the same code:")
                 Text(confirm.digits, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Text(
-                    "${confirm.name} sees, every 30 s until either of you finishes: your name, and your vertical speed now and on " +
+                    "Your partner sees, every 30 s until either of you finishes: your name, and your vertical speed now and on " +
                         "average. You see the same of theirs. Nothing is kept or sent anywhere else.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                if (confirm.accepted) Note("Waiting for ${confirm.name} to accept.")
+                if (confirm.accepted) Note("Waiting for your partner to accept.")
             }
         },
         confirmButton = { TextButton(onClick = card.onAccept, enabled = !confirm.accepted) { Text("Accept") } },

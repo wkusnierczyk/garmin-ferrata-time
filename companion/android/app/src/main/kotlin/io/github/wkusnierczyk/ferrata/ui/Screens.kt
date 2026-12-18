@@ -325,7 +325,7 @@ fun ClimbScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Gutter),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PartnerCardView(partner, PhoneFeature.PARTNER.shownFor(edition), link.listening)
+            PartnerCardView(partner, PhoneFeature.PARTNER.shownFor(edition), link.listening, demo = edition == Edition.DEMO)
             WatchCard(link)
             ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
             LastCueCard(link)

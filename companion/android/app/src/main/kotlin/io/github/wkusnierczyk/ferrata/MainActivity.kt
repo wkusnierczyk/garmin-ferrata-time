@@ -102,6 +102,8 @@ class MainActivity : ComponentActivity() {
             partnerRefused = !result.values.all { it }
             if (!partnerRefused) PartnerLink.find(this, partnerName)
         }
+        // Looking for a partner stops when the app leaves the screen (Look again brings it back).
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { PartnerLink.leave() }
         val voices by VoiceStatus.settled.collectAsStateWithLifecycle()
         // The listening service's voice while it listens: its cues are the climb's.
         val voice = shownVoice(voices[VoiceOwner.TEST], voices[VoiceOwner.LISTEN], link.listening)
@@ -222,6 +224,7 @@ class MainActivity : ComponentActivity() {
                         val missing = partnerMissing()
                         if (missing.isEmpty()) PartnerLink.find(this, name) else askNearby.launch(missing.toTypedArray())
                     },
+                    onLookAgain = PartnerLink::lookAgain,
                     onPick = PartnerLink::pick,
                     onAccept = PartnerLink::accept,
                     onCancel = PartnerLink::cancel,

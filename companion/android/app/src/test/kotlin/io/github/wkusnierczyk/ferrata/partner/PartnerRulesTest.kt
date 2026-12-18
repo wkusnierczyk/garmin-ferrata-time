@@ -8,19 +8,20 @@ import org.junit.Test
 
 /** The partner's link (#82), the owner's picks 82.1 to 82.7 all A: what is kept, shown and accepted. */
 class PartnerRulesTest {
-    private val anna = Payload.Values("Anna", 359, 329, 1000L)
+    private val anna = Payload.Values(359, 329, 10L)
 
     @Test
-    fun `the partner's values are kept with when they came, a late older one dropped`() {
+    fun `the partner's values are kept with when they came, an older or repeated one dropped`() {
         val heard = PartnerRules.take(null, anna, now = 50_000L)!!
-        assertEquals(Heard(359, 329, 1000L, 50_000L), heard)
-        assertNull("sent before the last", PartnerRules.take(heard, anna.copy(current = 1, at = 999L), now = 60_000L))
-        assertEquals(Heard(300, 329, 1030L, 80_000L), PartnerRules.take(heard, anna.copy(current = 300, at = 1030L), now = 80_000L))
+        assertEquals(Heard(359, 329, 10L, 50_000L), heard)
+        assertNull("sent before the last", PartnerRules.take(heard, anna.copy(current = 1, seq = 9L), now = 60_000L))
+        assertNull("the same again", PartnerRules.take(heard, anna.copy(seq = 10L), now = 60_000L))
+        assertEquals(Heard(300, 329, 11L, 80_000L), PartnerRules.take(heard, anna.copy(current = 300, seq = 11L), now = 80_000L))
     }
 
     @Test
     fun `the age the watch gets counts from when they came, in whole seconds`() {
-        val heard = Heard(359, 329, 1000L, 50_000L)
+        val heard = Heard(359, 329, 1L, 50_000L)
         assertEquals(0, PartnerRules.age(heard, 50_000L))
         assertEquals(12, PartnerRules.age(heard, 62_900L))
         assertEquals(0, PartnerRules.age(heard, 40_000L))
@@ -28,7 +29,7 @@ class PartnerRulesTest {
 
     @Test
     fun `compared for 2 minutes after the last update (82_5 A)`() {
-        val heard = Heard(359, 329, 1000L, 50_000L)
+        val heard = Heard(359, 329, 1L, 50_000L)
         assertTrue(PartnerRules.live(heard, 50_000L + PartnerRules.LIVE_MS - 1))
         assertFalse(PartnerRules.live(heard, 50_000L + PartnerRules.LIVE_MS))
         assertFalse(PartnerRules.live(null, 0L))
@@ -36,7 +37,7 @@ class PartnerRulesTest {
 
     @Test
     fun `the card's line says how fresh the values are, or that the partner is out of reach`() {
-        val heard = Heard(359, 329, 1000L, 0L)
+        val heard = Heard(359, 329, 1L, 0L)
         assertEquals("Live · 10 s ago", PartnerRules.freshness(heard, lost = false, now = 10_000L))
         assertEquals("Live · 1 min ago", PartnerRules.freshness(heard, lost = false, now = 90_000L))
         assertEquals("No update for 3 min", PartnerRules.freshness(heard, lost = false, now = 180_000L))
@@ -46,29 +47,51 @@ class PartnerRulesTest {
     }
 
     @Test
-    fun `a request is asked about while looking, accepted at once only from the partner when out of reach`() {
-        val mate = Advert("Anna", "b2")
-        assertEquals(Incoming.ASK, PartnerRules.incoming(Phase.LOOKING, null, mate))
-        assertEquals(Incoming.ACCEPT, PartnerRules.incoming(Phase.LOST, "b2", mate))
-        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.LOST, "b2", Advert("Anna", "c3")))
-        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.LOST, "b2", null))
-        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.LINKED, "b2", mate))
-        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.OFF, null, mate))
-        assertEquals(Incoming.ASK, PartnerRules.incoming(Phase.LOOKING, null, null))
+    fun `a request is asked about while looking, authenticated when out of reach, turned down otherwise`() {
+        assertEquals(Incoming.ASK, PartnerRules.incoming(Phase.LOOKING, Advert.Looking("ab3d")))
+        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.LOOKING, null))
+        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.LOOKING, Advert.Back("a1", "b2")))
+        assertEquals(Incoming.AUTHENTICATE, PartnerRules.incoming(Phase.LOST, null))
+        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.LINKED, Advert.Looking("ab3d")))
+        assertEquals(Incoming.REJECT, PartnerRules.incoming(Phase.OFF, Advert.Looking("ab3d")))
     }
 
     @Test
-    fun `out of reach, only one of the two phones asks to link again, so their requests never cross`() {
-        assertTrue(PartnerRules.asksAgain(mine = "a1", theirs = "b2"))
-        assertFalse(PartnerRules.asksAgain(mine = "b2", theirs = "a1"))
+    fun `the phones found are listed once each, at most a handful`() {
+        var list = emptyList<Found>()
+        repeat(20) { list = PartnerRules.found(list, Found("e$it", "t$it")) }
+        assertEquals(PartnerRules.FOUND_MAX, list.size)
+        list = PartnerRules.found(listOf(Found("e1", "aaaa")), Found("e1", "bbbb"))
+        assertEquals(listOf(Found("e1", "bbbb")), list)
     }
 
     @Test
-    fun `the permissions Nearby needs, by Android version`() {
+    fun `out of reach, the phone looks in bursts, resting between them`() {
+        assertTrue(PartnerRules.burst(0L))
+        assertTrue(PartnerRules.burst(PartnerRules.BURST_MS - 1))
+        assertFalse(PartnerRules.burst(PartnerRules.BURST_MS))
+        assertTrue(PartnerRules.burst(PartnerRules.BURST_MS + PartnerRules.REST_MS))
+        assertTrue(PartnerRules.LOOK_MS <= 5 * 60_000L)
+    }
+
+    @Test
+    fun `the partner's values go to the watch at most every 10 s, the latest kept`() {
+        val t = Throttle(PartnerRules.WATCH_MS)
+        assertEquals(0L, t.wait(1_000L))
+        t.sent(1_000L)
+        assertEquals(PartnerRules.WATCH_MS - 3_000L, t.wait(4_000L))
+        assertEquals(0L, t.wait(1_000L + PartnerRules.WATCH_MS))
+        t.reset()
+        assertEquals(0L, t.wait(2_000L))
+    }
+
+    @Test
+    fun `the permissions Nearby needs, by Android version, coarse with fine on Android 12`() {
         assertEquals(listOf("android.permission.ACCESS_COARSE_LOCATION"), PartnerPermissions.needed(26))
         assertEquals(listOf("android.permission.ACCESS_FINE_LOCATION"), PartnerPermissions.needed(29))
         assertEquals(
             listOf(
+                "android.permission.ACCESS_COARSE_LOCATION",
                 "android.permission.ACCESS_FINE_LOCATION",
                 "android.permission.BLUETOOTH_SCAN",
                 "android.permission.BLUETOOTH_ADVERTISE",

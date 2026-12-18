@@ -15,29 +15,50 @@ enum class Phase {
     LOST,
 }
 
-/** A request to link (#82): asked about, accepted at once (the partner, back), or turned down. */
-enum class Incoming { ASK, ACCEPT, REJECT }
+/**
+ * A request to link (#82): asked about (looking: the digits on both phones), accepted and then
+ * authenticated before anything flows (out of reach: [PartnerAuth]), or turned down.
+ */
+enum class Incoming { ASK, AUTHENTICATE, REJECT }
+
+/** A phone found nearby with Find a partner on: its Nearby [endpoint], and the [tag] its card shows. */
+data class Found(val endpoint: String, val tag: String)
 
 /**
  * The partner's last values: [current] and [average] in metres an hour (null while they have none),
- * [at] the partner's phone's clock when it sent them, and [heardAt] this phone's
- * `SystemClock.elapsedRealtime` when they came.
+ * their [seq] on the link, and [heardAt] this phone's `SystemClock.elapsedRealtime` when they came.
  */
-data class Heard(val current: Int?, val average: Int?, val at: Long, val heardAt: Long)
+data class Heard(val current: Int?, val average: Int?, val seq: Long, val heardAt: Long)
 
 /** The partner's link's rules (#82, the owner's picks 82.1 to 82.7 all A), pure, for the tests. */
 object PartnerRules {
     /** 82.5 A: page 34 compares for 2 minutes after the last update, four missed ones. */
     const val LIVE_MS = 120_000L
 
+    /** The partner's values go to the watch at most this often, the latest kept (the reviews of PR #321). */
+    const val WATCH_MS = 10_000L
+
+    /** Looking for a partner stops after this long: the card then has Look again. */
+    const val LOOK_MS = 3 * 60_000L
+
+    /** Out of reach, the phone looks for this long, then rests for [REST_MS], and again. */
+    const val BURST_MS = 2 * 60_000L
+    const val REST_MS = 3 * 60_000L
+
+    /** A reconnect's proof must come within this long, or the connection ends. */
+    const val PROOF_MS = 20_000L
+
+    /** At most this many phones found are listed. */
+    const val FOUND_MAX = 8
+
     /**
-     * The partner's [values], come at [now]: kept, or null (the last kept) when they were sent before
-     * the last, a late delivery. Their age counts from when they came, not from the other phone's
-     * clock, which may differ from this one's.
+     * The partner's [values], come at [now]: kept, or null (the last kept) when their sequence number is
+     * not past the last's, a late or repeated delivery. Their age counts from when they came; no
+     * phone's clock is read.
      */
     fun take(last: Heard?, values: Payload.Values, now: Long): Heard? {
-        if (last != null && values.at < last.at) return null
-        return Heard(values.current, values.average, values.at, now)
+        if (last != null && values.seq <= last.seq) return null
+        return Heard(values.current, values.average, values.seq, now)
     }
 
     /** Their age at [now], whole seconds, for the watch. */
@@ -59,21 +80,23 @@ object PartnerRules {
     }
 
     /**
-     * A request to link from [from] while in [phase]: asked about while looking (82.2 A: both phones
-     * show the same four digits, both accept); accepted at once from the partner ([partnerToken]) when
-     * out of reach, back; turned down otherwise (one partner, 82.7 A).
+     * A request to link, its requester's advert [from], while in [phase]: asked about while looking, from
+     * a phone that is looking too (82.2 A: both phones show the same four digits, both accept); out of
+     * reach, accepted and then authenticated before anything flows ([PartnerAuth]), whatever its name
+     * says; turned down otherwise (one partner, 82.7 A).
      */
-    fun incoming(phase: Phase, partnerToken: String?, from: Advert?): Incoming = when (phase) {
-        Phase.LOOKING -> Incoming.ASK
-        Phase.LOST -> if (from != null && from.token == partnerToken) Incoming.ACCEPT else Incoming.REJECT
+    fun incoming(phase: Phase, from: Advert?): Incoming = when (phase) {
+        Phase.LOOKING -> if (from is Advert.Looking) Incoming.ASK else Incoming.REJECT
+        Phase.LOST -> Incoming.AUTHENTICATE
         else -> Incoming.REJECT
     }
 
-    /**
-     * Out of reach, both phones look for each other, and only the one whose token sorts first asks to
-     * link again, so their two requests never cross.
-     */
-    fun asksAgain(mine: String, theirs: String): Boolean = mine < theirs
+    /** The list of phones found with [found] in it: once per endpoint, at most [FOUND_MAX]. */
+    fun found(list: List<Found>, found: Found): List<Found> =
+        (list.filterNot { it.endpoint == found.endpoint } + found).take(FOUND_MAX)
+
+    /** Out of reach, [elapsed] ms after it began: whether the phone looks now, or rests. */
+    fun burst(elapsed: Long): Boolean = elapsed % (BURST_MS + REST_MS) < BURST_MS
 }
 
 /**
@@ -84,7 +107,8 @@ object PartnerRules {
  */
 object PartnerPermissions {
     fun needed(sdk: Int): List<String> = buildList {
-        if (sdk < 29) add("android.permission.ACCESS_COARSE_LOCATION")
+        // Android 12 grants fine location only with coarse asked in the same request.
+        if (sdk < 29 || sdk in 31..32) add("android.permission.ACCESS_COARSE_LOCATION")
         if (sdk in 29..32) add("android.permission.ACCESS_FINE_LOCATION")
         if (sdk >= 31) {
             add("android.permission.BLUETOOTH_SCAN")

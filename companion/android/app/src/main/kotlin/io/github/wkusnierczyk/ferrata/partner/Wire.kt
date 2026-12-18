@@ -5,24 +5,40 @@ import io.github.wkusnierczyk.ferrata.protocol.Messages
 /** What one phone sends the other over the Nearby link (#82). */
 sealed interface Payload {
     /**
-     * The climber's [name] and vertical speed, [current] and [average] in metres an hour (null while
-     * there is none), as their watch last sent them; [at], the sender's clock, seconds since the epoch.
+     * The first message each way once both accepted: the sender's [name], fixed for the link, and its
+     * half of the link's [key] ([PartnerAuth.key]), hex; never advertised.
      */
-    data class Values(val name: String, val current: Int?, val average: Int?, val at: Long) : Payload
+    data class Hi(val name: String, val key: String) : Payload
 
-    /** The sender stops sharing (Stop sharing, or its climb ended): the link ends, not lost. */
+    /**
+     * The climber's vertical speed, [current] and [average] in metres an hour (null while there is
+     * none), as their watch last sent them; [seq] counts up from 1 over the link, so a late older one
+     * is dropped whatever either phone's clock does.
+     */
+    data class Values(val current: Int?, val average: Int?, val seq: Long) : Payload
+
+    /** The sender stops sharing (Stop sharing, or listening stopped): the link ends, not lost. */
     data object End : Payload
+
+    /** Back in reach (#82, the reviews of PR #321): the sender's [nonce], for the other to prove the key on. */
+    data class Nonce(val nonce: String) : Payload
+
+    /** The sender's proof that it holds the link's key ([PartnerAuth.proof]). */
+    data class Proof(val proof: String) : Payload
 }
 
 /**
- * The phone-to-phone format (#82, the owner's protocol, 2026-12-18): a small JSON object, as bytes over
- * Nearby's encrypted link, every 30 s while both climb:
+ * The phone-to-phone format (#82; the owner's protocol of 2026-12-18 as the reviews of PR #321 changed
+ * it): a small JSON object, as bytes over Nearby's encrypted link, each with its type `t`:
  *
- * - `{"v": 1, "name": "Anna", "cur": 359, "avg": 329, "at": 1734520920}`, a value left out while there
- *   is none (the approach, the first minute);
- * - `{"v": 1, "end": true}`, the sender stops sharing, so the other phone stops too rather than look
- *   for it (not in the protocol as first written: without it, a Stop on one phone reads as out of reach
- *   on the other).
+ * - `{"v": 1, "t": "hi", "name": "Anna", "key": "<32 hex>"}`, each way once both accepted: the name
+ *   goes here, never in the advert, and is fixed for the link;
+ * - `{"v": 1, "t": "rates", "cur": 359, "avg": 329, "seq": 7}`, every 30 s while both climb, a value
+ *   left out while there is none (the approach, the first minute);
+ * - `{"v": 1, "t": "end"}`, the sender stops sharing, so the other phone stops too rather than look
+ *   for it;
+ * - `{"v": 1, "t": "nonce", "n": "<16 hex>"}` and `{"v": 1, "t": "proof", "p": "<64 hex>"}`, back in
+ *   reach, before any value flows ([PartnerAuth]).
  *
  * Its own reader and writer: the objects are flat and tiny, and Android's `org.json` does nothing in
  * the JVM tests.
@@ -30,29 +46,45 @@ sealed interface Payload {
 object Wire {
     const val VERSION = 1
 
-    /** The longest name sent, in characters: Nearby's endpoint name holds it with the token. */
+    /** The longest name sent, in characters. */
     const val NAME_MAX = 24
 
-    fun values(name: String, current: Int?, average: Int?, at: Long): String = buildString {
-        append("{\"v\":").append(VERSION)
-        append(",\"name\":").append(quote(name))
+    fun hi(name: String, key: String): String = "{\"v\":$VERSION,\"t\":\"hi\",\"name\":${quote(name)},\"key\":\"$key\"}"
+
+    fun values(current: Int?, average: Int?, seq: Long): String = buildString {
+        append("{\"v\":").append(VERSION).append(",\"t\":\"rates\"")
         current?.let { append(",\"cur\":").append(it) }
         average?.let { append(",\"avg\":").append(it) }
-        append(",\"at\":").append(at)
+        append(",\"seq\":").append(seq)
         append('}')
     }
 
-    fun end(): String = "{\"v\":$VERSION,\"end\":true}"
+    fun end(): String = "{\"v\":$VERSION,\"t\":\"end\"}"
 
-    /** One payload read; null for another version, junk, or values with no name or time. */
+    fun nonce(nonce: String): String = "{\"v\":$VERSION,\"t\":\"nonce\",\"n\":\"$nonce\"}"
+
+    fun proof(proof: String): String = "{\"v\":$VERSION,\"t\":\"proof\",\"p\":\"$proof\"}"
+
+    /** One payload read; null for another version or type, junk, or a field missing or malformed. */
     fun parse(text: String): Payload? {
         val map = Flat.read(text) ?: return null
         if ((map["v"] as? Number)?.toDouble() != VERSION.toDouble()) return null
-        if (map["end"] == true) return Payload.End
-        val name = (map["name"] as? String)?.let(::name)?.takeIf { it.isNotEmpty() } ?: return null
-        val at = (map["at"] as? Number)?.toLong() ?: return null
-        return Payload.Values(name, Messages.rate(map["cur"]), Messages.rate(map["avg"]), at)
+        return when (map["t"]) {
+            "hi" -> {
+                val name = (map["name"] as? String)?.let(::name)?.takeIf { it.isNotEmpty() } ?: return null
+                Payload.Hi(name, hex(map["key"]) ?: return null)
+            }
+            "rates" -> Payload.Values(Messages.rate(map["cur"]), Messages.rate(map["avg"]), (map["seq"] as? Number)?.toLong() ?: return null)
+            "end" -> Payload.End
+            "nonce" -> Payload.Nonce(hex(map["n"]) ?: return null)
+            "proof" -> Payload.Proof(hex(map["p"]) ?: return null)
+            else -> null
+        }
     }
+
+    /** Lower-case hex, at most 128 characters; null for anything else. */
+    private fun hex(x: Any?): String? =
+        (x as? String)?.takeIf { it.isNotEmpty() && it.length <= 128 && it.all { c -> c in "0123456789abcdef" } }
 
     /** A name as sent: no control characters, trimmed, at most [NAME_MAX] characters; empty for none. */
     fun name(raw: String): String = raw.filterNot { it.isISOControl() }.trim().take(NAME_MAX).trim()
@@ -164,21 +196,45 @@ object Wire {
 }
 
 /**
- * What a phone advertises over Nearby (#82): the climber's [name] and the link's [token], a random
- * word drawn at each Find a partner, by which two phones that lose each other find each other again
- * (82.5 A, back by itself) with no new confirmation.
+ * What a phone advertises over Nearby (#82; the reviews of PR #321): no name and no reusable secret.
+ *
+ * - [Looking]: `F` and a [tag] of four letters and digits drawn at each Find a partner, which the
+ *   climber's own card shows ("Your phone shows as 7K3P"), so the partner picks the right phone; the
+ *   name goes only over the link, once both accepted.
+ * - [Back]: out of reach, `R`, a fresh random [salt] and its [mac] under the link's key, which only the
+ *   partner can make and check; a new salt each time it advertises, so outsiders can't follow it.
  */
-data class Advert(val name: String, val token: String) {
+sealed interface Advert {
+    data class Looking(val tag: String) : Advert
+
+    data class Back(val salt: String, val mac: String) : Advert
+
     companion object {
-        const val SEPARATOR = '\u001f'
+        const val TAG_LENGTH = 4
 
-        fun of(name: String, token: String): String = "$name$SEPARATOR$token"
+        /** No 0, O, 1, I: read off another phone's screen. */
+        const val TAG_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
-        /** Read back, the token after the last separator; null for another app's or none. */
+        fun newTag(): String {
+            val random = java.security.SecureRandom()
+            return (1..TAG_LENGTH).map { TAG_CHARS[random.nextInt(TAG_CHARS.length)] }.joinToString("")
+        }
+
+        fun looking(tag: String): String = "F$tag"
+
+        fun back(key: ByteArray, salt: String): String = "R$salt.${PartnerAuth.advertMac(key, salt)}"
+
+        /** An endpoint's name read back; null for another app's, or junk. */
         fun parse(endpointName: String?): Advert? {
-            val at = endpointName?.lastIndexOf(SEPARATOR) ?: return null
-            if (at < 0 || at == endpointName.length - 1) return null
-            return Advert(endpointName.substring(0, at), endpointName.substring(at + 1))
+            val n = endpointName ?: return null
+            if (n.length == 1 + TAG_LENGTH && n[0] == 'F' && n.drop(1).all { it in TAG_CHARS }) return Looking(n.drop(1))
+            if (n.startsWith("R")) {
+                val parts = n.drop(1).split('.')
+                if (parts.size == 2 && parts.all { p -> p.isNotEmpty() && p.length <= 32 && p.all { it in "0123456789abcdef" } }) {
+                    return Back(parts[0], parts[1])
+                }
+            }
+            return null
         }
     }
 }

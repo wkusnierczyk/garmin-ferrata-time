@@ -1,58 +1,91 @@
 package io.github.wkusnierczyk.ferrata.partner
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What goes between the two phones (#82): the values, the end, and each phone's advertised name. */
+/**
+ * What goes between the two phones (#82): over the accepted, encrypted link the greeting (the name and
+ * this phone's half of the link's key), the values with their sequence number, the end, and a
+ * reconnect's nonce and proof; in the open, only the advert, which carries no name and no reusable
+ * secret.
+ */
 class WireTest {
     @Test
-    fun `the values are written as the protocol has them`() {
-        assertEquals(
-            """{"v":1,"name":"Anna","cur":359,"avg":329,"at":1734520920}""",
-            Wire.values("Anna", 359, 329, 1734520920L),
-        )
-        assertEquals("""{"v":1,"name":"Anna","at":5}""", Wire.values("Anna", null, null, 5L))
+    fun `the greeting carries the name and this phone's half of the link's key`() {
+        assertEquals("""{"v":1,"t":"hi","name":"Anna","key":"00ff"}""", Wire.hi("Anna", "00ff"))
+        assertEquals(Payload.Hi("Anna", "00ff"), Wire.parse(Wire.hi("Anna", "00ff")))
     }
 
     @Test
-    fun `the values are read back, a name with quotes and backslashes too`() {
+    fun `the values carry a sequence number, not a clock`() {
+        assertEquals("""{"v":1,"t":"rates","cur":359,"avg":329,"seq":7}""", Wire.values(359, 329, 7L))
+        assertEquals("""{"v":1,"t":"rates","seq":1}""", Wire.values(null, null, 1L))
+        assertEquals(Payload.Values(359, 329, 7L), Wire.parse(Wire.values(359, 329, 7L)))
+        assertEquals(Payload.Values(null, 329, 8L), Wire.parse(Wire.values(null, 329, 8L)))
+    }
+
+    @Test
+    fun `a name with quotes, backslashes and control characters reads back cleaned`() {
         val name = "Ann\"a \\ Łucja"
-        assertEquals(Payload.Values(name, 359, 329, 1734520920L), Wire.parse(Wire.values(name, 359, 329, 1734520920L)))
-        assertEquals(Payload.Values("Anna", null, 329, 7L), Wire.parse(Wire.values("Anna", null, 329, 7L)))
+        assertEquals(Payload.Hi(name, "ab"), Wire.parse(Wire.hi(name, "ab")))
+        assertEquals(Payload.Hi("Anna", "ab"), Wire.parse("""{"v":1,"t":"hi","name":"An\u0007na\n","key":"ab"}"""))
     }
 
     @Test
     fun `values out of range, of another version or junk are not taken`() {
-        assertEquals(Payload.Values("A", null, null, 1L), Wire.parse("""{"v":1,"name":"A","cur":-3,"avg":99999,"at":1}"""))
-        assertEquals(Payload.Values("A", null, 300, 1L), Wire.parse("""{"v":1,"name":"A","cur":"fast","avg":300.0,"at":1}"""))
-        assertNull(Wire.parse("""{"v":2,"name":"A","cur":1,"avg":1,"at":1}"""))
-        assertNull(Wire.parse("""{"v":1,"cur":1,"avg":1,"at":1}"""))
-        assertNull(Wire.parse("""{"v":1,"name":"A","cur":1}"""))
+        assertEquals(Payload.Values(null, null, 1L), Wire.parse("""{"v":1,"t":"rates","cur":-3,"avg":99999,"seq":1}"""))
+        assertEquals(Payload.Values(null, 300, 1L), Wire.parse("""{"v":1,"t":"rates","cur":"fast","avg":300.0,"seq":1}"""))
+        assertNull(Wire.parse("""{"v":2,"t":"rates","cur":1,"avg":1,"seq":1}"""))
+        assertNull(Wire.parse("""{"v":1,"t":"rates","cur":1}"""))
+        assertNull(Wire.parse("""{"v":1,"t":"hi","name":"   ","key":"ab"}"""))
+        assertNull(Wire.parse("""{"v":1,"t":"hi","name":"A","key":"not hex"}"""))
+        assertNull(Wire.parse("""{"v":1,"t":"what"}"""))
         assertNull(Wire.parse("""not json"""))
-        assertNull(Wire.parse("""{"v":1,"name":"A","at":1"""))
+        assertNull(Wire.parse("""{"v":1,"t":"end"""))
         assertNull(Wire.parse(""))
     }
 
     @Test
-    fun `the end of the link is its own message`() {
-        assertEquals("""{"v":1,"end":true}""", Wire.end())
+    fun `the end, and a reconnect's nonce and proof`() {
+        assertEquals("""{"v":1,"t":"end"}""", Wire.end())
         assertEquals(Payload.End, Wire.parse(Wire.end()))
+        assertEquals(Payload.Nonce("0a1b"), Wire.parse(Wire.nonce("0a1b")))
+        assertEquals(Payload.Proof("c0de"), Wire.parse(Wire.proof("c0de")))
+        assertNull(Wire.parse("""{"v":1,"t":"nonce","n":"zz"}"""))
     }
 
     @Test
-    fun `a name is trimmed, cut to fit and never empty`() {
+    fun `a name is trimmed, cut to fit, and empty when blank`() {
         assertEquals("Anna", Wire.name("  Anna \n"))
         assertEquals(Wire.NAME_MAX, Wire.name("x".repeat(100)).length)
         assertEquals("", Wire.name("   "))
     }
 
     @Test
-    fun `the advertised name carries the link's token, and reads back`() {
-        val advert = Advert.of("Anna", "3f9a20c1")
-        assertEquals(Advert("Anna", "3f9a20c1"), Advert.parse(advert))
-        assertNull(Advert.parse("Anna"))
-        assertNull(Advert.parse("Anna${Advert.SEPARATOR}"))
-        assertEquals(Advert("An${Advert.SEPARATOR}na", "t"), Advert.parse("An${Advert.SEPARATOR}na${Advert.SEPARATOR}t"))
+    fun `looking, the advert is a short random tag and nothing else`() {
+        val tag = Advert.newTag()
+        assertEquals(Advert.TAG_LENGTH, tag.length)
+        assertTrue(tag.all { it in Advert.TAG_CHARS })
+        assertEquals(Advert.Looking(tag), Advert.parse(Advert.looking(tag)))
+        assertNull("a name is not a tag", Advert.parse("Anna"))
+        assertNull(Advert.parse("Fab"))
+        assertNull(Advert.parse("Fab!d"))
+        assertNull(Advert.parse(null))
+    }
+
+    @Test
+    fun `out of reach, the advert is a fresh salt and its MAC under the link's key`() {
+        val key = PartnerAuth.key("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100")
+        val advert = Advert.back(key, "a1b2c3d4")
+        val parsed = Advert.parse(advert) as Advert.Back
+        assertEquals("a1b2c3d4", parsed.salt)
+        assertTrue("the partner knows it", PartnerAuth.isPartner(key, parsed))
+        val other = PartnerAuth.key("00112233445566778899aabbccddeeff", "00000000000000000000000000000000")
+        assertFalse("another link's does not", PartnerAuth.isPartner(other, parsed))
+        assertFalse("a new salt, a new advert", Advert.back(key, "a1b2c3d5") == advert)
+        assertFalse("the key is not in it", advert.contains("0011"))
     }
 }
