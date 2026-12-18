@@ -943,16 +943,18 @@ class Tracker {
 
     // The time in each grade kept (toDict's grades), checked: 13 whole seconds, none negative, together
     // at most the ferrata's active time (most); else none, the count starting again from the resume.
+    // Each is checked against what is left of most before it is added, so a sum never wraps a 32-bit
+    // Number past it (Codex on PR #300).
     static function keptGrades(x as Object?, most as Number) as Array<Number> {
         if (!(x instanceof Array) || x.size() != 13) { return noGrades(); }
         var out = noGrades(), sum = 0;
         for (var g = 0; g < 13; g++) {
             var v = x[g];
-            if (!(v instanceof Number) || v < 0) { return noGrades(); }
+            if (!(v instanceof Number) || v < 0 || v > most - sum) { return noGrades(); }
             out[g] = v;
             sum += v;
         }
-        return sum <= most ? out : noGrades();
+        return out;
     }
 
     // The place set by the climber: time moves it on from here, the band starts again, and the pace
