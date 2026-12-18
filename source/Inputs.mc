@@ -100,7 +100,8 @@ class SensorInput extends Input {
 }
 
 // 0.1.0's made-up climb as readings: the part in use (the ferrata from the head, or the approach) in
-// about two minutes at the demo's vertical pace (Climb.demoMinute), then a hold at its end. At
+// about four minutes at the demo's vertical pace (half the speed of 0.4.0's two, owner on #231's review,
+// so its spoken cues come some 16 s apart) (Climb.demoMinute), then a hold at its end. At
 // guidebook minute m the clock reads Climb.demoElapsed(m) minutes past the part's start (08:22 for the
 // first, and for each new climb), and on the ferrata the demo's stops besides (clockAt, #208): a climber who tires as the part goes on (#196), each part at the
 // pace it starts at until the tracker measures a pace (Tracker.PACE_AFTER), the first at Climb.PACE
@@ -111,7 +112,7 @@ class SensorInput extends Input {
 class DemoInput extends Input {
 
     // A part takes LOOP_MS of the caller's clock, then the demo holds at its end.
-    static const LOOP_MS = 120000;
+    static const LOOP_MS = 240000;
     // How low the demo's watch reads.
     static const LOW = 12;
 

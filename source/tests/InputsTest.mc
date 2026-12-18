@@ -68,7 +68,7 @@ module InputsTest {
         var grade7 = Math.pow(1.1, 3.5).toFloat();
         Test.assertMessage(near(Climb.demoWeight(3), 110 * grade7, 0.01), "the Dihedral " + Climb.demoWeight(3));
         Test.assertMessage(Climb.GRADE[1] < 0 && near(Climb.demoWeight(1), 5.0, 0.01), "the Ledge " + Climb.demoWeight(1));
-        // Its share of the demo's two minutes: as its weight's share of the whole.
+        // Its share of the demo's four minutes (LOOP_MS): as its weight's share of the whole.
         var w = 0.0;
         for (var i = 0; i < Climb.count(); i++) { w += Climb.demoWeight(i); }
         var f0 = 0.0;

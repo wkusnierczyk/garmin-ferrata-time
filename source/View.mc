@@ -7,7 +7,7 @@ using Toybox.WatchUi;
 import Toybox.Lang;
 
 // Draws the climb the tracker follows, fed by the app's input (#140): Ferrata Demo's demo plays the
-// made-up climb (a part of the route in about two minutes, then a hold at its end), Ferrata's sensors read
+// made-up climb (a part of the route in about four minutes, then a hold at its end), Ferrata's sensors read
 // the watch. The climb flow (#51) has the screen before the start, on the approach (#121), after the
 // end and while anything of it is open; the pages have it on the ferrata.
 class View extends WatchUi.View {
