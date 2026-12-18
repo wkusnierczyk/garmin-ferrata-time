@@ -25,6 +25,9 @@ import io.github.wkusnierczyk.ferrata.protocol.Messages
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.protocol.Outgoing
 import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
+import io.github.wkusnierczyk.ferrata.voice.VoiceCheck
+import io.github.wkusnierczyk.ferrata.voice.VoiceSession
+import io.github.wkusnierczyk.ferrata.voice.Why
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +92,9 @@ data class LastCue(val label: String, val words: String, val atMillis: Long, val
     companion object {
         /** A spoken cue's label on the card. */
         const val AHEAD = "AHEAD"
+
+        /** A question asked by voice or by the watch's Ask list (#232): its words, and the answer. */
+        const val ASKED = "ASKED"
 
         fun of(moment: Moment, atMillis: Long, outcome: String, id: Long = 0) =
             LastCue(moment.kind.name, moment.words, atMillis, outcome, id)
@@ -186,6 +192,9 @@ object WatchLink {
      * ahead off).
      */
     var aheadHandler: ((List<Ahead>, Long) -> String?)? = null
+
+    /** Voice mode (#232): listens and says the watch's answers; set while the app listens. */
+    var voice: VoiceSession? = null
 
     private val cueIds = java.util.concurrent.atomic.AtomicLong()
 
@@ -358,6 +367,22 @@ object WatchLink {
                     mutable.update { it.copy(lastCue = LastCue.of(message.items, System.currentTimeMillis(), outcome, id)) }
                 }
             }
+            // Voice mode (#232), Premium's and the Demo's: the phone listens and asks only while it
+            // listens itself; otherwise the watch hears that Ask by voice is off.
+            Message.Listen -> {
+                greet(device, app)
+                val session = voice
+                if (mutable.value.listening && session != null && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) {
+                    session.listen { send(device, app, it) }
+                } else {
+                    send(device, app, Messages.notHeard(Why.OFF.id))
+                }
+            }
+            Message.Cancel -> voice?.cancel()
+            is Message.Answer -> {
+                greet(device, app)
+                if (mutable.value.listening && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) voice?.answer(message.figures)
+            }
             is Message.Unknown -> Log.i(TAG, "Ignored a message: ${message.why}")
         }
     }
@@ -375,18 +400,23 @@ object WatchLink {
     }
 
     /**
-     * Say what's ahead changed (#231): while the app listens, the hello goes again to the watches
-     * running Ferrata, so they start or stop sending the spoken cues at once, not at their next hello.
+     * Say what's ahead (#231) or Ask by voice (#232) changed: while the app listens, the hello goes
+     * again to the watches running Ferrata, so they start or stop sending the spoken cues, or show or
+     * hide Speak, at once, not at their next hello.
      */
-    fun aheadChanged() {
+    fun helloChanged() {
         if (mutable.value.listening) helloRunning()
     }
 
     /**
-     * The phone's hello, asking for the spoken cues while Say what's ahead is on (#231); Lite's goes
-     * without the request ([Outgoing]).
+     * The phone's hello, asking for the spoken cues while Say what's ahead is on (#231), and offering
+     * Speak while Ask by voice is on and ready (#232, [VoiceCheck]); Lite's goes without either
+     * ([Outgoing]).
      */
-    private fun hello() = Messages.hello(ahead = FerrataApplication.settings.value.sayAhead)
+    private fun hello() = Messages.hello(
+        ahead = FerrataApplication.settings.value.sayAhead,
+        ask = VoiceCheck.state.value.ready.offered,
+    )
 
     private fun helloRunning() {
         mutable.value.watches.filter { it.running }.forEach { watch ->
@@ -466,6 +496,10 @@ object WatchLink {
     /** Records a cue the app played itself (the test buttons), for the last-cue card. */
     fun recordTest(moment: Moment, outcome: String, id: Long) =
         mutable.update { it.copy(lastCue = LastCue.of(moment, System.currentTimeMillis(), outcome, id)) }
+
+    /** Records a question asked (#232): what asked it ([said]) and the answer's [words], for the card. */
+    fun recordAsk(said: String, words: String) =
+        mutable.update { it.copy(lastCue = LastCue(LastCue.ASKED, said, System.currentTimeMillis(), words, newCueId())) }
 
     /** Records a spoken cue the app said itself (Test what's ahead), for the last-cue card. */
     fun recordTest(items: List<Ahead>, outcome: String, id: Long) =

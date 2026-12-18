@@ -25,9 +25,9 @@ class EditionTest {
     }
 
     @Test
-    fun `Say what's ahead, the pages and the battery are Premium's`() {
+    fun `Say what's ahead, the pages, the battery and voice mode are Premium's`() {
         assertEquals(
-            setOf(PhoneFeature.SAY_AHEAD, PhoneFeature.PAGES, PhoneFeature.BATTERY),
+            setOf(PhoneFeature.SAY_AHEAD, PhoneFeature.PAGES, PhoneFeature.BATTERY, PhoneFeature.VOICE),
             PhoneFeature.entries.filter { it.premium }.toSet(),
         )
     }
@@ -96,5 +96,16 @@ class EditionTest {
     @Test
     fun `Premium is shown before the Demo, and the Demo before Lite`() {
         assertEquals(listOf(Edition.PREMIUM, Edition.DEMO, Edition.LITE), Edition.entries.sortedBy { it.shownRank })
+    }
+
+    @Test
+    fun `Lite takes nothing of voice mode (#232), not even Speak in the hello`() {
+        assertEquals(Messages.hello(), Outgoing.to(Edition.LITE, Messages.hello(ahead = true, ask = true)))
+        listOf(Messages.listening(true), Messages.heard("what's next"), Messages.notHeard("nomatch"), Messages.ask("exit"))
+            .forEach { assertNull("$it", Outgoing.to(Edition.LITE, it)) }
+        listOf(Edition.PREMIUM, Edition.DEMO).forEach { edition ->
+            assertEquals(Messages.ask("exit"), Outgoing.to(edition, Messages.ask("exit")))
+            assertEquals(Messages.hello(ask = true), Outgoing.to(edition, Messages.hello(ask = true)))
+        }
     }
 }

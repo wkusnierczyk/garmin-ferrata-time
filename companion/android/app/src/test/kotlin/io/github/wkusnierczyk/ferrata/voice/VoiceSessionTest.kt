@@ -1,0 +1,124 @@
+package io.github.wkusnierczyk.ferrata.voice
+
+import io.github.wkusnierczyk.ferrata.protocol.Messages
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Voice mode on the phone (#232): a listen from the watch, the phone's listening, the question asked
+ * back, the watch's answer said; the commands set the phone's own switch; when it can't, the watch is
+ * told why and the phone says it (232.8 A).
+ */
+class VoiceSessionTest {
+    private class FakeListener : Listener {
+        var events: ListenEvents? = null
+        var cancelled = 0
+        override fun start(events: ListenEvents) {
+            this.events = events
+        }
+        override fun cancel() {
+            cancelled++
+        }
+    }
+
+    private var ready = VoiceReady.ON
+    private val listener = FakeListener()
+    private val said = mutableListOf<String>()
+    private val ahead = mutableListOf<Boolean>()
+    private val records = mutableListOf<Pair<String, String>>()
+    private val sent = mutableListOf<Map<String, Any>>()
+    private val session = VoiceSession({ ready }, listener, { said += it }, { ahead += it }, { s, w -> records += s to w })
+
+    @Test
+    fun `a question heard is asked, and the watch's answer said`() {
+        session.listen { sent += it }
+        listener.events!!.started(headset = true)
+        listener.events!!.heard("how far to the exit")
+        assertEquals(listOf(Messages.listening(true), Messages.heard("how far to the exit"), Messages.ask("exit")), sent)
+        assertTrue(said.isEmpty())
+        session.answer(mapOf("q" to "exit", "in" to 120, "min" to 9, "name" to "Obere Freiheit"))
+        assertEquals(listOf("The exit at Obere Freiheit: 120 metres, about 9 minutes."), said)
+        assertEquals(listOf("“How far to the exit”" to "The exit at Obere Freiheit: 120 metres, about 9 minutes."), records)
+    }
+
+    @Test
+    fun `an answer to a row of the watch's list is said, and shown as the row`() {
+        session.answer(mapOf("q" to "battery", "watch" to 64, "row" to true))
+        assertEquals(listOf("Watch 64 percent."), said)
+        assertEquals(listOf("Battery row" to "Watch 64 percent."), records)
+        session.answer(mapOf("q" to "rain"))
+        assertEquals("an answer not known: dropped", 1, said.size)
+    }
+
+    @Test
+    fun `a command sets the switch, and the watch shows it`() {
+        session.listen { sent += it }
+        listener.events!!.heard("stop feedback")
+        assertEquals(listOf(false), ahead)
+        assertEquals(Messages.ask("aheadOff"), sent.last())
+        assertEquals(listOf("Say what's ahead: off."), said)
+        session.listen { sent += it }
+        listener.events!!.heard("enable feedback")
+        assertEquals(listOf(false, true), ahead)
+        assertEquals(Messages.ask("aheadOn"), sent.last())
+    }
+
+    @Test
+    fun `words not understood, nothing heard, no pack - the watch is told why, and the phone says it`() {
+        session.listen { sent += it }
+        listener.events!!.heard("is it going to rain")
+        assertEquals(Messages.notHeard("nomatch"), sent.last())
+        assertEquals(Why.NOMATCH.words, said.last())
+        session.listen { sent += it }
+        listener.events!!.failed(Why.NOTHING)
+        assertEquals(Messages.notHeard("nothing"), sent.last())
+        assertEquals("I didn't hear anything.", said.last())
+        listener.events!!.heard("what's next")
+        assertEquals("nothing after the end", Messages.notHeard("nothing"), sent.last())
+        ready = VoiceReady.NO_PACK
+        session.listen { sent += it }
+        assertEquals(Messages.notHeard("pack"), sent.last())
+        assertEquals("Offline English is not installed.", said.last())
+    }
+
+    @Test
+    fun `with Ask by voice off, the watch is told and nothing is said`() {
+        listOf(VoiceReady.OFF, VoiceReady.OLD_ANDROID, VoiceReady.NO_MICROPHONE).forEach { r ->
+            ready = r
+            val before = said.size
+            session.listen { sent += it }
+            assertEquals("$r", Messages.notHeard("off"), sent.last())
+            assertEquals("$r", before, said.size)
+        }
+        assertEquals("no listening started", null, listener.events)
+    }
+
+    @Test
+    fun `Back on the watch stops the listening, and what it hears after is dropped`() {
+        session.listen { sent += it }
+        val events = listener.events!!
+        session.cancel()
+        assertEquals(1, listener.cancelled)
+        events.heard("what's next")
+        events.started(false)
+        assertTrue(sent.isEmpty())
+        assertTrue(said.isEmpty())
+    }
+
+    @Test
+    fun `whether Speak is offered, and why a listen cannot start`() {
+        assertEquals(VoiceReady.OFF, VoiceReady.of(false, 34, true, Pack.INSTALLED))
+        assertEquals(VoiceReady.OLD_ANDROID, VoiceReady.of(true, 30, true, Pack.INSTALLED))
+        assertEquals(VoiceReady.NO_MICROPHONE, VoiceReady.of(true, 34, false, Pack.INSTALLED))
+        assertEquals(VoiceReady.NO_PACK, VoiceReady.of(true, 34, true, Pack.MISSING))
+        assertEquals(VoiceReady.ON, VoiceReady.of(true, 31, true, Pack.UNKNOWN))
+        assertTrue(VoiceReady.ON.offered)
+        assertTrue("Speak then says NO OFFLINE SPEECH", VoiceReady.NO_PACK.offered)
+        listOf(VoiceReady.OFF, VoiceReady.OLD_ANDROID, VoiceReady.NO_MICROPHONE).forEach { assertFalse("$it", it.offered) }
+        assertEquals(null, VoiceReady.ON.why)
+        assertEquals(Why.PACK, VoiceReady.NO_PACK.why)
+        assertEquals(Why.OFF, VoiceReady.NO_MICROPHONE.why)
+    }
+}
