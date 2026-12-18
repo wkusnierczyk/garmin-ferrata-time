@@ -234,7 +234,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 .PHONY: all build sim run sideload export check-manifests check-lite clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
   check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
-  play-graphics check-release check-dev-leak check-store gate
+  play-graphics check-release check-dev-leak check-store gate print-version
 
 all: build
 
@@ -719,6 +719,14 @@ else
 	@test "$(BETA_COPY)" = 1 || $(LEAK_CHECK)
 	@echo "Export complete: $(EXPORT)"
 endif
+
+# The version make stamps into the app's About page and its bundle, APP_VERSION, read from the app's
+# manifest as above: build.yml's export job compares the stamp with it (#12), rather than reading the
+# manifest a second way.
+## Print the app's manifest version, as make stamps it [EDITION=lite|premium DEMO=1]
+print-version:
+	@test -n "$(APP_VERSION)" || { echo "No MAJOR.MINOR.PATCH application version found in $(MANIFEST)." >&2; exit 1; }
+	@echo "$(APP_VERSION)"
 
 # The MIP palette mapping (#39): one resourcePath line per product whose device definition is a
 # 64-colour screen without alpha blending, in monkey.jungle. Python 3 and the device definitions.
