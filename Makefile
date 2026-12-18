@@ -270,6 +270,12 @@ sim:
 run: build sim
 	@$(MONKEYDO) $(OUTPUT) $(DEVICE)
 
+# make -n runs every recipe line that names $(MAKE) itself, so that it can recurse: a line that also
+# installed on the watch did so under make -n (the review of #312). The sub-make is held in SUBMAKE,
+# which make does not take for recursion, so make -n prints these lines and runs none (as Heartrate
+# Time holds it).
+SUBMAKE = $(MAKE)
+
 ## Build for the connected watch and copy it over USB (MTP; brew install libmtp): the development build [EDITION=lite: Ferrata; EDITION=premium: Ferrata Premium; DEMO=1: Ferrata Demo]
 sideload:
 	$(refuse_demo_replay)
@@ -277,7 +283,7 @@ sideload:
 	@watch=$$(CIQ_HOME="$(CIQ_HOME)" tools/sideload.sh detect) || exit 1; \
 	echo "Watch detected: $$watch"; \
 	grep -q '<iq:product id="'"$$watch"'"/>' $(MANIFEST) || { echo "$(MANIFEST) does not list $$watch."; exit 1; }; \
-	$(MAKE) --no-print-directory build DEVICE=$$watch && tools/sideload.sh install $(OUTPUT)
+	$(SUBMAKE) --no-print-directory build DEVICE=$$watch && tools/sideload.sh install $(OUTPUT)
 
 # The font tools, as Climber Time's (#62; wkusnierczyk/garmin-climber-time#17): ttf2bmp turns a TTF into bitmap fonts, garmin-font-scaler drives
 # it once per resolution. Neither comes with the SDK. The check looks on PATH, where
@@ -626,7 +632,7 @@ test:
 	$(refuse_demo_replay)
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make test DEV_KEY=/path/to/developer_key"; exit 1; }
 	@test "$(REPLAY)" != 1 || test -f $(REPLAY_JSON) || { echo "No recording at $(REPLAY_JSON). Make one: make replay FIT=/path/to/track.fit"; exit 1; }
-	@$(MAKE) --no-print-directory sim
+	@$(SUBMAKE) --no-print-directory sim
 	$(stamp)
 	@echo "Building $(NAME)'s unit tests for $(DEVICE)$(if $(filter 1,$(REPLAY)), (replay))..."
 	@$(MONKEYC) -f "$(TEST_JUNGLE)" -d $(DEVICE) -y "$(KEY)" -w --unit-test -o $(TEST_OUTPUT)
@@ -761,10 +767,10 @@ check-dev-leak:
 
 ## Build Ferrata, Ferrata Premium, Ferrata Demo and the development build for DEVICE, then check-dev-leak
 check-store:
-	@$(MAKE) --no-print-directory build EDITION=lite
-	@$(MAKE) --no-print-directory build EDITION=premium
-	@$(MAKE) --no-print-directory build DEMO=1
-	@$(MAKE) --no-print-directory build EDITION=dev
+	@$(SUBMAKE) --no-print-directory build EDITION=lite
+	@$(SUBMAKE) --no-print-directory build EDITION=premium
+	@$(SUBMAKE) --no-print-directory build DEMO=1
+	@$(SUBMAKE) --no-print-directory build EDITION=dev
 	@$(PYTHON) tools/check-dev-leak.py --require
 
 # The device gate (#280; playbook reference/devices.md, tools/device-gate.sh): a climb started at the

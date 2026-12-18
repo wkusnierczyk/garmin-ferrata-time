@@ -182,3 +182,26 @@ def test_a_bundle_that_fails_the_leak_check_leaves_the_upload_name(tmp_path):
     assert result.returncode != 0
     assert not bundle.exists()
     assert (tmp_path / "FerrataTime.iq.failed").read_bytes() == b"not a bundle"
+
+
+@pytest.mark.parametrize("target", ["sideload", "check-store"])
+def test_a_dry_run_runs_nothing(target):
+    # make -n runs a recipe line that names $(MAKE) itself (to recurse), so make -n sideload looked
+    # for a watch and installed on it (the review of #312). The sub-make is held in SUBMAKE, which
+    # make does not take for recursion: the line is printed, not run. CIQ_HOME and SDK_BIN lead
+    # nowhere, so a line that did run would fail.
+    result = subprocess.run(["make", "-n", "--no-print-directory", target, f"DEV_KEY={REPO / 'Makefile'}",
+                             "CIQ_HOME=/nonexistent", "SDK_BIN=/nonexistent"], cwd=REPO, capture_output=True,
+                            text=True, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Watch detected:" not in result.stdout.replace('echo "Watch detected:', "")
+    if target == "sideload":
+        assert "tools/sideload.sh install" in result.stdout
+    else:
+        assert "--no-print-directory build EDITION=dev" in result.stdout
+
+
+def test_no_recipe_line_names_make_itself():
+    # Every sub-make goes through SUBMAKE, so that no make -n runs anything.
+    lines = (REPO / "Makefile").read_text(encoding="utf-8").splitlines()
+    assert [l for l in lines if l.startswith("\t") and ("$(MAKE)" in l or "${MAKE}" in l)] == []
