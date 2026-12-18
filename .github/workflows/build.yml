@@ -6,13 +6,14 @@
 # image's device definitions (tools/ci-devices.py, #11), checks that none of the three production
 # builds holds anything of the development build (tools/check-dev-leak.py) and that Premium's and the
 # development build's files leave Lite's release build alone (make check-lite). The build job also
-# compiles the replay variant (#57). The signed store bundle is built
-# on a release tag, by release.yml (#233); an export on every push, with the throwaway key (#12), and
-# the checks that need no SDK (#14) come later, but for the fonts' (#230), in the build job. Beside
+# compiles the replay variant (#57). The store bundle signed for upload is built
+# on a release tag, by release.yml (#233); the export job below proves each builds before then (#12).
+# The checks that need no SDK (#14) come later, but for the fonts' (#230), in the build job. Beside
 # the build: the unit tests, in a job per build (#217), in the same container under a virtual display
 # (#13, #46); the tools' tests with the route files checked against their sources and the three
 # manifests against their pinned ids, each other and the jungles (#47, #57, #140, #294); and the
-# launcher icons checked (#133), these two on the runner.
+# launcher icons checked (#133), these two on the runner. On a dev-* branch, pushed or the base of a
+# pull request, each app's store bundle too, every product (#12), in a job per bundle.
 #
 # A container, because the device definitions monkeyc compiles against are not in the public SDK
 # download: the SDK manager pulls them behind a Garmin sign-in, so they arrive in an image. The image
@@ -30,8 +31,9 @@
 # Pinned by digest, with the tag trailing: a tag is mutable, and a retag would swap the build
 # environment with no diff here to show it.
 #
-# No developer key. monkeyc accepts any key, so the job signs with a throwaway one generated per run;
-# the real key is the identity the published app is signed with and stays out of GitHub.
+# No developer key. monkeyc accepts any key, so each job signs with a throwaway one generated per run,
+# the exports too; the real key is the identity the published app is signed with, and only
+# release.yml's release environment holds it, for v* tags.
 name: build
 
 on:
@@ -172,7 +174,7 @@ jobs:
       # The four apps, one product per device family (#11): resource qualifiers resolve per family,
       # so that compiles every resolution any app ships. The product is the family's lowest Connect IQ
       # version, so an API too new for the oldest watch fails here; every product is built by make
-      # export, today only in release.yml (#233), on every push once #12 is done. Ferrata Premium
+      # export, in the export job below on a dev-* branch (#12) and in release.yml at a tag (#233). Ferrata Premium
       # (#294), Ferrata Demo (#140) and the development build (#311, Ferrata Beta in the store) are the
       # same source under manifests of their own (premium.jungle, manifest-premium.xml; demo.jungle,
       # manifest-demo.xml; dev.jungle, manifest-dev.xml), with the same products (make
@@ -271,6 +273,149 @@ jobs:
           printf '[\n[30000,1000,null,null],\n[30010,1001,46.0,7.0]\n]\n' > resources-replay/replay.json
           make build REPLAY=1 DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key
           ls -l FerrataTime-dev-replay.prg
+
+  # The store bundles (#12): make export of each app, every product its manifest names, on every push
+  # to a dev-* branch and every pull request into one, so that a product the bundle cannot build fails
+  # there and not on release day, when release.yml exports the listings' at the tag. A different check
+  # from the build job's rather than a larger one: that compiles one product per device family, while
+  # monkeyc -e compiles each of the manifest's products (54 at #12), in release mode, and fails if any
+  # lacks a device definition or uses an API its Connect IQ version lacks.
+  #
+  # One job per bundle, side by side (playbook, reference/ci.md, Keep a run short: an export is a run's
+  # slowest step, and monkeyc builds one product after another): the three listings release.yml
+  # exports, Ferrata (EDITION=lite), Ferrata Premium (EDITION=premium) and Ferrata Demo (DEMO=1), and
+  # Ferrata Beta (VERSION=beta), the development build's store beta (#311), exported from a copy of
+  # the tree under its BETA_ID by tools/export-beta.sh. Not Ferrata Demo's store beta, the demo's own
+  # source under another id, nor Ferrata Beta Lite's or Ferrata Beta Premium's, which make refuses
+  # while their BETA_IDs are empty. A run takes as long as its slowest export.
+  #
+  # Not on a push to main or a pull request into it: main moves by the owner's fast-forward to a
+  # dev-* branch these jobs exported, or by a pull request between releases, whose change the next
+  # dev-* branch, cut from main, exports on its first push; and a v* tag exports the listings again in
+  # release.yml. The fork rule is the build job's.
+  #
+  # Signed with the throwaway key, never the developer key: that lives in the release environment,
+  # which admits v* tags alone (release.yml, the note at its top), and no repository secret holds it.
+  # monkeyc signs, it does not authenticate, so a bundle signed with any key proves that every
+  # product builds, which is the point here; signed with this one it is not Ferrata to the store, so
+  # nothing here uploads it or keeps it as an artifact.
+  export:
+    name: export (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref_name, 'dev-')) ||
+      (github.event_name == 'pull_request' && startsWith(github.base_ref, 'dev-') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 20
+    strategy:
+      # Every bundle's result, even after one fails.
+      fail-fast: false
+      matrix:
+        include:
+          - app: Ferrata
+            make: EDITION=lite
+            bundle: FerrataTime
+            stamp: lite
+            manifest: manifest.xml
+          - app: Ferrata Premium
+            make: EDITION=premium
+            bundle: FerrataTime-premium
+            stamp: premium
+            manifest: manifest-premium.xml
+          - app: Ferrata Demo
+            make: DEMO=1
+            bundle: FerrataTime-demo
+            stamp: demo
+            manifest: manifest-demo.xml
+          # The beta's stamp is written in tools/export-beta.sh's copy of the tree, gone with it.
+          - app: Ferrata Beta
+            make: VERSION=beta
+            bundle: FerrataTime-dev-beta
+            stamp: ''
+            manifest: manifest-dev.xml
+    container:
+      # The build job's digest, for its reasons; bump them together.
+      image: ghcr.io/wkusnierczyk/connectiq-tester@sha256:e9f244bedec9b27c8048504e8ed8322b6e76bbbc9d2cf971b226d21657998816  # 9.3.1-2026-12-16-4
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      # release.yml's bundle job's packages, for its reasons: python3 for make check-manifests, which
+      # make export runs first, and for tools/check-dev-leak.py, which it runs last; libarchive-tools
+      # for bsdtar, which that check, and tools/export-beta.sh's check of the beta's id, read the
+      # bundle with.
+      - name: Install make, git, git-lfs, python3 and bsdtar
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends make git git-lfs python3 libarchive-tools
+
+      # lfs: true, for the build job's reason: a pointer file compiles as a drawable without a word.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          lfs: true
+
+      - name: Generate a throwaway signing key
+        run: |
+          openssl genrsa -out /tmp/ci_key.pem 4096
+          openssl pkcs8 -topk8 -inform PEM -outform DER \
+            -in /tmp/ci_key.pem -out /tmp/ci_key -nocrypt
+
+      # The leak check's control (tools/check-dev-leak.py): the development build, which must hold
+      # every string the check looks for in a listing's bundle, or the check could not have found them
+      # there either. Built here, as jobs share no workspace; into bin/, which git ignores, so the
+      # export's stamp is not -dirty. Ferrata Beta's bundle is the development build's, its own control.
+      - name: Build the development build, the leak check's control
+        if: matrix.stamp != ''
+        env:
+          HOME: /root
+        run: |
+          mkdir -p bin
+          make build EDITION=dev DEVICE=epix2pro47mm SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key \
+            OUTPUT=bin/control-dev.prg
+          ls -l bin/control-dev.prg
+
+      # The same make export a developer runs before an upload and release.yml runs at a tag, with the
+      # matrix entry's make variable read into an array, as release.yml reads it. It refuses a tree
+      # with uncommitted work, which a fresh checkout is not, and searches the bundle for the
+      # development build's code itself (LEAK_CHECK in the Makefile): a listing's must hold none,
+      # Ferrata Beta's all of it, with its beta's name. Here a listing's is searched again with the
+      # control above, which make export has not got: without one the check only names it missing.
+      #
+      # A listing's stamp, the About page's version and commit (#311), is removed first and looked for
+      # after, as Heartrate Time's export job does: no build of that app runs before the export in this
+      # job, so the removal guards against a step added later, as an export that had stopped writing
+      # its own stamp would otherwise pass on one left behind, and release.yml, exporting on a fresh
+      # checkout, would ship "not stamped". The manifest's version and the commit checked out, without
+      # -dirty. HOME as in the build job.
+      - name: Export the store bundle
+        shell: bash
+        env:
+          HOME: /root
+          APP: ${{ matrix.app }}
+          BUNDLE: ${{ matrix.bundle }}
+          BUNDLE_MAKE: ${{ matrix.make }}
+          STAMP: ${{ matrix.stamp }}
+          MANIFEST: ${{ matrix.manifest }}
+        run: |
+          read -r -a args <<< "$BUNDLE_MAKE"
+          rm -rf export
+          test -z "$STAMP" || rm -rf "$STAMP/resources-stamp"
+          make export "${args[@]}" SDK_BIN=/connectiq/bin DEV_KEY=/tmp/ci_key
+          test -f "export/$BUNDLE.iq" || {
+            echo "::error::make export did not write export/$BUNDLE.iq for $APP."; ls -l export; exit 1; }
+          ls -l "export/$BUNDLE.iq"
+          test -n "$STAMP" || exit 0
+
+          commit=$(git -c safe.directory="$PWD" rev-parse HEAD | cut -c1-7)
+          version=$(sed -nE 's/.*<iq:application[^>]* version="([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$MANIFEST")
+          test -n "$commit" && test -n "$version" || {
+            echo "::error::no commit ($commit) or no version in $MANIFEST ($version) to compare the stamp with"; exit 1; }
+          stamp=$STAMP/resources-stamp/strings/stamp.xml
+          grep -qF "<string id=\"AppVersion\">$version</string>" "$stamp" &&
+            grep -qF "<string id=\"AppCommit\">$commit</string>" "$stamp" || {
+            echo "::error::make export did not write $APP's stamp, version $version and commit $commit (#311)"
+            cat "$stamp" || true; git -c safe.directory="$PWD" status --porcelain --untracked-files=all; exit 1; }
+          python3 tools/check-dev-leak.py --require --control bin/control-dev.prg "export/$BUNDLE.iq"
 
   # The unit tests (#46), as Matrix Time runs them: jobs of their own, so a red here is not read as a
   # compile failure. monkeydo pushes the test build into a running simulator, a GUI application;

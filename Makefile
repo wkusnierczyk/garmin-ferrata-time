@@ -662,7 +662,9 @@ replay:
 	@$(PYTHON) tools/fit2replay.py "$(FIT)" -o $(REPLAY_JSON) && echo "$(REPLAY_JSON)"
 
 # The store bundle (#140): every product in the app's manifest, signed with the developer key (the
-# store's identity for the app, so never CI's throwaway one), in release mode. About 70 s.
+# store's identity for the app), in release mode. About 70 s. build.yml's export job runs it on every
+# dev-* push and pull request into one with CI's throwaway key (#12), to prove every product builds:
+# such a bundle is not Ferrata to the store, and is never uploaded or kept.
 # Uploading a bundle publishes it at once (playbook, reference/store.md), so which one goes where:
 #   make export VERSION=beta                 export/FerrataTime-dev-beta.iq, Ferrata Beta, the store beta
 #                                            (BETA_ID, #183): the development build (#311), named Ferrata
