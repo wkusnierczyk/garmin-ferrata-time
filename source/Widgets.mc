@@ -169,17 +169,24 @@ module Widgets {
         return y0 - (span > 0 ? (net - lo) / span : 0.0) * h;
     }
 
-    // The route between two distances, painted with a round brush of radius r.
+    // The route between two distances, painted with a round brush of radius r. The route is straight
+    // between section ends, so one stroke to each section end in the stretch and one to its end, as
+    // the sections are drawn: at the Daubenhorn's head 2 strokes, where a stroke every 8 m took 80,
+    // and the frame there came near the watchdog (#132).
     function stretch(d as Draw, lo as Float, hi as Float, x0 as Float, w as Float, y0 as Float, h as Float,
             c as Number, r as Float) as Void {
         var td = Climb.totalD().toFloat();
-        var px = x0 + lo / td * w, py = profileY(lo, y0, h);
-        var dd = lo;
-        // Every 8 m: smooth at this scale, and half the circles of every 4 m.
-        while (dd < hi) {
-            dd += 8;
-            if (dd > hi) { dd = hi; }
-            var nx = x0 + dd / td * w, ny = profileY(dd, y0, h);
+        var px = x0 + lo / td * w, py = profileY(lo, y0, h), dd = lo;
+        for (var i = Climb.sectionAt(lo); i < Climb.count() && dd < hi; i++) {
+            var e = Climb.dAt(i + 1).toFloat();
+            // A section ending where the stroke is, or of no length, adds nothing.
+            if (e <= dd) { continue; }
+            var nx, ny;
+            if (e < hi) {
+                nx = x0 + e / td * w; ny = profileNetY(Climb.netAt(i + 1).toFloat(), y0, h); dd = e;
+            } else {
+                nx = x0 + hi / td * w; ny = profileY(hi, y0, h); dd = hi;
+            }
             d.brush(px, py, nx, ny, r, c);
             px = nx; py = ny;
         }
