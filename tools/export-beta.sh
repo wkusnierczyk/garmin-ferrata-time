@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make export [DEMO=1] VERSION=beta (#140, #183): Ferrata's or Ferrata Demo's store bundle under the
+# make export [DEMO=1] VERSION=beta (#140, #183): Ferrata Lite's or Ferrata Demo's store bundle under the
 # application id of its store beta, a separate Connect IQ app, with the public id left in the
 # tracked manifest. Matrix Time's tools/export-beta.sh (its #201), cut down: apps have betas here,
 # not editions.
@@ -14,9 +14,10 @@
 # sources, same jungles, same flags.
 #
 # Usage, through the Makefile:
-#   SDK_BIN=... DEV_KEY=... DEMO=1 MANIFEST=manifest-demo.xml BETA_ID=<uuid> \
+#   SDK_BIN=... DEV_KEY=... DEMO=1 EDITION=lite MANIFEST=manifest-demo.xml BETA_ID=<uuid> \
 #   tools/export-beta.sh export/FerrataTime-demo-beta.iq
-#   (Ferrata: DEMO= MANIFEST=manifest.xml, export/FerrataTime-beta.iq)
+#   (Ferrata Lite: DEMO= EDITION=lite MANIFEST=manifest.xml, export/FerrataTime-beta.iq. Ferrata
+#   Premium has no beta, #294: make export refuses EDITION=premium VERSION=beta before this runs.)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -31,6 +32,7 @@ rm -f "$output"
 : "${SDK_BIN:?SDK_BIN is not set; run this through \"make export [DEMO=1] VERSION=beta\"}"
 : "${DEV_KEY:?DEV_KEY is not set; run this through \"make export [DEMO=1] VERSION=beta\"}"
 : "${DEMO?DEMO is not set (empty for Ferrata, 1 for Ferrata Demo)}"
+: "${EDITION:?EDITION is not set (lite or premium)}"
 : "${MANIFEST:?MANIFEST is not set}"
 : "${BETA_ID:?BETA_ID is not set}"
 
@@ -82,12 +84,13 @@ diff "$MANIFEST" "$copy/$MANIFEST" | grep -c '^[<>]' | grep -qx 2 ||
 # The ordinary public export, in the copy. MAKEFLAGS is cleared so that nothing from the outer
 # command line but what is passed here reaches it. EXPORT names the beta, so that what the inner
 # make prints does too. BETA_ID is emptied because the copy's manifest carries the beta id on
-# purpose, which the public export otherwise refuses.
+# purpose, which the public export otherwise refuses; and BETA_COPY=1 lets make check-manifests take
+# that app's pinned beta id in place of its public one (tools/check-manifests.py --beta).
 inner="export/$(basename "$output")"
-app="Ferrata"; [ "$DEMO" = 1 ] && app="Ferrata Demo"
+app="Ferrata"; [ "$EDITION" = premium ] && app="Ferrata Premium"; [ "$DEMO" = 1 ] && app="Ferrata Demo"
 echo "Exporting $app as its beta, $BETA_ID, from a copy of the tree..."
-MAKEFLAGS= MFLAGS= make -C "$copy" --no-print-directory export DEMO="$DEMO" VERSION=public \
-     BETA_ID= EXPORT="$inner" SDK_BIN="$sdk" DEV_KEY="$key"
+MAKEFLAGS= MFLAGS= make -C "$copy" --no-print-directory export DEMO="$DEMO" EDITION="$EDITION" \
+     VERSION=public BETA_ID= BETA_COPY=1 EXPORT="$inner" SDK_BIN="$sdk" DEV_KEY="$key"
 
 # The bundle, not the copy's manifest, is what gets uploaded: check it, and only then give it its
 # name under export/. First the whole archive, every entry read and its checksum tested; then the

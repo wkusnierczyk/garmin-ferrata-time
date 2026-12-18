@@ -11,18 +11,36 @@ KEY      := $(patsubst ~/%,$(HOME)/%,$(DEV_KEY))
 DEVICE   ?= epix2pro47mm
 SIM_PORT ?= 1234
 APP      := FerrataTime
-# Two apps from one source (#140): Ferrata, the app, reads the sensors (ferrata.jungle, manifest.xml);
-# DEMO=1 builds Ferrata Demo, the made-up climb always on and nothing recorded, an app of its own with
-# its own id and name (demo.jungle, manifest-demo.xml). Each its own .prg, so both can be on a watch.
-# The app's jungle comes last: monkey.jungle names no manifest.
+# Three apps from one source. Ferrata, the app, reads the sensors (ferrata.jungle), in two editions
+# (#294, as Matrix Time's #135; #255 decided what each carries): Lite, free, the default
+# (lite.jungle, manifest.xml), and EDITION=premium, Ferrata Premium, paid (premium.jungle,
+# manifest-premium.xml, premium/). DEMO=1 builds Ferrata Demo (#140), the made-up climb always on and
+# nothing recorded, an app of its own with its own id and name (demo.jungle, manifest-demo.xml), built
+# from Premium's side of the code (it shows every page, #255) and in no edition: it refuses
+# EDITION=premium. Each its own .prg, so all three can be on a watch. The jungle that names the
+# manifest comes last: monkey.jungle and ferrata.jungle name none.
 #
-# DEMO and REPLAY are taken from the command line only, as Matrix Time takes VERSION: a DEMO=1 or
-# REPLAY=1 left exported in the shell would otherwise quietly build, sideload or export the other app.
-# Their origin is "environment", or "environment override" under make -e, where only override beats it.
+# DEMO, REPLAY and EDITION are taken from the command line only, as Matrix Time takes VERSION: a
+# DEMO=1, REPLAY=1 or EDITION=premium left exported in the shell would otherwise quietly build,
+# sideload or export another app. Their origin is "environment", or "environment override" under
+# make -e, where only override beats it. Lite is the default, so a slip never builds the paid edition
+# (playbook, reference/editions.md: no development build here).
 ## 1 builds Ferrata Demo; command line only
 DEMO ?=
 ifneq ($(findstring environment,$(origin DEMO)),)
   override DEMO :=
+endif
+## lite, the free edition, or premium, the paid one (Ferrata Premium); command line only
+EDITION ?= lite
+ifneq ($(findstring environment,$(origin EDITION)),)
+  override EDITION := lite
+endif
+# Exactly one of the two, compared whole: $(filter) splits on white space, so "premium " passed it and
+# then, as no ifeq below matched it, built Lite.
+ifneq ($(EDITION),lite)
+  ifneq ($(EDITION),premium)
+    $(error EDITION must be lite or premium, not "$(EDITION)")
+  endif
 endif
 ## 1 builds the replay build (Ferrata's, simulator only); command line only
 REPLAY ?=
@@ -34,39 +52,55 @@ endif
 # tracked manifest keeps the public id (tools/export-beta.sh). Ferrata Demo goes to the store as a
 # beta first (owner, 2026-11-27); the id below is the beta's from its first upload on. Ferrata has
 # a beta too, for testing the store build before a public release (#183): its id was made for it
-# (a random UUID), and the first upload of `make export VERSION=beta` creates the beta app under it.
+# (a random UUID), and the first upload of `make export VERSION=beta` creates the beta app under it;
+# it is Lite's. Ferrata Premium has no store beta (BETA_ID empty: make export VERSION=beta refuses).
+# Every manifest's id, and these two, are pinned in tools/check-manifests.py.
 ifeq ($(DEMO),1)
 APP_JUNGLE := demo.jungle
 MANIFEST := manifest-demo.xml
 BUILD    := $(APP)-demo
 BETA_ID  := 11675b84-e77b-4984-9d82-9222aa076932
+else ifeq ($(EDITION),premium)
+APP_JUNGLE := ferrata.jungle;premium.jungle
+MANIFEST := manifest-premium.xml
+BUILD    := $(APP)-premium
+BETA_ID  :=
 else
-APP_JUNGLE := ferrata.jungle
+APP_JUNGLE := ferrata.jungle;lite.jungle
 MANIFEST := manifest.xml
 BUILD    := $(APP)
 BETA_ID  := b4137550-01a1-442d-8aa7-aa071a4b4517
 endif
 # REPLAY=1: the replay build (#57, replay.jungle): the recording resources-replay/replay.json, made by
-# make replay, played in the sensors' place in the simulator. The app's, not the demo's. Its own .prg,
-# so it is never mistaken for the app; make sideload refuses it.
+# make replay, played in the sensors' place in the simulator. The app's, in either edition, not the
+# demo's. Its own .prg, so it is never mistaken for the app; make sideload refuses it.
 ifeq ($(REPLAY),1)
-BASE_JUNGLE := monkey.jungle;replay.jungle;$(APP_JUNGLE)
-OUTPUT   := $(APP)-replay.prg
+BASE_JUNGLE := monkey.jungle;replay.jungle
+OUTPUT   := $(BUILD)-replay.prg
 else
-BASE_JUNGLE := monkey.jungle;$(APP_JUNGLE)
+BASE_JUNGLE := monkey.jungle
 OUTPUT   := $(BUILD).prg
 endif
 # The phone app's hello (#125) is in every build but the unit tests', whose runner starts the app
-# around every test: phone.jungle, last, keeps it; test.jungle, in its place for make test, leaves it
-# out (the hello hung the simulator in CI).
-JUNGLE      := $(BASE_JUNGLE);phone.jungle
-TEST_JUNGLE := $(BASE_JUNGLE);test.jungle
+# around every test: phone.jungle keeps it; test.jungle, in its place for make test, leaves it out
+# (the hello hung the simulator in CI). Both only append, and go before the app's jungles, so that the
+# one naming the manifest, the edition's, is last (lite.jungle says why).
+JUNGLE      := $(BASE_JUNGLE);phone.jungle;$(APP_JUNGLE)
+TEST_JUNGLE := $(BASE_JUNGLE);test.jungle;$(APP_JUNGLE)
+# RELEASE=1 builds the .prg the way make export builds the bundle: -r, no debug information. Only a
+# release build can be compared byte for byte (a debug build embeds the absolute build path and line
+# numbers), which is what make check-lite does with it (playbook, reference/editions.md).
+## 1 builds the .prg without debug information, as export does
+RELEASE ?=
+# The products make check-lite compares Lite on; CI passes one per device family.
+## The products check-lite compares Lite on
+DEVICES ?= $(DEVICE)
 # Which store app make export packages for: public, the app's own listing under its manifest's id
 # (for the demo, its public listing, #256), or beta, its store beta under BETA_ID. From the command
 # line only, for the reason DEMO is: VERSION is a common name for an environment variable, and one
 # set to beta would turn a plain make export into a beta export. make check-release reads it as the
 # release instead, x.y.z (#233), the name the family's other faces give it.
-## public, the app's store listing, or beta, its store beta (Ferrata's or Ferrata Demo's), for export; x.y.z for check-release
+## public, the app's store listing, or beta, its store beta (Ferrata Lite's or Ferrata Demo's), for export; x.y.z for check-release
 VERSION ?= public
 ifneq ($(findstring environment,$(origin VERSION)),)
   override VERSION := public
@@ -81,25 +115,29 @@ MONKEYC   = "$(SDK_BIN)/monkeyc"
 MONKEYDO  = "$(SDK_BIN)/monkeydo"
 CONNECTIQ = "$(SDK_BIN)/connectiq"
 
-.PHONY: all build sim run sideload export check-manifests clean routes replay fonts check-fonts font-sources check-ttf2bmp \
+.PHONY: all build sim run sideload export check-manifests check-lite clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
   check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
   play-graphics check-release
 
 all: build
 
-# A replay plays in the sensors' place, which the demo does not read.
+# A replay plays in the sensors' place, which the demo does not read; and the demo is no edition.
 define refuse_demo_replay
 @test "$(DEMO)" != 1 || test "$(REPLAY)" != 1 || { echo "The replay build is the app's: REPLAY=1 takes no DEMO=1."; exit 1; }
+@test "$(DEMO)" != 1 || test "$(EDITION)" = lite || { echo "Ferrata Demo has no editions: DEMO=1 takes no EDITION=$(EDITION)."; exit 1; }
 endef
 
-## Build the .prg for DEVICE [DEMO=1: Ferrata Demo; REPLAY=1: the replay build]
+# The app's name in what make prints.
+NAME := $(if $(filter 1,$(DEMO)),Ferrata Demo,$(if $(filter premium,$(EDITION)),Ferrata Premium,Ferrata))
+
+## Build the .prg for DEVICE [EDITION=premium: Ferrata Premium; DEMO=1: Ferrata Demo; REPLAY=1: the replay build; RELEASE=1]
 build:
 	$(refuse_demo_replay)
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make $(or $(MAKECMDGOALS),build) DEV_KEY=/path/to/developer_key"; exit 1; }
 	@test "$(REPLAY)" != 1 || test -f $(REPLAY_JSON) || { echo "No recording at $(REPLAY_JSON). Make one: make replay FIT=/path/to/track.fit"; exit 1; }
-	@echo "Building $(if $(filter 1,$(DEMO)),Ferrata Demo,Ferrata) for $(DEVICE)$(if $(filter 1,$(REPLAY)), (replay))..."
-	@$(MONKEYC) -f "$(JUNGLE)" -d $(DEVICE) -y "$(KEY)" -w -o $(OUTPUT)
+	@echo "Building $(NAME) for $(DEVICE)$(if $(filter 1,$(REPLAY)), (replay))$(if $(RELEASE), as a release build)..."
+	@$(MONKEYC) -f "$(JUNGLE)" -d $(DEVICE) -y "$(KEY)" -w $(if $(RELEASE),-r) -o $(OUTPUT)
 	@echo "Build complete: $(OUTPUT)"
 
 ## Start the simulator unless it is running
@@ -113,8 +151,9 @@ sim:
 run: build sim
 	@$(MONKEYDO) $(OUTPUT) $(DEVICE)
 
-## Build for the connected watch and copy it over USB (MTP; brew install libmtp) [DEMO=1: Ferrata Demo]
+## Build for the connected watch and copy it over USB (MTP; brew install libmtp) [EDITION=premium: Ferrata Premium; DEMO=1: Ferrata Demo]
 sideload:
+	$(refuse_demo_replay)
 	@test "$(REPLAY)" != 1 || { echo "The replay build is for the simulator only."; exit 1; }
 	@watch=$$(CIQ_HOME="$(CIQ_HOME)" tools/sideload.sh detect) || exit 1; \
 	echo "Watch detected: $$watch"; \
@@ -449,8 +488,9 @@ PLAY_PYTHON ?= python3
 play-graphics:
 	"$(PLAY_PYTHON)" tools/play-graphics.py
 
-## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); DEMO=1
-## runs them in Ferrata Demo's build, REPLAY=1 in the replay build, on resources-replay/replay.json
+## Run the unit tests in the simulator (source/tests/; Toybox.Test, built with --unit-test); EDITION=premium
+## runs them in Ferrata Premium's build (premium/source/tests/ too), DEMO=1 in Ferrata Demo's,
+## REPLAY=1 in the replay build, on resources-replay/replay.json
 # monkeydo exits 1 whether the suite passes or not, so the anchored summary line is the gate, as in
 # Matrix Time (playbook, reference/testing.md). A run that cannot reach the simulator prints no
 # summary and fails the same way. Only one monkeydo session at a time: a second one hangs.
@@ -466,7 +506,7 @@ test:
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make test DEV_KEY=/path/to/developer_key"; exit 1; }
 	@test "$(REPLAY)" != 1 || test -f $(REPLAY_JSON) || { echo "No recording at $(REPLAY_JSON). Make one: make replay FIT=/path/to/track.fit"; exit 1; }
 	@$(MAKE) --no-print-directory sim
-	@echo "Building the unit tests for $(DEVICE)$(if $(filter 1,$(DEMO)), (Ferrata Demo))$(if $(filter 1,$(REPLAY)), (replay))..."
+	@echo "Building $(NAME)'s unit tests for $(DEVICE)$(if $(filter 1,$(REPLAY)), (replay))..."
 	@$(MONKEYC) -f "$(TEST_JUNGLE)" -d $(DEVICE) -y "$(KEY)" -w --unit-test -o $(TEST_OUTPUT)
 	@echo "Running the unit tests in the simulator..."
 	@$(MONKEYDO) $(TEST_OUTPUT) $(DEVICE) -t 2>&1 | tee $(TEST_LOG); \
@@ -500,16 +540,19 @@ replay:
 #   make export                       export/FerrataTime.iq, Ferrata's listing
 #   make export DEMO=1 VERSION=beta   export/FerrataTime-demo-beta.iq, Ferrata Demo's store beta (BETA_ID)
 #   make export DEMO=1                export/FerrataTime-demo.iq, Ferrata Demo's listing (#256), which
-#                                     release.yml builds at every tag
-## Build the signed .iq store bundle [DEMO=1 VERSION=public|beta]
+#                                     release.yml builds at every tag, as it does the two below
+#   make export EDITION=premium       export/FerrataTime-premium.iq, Ferrata Premium's listing (#294),
+#                                     paid: priced at its first upload, never published free first
+## Build the signed .iq store bundle [EDITION=premium DEMO=1 VERSION=public|beta]
 export: check-manifests
+	$(refuse_demo_replay)
 	@test "$(REPLAY)" != 1 || { echo "The replay build is for the simulator only."; exit 1; }
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make export DEV_KEY=/path/to/developer_key"; exit 1; }
 	@rm -f $(EXPORT)
 ifeq ($(VERSION),beta)
-	@test -n "$(BETA_ID)" || { echo "No BETA_ID is set for this app."; exit 1; }
-	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" DEMO="$(DEMO)" MANIFEST="$(MANIFEST)" BETA_ID="$(BETA_ID)" \
-	  tools/export-beta.sh $(EXPORT)
+	@test -n "$(BETA_ID)" || { echo "$(NAME) has no store beta: no BETA_ID is set for it."; exit 1; }
+	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" DEMO="$(DEMO)" EDITION="$(EDITION)" MANIFEST="$(MANIFEST)" \
+	  BETA_ID="$(BETA_ID)" tools/export-beta.sh $(EXPORT)
 else
 	@test "$(VERSION)" = public || { echo 'VERSION must be public or beta, not "$(VERSION)".'; exit 1; }
 	@id=$$(sed -nE 's/.*<iq:application[^>]* id="([^"]*)".*/\1/p' $(MANIFEST) | tr -d '-' | tr '[:upper:]' '[:lower:]'); \
@@ -533,16 +576,33 @@ mip:
 check-mip:
 	@$(PYTHON) tools/mip-jungle.py
 
-# Pure Python, no SDK.
-## Check that manifest-demo.xml is manifest.xml but for the app id, name and the sensors' permissions
+# Pure Python, no SDK. BETA_COPY=1 is tools/export-beta.sh's, for the copy of the tree it exports a
+# beta from, whose manifest carries the beta's id on purpose: the check then takes that app's pinned
+# beta id as well as its public one. From the command line only, for the reason DEMO is.
+BETA_COPY ?=
+ifneq ($(findstring environment,$(origin BETA_COPY)),)
+  override BETA_COPY :=
+endif
+## Check the three apps' manifests against their pinned ids and each other, and the jungles' exclusions
 check-manifests:
-	@echo "Checking the two apps' manifests against each other..."
-	@$(PYTHON) tools/check-manifests.py
+	@echo "Checking the three apps' manifests and jungles..."
+	@$(PYTHON) tools/check-manifests.py $(if $(filter 1,$(BETA_COPY)),--beta)
+
+# The Lite invariant (#294, as Matrix Time's #135): the Premium-only files (premium/, premium.jungle,
+# manifest-premium.xml) must leave Lite's release build byte for byte what it was. The script builds
+# Lite twice per product in DEVICES, here and in a copy of the tree without those files, and compares
+# the release PRGs. It cannot see a (:premium) member leaking out of a shared file (the copy has the
+# same file): source/tests/EditionTest.mc does. About 15 s a product.
+## Check that Premium's files leave Lite's release build alone [DEVICES]
+check-lite:
+	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make check-lite DEV_KEY=/path/to/developer_key"; exit 1; }
+	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" tools/check-lite-invariant.sh $(DEVICES)
 
 # What release.yml checks before it builds anything (#233), run here before the tag exists: the
-# released apps' manifests (Ferrata's and Ferrata Demo's, tools/release-notes.py) are not ahead of
-# VERSION, CHANGELOG.md has a dated, non-empty section "## VERSION -- YYYY-MM-DD", and each app's
-# store texts, store/lite/ for Ferrata and store/demo/ for Ferrata Demo (#256), have the description
+# released apps' manifests (Ferrata's, Ferrata Premium's and Ferrata Demo's, tools/release-notes.py)
+# are not ahead of VERSION, CHANGELOG.md has a dated, non-empty section "## VERSION -- YYYY-MM-DD",
+# and each app's store texts, store/lite/ for Ferrata, store/premium/ for Ferrata Premium (#294) and
+# store/demo/ for Ferrata Demo (#256), have the description
 # and, when its manifest is at VERSION, its What's New. On success it prints the notes the
 # draft release would get. Pure Python, no SDK. It does not check that the tag would be on main: the
 # workflow does, when there is a tag. VERSION is the release here, x.y.z without the tag's v; its
@@ -556,6 +616,7 @@ check-release:
 ## Remove build output
 clean:
 	rm -f $(APP).prg $(APP).prg.debug.xml $(APP)-replay.prg $(APP)-replay.prg.debug.xml \
+	  $(APP)-premium.prg $(APP)-premium.prg.debug.xml $(APP)-premium-replay.prg $(APP)-premium-replay.prg.debug.xml \
 	  $(APP)-demo.prg $(APP)-demo.prg.debug.xml $(TEST_OUTPUT) $(TEST_OUTPUT).debug.xml $(TEST_LOG) \
 	  $(APP)*-fit_contributions.json test_build-fit_contributions.json
 	rm -rf export

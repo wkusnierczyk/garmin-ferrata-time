@@ -104,3 +104,20 @@ dependencies {
 
     testImplementation(libs.junit4)
 }
+
+// The JVM tests read files at the repository's root: the manifests and the Makefile's BETA_IDs
+// (FerrataAppTest), source/PageSet.mc and the site's stills and animations (PagesTest), and
+// source/Sounds.mc (MomentTest). Declared as the test task's inputs, so that a change there reruns the
+// tests instead of taking their result from the build cache (as CI did for #294's Makefile).
+tasks.withType<Test>().configureEach {
+    val repo = rootProject.layout.projectDirectory.dir("../..")
+    inputs.files(
+        repo.file("Makefile"),
+        repo.file("manifest.xml"),
+        repo.file("manifest-demo.xml"),
+        repo.file("source/PageSet.mc"),
+        repo.file("source/Sounds.mc"),
+    ).withPropertyName("repositoryFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(repo.dir("docs/stills")).withPropertyName("stills").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(repo.dir("docs/gifs")).withPropertyName("animations").withPathSensitivity(PathSensitivity.RELATIVE)
+}
