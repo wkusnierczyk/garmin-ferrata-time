@@ -357,7 +357,7 @@ module DaylightTest {
     (:test, :demo)
     function theDemosSunset(logger as Logger) as Boolean {
         MarginTest.none();
-        Numbers.useDemoDestination();
+        Numbers.useDestination(RouteTest.demo());
         Climb.use(RouteTest.demo(), :ferrata);
         var st = Climb.State.placed(0.0, 0.0, 0.0, Climb.PACE, Climb.START_CLOCK.toFloat(), 25);
         var sunset = Numbers.demoSunset(st);

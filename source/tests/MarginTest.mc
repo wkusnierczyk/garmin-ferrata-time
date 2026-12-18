@@ -13,20 +13,18 @@ module MarginTest {
 
     function at(d as Float, pace as Float) as Climb.State { return GradesTest.at(d, pace); }
 
-    // As the app is in 0.2.0: no destination, no emergency number, no tracker's rest of the approach,
-    // and the layouts worked out again.
+    // No destination (a route without one), no emergency number, no tracker's rest of the approach, and
+    // the layouts worked out again.
     function none() as Void {
-        Numbers.destination = null;
-        Numbers.sos = null;
-        Numbers.ride = :car;
+        Numbers.useDestination(null);
         Numbers.toHead = null;
         Numbers.forget();
     }
 
     function name(k as Symbol?) as String {
         if (k == null) { return "-"; }
-        var ks = [:clock, :watch, :summit, :car, :bus, :phone, :walker, :runner] as Array<Symbol>;
-        var ns = ["clock", "watch", "summit", "car", "bus", "phone", "walker", "runner"] as Array<String>;
+        var ks = [:clock, :watch, :summit, :cable, :bus, :car, :phone, :walker, :runner] as Array<Symbol>;
+        var ns = ["clock", "watch", "summit", "cable", "bus", "car", "phone", "walker", "runner"] as Array<String>;
         for (var i = 0; i < ks.size(); i++) { if (ks[i] == k) { return ns[i]; } }
         return "?";
     }
@@ -107,14 +105,14 @@ module MarginTest {
         // Started at 23:20: the top at 0:10, the ride at 0:30, its last departure at 1:00.
         var st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 1400.0, 25);
         Numbers.destination = [20.0, 60.0];
-        Test.assertEqualMessage(cells(st, false), "clock 23:20, car 0:30, summit 0:10, car 1:00, -, walker 0:30", "page 22 past midnight");
-        Test.assertEqualMessage(cells(st, true), "watch 0:00, car 1:10, summit 0:50, car 1:40, -, walker 0:30", "page 23 past midnight");
+        Test.assertEqualMessage(cells(st, false), "clock 23:20, cable 0:30, summit 0:10, cable 1:00, -, walker 0:30", "page 22 past midnight");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, cable 1:10, summit 0:50, cable 1:40, -, walker 0:30", "page 23 past midnight");
         // Started at 8:00:36, the ride 20.3 minutes after the top: the arrival shown 9:10, the margin
         // from it, 0:50, as page 23's 2:00 less 1:10.
         st = Climb.State.placed(0.0, 0.0, 0.0, 1.0, 480.6, 25);
         Numbers.destination = [20.3, 600.0];
-        Test.assertEqualMessage(cells(st, false), "clock 8:00, car 9:10, summit 8:50, car 10:00, -, walker 0:50", "page 22 to the minute");
-        Test.assertEqualMessage(cells(st, true), "watch 0:00, car 1:10, summit 0:50, car 2:00, -, walker 0:50", "page 23 agrees");
+        Test.assertEqualMessage(cells(st, false), "clock 8:00, cable 9:10, summit 8:50, cable 10:00, -, walker 0:50", "page 22 to the minute");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, cable 1:10, summit 0:50, cable 2:00, -, walker 0:50", "page 23 agrees");
         none();
         return true;
     }
@@ -127,8 +125,8 @@ module MarginTest {
         none();
         Climb.use(DescentTest.dipRoute(), :ferrata);
         var st = at(0.0, 1.0);
-        Test.assertEqualMessage(cells(st, false), "clock 8:00, car –:––, summit 8:50, car –:––, phone ---, walker –:––", "page 22");
-        Test.assertEqualMessage(cells(st, true), "watch 0:00, car –:––, summit 0:50, car –:––, phone ---, walker –:––", "page 23");
+        Test.assertEqualMessage(cells(st, false), "clock 8:00, cable –:––, summit 8:50, cable –:––, phone ---, walker –:––", "page 22");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, cable –:––, summit 0:50, cable –:––, phone ---, walker –:––", "page 23");
         var c = Numbers.marginCells(PagesTest.draw(), Numbers.times(st), false);
         Test.assertEqualMessage(c[0][1] as Number, Widgets.GREEN, "now green");
         Test.assertEqualMessage(c[2][1] as Number, Widgets.WARNING, "the top yellow");
@@ -158,8 +156,8 @@ module MarginTest {
         var st = at(0.0, 1.0), d = PagesTest.draw();
         // The top at 8:50, the ride 20 minutes on, at 9:10.
         Numbers.destination = [20.0, 640.0];
-        Test.assertEqualMessage(cells(st, false), "clock 8:00, car 9:10, summit 8:50, car 10:40, -, - 1:30", "an hour and a half");
-        Test.assertEqualMessage(cells(st, true), "watch 0:00, car 1:10, summit 0:50, car 2:40, -, - 1:30", "page 23");
+        Test.assertEqualMessage(cells(st, false), "clock 8:00, cable 9:10, summit 8:50, cable 10:40, -, - 1:30", "an hour and a half");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, cable 1:10, summit 0:50, cable 2:40, -, - 1:30", "page 23");
         var c = Numbers.marginCells(d, Numbers.times(st), false);
         Test.assertEqualMessage(c[1][1] as Number, Widgets.REST, "the arrival's ride blue");
         Test.assertEqualMessage(c[3][1] as Number, Widgets.RED, "the last departure's red");
@@ -174,12 +172,12 @@ module MarginTest {
             Test.assertEqualMessage((Numbers.marginCells(d, Numbers.times(st), false)[5][3] as Number), want[k][2] as Number, "its colour at " + m);
         }
         Numbers.destination = [20.0, 540.0];
-        Test.assertEqualMessage(cells(st, false), "clock 8:00, car 9:10, summit 8:50, car 9:00, phone ?, - 0:00", "missed");
+        Test.assertEqualMessage(cells(st, false), "clock 8:00, cable 9:10, summit 8:50, cable 9:00, phone ?, - 0:00", "missed");
         c = Numbers.marginCells(d, Numbers.times(st), false);
         Test.assertEqualMessage(c[4][1] as Number, Numbers.SOS, "the call sign orange");
         Test.assertEqualMessage(c[4][3] as Number, Numbers.SOS, "and its text");
         Numbers.sos = "112";
-        Test.assertEqualMessage(cells(st, true), "watch 0:00, car 1:10, summit 0:50, car 1:00, phone 112, - 0:00", "the number, page 23");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, cable 1:10, summit 0:50, cable 1:00, phone 112, - 0:00", "the number, page 23");
         none();
         return true;
     }
@@ -376,31 +374,146 @@ module MarginTest {
         return true;
     }
 
-    // Ferrata Demo carries the mock's example destination (owner, 2026-11-30, Q42), and puts it in use
-    // as it starts; the demo's pages then show the arrival, the last departure and the margin.
-    (:test, :demo)
+    // Ferrata Demo's route carries the mock's example destination (owner, 2026-11-30, Q42; #83): a cable
+    // car 20 minutes' walk from the top, its last departure 13:30 all year, 112. The demo's feed puts it
+    // in use, as the app's does its route's, and its pages show the arrival, the last departure and the
+    // margin, the last departure picked for the date of times' base, whatever it is.
+    (:test)
     function theDemoHasADestination(logger as Logger) as Boolean {
         none();
-        var x = Numbers.demoDestination();
-        Test.assertMessage(x != null, "the demo's destination");
-        Numbers.useDemoDestination();
-        var dst = Numbers.destination;
-        Test.assertMessage(dst != null && dst[0] == 20.0 && dst[1] == 810.0, "20 minutes' walk, the last car at 13:30");
+        Numbers.useDestination(RouteTest.demo());
         Test.assertMessage(Numbers.sos != null && (Numbers.sos as String).equals("112"), "its emergency number");
+        Test.assertEqualMessage(Numbers.ride, :cable, "a cable car");
         Climb.use(RouteTest.demo(), :ferrata);
         var st = Climb.State.placed(0.0, 0.0, 0.0, Climb.PACE, Climb.START_CLOCK.toFloat(), 25);
-        Test.assertEqualMessage(cells(st, false), "clock 8:22, car 11:28, summit 11:08, car 13:30, -, - 2:02", "the demo from the head");
+        Test.assertEqualMessage(cells(st, false), "clock 8:22, cable 11:28, summit 11:08, cable 13:30, -, - 2:02", "the demo from the head");
+        none();
+        var f = new TestFeed(RouteTest.demo(), false, true);
+        Test.assertMessage(Numbers.destination != null && Numbers.ride == :cable, "the feed's route's");
+        f.use(GradesTest.sulzfluh());
+        Test.assertEqualMessage(Numbers.ride, :car, "another route's, picked");
         none();
         return true;
     }
 
-    // Ferrata ships with no destination (#83): pages 22 and 23's destination cells dim.
-    (:test, :nodemo)
-    function theAppHasNoDestination(logger as Logger) as Boolean {
+    // The last departure on a date (#83), month * 100 + day: the entry whose range holds it, both ends
+    // included, a range across the year end too; outside every range, none.
+    (:test)
+    function theLastDepartureByDate(logger as Logger) as Boolean {
+        var gemmi = [[515, 625, 1020], [626, 912, 1080], [913, 1114, 1020]] as Array<Array<Number> >;
+        var want = [[514, -1], [515, 1020], [625, 1020], [626, 1080], [701, 1080], [912, 1080], [913, 1020],
+            [1114, 1020], [1115, -1], [101, -1], [1231, -1]] as Array<Array<Number> >;
+        for (var i = 0; i < want.size(); i++) {
+            var got = Numbers.lastOn(gemmi, want[i][0]), w = want[i][1];
+            Test.assertMessage(w < 0 ? got == null : got != null && got == w.toFloat(), "the Gemmi on " + want[i][0] + ": " + got);
+        }
+        var winter = [[1201, 228, 965], [301, 1130, 1050]] as Array<Array<Number> >;
+        want = [[1201, 965], [1231, 965], [101, 965], [228, 965], [229, -1], [301, 1050], [1130, 1050]] as Array<Array<Number> >;
+        for (var i = 0; i < want.size(); i++) {
+            var got = Numbers.lastOn(winter, want[i][0]), w = want[i][1];
+            Test.assertMessage(w < 0 ? got == null : got != null && got == w.toFloat(), "across the year end on " + want[i][0] + ": " + got);
+        }
+        Test.assertMessage(Numbers.lastOn([[101, 1231, 810]] as Array<Array<Number> >, 229) == 810.0, "all year, the leap day too");
+        return true;
+    }
+
+    // A Julian day number's date as month * 100 + day, Sun.jdn's inverse, over the leap day and the
+    // year's end.
+    (:test)
+    function aJulianDaysDate(logger as Logger) as Boolean {
+        var dates = [[2026, 12, 18], [2026, 12, 31], [2027, 1, 1], [2027, 2, 28], [2027, 3, 1], [2028, 2, 28],
+            [2028, 2, 29], [2028, 3, 1], [2027, 6, 26], [2100, 3, 1]] as Array<Array<Number> >;
+        for (var i = 0; i < dates.size(); i++) {
+            var d = dates[i];
+            Test.assertEqualMessage(Numbers.monthDay(Sun.jdn(d[0], d[1], d[2])), d[1] * 100 + d[2], "the date " + d);
+        }
+        var day = Sun.jdn(2027, 1, 1), was = 0;
+        for (var k = 0; k < 365; k++) {
+            var md = Numbers.monthDay(day + k);
+            Test.assertMessage(md > was && md % 100 >= 1 && md % 100 <= 31, "day " + k + " of 2027: " + md);
+            was = md;
+        }
+        return true;
+    }
+
+    // A route's destination in use (Numbers.useDestination): its walk, its ride and its emergency
+    // number, its last departure picked for a date (destinationFor, times' base day), none out of
+    // season; a route without one, or none, leaves none.
+    (:test)
+    function aRoutesDestination(logger as Logger) as Boolean {
         none();
-        Test.assertMessage(Numbers.demoDestination() == null, "none in the app");
-        Numbers.useDemoDestination();
-        Test.assertMessage(Numbers.destination == null && Numbers.sos == null, "still none");
+        Numbers.useDestination(GradesTest.daubenhorn());
+        Test.assertEqualMessage(Numbers.ride, :cable, "the Gemmi's cable car");
+        Test.assertEqualMessage(Numbers.sos as String, "144", "144");
+        var d = Numbers.destinationFor(Sun.jdn(2027, 7, 1)) as Array<Float?>;
+        Test.assertMessage(d[0] == 105.0 && d[1] == 1080.0, "1 July: 105 minutes, 18:00");
+        d = Numbers.destinationFor(Sun.jdn(2027, 6, 1)) as Array<Float?>;
+        Test.assertMessage(d[0] == 105.0 && d[1] == 1020.0, "1 June: 17:00");
+        d = Numbers.destinationFor(Sun.jdn(2026, 12, 18)) as Array<Float?>;
+        Test.assertMessage(d[0] == 105.0 && d[1] == null, "18 December: the walk, no last departure");
+        Test.assertMessage(Numbers.destination == d, "kept");
+        Numbers.useDestination(GradesTest.sulzfluh());
+        Test.assertEqualMessage(Numbers.ride, :car, "the Sulzfluh's car");
+        Test.assertEqualMessage(Numbers.sos as String, "1414", "1414");
+        d = Numbers.destinationFor(Sun.jdn(2027, 7, 1)) as Array<Float?>;
+        Test.assertMessage(d[0] == 150.0 && d[1] == null, "150 minutes, never a last departure");
+        Numbers.useDestination(DescentTest.dipRoute());
+        Test.assertMessage(Numbers.destination == null && Numbers.sos == null && Numbers.ride == :cable, "a route without one");
+        Numbers.useDestination(GradesTest.sulzfluh());
+        Numbers.useDestination(null);
+        Test.assertMessage(Numbers.destination == null && Numbers.sos == null && Numbers.ride == :cable, "none");
+        return true;
+    }
+
+    // The arrival without a last departure (#83): the Sulzfluh by the climber's own car, or a cable car
+    // out of season. The arrival shown, its ride blue, the value white; the last departure, the hint and
+    // the margin dim, as without a destination, the hint the route's number. Pages 24 and 25 show the
+    // arrival too, with the car.
+    (:test)
+    function anArrivalWithoutALastDeparture(logger as Logger) as Boolean {
+        none();
+        Climb.use(DescentTest.dipRoute(), :ferrata);
+        Numbers.useDestination(GradesTest.sulzfluh());
+        var st = at(0.0, 1.0), d = PagesTest.draw();
+        // The top at 8:50, the car 150 minutes on, at 11:20.
+        Test.assertEqualMessage(cells(st, false), "clock 8:00, car 11:20, summit 8:50, car –:––, phone 1414, walker –:––", "page 22 by car");
+        Test.assertEqualMessage(cells(st, true), "watch 0:00, car 3:20, summit 0:50, car –:––, phone 1414, walker –:––", "page 23 by car");
+        var t = Numbers.times(st), c = Numbers.marginCells(d, t, false);
+        Test.assertEqualMessage(c[1][1] as Number, Widgets.REST, "the arrival's car blue");
+        Test.assertEqualMessage(c[1][3] as Number, Numbers.WHITE, "its time white");
+        var dim = [3, 4, 5] as Array<Number>;
+        for (var k = 0; k < dim.size(); k++) {
+            Test.assertEqualMessage(c[dim[k]][1] as Number, 0x4a5050, "cell " + dim[k] + "'s sign dim");
+            Test.assertEqualMessage(c[dim[k]][3] as Number, 0x7f8a8a, "cell " + dim[k] + "'s text dim");
+        }
+        Test.assertEqualMessage(Numbers.marginHours(t, true), 1, "page 23's hours from the arrival");
+        var rows = Numbers.daylightCells(d, t, [-1, -1, -1] as Array<Number>, false);
+        Test.assertEqualMessage(rows[2][0] as Symbol, :car, "page 24's destination the car");
+        Test.assertEqualMessage(rows[2][2] as String, "11:20", "at 11:20");
+        Test.assertEqualMessage(rows[2][1] as Number, Widgets.REST, "blue");
+        // A cable car out of season: its walk, no last departure.
+        none();
+        Numbers.destination = [105.0, null];
+        Numbers.sos = "144";
+        Test.assertEqualMessage(cells(st, false), "clock 8:00, cable 10:35, summit 8:50, cable –:––, phone 144, walker –:––", "out of season");
+        none();
+        return true;
+    }
+
+    // By car, what pages 22 and 23 draw fits, keeps to its columns and is in its colours (drawn), the
+    // arrival with its car, the rest dim.
+    // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
+    (:test, :noreplay, :nodemo)
+    function byCarFits(logger as Logger) as Boolean {
+        var d = NextTest.recorder();
+        for (var k = 0; k < 2; k++) {
+            none();
+            Climb.use(GradesTest.sulzfluh(), :ferrata);
+            Numbers.useDestination(GradesTest.sulzfluh());
+            var sts = someStates();
+            for (var s = 0; s < sts.size(); s++) { drawn(d, sts[s], k == 1, "by car, page " + (22 + k) + " at state " + s); }
+        }
+        none();
         return true;
     }
 

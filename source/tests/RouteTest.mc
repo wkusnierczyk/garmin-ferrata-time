@@ -601,4 +601,67 @@ module RouteTest {
         Test.assertEqualMessage(Climb.START_ALT, 1700, "Partnun");
         return true;
     }
+
+    // The destination (#83), as the route tool writes it: [the walk in minutes, the ride, the emergency
+    // number, the last departures by date range, [from, to, the minute of the day], from and to as
+    // month * 100 + day]. The Daubenhorn's the Gemmi's cable car, by season; the Sulzfluh's the car at
+    // Garstett P6, with no last departure; the demo's 13:30 all year.
+    (:test)
+    function theBundledDestinations(logger as Logger) as Boolean {
+        var d = GradesTest.daubenhorn().destination as Array;
+        Test.assertEqualMessage(d[0] as Float, 105.0, "the Daubenhorn's walk");
+        Test.assertEqualMessage(d[1] as Symbol, :cable, "the cable car");
+        Test.assertEqualMessage(d[2] as String, "144", "144");
+        Test.assertEqualMessage((d[3] as Array).toString(), [[515, 625, 1020], [626, 912, 1080], [913, 1114, 1020]].toString(), "by season");
+        d = GradesTest.sulzfluh().destination as Array;
+        Test.assertEqualMessage(d[0] as Float, 150.0, "the Sulzfluh's walk");
+        Test.assertEqualMessage(d[1] as Symbol, :car, "the car");
+        Test.assertEqualMessage(d[2] as String, "1414", "1414");
+        Test.assertMessage((d[3] as Object?) == null, "no last departure");
+        d = demo().destination as Array;
+        Test.assertEqualMessage(d[0] as Float, 20.0, "the demo's walk");
+        Test.assertEqualMessage(d[1] as Symbol, :cable, "its cable car");
+        Test.assertEqualMessage(d[2] as String, "112", "112");
+        Test.assertEqualMessage((d[3] as Array).toString(), [[101, 1231, 810]].toString(), "13:30 all year");
+        Test.assertMessage((source()["destination"] as Object?) == null && (Route.fromJson(source()) as Route).destination == null, "none without one");
+        return true;
+    }
+
+    // A destination the app cannot read is left out, the route climbed without it (it feeds only pages
+    // 22 to 27); one with only the walk and the ride is read, a bus too.
+    (:test)
+    function aBadDestinationIsLeftOut(logger as Logger) as Boolean {
+        var good = {"name" => "Bus stop", "ride" => "bus", "walk" => 30} as Dictionary;
+        var data = source();
+        data["destination"] = good;
+        var d = (Route.fromJson(data) as Route).destination as Array;
+        Test.assertMessage((d[0] as Float) == 30.0 && (d[1] as Symbol) == :bus && (d[2] as Object?) == null && (d[3] as Object?) == null, "a bus, 30 minutes");
+        var last = {"from" => "12-01", "to" => "02-28", "time" => "16:05"} as Dictionary;
+        data["destination"] = {"name" => "Top station", "ride" => "cable car", "walk" => 5, "last" => [last], "sos" => "+41144"};
+        d = (Route.fromJson(data) as Route).destination as Array;
+        Test.assertEqualMessage((d[3] as Array).toString(), [[1201, 228, 965]].toString(), "across the year end, 16:05");
+        Test.assertEqualMessage(d[2] as String, "+41144", "the number as written");
+        var bad = [
+            "Gemmi",
+            {"ride" => "train", "walk" => 30},
+            {"ride" => "bus"},
+            {"ride" => "bus", "walk" => 0},
+            {"ride" => "bus", "walk" => "30"},
+            {"ride" => "bus", "walk" => 30, "sos" => 144},
+            {"ride" => "bus", "walk" => 30, "last" => "16:05"},
+            {"ride" => "bus", "walk" => 30, "last" => ["16:05"]},
+            {"ride" => "bus", "walk" => 30, "last" => [{"from" => "13-01", "to" => "02-28", "time" => "16:05"}]},
+            {"ride" => "bus", "walk" => 30, "last" => [{"from" => "12-01", "to" => "02-0", "time" => "16:05"}]},
+            {"ride" => "bus", "walk" => 30, "last" => [{"from" => "12-01", "to" => "02-28", "time" => "24:00"}]},
+            {"ride" => "bus", "walk" => 30, "last" => [{"from" => "12-01", "to" => "02-28"}]},
+            {"ride" => "bus", "walk" => 30, "last" => [{"from" => 1201, "to" => "02-28", "time" => "16:05"}]}] as Array;
+        for (var i = 0; i < bad.size(); i++) {
+            data = source();
+            data["destination"] = bad[i];
+            var r = Route.fromJson(data);
+            Test.assertMessage(r != null, "destination " + i + ": the route still read");
+            Test.assertMessage((r as Route).destination == null, "destination " + i + " left out");
+        }
+        return true;
+    }
 }
