@@ -31,6 +31,7 @@ OWNERS_COLOURS = {
     "ff8c1a": "FFAA00",                                                          # call sign (pages 22, 23)
     "ff8a50": "FFAA55",                                                          # voice mode (#232)
     "1f2426": "000000", "3a4245": "555555", "7d8a8e": "AAAAAA",                  # its ring, track, grey
+    "c24e22": "AA5500",                                                          # Ferrata Demo's Premium mark (#297)
 }
 
 

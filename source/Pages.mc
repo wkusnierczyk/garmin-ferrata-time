@@ -107,6 +107,59 @@ module Pages {
         drawPage(pageAt(place), d, st);
     }
 
+    // Ferrata Demo's mark on a page only Ferrata Premium has (PageSet.PREMIUM; #297, the owner's picks
+    // 297.1 A and 297.2 A, 2026-12-18): PREMIUM in Bold at MARK_SIZE, its letters MARK_TRACK apart,
+    // centred in the free arc at the bottom edge, its capitals from 0.910 down to the baseline at
+    // MARK_BASE, in rust, a step lighter than the logo's so it reads on black (on MIP the palette's
+    // AA5500). Always shown on those pages, over the page and under the page dots (View.draw), clear of
+    // every Premium page's figures by 0.012 of the width (the mock-up's check; MarkTest). Ferrata shows
+    // none: its Premium edition is what the mark points to, and Lite has not those pages (#295).
+    (:demo)
+    const MARK = "PREMIUM";
+    (:demo)
+    const MARK_SIZE = 0.0481;
+    (:demo)
+    const MARK_TRACK = 0.0048;
+    (:demo)
+    const MARK_BASE = 0.944;
+    (:demo)
+    const MARK_COLOUR = 0xc24e22;
+    // The letters, and each one's left edge, worked out on first use: the word's width does not
+    // change, and a frame allocates nothing for it (review of #316).
+    (:demo)
+    var markLetters as Array<String>? = null;
+    (:demo)
+    var markAt as Array<Float>? = null;
+
+    (:demo)
+    function premiumMark(d as Draw, place as Number) as Void {
+        if (!PageSet.premium(place)) { return; }
+        var font = d.bold(MARK_SIZE), ls = markLetters, at = markAt;
+        if (ls == null || at == null) {
+            var a = MARK.toCharArray();
+            ls = new Array<String>[a.size()];
+            at = new Array<Float>[a.size()];
+            var x = 0.0;
+            for (var i = 0; i < a.size(); i++) {
+                ls[i] = a[i].toString();
+                at[i] = x;
+                x += d.width(font, ls[i]) + MARK_TRACK;
+            }
+            // The spacing after the last letter is not the word's: centre the letters alone.
+            var left = 0.5 - (x - MARK_TRACK) / 2;
+            for (var i = 0; i < a.size(); i++) { at[i] += left; }
+            markLetters = ls;
+            markAt = at;
+        }
+        for (var i = 0; i < ls.size(); i++) {
+            d.textBase(at[i], MARK_BASE, font, ls[i], MARK_COLOUR, Graphics.TEXT_JUSTIFY_LEFT);
+        }
+    }
+
+    (:nodemo)
+    function premiumMark(d as Draw, place as Number) as Void {
+    }
+
     // Draws a page by its number less 1, the parked ones too (the tests draw every page), pages 16L to
     // 19L as LEFT to LEFT + 3, page 32P as PLAIN. On the approach pages 1 to 7, 12 to 21 and 16L to 19L draw the ferrata
     // not started (approachState): pages 16 to 21 as at its head, 0 of each total and every grade at 0,

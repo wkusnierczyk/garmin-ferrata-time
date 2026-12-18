@@ -38,9 +38,11 @@ star in the top-right corner, on the black ground with no disc and clear of the 
 Premium's is beside Rockits' (owner, 2026-12-18, over #255's "no star"; tools/logo.py).
 
 Ferrata Demo's (--demo) are Premium's pictures under its own names (FerrataDemoCover.png,
-FerrataDemo1.png and so on), since the demo shows every page (#255): its cover is the logo's
-design/logo/phone-play.svg (a white mountain and a rust route on rust, the phone app's icon). The
-mocks draw the Daubenhorn, not the demo's made-up route, as they do for Ferrata's.
+FerrataDemo1.png and so on), since the demo shows every page (#255), with the demo's Premium mark
+(#297) on those only Premium has, as the watch draws it (Pages.premiumMark): page 20 in the gallery
+and the hero. Its cover is the logo's design/logo/phone-play.svg (a white mountain and a rust route
+on rust, the phone app's icon). The mocks draw the Daubenhorn, not the demo's made-up route, as they
+do for Ferrata's.
 
 Everything is deterministic: the same mocks give the same images, and the pinned ghg the same hero,
 byte for byte, for the same pages, so unlike a capture's hero there is no roll to judge. Rerun it whenever a page the
@@ -66,6 +68,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -119,8 +122,40 @@ APPS = {
     "premium": {"out": ROOT / "store" / "premium" / "graphics", "name": "FerrataPremium",
                 "cover": LOGO / "store-premium.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"]},
     "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo",
-             "cover": LOGO / "phone-play.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"]},
+             "cover": LOGO / "phone-play.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"],
+             "mark": True},
 }
+
+
+def source_const(file, name):
+    """A constant of the app's source, as written there (a string's quotes and an array's brackets
+    kept): the one record of the Premium pages and of the mark."""
+    m = re.search(rf"\bconst {name} = ([^;]+?)(?: as Array<String>)?;", (ROOT / "source" / file).read_text(), re.S)
+    if not m:
+        sys.exit(f"source/{file}: no const {name}")
+    return m.group(1).strip()
+
+
+def mark():
+    """Ferrata Demo's Premium mark (#297) as the watch draws it (Pages.premiumMark), in shares of the
+    width, and the pages it is on (PageSet.PREMIUM)."""
+    pages = re.findall(r'"([^"]+)"', source_const("PageSet.mc", "PREMIUM"))
+    m = {name: source_const("Pages.mc", "MARK_" + name) for name in ("SIZE", "TRACK", "BASE", "COLOUR")}
+    return {"pages": pages, "word": source_const("Pages.mc", "MARK").strip('"'), "size": float(m["SIZE"]),
+            "track": float(m["TRACK"]), "base": float(m["BASE"]), "colour": "#" + m["COLOUR"][2:]}
+
+
+# The mark over a dial: the word in the mocks' Bold, letter-spaced, its baseline at the mark's, centred
+# on the letters (SVG spaces after the last letter too: half a spacing back).
+MARK = """([svg, m]) => {
+  const s = document.getElementById(svg), w = s.viewBox.baseVal.width;
+  const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  const at = { x: (0.5 + m.track / 2) * w, y: m.base * w, "text-anchor": "middle", fill: m.colour,
+    "font-family": "Barlow Semi Condensed", "font-weight": 700, "font-size": m.size * w, "letter-spacing": m.track * w };
+  for (const [k, v] of Object.entries(at)) t.setAttribute(k, v);
+  t.textContent = m.word;
+  s.appendChild(t);
+}"""
 
 DEVICE = "epix2pro47mm"   # the Makefile's DEVICE: the product CI builds and tests
 SCREEN = 416              # its screen's edge in px (its simulator.json)
@@ -162,8 +197,9 @@ def devices_dir():
              "install it with the SDK Manager, or set CIQ_DEVICES")
 
 
-def render_pages(mocks, gallery):
-    """Each of the gallery's pages' dial at SCREEN x SCREEN, as RGB images."""
+def render_pages(mocks, gallery, marked=None):
+    """Each of the gallery's pages' dial at SCREEN x SCREEN, as RGB images; with marked (mark()), the
+    Premium mark on its pages."""
     errors, shots = [], []
     with sync_playwright() as p:
         browser = launch(p)
@@ -173,6 +209,9 @@ def render_pages(mocks, gallery):
             site.open_mock(page, mocks, mock)
             page.evaluate(site.SHOW, [svg, pos, False])
             page.evaluate("new Promise(r => requestAnimationFrame(() => r()))")
+            if marked and number in marked["pages"]:
+                page.evaluate(MARK, [svg, marked])
+                page.evaluate("document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => r())))")
             shot = Image.open(io.BytesIO(page.locator("#" + svg).screenshot())).convert("RGB")
             if shot.size != (SCREEN, SCREEN):
                 sys.exit(f"{mock}: #{svg} rendered at {shot.size}, not {SCREEN} x {SCREEN}")
@@ -257,7 +296,7 @@ def main(argv):
             images[f"{name}Cover.png"] = cover(app)
         except RuntimeError as error:
             sys.exit(str(error))
-        shots = render_pages(mocks, app["gallery"])
+        shots = render_pages(mocks, app["gallery"], mark() if app.get("mark") else None)
         images[f"{name}Capture.png"] = shots[0]
         for k, shot in enumerate(shots, 1):
             images[f"{name}{k}.png"] = in_watch(shot, device)
