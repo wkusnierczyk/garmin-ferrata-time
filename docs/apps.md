@@ -31,7 +31,7 @@ Which input an app reads is fixed when it is built, not a setting: the Demo clim
 
 A fourth app from the same source (#311; the family's rule, playbook `reference/editions.md`, *Three builds*): Ferrata Premium's code with a switch on the watch between Lite and Premium, for the owner to test both editions with one install. It is what a bare `make build`, `make sideload` or `make test` builds (`EDITION=dev`; `dev.jungle`, `manifest-dev.xml`, `dev/`), an app of its own with its own id, named **Ferrata Dev** on the watch, so it is told apart from Ferrata and Ferrata Premium in the launcher (owner, 2026-12-18), and its `.prg` is `FerrataTime-dev.prg`, so it sits beside a store install of either edition. It has no listing: it is sideloaded, or uploaded as **Ferrata Beta**, the store beta (the store's name for it; on the watch it is Ferrata Dev as well, one name for the one build), an app of its own under the beta's id (`make export VERSION=beta`, `export/FerrataTime-dev-beta.iq`, the version typed in the store as `manifest-dev.xml`'s with `-beta`), installed from the store so that Garmin Connect's settings show as a store install's do (#183; until 0.6.0 that beta was Lite's).
 
-The switch is the pause menu's **Edition** row, just before About: EDITION, Premium or Lite, the one in use selected; Start sets it and returns to the pause menu. It is Premium until set to Lite, and holds from one start to the next. The code Lite and Premium share asks `Edition.isPremium()` at run time, which in the development build reads the switch and in the two editions is a fact of the build (in Ferrata Demo, Premium), so the switch reaches every difference written that way; Lite's limits (#295) are. Until they land the switch changes nothing on the screen. Nothing of the development build reaches the production builds, Ferrata's, Ferrata Premium's or Ferrata Demo's ([Development](development.md#the-development-build)).
+The switch is the hold-Up list's **Edition** row, just before About, reached from the app's first screen (owner, 2026-12-18): its value line says the way it is, as Premium or as Lite, and Start on it flips it, the list staying open. It is Premium until set to Lite, and holds from one start to the next. The code Lite and Premium share asks `Edition.isPremium()` at run time, which in the development build reads the switch and in the two editions is a fact of the build (in Ferrata Demo, Premium), so the switch reaches every difference written that way; Lite's limits (#295) are. Until they land the switch changes nothing on the screen. Nothing of the development build reaches the production builds, Ferrata's, Ferrata Premium's or Ferrata Demo's ([Development](development.md#the-development-build)).
 
 ### The names on the watch
 
@@ -48,7 +48,7 @@ Every Ferrata on a watch says what it is (owner, 2026-12-18): after the public r
 
 Ferrata Demo, the public showcase, is named Ferrata Demo, its beta too, and its About says demo. No published app's name says Dev or Beta, and no beta's or development build's is the plain product's name: `make check-manifests` pins the names, and `tools/check-dev-leak.py` checks every build and bundle (each bundle by the id in it).
 
-Every app's pause menu ends with **About** ([The climb flow](climb-flow.md#about)): the app's name, its version, the commit it was built from, and its edition, as the table gives it.
+Every app's hold-Up list (Ask) ends with **About**, from every screen, the first ones included ([The climb flow](climb-flow.md#about)): the app's name, its version, the commit it was built from, and its edition, as the table gives it.
 
 ## Controls
 
@@ -57,7 +57,7 @@ Every app's pause menu ends with **About** ([The climb flow](climb-flow.md#about
 | Up, down | change page during the climb; move in a menu, or step the altitude |
 | Start | open the selected route (route list), open the Start menu (ready screen), pause the climb and open its menu, pick the selected row |
 | Back | leave at once (route list; ready screen with one route); return to the route list (ready screen); during the climb pause it and open its menu; in a menu go back; close SAVED or DISCARDED |
-| Hold Up | on pages 20 and 21 their menu, GRADES: Rows at 0:00 (or at 0 m) to show or hide the grades at 0:00 or 0 m, one choice for both, and Scale to name the grades A to F or K1 to K6, one choice for every page; each also a phone setting; elsewhere the Ask list, where choosing a question does nothing yet |
+| Hold Up | on pages 20 and 21 their menu, GRADES: Rows at 0:00 (or at 0 m) to show or hide the grades at 0:00 or 0 m, one choice for both, and Scale to name the grades A to F or K1 to K6, one choice for every page; each also a phone setting; elsewhere, from every screen, the first ones included, the Ask list, where choosing a question does nothing yet, ending with About (and in the development build Edition, the switch; #311) |
 | Tap beside the box (page 15) | step to the section before or after; other taps do nothing |
 
 ## The demo climb

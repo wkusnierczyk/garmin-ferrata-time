@@ -1,6 +1,5 @@
 using Toybox.Graphics;
 using Toybox.Math;
-using Toybox.WatchUi;
 
 import Toybox.Lang;
 
@@ -43,7 +42,7 @@ module FlowDraw {
             entry(d, f, e);
         } else if (m != null) {
             d.clear();
-            if (m.id == :summary) { summary(d, f, m); } else if (m.id == :about) { about(d, f, m); } else { menu(d, m); }
+            if (m.id == :summary) { summary(d, f, m); } else { menu(d, m); }
         } else if (f.phase() == Tracker.IDLE) {
             d.clear();
             ready(d, f);
@@ -133,10 +132,8 @@ module FlowDraw {
     // A menu: its title (the pause menu's the pause symbol), the selected row in the large pill with a
     // row above and two below, and a dot per row on the right edge, the selected one lit.
     function menu(d as Draw, m as FlowMenu) as Void {
-        var id = m.id, name = m.name;
-        if (name != null) {
-            title(d, name, Flow.WHITE);
-        } else if (id == :paused) {
+        var id = m.id;
+        if (id == :paused) {
             Symbols.pause(d, 0.5, TITLE_Y, 0.06);
         } else if (id == :head) {
             titleParts(d, [["HEAD", Widgets.GREEN, true], ["?", Flow.GREY, true]]);
@@ -339,42 +336,6 @@ module FlowDraw {
         var half = (cap > sym ? cap : sym) / 2;
         var top = chord(LINE_Y - half), bottom = chord(LINE_Y + half);
         return (top < bottom ? top : bottom) * LINE_MARGIN;
-    }
-
-    // About (#311; playbook, reference/settings.md, An About entry), from the pause menu's last row: the
-    // app's name, which says which build it is, as the title (Ferrata, Ferrata Premium, Ferrata Demo,
-    // Ferrata Beta or Ferrata Dev; owner, 2026-12-18), then Version, Build and Edition, each a grey label
-    // over its value, white: the manifest's version and the commit the app was built from, seven hex
-    // digits and -dirty for uncommitted work, and the edition (owner, 2026-12-18, as Heartrate Time's
-    // #128): lite, premium, dev, beta, beta lite, beta premium or demo, all three stamped by make (STAMP
-    // in the Makefile; "not stamped" in a build that did not go through make, rather than a value that
-    // may be wrong), the hybrids' followed by their switch's way, asked as the page is drawn ("dev, as
-    // Premium"). The name is read once, into the page's name.
-    const ABOUT_LABEL = 0.0769;
-    const ABOUT_VALUE = 0.085;
-
-    function about(d as Draw, f as FlowMenus, m as FlowMenu) as Void {
-        var name = m.name;
-        if (name == null) {
-            name = (WatchUi.loadResource(f.feed.demo ? Rez.Strings.DemoAppName : Rez.Strings.AppName) as String).toUpper();
-            m.name = name;
-        }
-        title(d, name, Flow.WHITE);
-        var pairs = [["Version", WatchUi.loadResource(Rez.Strings.AppVersion) as String],
-            ["Build", WatchUi.loadResource(Rez.Strings.AppCommit) as String],
-            ["Edition", aboutEdition()]];
-        var lf = font(d, false, size(false, ABOUT_LABEL)), vf = font(d, true, size(true, ABOUT_VALUE));
-        for (var i = 0; i < pairs.size(); i++) {
-            var y = 0.34 + i * 0.18, value = pairs[i][1] as String;
-            d.textCapCentre(0.5, y, lf, pairs[i][0] as String, Flow.GREY);
-            d.textCapCentre(0.5, y + 0.075, vf, cut(d, vf, value, chord(y + 0.075) * 0.8), Flow.WHITE);
-        }
-    }
-
-    // The About page's edition: the stamped one, and in a hybrid the way its switch is.
-    function aboutEdition() as String {
-        var e = WatchUi.loadResource(Rez.Strings.AppEdition) as String, s = Edition.switched();
-        return s != null ? e + ", as " + s : e;
     }
 
     // F11: "CALIBRATED at", the altitude calibrated to large in the middle, and under it the point's

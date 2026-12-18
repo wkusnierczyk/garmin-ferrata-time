@@ -90,12 +90,16 @@ class RecFeed extends Feed {
 class AskKeeper extends Delegate {
 
     var shown as Number = 0;
+    var kept as WatchUi.Menu2? = null;
 
     function initialize(v as View) {
         Delegate.initialize(v);
     }
 
-    function showAsk(menu as WatchUi.Menu2) as Void { shown++; }
+    function showAsk(menu as WatchUi.Menu2) as Void {
+        shown++;
+        kept = menu;
+    }
 }
 
 // The climb recorded as a Garmin activity (#53): the session's timer follows the climb, a lap at the

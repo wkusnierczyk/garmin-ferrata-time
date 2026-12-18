@@ -14,13 +14,14 @@ to Ferrata's development build. Two checks:
   2. The binaries: each production binary is searched for the development build's strings. They are
      read from every file under dev/ but the tests, so a string added there is looked for here: in
      each .mc file, every string constant (the storage key) and every other string of six characters
-     or more (the switch's title); in each .xml file, every string resource and property id. The build stamp, dev/resources-stamp, is left out: its version and commit are every
-     app's. A .prg holds a string as 0x01, its length in two bytes, the text and a zero byte, and that
-     whole record is what is searched for, so that a word cannot match inside a longer string. Some of
-     the development build's strings are every build's for a reason of their own (ALLOWED).
+     or more (the switch row's value lines); in each .xml file, every string resource and property
+     id. The build stamp, dev/resources-stamp, is left out: its version and commit are every app's.
+     A .prg holds a string as 0x01, its length in two bytes, the text and a zero byte, and that
+     whole record is what is searched for, so that a word cannot match inside a longer string. Some
+     of the development build's strings are every build's for a reason of their own (ALLOWED).
 
-     The development build's own binary is the control: it must hold every one of the strings, or this
-     check could not have found them in a production build either.
+     The development build's own binary is the control: it must hold every one of the strings, or
+     this check could not have found them in a production build either.
 
   3. The names (owner, 2026-12-18: every Ferrata on a watch says what it is). The development build
      is named Ferrata Dev, or Ferrata Dev and more for a pull request's sideload (DEV_NAME in the
@@ -70,7 +71,7 @@ DEV_IDS = {_manifests.normal(i) for i in _manifests.PINNED[_manifests.DEV] if i}
 # a production build may well hold for reasons of its own.
 MIN_LENGTH = 6
 # The fewest strings dev/ must yield, or the reading is taken to be broken: the storage key and the
-# switch's title at #311. The build's name is checked on its own (NAME).
+# switch row's two value lines at #311, less one as slack. The build's name is checked on its own (NAME).
 MIN_MARKERS = 2
 # The development build's names, as a string record: 0x01, the length in two bytes, the text, a zero.
 NAME = re.compile(rb"\x01([\x00-\xff]{2})(Ferrata (?:Dev|Beta)[A-Za-z0-9 ]*)\x00")
@@ -83,7 +84,7 @@ DEV_NAME = "Ferrata Dev"
 # Strings of the development build that a production build may hold too, each for a reason.
 ALLOWED = {
     "Premium": "the edition's name, which the switch offers and Lite's Premium rows are tagged with (#295)",
-    "Edition": "the switch's row, and the name of the Edition module every build has, which a debug build lists",
+    "Edition": "the switch's row, and the About page's label and the Edition module's name, which every build has",
 }
 
 fail = []

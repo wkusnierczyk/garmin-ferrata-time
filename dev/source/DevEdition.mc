@@ -1,4 +1,5 @@
 using Toybox.Application;
+using Toybox.WatchUi;
 
 import Toybox.Lang;
 
@@ -7,18 +8,16 @@ import Toybox.Lang;
 // behaves as Ferrata Premium unless it is set to Lite. Kept in the app's storage under devLite, so it
 // holds from one start to the next; anything but true, nothing kept included, is Premium.
 //
-// On the watch it is the pause menu's EDITION row, before About (FlowMenus.lastRows): Premium or
-// Lite, the one in use selected; Start on a row sets it and returns to the pause menu. Nothing in
-// dev/ reaches a production build: dev/source is on dev.jungle's sourcePath alone, and make
-// check-dev-leak looks for this file's strings in the production builds.
+// On the watch it is the hold-Up list's Edition row, before About (Delegate.lastItems; owner,
+// 2026-12-18: reachable from the app's first screen, before any activity): its value line says which
+// way the switch is, and Start on it flips it there. Nothing in dev/ reaches a production build:
+// dev/source is on dev.jungle's sourcePath alone, and make check-dev-leak looks for this file's
+// strings in the production builds.
 module DevEdition {
 
     const KEY = "devLite";
-    // The pause menu's row, and the switch's menu and its two rows.
+    // The hold-Up list's row.
     const ROW = :devEdition;
-    const MENU = :devEditions;
-    const PREMIUM = :devPremium;
-    const LITE = :devLite;
 
     function lite() as Boolean {
         var v = Application.Storage.getValue(KEY);
@@ -29,22 +28,18 @@ module DevEdition {
         Application.Storage.setValue(KEY, on);
     }
 
-    function row() as FlowItem {
-        return new FlowItem(ROW, "Edition", Flow.WHITE);
+    // The row's value line: the way the switch is.
+    function state() as String {
+        return lite() ? "as Lite" : "as Premium";
     }
 
-    function menu() as FlowMenu {
-        var m = new FlowMenu(MENU, [new FlowItem(PREMIUM, "Premium", Flow.WHITE),
-            new FlowItem(LITE, "Lite", Flow.WHITE)] as Array<FlowItem>);
-        m.name = "EDITION";
-        m.sel = lite() ? 1 : 0;
-        return m;
+    function item() as WatchUi.MenuItem {
+        return new WatchUi.MenuItem("Edition", state(), ROW, null);
     }
 
-    // Sets the switch when id is one of its menu's rows; false for any other row.
-    function pick(id as Symbol) as Boolean {
-        if (id != PREMIUM && id != LITE) { return false; }
-        setLite(id == LITE);
-        return true;
+    // Start on the row: the switch flipped, and the row's value line with it.
+    function flip(item as WatchUi.MenuItem) as Void {
+        setLite(!lite());
+        item.setSubLabel(state());
     }
 }

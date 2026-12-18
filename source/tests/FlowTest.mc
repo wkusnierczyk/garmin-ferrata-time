@@ -85,16 +85,6 @@ module FlowTest {
         return true;
     }
 
-    // Whether the pause menu's rows are these, then lastRows' as this build has them (#311): About, and
-    // in the development build its Edition switch before it (AboutTest, DevEditionTest).
-    function pauseRows(f as FlowMenus, want as Array<Symbol>) as Boolean {
-        var last = [] as Array<FlowItem>, all = [] as Array<Symbol>;
-        f.lastRows(last);
-        all.addAll(want);
-        for (var i = 0; i < last.size(); i++) { all.add(last[i].id); }
-        return rows(f.menu, all);
-    }
-
     // The rows' labels, for the messages.
     function ids(m as FlowMenu?) as String {
         if (m == null) { return "none"; }
@@ -291,7 +281,7 @@ module FlowTest {
         f.press(:start);
         Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "Start pauses");
         var m = f.menu as FlowMenu;
-        Test.assertMessage(pauseRows(f, [:continue, :startAscent, :endHere, :autoChoice, :soundsChoice, :discard]),
+        Test.assertMessage(rows(m, [:continue, :startAscent, :endHere, :autoChoice, :soundsChoice, :discard]),
             "Continue approach, Start from head, End here, Auto Pause, Sounds, Discard: " + ids(m));
         Test.assertEqualMessage(m.items[0].label, "Continue approach", "Continue approach");
         Test.assertEqualMessage(m.items[1].label, "Start from head", "Start from head, green");
@@ -310,7 +300,7 @@ module FlowTest {
     function ascentPauseMenu(logger as Logger) as Boolean {
         var f = ascentAt(120.0);
         f.press(:start);
-        Test.assertMessage(pauseRows(f, [:continue, :calibrate, :end, :autoChoice, :soundsChoice, :discard]),
+        Test.assertMessage(rows(f.menu, [:continue, :calibrate, :end, :autoChoice, :soundsChoice, :discard]),
             "Continue, Calibrate, End, Auto Pause, Sounds, Discard: " + ids(f.menu));
         Test.assertEqualMessage((f.menu as FlowMenu).items[5].colour, Widgets.RED, "Discard red, as End");
         Test.assertEqualMessage((f.menu as FlowMenu).sel, 0, "Continue selected");
@@ -374,7 +364,7 @@ module FlowTest {
             if (i == 1) { f.feed.start(:approachPoint); }
             var old = f.feed.tracker;
             f.press(:start);
-            Test.assertMessage(pauseRows(f, i == 0 ? [:continue, :calibrate, :end, :autoChoice, :soundsChoice, :discard]
+            Test.assertMessage(rows(f.menu, i == 0 ? [:continue, :calibrate, :end, :autoChoice, :soundsChoice, :discard]
                 : [:continue, :startAscent, :endHere, :autoChoice, :soundsChoice, :discard]),
                 "the pause menu of the part: " + ids(f.menu));
             choose(f, :discard);
