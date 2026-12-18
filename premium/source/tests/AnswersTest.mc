@@ -44,9 +44,11 @@ module AnswersTest {
         says({"q" => "where", "name" => "Ladders", "sec" => 5, "of" => 14, "alt" => 2307, "pct" => 44}, "Ladders, section 5 of 14. 2,307 metres, 44 percent of the way.");
         says({"q" => "where", "approach" => true, "in" => 400, "alt" => 1950}, "On the approach, 400 metres to the head. 1,950 metres.");
         says({"q" => "ride", "none" => true}, "No ride down is known for this route.");
-        says({"q" => "ride", "ride" => "cable", "dep" => 1050, "at" => 940, "spare" => 110}, "Last cable car down at 17:30. You'd be there at 15:40: 1 hour 50 to spare.");
-        says({"q" => "ride", "ride" => "bus", "dep" => 1050, "at" => 1070, "spare" => -20}, "Last bus down at 17:30. You'd be there at 17:50: 20 minutes late.");
-        says({"q" => "ride", "ride" => "car", "at" => 940}, "You'd be at the car at 15:40.");
+        says({"q" => "ride", "ride" => "cable", "dep" => 1050, "at" => 940, "spare" => 110}, "The last cable car leaves at 17:30. You'd be there at 15:40: 1 hour 50 to spare.");
+        says({"q" => "ride", "ride" => "bus", "dep" => 1050, "at" => 1070, "spare" => -20}, "The last bus leaves at 17:30. You'd be there at 17:50: 20 minutes late.");
+        says({"q" => "ride", "ride" => "car", "at" => 940}, "No last departure: you go down by car. You'd be at the car at 15:40.");
+        says({"q" => "ride", "ride" => "cable", "at" => 940}, "No last cable car today. You'd be there at 15:40.");
+        says({"q" => "ride", "ride" => "bus", "at" => 940}, "No last bus today. You'd be there at 15:40.");
         says({"q" => "battery", "watch" => 64, "hours" => 9, "phone" => 58}, "Watch 64 percent, about 9 hours at this rate. Phone 58 percent.");
         says({"q" => "battery", "watch" => 5, "hours" => 0}, "Watch 5 percent, under an hour at this rate.");
         says({"q" => "battery", "watch" => 64, "hours" => 1}, "Watch 64 percent, about 1 hour at this rate.");
@@ -133,7 +135,7 @@ module AnswersTest {
         Test.assertMessage(w.find("About 4 hours 17 to the top at your pace. The top at 13:") == 0, w);
         var dst = Numbers.destination;
         try {
-            Numbers.destination = null;
+            Numbers.useDestination(null);
             eq(words(Answers.figures("ride", st, r, false) as Dictionary<String, Object>),
                 "No ride down is known for this route.", "no destination");
             Numbers.destination = [20.0, 900.0] as [Float, Float];
@@ -145,6 +147,47 @@ module AnswersTest {
             Test.assertMessage(at >= 829 && at <= 830, "the arrival: " + at);
         } finally {
             Numbers.destination = dst;
+        }
+        return true;
+    }
+
+    // The last ride by the routes' destinations (#83, PR #302), as pages 22 and 23 show it: the
+    // Daubenhorn's cable car in season, its last departure the date's (18:00 on 1 July), and out of
+    // season none, the arrival only; the Sulzfluh by the climber's own car, never a last departure. The
+    // date picked as the pages pick it (Numbers.destinationFor), then held for the test.
+    (:test)
+    function theLastRideByTheRoutesDestinations(logger as Logger) as Boolean {
+        var r = GradesTest.daubenhorn();
+        Climb.use(r, :ferrata);
+        Numbers.toHead = null;
+        var st = GradesTest.at(720.0, 1.0);
+        try {
+            Numbers.useDestination(r);
+            Numbers.destinationFor(Sun.jdn(2027, 7, 1));
+            Numbers.lasts = null;
+            var a = Answers.figures("ride", st, r, false) as Dictionary<String, Object>;
+            eq(a["ride"] as Object?, "cable", "the Daubenhorn's cable car");
+            eq(a["dep"] as Object?, 1080, "its last departure on 1 July, 18:00");
+            var w = words(a);
+            Test.assertMessage(w.find("The last cable car leaves at 18:00. You'd be there at 15:1") == 0, w);
+            Numbers.useDestination(r);
+            Numbers.destinationFor(Sun.jdn(2026, 12, 18));
+            Numbers.lasts = null;
+            a = Answers.figures("ride", st, r, false) as Dictionary<String, Object>;
+            Test.assertMessage(a["dep"] == null, "none out of season");
+            w = words(a);
+            Test.assertMessage(w.find("No last cable car today. You'd be there at 15:1") == 0, w);
+            var s = GradesTest.sulzfluh();
+            Climb.use(s, :ferrata);
+            Numbers.useDestination(s);
+            a = Answers.figures("ride", GradesTest.at(0.0, 1.0), s, false) as Dictionary<String, Object>;
+            eq(a["ride"] as Object?, "car", "the Sulzfluh by car");
+            Test.assertMessage(a["dep"] == null, "no last departure by car");
+            w = words(a);
+            Test.assertMessage(w.find("No last departure: you go down by car. You'd be at the car at ") == 0, w);
+        } finally {
+            Numbers.useDestination(null);
+            Climb.use(r, :ferrata);
         }
         return true;
     }

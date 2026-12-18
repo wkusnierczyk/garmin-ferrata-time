@@ -49,11 +49,14 @@ class AnswerTest {
         says("On the approach, 400 metres to the head. 1,950 metres.", "q" to "where", "approach" to true, "in" to 400, "alt" to 1950)
         says("No ride down is known for this route.", "q" to "ride", "none" to true)
         says(
-            "Last cable car down at 17:30. You'd be there at 15:40: 1 hour 50 to spare.",
+            "The last cable car leaves at 17:30. You'd be there at 15:40: 1 hour 50 to spare.",
             "q" to "ride", "ride" to "cable", "dep" to 1050, "at" to 940, "spare" to 110,
         )
-        says("Last bus down at 17:30. You'd be there at 17:50: 20 minutes late.", "q" to "ride", "ride" to "bus", "dep" to 1050, "at" to 1070, "spare" to -20)
-        says("You'd be at the car at 15:40.", "q" to "ride", "ride" to "car", "at" to 940)
+        says("The last bus leaves at 17:30. You'd be there at 17:50: 20 minutes late.", "q" to "ride", "ride" to "bus", "dep" to 1050, "at" to 1070, "spare" to -20)
+        // By car, and out of season (#83's destinations): no last departure, the arrival only.
+        says("No last departure: you go down by car. You'd be at the car at 15:40.", "q" to "ride", "ride" to "car", "at" to 940)
+        says("No last cable car today. You'd be there at 15:40.", "q" to "ride", "ride" to "cable", "at" to 940)
+        says("No last bus today. You'd be there at 15:40.", "q" to "ride", "ride" to "bus", "at" to 940)
         says("Watch 64 percent, about 9 hours at this rate. Phone 58 percent.", "q" to "battery", "watch" to 64, "hours" to 9, "phone" to 58)
         says("Watch 5 percent, under an hour at this rate.", "q" to "battery", "watch" to 5, "hours" to 0)
         says("Watch 64 percent, about 1 hour at this rate.", "q" to "battery", "watch" to 64, "hours" to 1)
