@@ -335,7 +335,7 @@ module PagesTest {
     }
 
     // Page 15's words, measured once, are as wide as measured each time.
-    (:test)
+    (:premium, :test)
     function pageFifteenWordsMeasuredOnce(logger as Logger) as Boolean {
         var d = draw(), font = d.bold(0.0673);
         for (var k = 0; k < Widgets.POI_WORD.size(); k++) {

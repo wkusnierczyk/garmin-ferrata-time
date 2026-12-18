@@ -179,7 +179,7 @@ module ApproachTest {
     }
 
     // Page 15 on the approach steps through the ferrata's sections, from its first.
-    (:test)
+    (:premium, :test)
     function sectionPreviewOnTheFerrata(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
         var n = Climb.count();

@@ -64,9 +64,12 @@ module Pages {
 
     // Page 15's words, letter-spaced, measured once: the points' words by their kind (Widgets.POI_WORD),
     // and the dot between them.
+    (:premium)
     const SEPARATOR = 5;
+    (:premium)
     var wordWidths as Array<Float?> = new Array<Float?>[6];
 
+    (:premium)
     function wordWidth(d as Draw, font as Graphics.FontType, kind as Number) as Float {
         var w = wordWidths[kind];
         if (w == null) {
@@ -262,6 +265,7 @@ module Pages {
 
     // Page 15's sections: on the approach the ferrata's, the preview opening on its first (the
     // climber's section, View.stepSection).
+    (:premium)
     function sectionCount() as Number {
         if (!onApproach()) { return Climb.count(); }
         var mine = ferrataIn(), n = Climb.count();
@@ -269,6 +273,7 @@ module Pages {
         return n;
     }
 
+    (:premium)
     function climberSection(st as Climb.State) as Number { return onApproach() ? 0 : st.cur; }
 
     // One part's route variables: Climb's, and the widgets' measures and layouts worked out from them

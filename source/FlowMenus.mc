@@ -850,6 +850,7 @@ class FlowMenus {
     function showAbout() as Void { About.show(); }
 
     // Whether the phone is connected; a test's flow says.
+(:premium)
     function phoneConnected() as Boolean { return System.getDeviceSettings().phoneConnected; }
 
     // A message of voice mode to the phone app (Ask): a listen whose send fails shows NO PHONE. A

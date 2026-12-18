@@ -126,7 +126,7 @@ module DescentTest {
         return true;
     }
 
-    (:test)
+    (:premium, :test)
     function altitudesAreReal(logger as Logger) as Boolean {
         Climb.use(downRoute(), :ferrata);
         // At the descent's foot: 50 m above the head, though 100 m have been climbed. What the pages show

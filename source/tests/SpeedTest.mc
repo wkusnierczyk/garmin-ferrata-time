@@ -353,7 +353,7 @@ module SpeedTest {
     // Against the guidebook: the section's height over its minutes now, the height to the place over
     // the minutes to it on average; average over the active time; nothing to compare with on a page
     // without its reference.
-    (:test)
+    (:premium, :test)
     function valuesAgainstTheGuidebook(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.previous = null;
@@ -463,7 +463,7 @@ module SpeedTest {
 
     // Page 33 without a previous climb (the route's first): white values, "previous" in a dim box;
     // page 34, until a companion app relays a partner: the same with "partner".
-    (:test)
+    (:premium, :test)
     function pagesWithoutTheirReference(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -535,7 +535,7 @@ module SpeedTest {
     // Page 32P on the wall at 50 m: VERTICAL and the unit as on page 32, the values white where page
     // 32 colours them, the names dim, no reference's word and no box; at page 32's sizes, the stack
     // centred on the screen without the box, every text within 6 % of the bezel.
-    (:test)
+    (:premium, :test)
     function plainPageDrawsNoComparison(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;

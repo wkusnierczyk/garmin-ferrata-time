@@ -207,6 +207,8 @@ class View extends WatchUi.View {
     }
 
     // Page 15: step the selected section back or on, from the climber's at first, within the route.
+    // Premium's, as the page is (#295).
+    (:premium)
     function stepSection(dir as Number) as Void {
         var f = feed;
         if (f == null) { return; }

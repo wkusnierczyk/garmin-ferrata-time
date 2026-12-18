@@ -857,6 +857,7 @@ module Widgets {
     function borderAltitude(b as Number, ft as Boolean) as Number { return altitudeValue(Climb.netAt(b).toFloat(), ft); }
 
     // Section i's altitudes at its foot and its top, to the metre or foot (page 15).
+    (:premium)
     function sectionAltitudes(i as Number, ft as Boolean) as [Number, Number] {
         var k = ft ? 3.28084 : 1.0;
         return [Math.round((Climb.START_ALT + Climb.netAt(i)) * k).toNumber(),
@@ -2435,6 +2436,7 @@ module Widgets {
     // Page 15, the first section's foot: the distance to the head (SemiBold fs, its unit 24 px at 416
     // grey 3 px after it) and the time (fs, 0.3 of it after the unit), centred on x, on the baseline
     // base, as the altitude it stands for.
+    (:premium)
     function headFigures(d as Draw, st as Climb.State, x as Float, base as Float, fs as Float) as Void {
         var h = st.toHead as [Float, Float], dist = Flow.toHead(h[0], feet()), time = Numbers.hmm(h[1]);
         var font = d.semi(fs), small = d.semi(0.0577);

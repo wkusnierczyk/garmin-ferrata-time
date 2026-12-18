@@ -460,6 +460,7 @@ module Numbers {
     // time left): of its sections done and of the current one up to the place; a rest counts in none.
     // Page 37 takes it off the ferrata's whole for the time still ahead (aheadIn): the forecast's
     // measure, where page 20 shows the time counted (timeIn).
+(:premium)
     function spent(st as Climb.State) as Array<Float> {
         var t = new Array<Float>[13];
         for (var g = 0; g < 13; g++) { t[g] = 0.0; }
@@ -2097,6 +2098,7 @@ module Numbers {
     // view before each frame.
     var previous as Array<Number>? = null;
     var previousDemo as Boolean = false;
+    (:premium)
     const PREVIOUS_DEMO = 1.15;
 
     // The references, what the box under the table names: the guidebook (page 32), the previous climb
@@ -2106,6 +2108,7 @@ module Numbers {
     const REF_PREVIOUS = 1;
     const REF_PARTNER = 2;
     const REF_NONE = 3;
+    (:premium)
     const REF_NAME = ["guidebook", "previous", "partner"] as Array<String>;
     // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to a quarter
     // slower, red slower still, grey on a flat stretch (the reference under 1 m/h), as the mock and
@@ -2141,6 +2144,14 @@ module Numbers {
         var mins = st.toHead != null ? 0.0 : movingMin, up = st.u - Climb.heightAtDistance(startD);
         if (up < 0) { up = 0.0; }
         var avg = mins >= 1 ? up / mins * 60 : null;
+        var r = references(st, ref, up);
+        return [climbRate, avg, r[0], r[1]] as Array<Float?>;
+    }
+
+    // The current's and the average's references (speedIn), for pages 32 to 34: Premium's (#295; Lite
+    // has page 32P alone, REF_NONE, which has none).
+    (:premium)
+    function references(st as Climb.State, ref as Number, up as Float) as [Float?, Float?] {
         var rc = null, ra = null;
         if (hasReference(ref)) {
             var a = refAt(ref, st.cur), b = refAt(ref, st.cur + 1), gain = Climb.gain(st.cur);
@@ -2152,14 +2163,18 @@ module Numbers {
             // none, at the start or over a stretch it passed in no time, is nothing to compare with.
             if (p0 != null && p1 != null && p1 > p0) { ra = up * 60 / (p1 - p0); }
         }
-        return [climbRate, avg, rc, ra] as Array<Float?>;
+        return [rc, ra];
     }
+
+    (:lite)
+    function references(st as Climb.State, ref as Number, up as Float) as [Float?, Float?] { return [null, null]; }
 
     // Where the part started, metres along it (Tracker.startD), set by fromTracker.
     var startD as Float = 0.0;
 
     // The reference's minutes from the head to the place d, between its section's boundaries in
     // proportion; null where they are not known.
+    (:premium)
     function refAtPlace(ref as Number, d as Float) as Float? {
         var i = Climb.sectionAt(d), a = refAt(ref, i), b = refAt(ref, i + 1);
         if (a == null || b == null) { return null; }
@@ -2172,6 +2187,7 @@ module Numbers {
     // Whether the page has its reference: the route's guidebook times (Route.hasTimes), a previous
     // climb saved on the route (or the demo's), never a partner yet. Without, the box under the
     // table is dim and the values white.
+    (:premium)
     function hasReference(ref as Number) as Boolean {
         if (ref == REF_GUIDE) {
             var r = Climb.route;
@@ -2182,6 +2198,7 @@ module Numbers {
 
     // The reference's minutes from the head to boundary i: the guidebook's, or the previous climb's
     // (null past where it ended).
+    (:premium)
     function refAt(ref as Number, i as Number) as Float? {
         if (ref == REF_GUIDE) { return Climb.mAt(i).toFloat(); }
         if (previousDemo) { return Climb.mAt(i) * PREVIOUS_DEMO; }
@@ -2190,6 +2207,7 @@ module Numbers {
     }
 
     // A value's colour against its reference g: white when there is none.
+    (:premium)
     function speedColour(v as Float, g as Float?) as Number {
         if (g == null) { return WHITE; }
         if (g < 1) { return FLAT; }
@@ -2199,6 +2217,10 @@ module Numbers {
         if (v * 100 >= g * 75) { return Widgets.WARNING; }
         return Widgets.RED;
     }
+
+    // Lite's values are never against a reference (page 32P): white.
+    (:lite)
+    function speedColour(v as Float, g as Float?) as Number { return WHITE; }
 
     // A value as drawn, in the watch's unit, never past SPEED_MAX (the widest laid out).
     function speedText(v as Float, ft as Boolean) as String {
@@ -2266,9 +2288,17 @@ module Numbers {
         var small = d.semi(F32);
         right(d, xl, L[2], small, "Current", Pages.DIM);
         left(d, xr, L[2], small, "Average", Pages.DIM);
-        if (!box) { return; }
-        var bw = d.width(tf, REF_NAME[ref]) + 2 * SPEED_BOX_PAD;
-        d.roundRect(0.5 - d.half(bw), L[3], bw, SPEED_BOX_H, SPEED_BOX_R, hasReference(ref) ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
-        d.textCapCentre(0.5, L[3] + SPEED_BOX_H / 2, tf, REF_NAME[ref], Graphics.COLOR_BLACK);
+        if (box) { referenceBox(d, ref, L[3], tf); }
     }
+
+    // Pages 32 to 34's box naming the reference, at top: Premium's (#295).
+    (:premium)
+    function referenceBox(d as Draw, ref as Number, top as Float, tf as Graphics.FontType) as Void {
+        var bw = d.width(tf, REF_NAME[ref]) + 2 * SPEED_BOX_PAD;
+        d.roundRect(0.5 - d.half(bw), top, bw, SPEED_BOX_H, SPEED_BOX_R, hasReference(ref) ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
+        d.textCapCentre(0.5, top + SPEED_BOX_H / 2, tf, REF_NAME[ref], Graphics.COLOR_BLACK);
+    }
+
+    (:lite)
+    function referenceBox(d as Draw, ref as Number, top as Float, tf as Graphics.FontType) as Void {}
 }

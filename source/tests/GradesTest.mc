@@ -79,7 +79,14 @@ module GradesTest {
             out.add(at((b + e) / 2, 1.0));
             out.add(at(e - 0.5, 1.0));
         }
-        var top = at(Climb.totalD().toFloat(), 1.0), t = Numbers.spent(top), most = 1.0;
+        // The guidebook's minutes in each grade over the whole part (Numbers.spent at the top, which is
+        // Premium's, #295), at the guidebook's pace.
+        var top = at(Climb.totalD().toFloat(), 1.0), t = new Array<Float>[13], most = 1.0;
+        for (var g = 0; g < 13; g++) { t[g] = 0.0; }
+        for (var i = 0; i < Climb.count(); i++) {
+            var g = Climb.GRADE[i];
+            if (g >= 0 && g <= 12) { t[g] += Climb.MIN[i].toFloat(); }
+        }
         for (var g = 0; g < 13; g++) { if (t[g] > most) { most = t[g]; } }
         out.add(top);
         out.add(at(Climb.totalD().toFloat(), 700.0 / most));
