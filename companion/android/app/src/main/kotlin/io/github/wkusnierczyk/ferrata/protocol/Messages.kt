@@ -38,6 +38,12 @@ package io.github.wkusnierczyk.ferrata.protocol
  *   watch's answer carries its request's, so a late reply never lands in another question (Codex on
  *   PR #306). The phone's hello says `"ask": true` while Ask
  *   by voice is on and ready ([hello]).
+ * - page 34's partner (#82, Premium's; [io.github.wkusnierczyk.ferrata.partner.PartnerLink]): watch to
+ *   phone, rates `{"t": "rates", "v": 1, "cur": <m/h>, "avg": <m/h>}`, the climber's own current and
+ *   average vertical speed, every 30 s while the phone's hello says `"partner": true` (a partner is
+ *   linked), either left out while there is none; phone to watch, partner `{"t": "partner", "v": 1,
+ *   "cur", "avg", "age": <s>}`, the partner's, on each update and at the watch's hello, and `{"t":
+ *   "partner", "v": 1, "gone": true}` when the link ends.
  * - phone to watch, battery: `{"t": "battery", "v": 1, "charge": <percent>, "rate": <percent an
  *   hour>}`, the phone's charge (a whole percent) and the rate it falls at (a tenth of a percent;
  *   0 while plugged in), for the watch's pages 26 and 27 (#81; the watch's side is `Phone.takeBattery`),
@@ -69,6 +75,12 @@ sealed interface Message {
     /** The watch's answer to a question (#232): its [figures], as sent, for [Answer.words]. */
     data class Answer(val figures: Map<String, Any?>) : Message
 
+    /**
+     * The climber's own vertical speed (#82): [current] and [average], metres an hour, null while there
+     * is none, for the partner's phone.
+     */
+    data class Rates(val current: Int?, val average: Int?) : Message
+
     /** Something this version cannot read: a newer format, an unknown type or moment, or junk. */
     data class Unknown(val why: String) : Message
 }
@@ -92,6 +104,7 @@ object Messages {
             } else {
                 Message.Unknown("an answer to nothing: $raw")
             }
+            "rates" -> Message.Rates(rate(map["cur"]), rate(map["avg"]))
             "cue" -> {
                 val id = map["id"] as? String ?: return Message.Unknown("a cue with no id: $raw")
                 if (id == AHEAD) return ahead(map["list"])
@@ -102,6 +115,12 @@ object Messages {
             else -> Message.Unknown("unknown type $type")
         }
     }
+
+    /** The fastest vertical speed taken, metres an hour: anything above is junk (page 34 draws up to 9999). */
+    const val MAX_RATE = 20000
+
+    /** A vertical speed from 0 to [MAX_RATE], whole; null for anything else. */
+    fun rate(x: Any?): Int? = (x as? Number)?.toDouble()?.takeIf { it.isFinite() && it in 0.0..MAX_RATE.toDouble() }?.let { Math.round(it).toInt() }
 
     /** The id of a spoken cue (#231), which no [Moment] has. */
     const val AHEAD = "ahead"
@@ -114,14 +133,28 @@ object Messages {
 
     /**
      * The phone's hello: the answer to the watch's; [ahead] asks for the spoken cues (#231); [ask] offers
-     * Speak on the watch (#232: Ask by voice on and ready).
+     * Speak on the watch (#232: Ask by voice on and ready); [partner] asks for the watch's rates (#82: a
+     * partner linked).
      */
-    fun hello(ahead: Boolean = false, ask: Boolean = false): Map<String, Any> = buildMap {
+    fun hello(ahead: Boolean = false, ask: Boolean = false, partner: Boolean = false): Map<String, Any> = buildMap {
         put("t", "hello")
         put("v", VERSION)
         if (ahead) put("ahead", true)
         if (ask) put("ask", true)
+        if (partner) put("partner", true)
     }
+
+    /** The partner's vertical speed for page 34 (#82), [age] seconds old; a value left out while they have none. */
+    fun partner(current: Int?, average: Int?, age: Int): Map<String, Any> = buildMap {
+        put("t", "partner")
+        put("v", VERSION)
+        current?.let { put("cur", it) }
+        average?.let { put("avg", it) }
+        put("age", age)
+    }
+
+    /** The partner's link ended (#82): page 34 compares with no one. */
+    fun partnerGone(): Map<String, Any> = mapOf("t" to "partner", "v" to VERSION, "gone" to true)
 
     /** The phone listens (#232), with a headset's microphone or its own. */
     fun listening(headset: Boolean, id: Int): Map<String, Any> =

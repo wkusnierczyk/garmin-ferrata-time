@@ -17,6 +17,7 @@ import com.garmin.android.connectiq.IQDevice.IQDeviceStatus
 import io.github.wkusnierczyk.ferrata.FerrataApplication
 import io.github.wkusnierczyk.ferrata.battery.PhoneBattery
 import io.github.wkusnierczyk.ferrata.pages.PageRetry
+import io.github.wkusnierczyk.ferrata.partner.PartnerLink
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Edition
 import io.github.wkusnierczyk.ferrata.protocol.FerrataApp
@@ -367,6 +368,13 @@ object WatchLink {
                 sendPages(device, app)
                 // Made only for an app that takes it: the answer records its send and sets the alarm.
                 Edition.of(app.applicationId).only(PhoneFeature.BATTERY) { PhoneBattery.answer() }?.let { send(device, app, it) }
+                // A Ferrata opened while a partner is linked (#82) gets the partner's last values at once.
+                Edition.of(app.applicationId).only(PhoneFeature.PARTNER) { PartnerLink.forWatch() }?.let { send(device, app, it) }
+            }
+            // The climber's vertical speed (#82), for the partner's phone: from an app that has page 34.
+            is Message.Rates -> {
+                greet(device, app)
+                if (Edition.of(app.applicationId).offers(PhoneFeature.PARTNER)) PartnerLink.mine(message.current, message.average)
             }
             Message.Bye -> {
                 // Ferrata closed: no more battery, nor pages until its next hello, and a question it
@@ -446,22 +454,23 @@ object WatchLink {
     }
 
     /**
-     * Say what's ahead (#231) or Ask by voice (#232) changed: while the app listens, the hello goes
-     * again to the watches running Ferrata, so they start or stop sending the spoken cues, or show or
-     * hide Speak, at once, not at their next hello.
+     * Say what's ahead (#231) or Ask by voice (#232) changed, or a partner was linked or let go (#82):
+     * while the app listens, the hello goes again to the watches running Ferrata, so they start or stop
+     * sending the spoken cues or their rates, or show or hide Speak, at once, not at their next hello.
      */
     fun helloChanged() {
         if (mutable.value.listening) helloRunning()
     }
 
     /**
-     * The phone's hello, asking for the spoken cues while Say what's ahead is on (#231), and offering
-     * Speak while Ask by voice is on and ready (#232, [VoiceCheck]); Lite's goes without either
-     * ([Outgoing]).
+     * The phone's hello, asking for the spoken cues while Say what's ahead is on (#231), offering
+     * Speak while Ask by voice is on and ready (#232, [VoiceCheck]), and asking for the watch's rates
+     * while a partner is linked (#82, [PartnerLink]); Lite's goes without any ([Outgoing]).
      */
     private fun hello() = Messages.hello(
         ahead = FerrataApplication.settings.value.sayAhead,
         ask = VoiceCheck.state.value.ready.offered,
+        partner = PartnerLink.linked,
     )
 
     private fun helloRunning() {
@@ -517,6 +526,15 @@ object WatchLink {
             }
         }
         return any
+    }
+
+    /**
+     * Sends the partner's values, or the link's end (#82, [PartnerLink]), to every watch whose Ferrata
+     * said hello and has page 34 (not Lite: [Outgoing]). A failed send is not tried again: the next
+     * comes within 30 s, and page 34 compares for 2 minutes after the last.
+     */
+    fun sendPartner(message: Map<String, Any>) {
+        greeted.forEach { (id, app) -> devices.firstOrNull { it.deviceIdentifier == id }?.let { send(it, app, message) } }
     }
 
     /**

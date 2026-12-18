@@ -134,4 +134,27 @@ class MessagesTest {
         assertEquals("caf next 2 km", Messages.forWatch("café \"next\" — 2 km"))
         assertEquals(Messages.HEARD_MAX, Messages.forWatch("a".repeat(100)).length)
     }
+
+    @Test
+    fun `the watch's rates are read, a value left out or not a number as none (#82)`() {
+        val rates = hashMapOf<Any, Any>("t" to "rates", "v" to 1)
+        assertEquals(Message.Rates(312, 286), Messages.parse(rates + mapOf("cur" to 312, "avg" to 286L)))
+        assertEquals(Message.Rates(312, null), Messages.parse(rates + ("cur" to 312)))
+        assertEquals(Message.Rates(null, null), Messages.parse(rates))
+        assertEquals(Message.Rates(null, 286), Messages.parse(rates + mapOf("cur" to "fast", "avg" to 286)))
+        assertEquals(Message.Rates(null, null), Messages.parse(rates + mapOf("cur" to -5, "avg" to 99999)))
+    }
+
+    @Test
+    fun `the phone's hello asks for the rates only while a partner is linked (#82)`() {
+        assertEquals(mapOf("t" to "hello", "v" to 1), Messages.hello())
+        assertEquals(mapOf("t" to "hello", "v" to 1, "partner" to true), Messages.hello(partner = true))
+    }
+
+    @Test
+    fun `the partner's values go to the watch with their age, and the link's end (#82)`() {
+        assertEquals(mapOf("t" to "partner", "v" to 1, "cur" to 359, "avg" to 329, "age" to 12), Messages.partner(359, 329, 12))
+        assertEquals(mapOf("t" to "partner", "v" to 1, "age" to 0), Messages.partner(null, null, 0))
+        assertEquals(mapOf("t" to "partner", "v" to 1, "gone" to true), Messages.partnerGone())
+    }
 }

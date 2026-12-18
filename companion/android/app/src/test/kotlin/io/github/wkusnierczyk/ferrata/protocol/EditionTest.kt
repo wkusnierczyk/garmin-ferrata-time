@@ -25,9 +25,9 @@ class EditionTest {
     }
 
     @Test
-    fun `Say what's ahead, the pages, the battery and voice mode are Premium's`() {
+    fun `Say what's ahead, the pages, the battery, voice mode and the partner are Premium's`() {
         assertEquals(
-            setOf(PhoneFeature.SAY_AHEAD, PhoneFeature.PAGES, PhoneFeature.BATTERY, PhoneFeature.VOICE),
+            setOf(PhoneFeature.SAY_AHEAD, PhoneFeature.PAGES, PhoneFeature.BATTERY, PhoneFeature.VOICE, PhoneFeature.PARTNER),
             PhoneFeature.entries.filter { it.premium }.toSet(),
         )
     }
@@ -110,5 +110,19 @@ class EditionTest {
             assertEquals(Messages.ask("exit", 1), Outgoing.to(edition, Messages.ask("exit", 1)))
             assertEquals(Messages.hello(ask = true), Outgoing.to(edition, Messages.hello(ask = true)))
         }
+    }
+
+    @Test
+    fun `Lite takes nothing of the partner (#82), not even the hello's ask for rates`() {
+        assertEquals(Messages.hello(), Outgoing.to(Edition.LITE, Messages.hello(partner = true)))
+        listOf(Messages.partner(359, 329, 12), Messages.partner(null, null, 0), Messages.partnerGone())
+            .forEach { assertNull("$it", Outgoing.to(Edition.LITE, it)) }
+        listOf(Edition.PREMIUM, Edition.DEMO).forEach { edition ->
+            assertEquals(Messages.hello(partner = true), Outgoing.to(edition, Messages.hello(partner = true)))
+            assertEquals(Messages.partnerGone(), Outgoing.to(edition, Messages.partnerGone()))
+        }
+        assertTrue(PhoneFeature.PARTNER.premium)
+        assertFalse(PhoneFeature.PARTNER.shownFor(Edition.LITE))
+        assertTrue(PhoneFeature.PARTNER.shownFor(Edition.DEMO))
     }
 }

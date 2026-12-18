@@ -82,7 +82,10 @@ class View extends WatchUi.View {
     function tick() as Void {
         if (dotsMs > 0) { dotsMs -= tickMs(); }
         var f = feed;
-        if (f != null) { f.tick(); }
+        if (f != null) {
+            f.tick();
+            partnerRates(f);
+        }
         var fl = flow;
         if (f != null && fl != null) { timeScreen(f, fl); }
         if (fl != null) {
@@ -91,6 +94,20 @@ class View extends WatchUi.View {
         }
         WatchUi.requestUpdate();
     }
+
+    // Page 34's partner (#82, Premium's): while the phone links one and listens, the climber's own
+    // vertical speed goes to it every half minute (Partner.due), page 34's two values, while the climb
+    // is started. Not from Ferrata Demo, whose climb is made up. Lite sends none.
+    (:premium)
+    function partnerRates(f as Feed) as Void {
+        if (f.demo || !f.climbing() || !Edition.isPremium() || !Partner.due(Phone.listening, System.getTimer())) { return; }
+        Numbers.fromTracker(f.tracker, f.startPace());
+        var v = Numbers.speedIn(f.tracker.state(), Numbers.REF_NONE);
+        Partner.send(Partner.message(v[0], v[1]));
+    }
+
+    (:lite)
+    function partnerRates(f as Feed) as Void {}
 
     // The time on each screen, for the activity (#53): the approach's own (F4) and the pages, by number,
     // while the climb is started and no menu is over them; not the ready screen, the menus, the

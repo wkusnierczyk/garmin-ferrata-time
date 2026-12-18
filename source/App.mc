@@ -104,6 +104,10 @@ class App extends Application.AppBase {
 
     function onPhone(msg as Communications.PhoneAppMessage) as Void {
         voiceHello(msg.data);
+        if (takePartner(msg.data)) {
+            WatchUi.requestUpdate();
+            return;
+        }
         if (Phone.take(msg.data)) {
             Log.say("app", Phone.listening ? "phone listens" : "phone bye");
             return;
@@ -145,6 +149,19 @@ class App extends Application.AppBase {
 
     (:lite)
     function takeVoice(data as Object?) as Boolean { return false; }
+
+    // Page 34's partner (#82, Premium's): the phone's hello says whether one is linked (Partner.hello,
+    // and the hello goes on to Phone.take), and the partner's values come (Partner.take). Lite takes
+    // none of it.
+    (:premium)
+    function takePartner(data as Object?) as Boolean {
+        if (!Edition.isPremium()) { return false; }
+        Partner.hello(data);
+        return Partner.take(data, System.getTimer());
+    }
+
+    (:lite)
+    function takePartner(data as Object?) as Boolean { return false; }
 
     // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
     // stale, or on a route no longer on the watch, is dropped without a word.
