@@ -183,21 +183,13 @@ fun SetupScreen(
                 else watch?.let { "${it.name}, paired in Garmin Connect" } ?: "No watch paired in Garmin Connect",
                 action = if (gcmOk && watch == null) "Pair" to onOpenGarminConnect else null,
             )
-            val ferrata = link.ferrataWatch
+            val ferrata = FerrataRow.of(gcmOk, watch, link.ferrataWatch)
             Requirement(
-                ok = ferrata != null,
-                unknown = !gcmOk || watch == null,
+                ok = ferrata.ok,
+                unknown = ferrata.unknown,
                 title = "Ferrata on the watch",
-                detail = when {
-                    !gcmOk || watch == null -> "Needs a watch first"
-                    ferrata != null -> ferrata.app!!.let { app ->
-                        // #296: Lite's cues play here; what else the phone does needs Premium.
-                        if (app.edition == Edition.LITE) "${app.label} on ${ferrata.name}: its cues play here. The rest needs Ferrata Premium"
-                        else "${app.label} on ${ferrata.name}"
-                    }
-                    else -> "Not on ${watch.name} yet"
-                },
-                action = if (gcmOk && watch != null && ferrata == null) "Get it" to onGetFerrata else null,
+                detail = ferrata.detail,
+                action = if (ferrata.getIt) "Get it" to onGetFerrata else null,
             )
             NotificationsRow(notifications, onNotifications)
             Text(
