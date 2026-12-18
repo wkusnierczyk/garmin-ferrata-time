@@ -97,8 +97,8 @@ LOGO = logo.OUT
 
 # The gallery, in the order it is shown: page, mock, the mock's dial, and the point of the scripted
 # climb (the mocks' slider, 0 at the head to 1000 at the top). Only pages Ferrata draws in full on
-# its shipped routes: not 22 to 25, which need a destination the routes do not carry yet (#83) and
-# show dashes there. Page 1, the profile, mid-climb in a D/E section; page 3, the front view, the
+# its shipped routes whatever the date: not 22 to 25, whose last departure and margin show dashes on
+# the Sulzfluh (by car) and on the Daubenhorn outside its cable car's season (#83). Page 1, the profile, mid-climb in a D/E section; page 3, the front view, the
 # next grade above the box and the altitude below (#222); page 20, the time per grade, past the C
 # section so every grade has a time; page 16, the progress done. Lite has no page 20 (#295): its
 # gallery takes page 5, the difficulty column, at the same point, in its place.

@@ -78,7 +78,8 @@ def test_demo_builds(tmp_path):
     out = tmp_path / "demo.json"
     assert route.main(["build", str(DEMO), "-o", str(out)]) == 0
     r = json.loads(out.read_text())
-    assert list(r) == ["format", "units", "id", "name", "short", "place", "source", "approach", "sections", "points"]
+    assert list(r) == ["format", "units", "id", "name", "short", "place", "source", "destination", "approach", "sections",
+                       "points"]
     assert r["format"] == 1
     for s in r["approach"] + r["sections"]:
         assert list(s) == ["len", "up", "grade", "min", "name", "side"]
@@ -774,7 +775,7 @@ def test_gpx_writes_the_approach_track(tmp_path):
     # ends, which are the points' own coordinates.
     code, out = build(tmp_path, fixture(), gpx=gpx(north(91, 0.00001)))
     assert code == 0
-    assert list(out) == route.TOP_KEYS
+    assert list(out) == [k for k in route.TOP_KEYS if k != "destination"]
     head, start = point(out, "head"), point(out, "approach")
     assert out["track"] == [[round(start["lat"], 5), round(start["lon"], 5)],
                             [round(head["lat"], 5), round(head["lon"], 5)]]
@@ -1031,3 +1032,215 @@ def test_no_track_when_no_pass_matches_the_length(tmp_path, capsys):
     assert "track" not in out
     err = capsys.readouterr().err
     assert "no approach track: the track reaches head 'Head' 0 and 205 m along it, the approach is 2000 m" in err
+
+
+# The destination (#83): where the walk from the top ends and the ride down leaves, for pages 22 to
+# 27. Optional; name, ride and walk required in it, last and sos optional.
+
+GEMMI = {
+    "name": "Gemmi top station",
+    "ride": "cable car",
+    "walk": 105,
+    "last": [
+        {"from": "05-15", "to": "06-25", "time": "17:00"},
+        {"from": "06-26", "to": "09-12", "time": "18:00"},
+        {"from": "09-13", "to": "11-14", "time": "17:00"},
+    ],
+    "sos": "144",
+}
+
+
+def with_destination(change=None, **fields):
+    """MINIMAL with GEMMI's destination, fields replacing its own (None drops one), then change."""
+    def apply(r):
+        d = copy.deepcopy(GEMMI)
+        for k, v in fields.items():
+            if v is None:
+                d.pop(k, None)
+            else:
+                d[k] = v
+        r["destination"] = d
+        if change:
+            change(r["destination"])
+    return fixture(apply)
+
+
+def test_destination_optional(tmp_path):
+    code, out = build(tmp_path, fixture())
+    assert code == 0
+    assert "destination" not in out
+
+
+def test_destination_written_in_order(tmp_path):
+    shuffled = {"sos": "144", "last": [{"time": "18:00", "to": "09-12", "from": "06-26"}], "walk": 105,
+                "ride": "cable car", "name": "Gemmi top station"}
+    code, out = build(tmp_path, fixture(lambda r: r.update(destination=shuffled)))
+    assert code == 0
+    assert list(out) == ["format", "units", "id", "name", "short", "place", "source", "destination",
+                         "approach", "sections", "points"]
+    assert list(out["destination"]) == ["name", "ride", "walk", "last", "sos"]
+    assert list(out["destination"]["last"][0]) == ["from", "to", "time"]
+
+
+def test_destination_builds(tmp_path):
+    code, out = build(tmp_path, with_destination())
+    assert code == 0
+    assert out["destination"] == GEMMI
+
+
+@pytest.mark.parametrize("ride", ["cable car", "bus"])
+def test_destination_rides_with_a_last_departure(tmp_path, ride):
+    assert build(tmp_path, with_destination(ride=ride))[0] == 0
+
+
+def test_destination_by_car_without_a_last_departure(tmp_path):
+    code, out = build(tmp_path, with_destination(ride="car", last=None))
+    assert code == 0
+    assert list(out["destination"]) == ["name", "ride", "walk", "sos"]
+
+
+def test_destination_by_car_has_no_last_departure(tmp_path, capsys):
+    rejects(tmp_path, capsys, with_destination(ride="car"),
+            "destination: last is for a cable car or a bus, not the climber's own car")
+
+
+def test_destination_without_last_or_sos(tmp_path):
+    assert build(tmp_path, with_destination(last=None, sos=None))[0] == 0
+
+
+def test_destination_is_an_object(tmp_path, capsys):
+    rejects(tmp_path, capsys, fixture(lambda r: r.update(destination="Gemmi")), "destination is an object")
+
+
+@pytest.mark.parametrize("key", ["name", "ride", "walk"])
+def test_destination_required(tmp_path, capsys, key):
+    rejects(tmp_path, capsys, with_destination(**{key: None}), f"destination: {key} is missing")
+
+
+def test_destination_unknown_key(tmp_path, capsys):
+    rejects(tmp_path, capsys, with_destination(lambda d: d.update(phone="144")), "destination: unknown key phone")
+
+
+@pytest.mark.parametrize("name, message", [
+    (3, "destination: name is a string"),
+    ("", "destination: name is not empty"),
+    ("  ", "destination: name is not empty"),
+])
+def test_destination_name(tmp_path, capsys, name, message):
+    rejects(tmp_path, capsys, with_destination(name=name), message)
+
+
+def test_destination_name_folded(tmp_path, capsys):
+    code, out = build(tmp_path, with_destination(name="Gemmi Bergstation Größe"))
+    assert code == 0
+    assert out["destination"]["name"] == "Gemmi Bergstation Grosse"
+    rejects(tmp_path, capsys, with_destination(name="Gemmi!"),
+            "destination: name: '!' (U+0021) is not in the fonts' charset")
+
+
+@pytest.mark.parametrize("ride", ["train", "Cable car", "cablecar", "", 1])
+def test_destination_ride(tmp_path, capsys, ride):
+    rejects(tmp_path, capsys, with_destination(ride=ride), "destination: ride is cable car, bus or car")
+
+
+@pytest.mark.parametrize("walk", [0, -5, 601, 10.5, "105", True])
+def test_destination_walk(tmp_path, capsys, walk):
+    rejects(tmp_path, capsys, with_destination(walk=walk), "destination: walk is whole minutes, 1 to 600")
+
+
+@pytest.mark.parametrize("walk", [1, 600])
+def test_destination_walk_bounds(tmp_path, walk):
+    assert build(tmp_path, with_destination(walk=walk))[0] == 0
+
+
+@pytest.mark.parametrize("last, message", [
+    ("18:00", "destination: last lists at least one {from, to, time}"),
+    ([], "destination: last lists at least one {from, to, time}"),
+    (["18:00"], "destination: last 1 is an object"),
+    ([{"from": "06-26", "to": "09-12"}], "destination: last 1: time is missing"),
+    ([{"from": "06-26", "time": "18:00"}], "destination: last 1: to is missing"),
+    ([{"from": "06-26", "to": "09-12", "time": "18:00", "days": "daily"}], "destination: last 1: unknown key days"),
+])
+def test_destination_last_shape(tmp_path, capsys, last, message):
+    rejects(tmp_path, capsys, with_destination(last=last), message)
+
+
+@pytest.mark.parametrize("date", ["13-01", "00-10", "06-00", "06-31", "02-30", "6-26", "06-26 ", "0626", 626, "06/26"])
+def test_destination_last_dates(tmp_path, capsys, date):
+    rejects(tmp_path, capsys, with_destination(last=[{"from": date, "to": "09-12", "time": "18:00"}]),
+            "destination: last 1: from is a date, MM-DD")
+
+
+def test_destination_last_leap_day(tmp_path):
+    assert build(tmp_path, with_destination(last=[{"from": "02-29", "to": "02-29", "time": "16:00"}]))[0] == 0
+
+
+@pytest.mark.parametrize("time", ["24:00", "18:60", "8:00", "18.00", "1800", 1800, "18:00:00"])
+def test_destination_last_times(tmp_path, capsys, time):
+    rejects(tmp_path, capsys, with_destination(last=[{"from": "06-26", "to": "09-12", "time": time}]),
+            "destination: last 1: time is a time of day, HH:MM")
+
+
+@pytest.mark.parametrize("time", ["00:00", "23:59"])
+def test_destination_last_time_bounds(tmp_path, time):
+    assert build(tmp_path, with_destination(last=[{"from": "06-26", "to": "09-12", "time": time}]))[0] == 0
+
+
+def test_destination_last_wraps_the_year_end(tmp_path):
+    last = [{"from": "12-01", "to": "03-31", "time": "16:30"}, {"from": "04-01", "to": "11-30", "time": "17:30"}]
+    assert build(tmp_path, with_destination(last=last))[0] == 0
+
+
+@pytest.mark.parametrize("last, message", [
+    ([{"from": "05-15", "to": "06-26", "time": "17:00"}, {"from": "06-26", "to": "09-12", "time": "18:00"}],
+     "destination: last 1 (05-15 to 06-26) and last 2 (06-26 to 09-12) overlap"),
+    ([{"from": "12-01", "to": "01-15", "time": "16:30"}, {"from": "01-10", "to": "11-30", "time": "17:30"}],
+     "destination: last 1 (12-01 to 01-15) and last 2 (01-10 to 11-30) overlap"),
+    ([{"from": "06-01", "to": "09-30", "time": "17:00"}, {"from": "07-01", "to": "07-31", "time": "18:00"}],
+     "destination: last 1 (06-01 to 09-30) and last 2 (07-01 to 07-31) overlap"),
+])
+def test_destination_last_ranges_do_not_overlap(tmp_path, capsys, last, message):
+    rejects(tmp_path, capsys, with_destination(last=last), message)
+
+
+# The emergency number is drawn on page 22 in the left column at the pages' value size (52 px at 416),
+# which no route widens (Codex on PR #302): at most four digits, as wide as the time "00:00" beside it
+# less its colon. The fonts have no "+" (a short emergency number has none).
+@pytest.mark.parametrize("sos", ["144", "1414", "112", "12", "0000"])
+def test_destination_sos(tmp_path, sos):
+    code, out = build(tmp_path, with_destination(sos=sos))
+    assert code == 0
+    assert out["destination"]["sos"] == sos
+
+
+@pytest.mark.parametrize("sos", ["1", "12345", "123456789012345", "+41144", "+1", "+", "14 14", "SOS", "", "1+44",
+                                 "١٤٤", 144])
+def test_destination_sos_rejected(tmp_path, capsys, sos):
+    rejects(tmp_path, capsys, with_destination(sos=sos), "destination: sos is an emergency number, 2 to 4 digits")
+
+
+def test_destination_problems_all_reported(tmp_path, capsys):
+    rejects(tmp_path, capsys, with_destination(walk=0, sos="x"), "destination: walk is whole minutes")
+    rejects(tmp_path, capsys, with_destination(walk=0, sos="x"), "destination: sos is an emergency number")
+
+
+# The bundled routes' destinations, as the owner confirmed them (#83, 2026-12-18).
+
+def source(rid):
+    return json.loads((REPO / "routes" / f"{rid}.src.json").read_text())
+
+
+def test_daubenhorns_destination():
+    assert source("daubenhorn")["destination"] == GEMMI
+
+
+def test_sulzfluhs_destination():
+    assert source("sulzfluh")["destination"] == {"name": "Garstett P6", "ride": "car", "walk": 150, "sos": "1414"}
+
+
+def test_demos_destination():
+    # Ferrata Demo's example (owner, 2026-11-30, Q42): a cable car 20 minutes' walk from the top, its last
+    # departure 13:30 all year, 112.
+    assert source("demo")["destination"] == {
+        "name": "Cable car", "ride": "cable car", "walk": 20,
+        "last": [{"from": "01-01", "to": "12-31", "time": "13:30"}], "sos": "112"}
