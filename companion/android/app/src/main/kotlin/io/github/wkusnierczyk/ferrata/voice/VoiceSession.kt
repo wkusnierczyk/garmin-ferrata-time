@@ -77,8 +77,9 @@ interface ListenEvents {
  * Voice mode on the phone (#232; `mocks/voice-mode`, the owner's picks 232.1 A to 232.8 A): Speak on
  * the watch sends a listen; the phone listens with the on-device recognizer, tells the watch which
  * microphone, then what it heard, matches it to a question by its words ([understand], the fixed
- * phrases of 232.4, [Question.match]) and asks the watch, which works the answer out and sends its
- * figures back ([answer]); the phone says them in words ([Answer.words]). A command, Say what's ahead
+ * phrases of 232.4, [Question.match], and with #308 the optional model, [Understanding], which answers
+ * later: a result that comes after a cancel, a bye, a new listen or Ask by voice turned off is dropped)
+ * and asks the watch, which works the answer out and sends its figures back ([answer]); the phone says them in words ([Answer.words]). A command, Say what's ahead
  * on or off, the phone sets itself ([setAhead]) and asks the watch only to show it. When it can't, it
  * tells the watch why and says it too (232.8 A).
  *
@@ -93,7 +94,7 @@ class VoiceSession(
     private val say: (String) -> Unit,
     private val setAhead: (Boolean) -> Unit,
     private val record: (said: String, words: String) -> Unit,
-    private val understand: (String) -> Question? = Question::match,
+    private val understand: (String, (Question?) -> Unit) -> Unit = { text, done -> done(Question.match(text)) },
 ) {
     /** What was heard, its request's id and the watch that asked, until the watch's answer comes. */
     private var asked: String? = null
@@ -102,6 +103,9 @@ class VoiceSession(
 
     /** The listen under way: its request's id and its way back to the watch, until it ends or is cancelled. */
     private var current: Pending? = null
+
+    /** The words heard being matched ([understand]), until the match comes or is dropped. */
+    private var thinking: Pending? = null
 
     /** A listen under way: its request's [id], the watch that sent it ([owner]), and the way back. */
     private class Pending(val id: Int, val owner: Any?, val reply: (Map<String, Any>) -> Unit)
@@ -119,6 +123,7 @@ class VoiceSession(
         }
         val pending = Pending(id, owner, reply)
         current = pending
+        thinking = null
         asked = null
         askedId = null
         askedOwner = null
@@ -136,7 +141,16 @@ class VoiceSession(
                     return
                 }
                 reply(Messages.heard(text, id))
-                understood(text, understand(text), id, owner, reply)
+                thinking = pending
+                understand(text) { question ->
+                    if (thinking !== pending) return@understand
+                    thinking = null
+                    ready().why?.let { why ->
+                        reply(Messages.notHeard(why.id, id))
+                        return@understand
+                    }
+                    understood(text, question, id, owner, reply)
+                }
             }
 
             override fun failed(why: Why) {
@@ -153,11 +167,17 @@ class VoiceSession(
      * the watch is told why (Codex on PR #306).
      */
     fun recheck() {
-        val pending = current ?: return
         val why = ready().why ?: return
-        current = null
-        listener.cancel()
-        pending.reply(Messages.notHeard(why.id, pending.id))
+        current?.let { pending ->
+            current = null
+            listener.cancel()
+            pending.reply(Messages.notHeard(why.id, pending.id))
+        }
+        // The words heard, still being matched (#308): dropped, and the watch told.
+        thinking?.let { pending ->
+            thinking = null
+            pending.reply(Messages.notHeard(why.id, pending.id))
+        }
     }
 
     private fun understood(text: String, question: Question?, id: Int, owner: Any?, reply: (Map<String, Any>) -> Unit) {
@@ -195,6 +215,8 @@ class VoiceSession(
             current = null
             listener.cancel()
         }
+        val heard = thinking
+        if (heard != null && (id == null || heard.id == id) && (from == null || heard.owner == from)) thinking = null
         // The words heard for a question asked go only with a cancel of that request by that watch
         // (the review of PR #306): another's, with nothing listening, leaves them for its answer.
         if (asked != null && (id == null || id == askedId) && (from == null || from == askedOwner)) {
