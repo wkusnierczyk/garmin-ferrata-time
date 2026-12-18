@@ -30,6 +30,7 @@ import io.github.wkusnierczyk.ferrata.audio.VoiceStatus
 import io.github.wkusnierczyk.ferrata.audio.shownVoice
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
 import io.github.wkusnierczyk.ferrata.ui.AboutScreen
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
 import io.github.wkusnierczyk.ferrata.ui.FerrataTheme
@@ -85,7 +86,12 @@ class MainActivity : ComponentActivity() {
         var screen by rememberSaveable {
             mutableStateOf(if (settings.setupDone) Screen.CLIMB else Screen.SETUP)
         }
-        val shown = if (missing && screen == Screen.CLIMB) Screen.SETUP else screen
+        // Pages is Premium's (#296): with Ferrata (Lite) on the watch it is not shown, the climb screen is.
+        val shown = when {
+            missing && screen == Screen.CLIMB -> Screen.SETUP
+            screen == Screen.PAGES && !PhoneFeature.PAGES.shownFor(link.edition) -> Screen.CLIMB
+            else -> screen
+        }
         BackHandler(enabled = shown == Screen.ABOUT || shown == Screen.PAGES) { screen = Screen.CLIMB }
 
         val notifications = when {

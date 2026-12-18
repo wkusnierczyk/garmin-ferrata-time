@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -47,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,7 +80,9 @@ import io.github.wkusnierczyk.ferrata.Stream
 import io.github.wkusnierczyk.ferrata.audio.Voice
 import io.github.wkusnierczyk.ferrata.audio.cueAttributes
 import io.github.wkusnierczyk.ferrata.pages.PagesState
+import io.github.wkusnierczyk.ferrata.protocol.Edition
 import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
 import io.github.wkusnierczyk.ferrata.watch.LinkState
 import java.text.DateFormat
@@ -87,6 +92,36 @@ enum class Notifications { ALLOWED, NOT_ASKED, REFUSED }
 
 /** The screen's cards: full width less 0.04 of the screen each side (the mock-up). */
 private val Gutter = 16.dp
+
+/**
+ * The tag at the end of a feature's line that Ferrata (Lite) does not have (#296), as Lite's watch
+ * menus end a Premium item's value line (#295; the playbook's `reference/editions.md`): the feature is
+ * shown, and inert, not dimmed.
+ */
+private const val PREMIUM_TAG = " · Premium"
+
+/** [text], tagged Premium when [live] is false. */
+private fun tagged(text: String, live: Boolean) = if (live) text else text + PREMIUM_TAG
+
+/**
+ * A tonal button that does nothing (#296): Lite's Premium feature, inert and not dimmed. Drawn as the
+ * button is, but with no click, so a tap neither ripples nor acts.
+ */
+@Composable
+private fun InertButton(label: String, modifier: Modifier = Modifier) {
+    Surface(
+        shape = ButtonDefaults.shape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier,
+    ) {
+        Row(
+            Modifier.heightIn(min = ButtonDefaults.MinHeight).padding(ButtonDefaults.ContentPadding),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) { Text(label, style = MaterialTheme.typography.labelLarge) }
+    }
+}
 
 // ------------------------------------------------------------------------------------ setup
 
@@ -151,7 +186,11 @@ fun SetupScreen(
                 title = "Ferrata on the watch",
                 detail = when {
                     !gcmOk || watch == null -> "Needs a watch first"
-                    ferrata != null -> "${ferrata.ferrata!!.label} on ${ferrata.name}"
+                    ferrata != null -> ferrata.ferrata!!.let { app ->
+                        // #296: Lite's cues play here; what else the phone does needs Premium.
+                        if (app.edition == Edition.LITE) "${app.label} on ${ferrata.name}: its cues play here. The rest needs Ferrata Premium"
+                        else "${app.label} on ${ferrata.name}"
+                    }
                     else -> "Not on ${watch.name} yet"
                 },
                 action = if (gcmOk && watch != null && ferrata == null) "Get it" to onGetFerrata else null,
@@ -221,7 +260,8 @@ private fun ItemRow(
 
 /**
  * The climb screen (screen 2): cards for the watch, listening, the last cue, the sounds, and the
- * watch's pages. The menu switches between Voice and Sounds and opens Pages and About.
+ * watch's pages. The menu switches between Voice and Sounds and opens Pages and About. With Ferrata
+ * (Lite) on the watch, Premium's features (Say what's ahead, Pages) are tagged Premium and inert (#296).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -241,6 +281,8 @@ fun ClimbScreen(
     onAbout: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val edition = link.edition
+    val pagesLive = PhoneFeature.PAGES.shownFor(edition)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -259,10 +301,18 @@ fun ClimbScreen(
                             )
                         }
                         HorizontalDivider()
-                        DropdownMenuItem(text = { Text("Pages") }, onClick = {
-                            menu = false
-                            onPages()
-                        })
+                        if (pagesLive) {
+                            DropdownMenuItem(text = { Text("Pages") }, onClick = {
+                                menu = false
+                                onPages()
+                            })
+                        } else {
+                            // Inert, not dimmed (#296): a menu item's look, with no click.
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) { Text(tagged("Pages", live = false), style = MaterialTheme.typography.labelLarge) }
+                        }
                         DropdownMenuItem(text = { Text("About") }, onClick = {
                             menu = false
                             onAbout()
@@ -279,8 +329,8 @@ fun ClimbScreen(
             WatchCard(link)
             ListenCard(link.listening, notifications, onListen, onStop, onNotifications)
             LastCueCard(link)
-            SoundsCard(settings, voice, onSettings, onTest, onTestAhead)
-            PagesCard(pages, onPages)
+            SoundsCard(settings, voice, PhoneFeature.SAY_AHEAD.shownFor(edition), onSettings, onTest, onTestAhead)
+            PagesCard(pages, pagesLive, onPages)
             Spacer(Modifier.height(Gutter))
         }
     }
@@ -302,7 +352,7 @@ private fun WatchCard(link: LinkState) {
         Text(watch?.name ?: "No watch", style = MaterialTheme.typography.titleMedium)
         val (chip, detail) = when {
             watch == null -> "No watch" to "Pair a watch in Garmin Connect"
-            watch.running -> "Connected" to "Ferrata is open on the watch"
+            watch.running -> "Connected" to "${watch.runningApp!!.label} is open on the watch"
             watch.connected -> "Not running" to "Open Ferrata on the watch: cues start then"
             else -> "Not reachable" to "Out of range or Bluetooth off. Cues resume when it's back"
         }
@@ -347,11 +397,25 @@ private fun ListenCard(
     }
 }
 
-/** The watch's pages (#235): how many are on, whether the list waits to be sent, and Pages. */
+/**
+ * The watch's pages (#235): how many are on, whether the list waits to be sent, and Pages. Not [live]
+ * (Ferrata, Lite, on the watch, #296): Lite takes no list, so the card says where its pages are set,
+ * and its button is tagged Premium and inert.
+ */
 @Composable
-private fun PagesCard(pages: PagesState, onPages: () -> Unit) {
+private fun PagesCard(pages: PagesState, live: Boolean, onPages: () -> Unit) {
     FerrataCard {
         Text("PAGES ON THE WATCH", style = MaterialTheme.typography.labelMedium)
+        if (!live) {
+            Text("Set in Garmin Connect", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Turn Ferrata's pages on or off in its settings in Garmin Connect",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            InertButton(tagged("Choose and order the pages", live = false), Modifier.fillMaxWidth())
+            return@FerrataCard
+        }
         Text(pages.list.joinToString("  "), style = MaterialTheme.typography.titleMedium)
         Text(
             if (pages.pending) "Waiting to go to the watch" else "On the watch, in this order",
@@ -382,10 +446,15 @@ private fun LastCueCard(link: LinkState) {
     }
 }
 
+/**
+ * The Sounds card. Not [aheadLive] (Ferrata, Lite, on the watch, #296): Say what's ahead and its test
+ * are tagged Premium and inert, the switch shown off, as Lite sends no spoken cues.
+ */
 @Composable
 private fun SoundsCard(
     settings: SettingsState,
     voice: Voice?,
+    aheadLive: Boolean,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
     onTest: (Moment) -> Unit,
     onTestAhead: () -> Unit,
@@ -408,12 +477,16 @@ private fun SoundsCard(
             Column(Modifier.weight(1f)) {
                 Text("Say what's ahead", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "Grades, exits, rests and dangers, before you reach them. Spoken in Sounds too",
+                    tagged("Grades, exits, rests and dangers, before you reach them. Spoken in Sounds too", aheadLive),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = settings.sayAhead, onCheckedChange = { on -> onSettings { it.copy(sayAhead = on) } })
+            // Inert in Lite: no onCheckedChange, so it neither toggles nor dims.
+            Switch(
+                checked = aheadLive && settings.sayAhead,
+                onCheckedChange = if (aheadLive) { on -> onSettings { it.copy(sayAhead = on) } } else null,
+            )
         }
         Text(
             "As ${settings.style.label.lowercase()}: change it in the menu.",
@@ -454,7 +527,7 @@ private fun SoundsCard(
             }
         }
         // Spoken cues are words in either style, so without a voice they too play as a tone.
-        val noVoice = (settings.style == CueStyle.VOICE || settings.sayAhead) && voice == Voice.UNAVAILABLE
+        val noVoice = (settings.style == CueStyle.VOICE || (aheadLive && settings.sayAhead)) && voice == Voice.UNAVAILABLE
         SoundNotes.of(settings.stream, rememberSoundState(settings.stream, settings.style), noVoice).forEach { note ->
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -470,7 +543,11 @@ private fun SoundsCard(
                 Text("Test confirm")
             }
         }
-        FilledTonalButton(onClick = onTestAhead, modifier = Modifier.fillMaxWidth()) { Text("Test what's ahead") }
+        if (aheadLive) {
+            FilledTonalButton(onClick = onTestAhead, modifier = Modifier.fillMaxWidth()) { Text("Test what's ahead") }
+        } else {
+            InertButton(tagged("Test what's ahead", live = false), Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -560,7 +637,13 @@ fun AboutScreen(version: String, notifications: Notifications, onBack: () -> Uni
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AboutRow("Ferrata $version", "Closed testing")
-            AboutRow("Listens to", "Ferrata and Ferrata Demo on the watch, and their store betas")
+            AboutRow("Listens to", "Ferrata Premium, Ferrata and Ferrata Demo on the watch, and the store betas of the last two")
+            // #296: where Premium is, and what it adds; the phone app itself unlocks nothing.
+            AboutRow(
+                "Ferrata Premium",
+                "Ferrata, free, has its cues played here. Ferrata Premium, in Garmin's Connect IQ store, adds " +
+                    "Say what's ahead, the Pages screen and the phone's battery on the watch. Ferrata Demo shows them all",
+            )
             AboutRow(
                 "Notifications",
                 when (notifications) {
