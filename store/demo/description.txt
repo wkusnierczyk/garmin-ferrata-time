@@ -6,6 +6,6 @@ By default, the app shows a few selected screens. Turn any of the others on or o
 
 Choose the grade scale: A to F, or K1 to K6.
 
-Calibrate the altitude at a landmark, pause, and end the climb. On watches with a speaker, hear tones when the app suggests starting from the ferrata's head, and when a climb starts, is calibrated or ends.
+Calibrate the altitude at a landmark, pause, and end the climb. On watches with a speaker, hear tones when the app suggests starting from the ferrata's head, and when a climb starts, is calibrated or ends. With the Ferrata phone app listening, and Say what's ahead on in it, the phone also says what is ahead on the ferrata: the next grade, exits, rests and dangers.
 
 Ferrata Demo reads no sensors and records nothing: the route, the climber, the times and the altitude are simulated, and no activity is saved to Garmin Connect. Its one permission, Communications, is for the Ferrata phone app; the demo can be run without it.

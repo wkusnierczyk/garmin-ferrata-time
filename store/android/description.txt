@@ -4,6 +4,8 @@ With the companion app you can:
 • Change Ferrata's settings from your phone, and choose and order the watch's pages from their pictures.
 • Build via ferrata routes, upload them to your watch, and manage the routes on it.
 • Hear the climb out loud: the phone repeats the watch's cues as a spoken word or a tone, louder than the watch, with the screen off, so you hear them even from your pack.
+• Hear what is ahead on the ferrata: the next grade, exits, rests, dangers, the top and the end, said before you reach them (Say what's ahead, in Sounds).
+• See the phone's battery on the watch, beside the watch's own, on Ferrata's battery pages.
 
 Before you set off, tap Listen; listening stops by itself once the climb is saved or discarded.
 

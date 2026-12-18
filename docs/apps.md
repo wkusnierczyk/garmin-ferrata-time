@@ -2,7 +2,7 @@
 
 [Ferrata Time](https://github.com/wkusnierczyk/garmin-ferrata-time#readme) · [Documentation](https://github.com/wkusnierczyk/garmin-ferrata-time#documentation)
 
-A Garmin Connect IQ watch app for climbing via ferratas. On the watch it is called **Ferrata** and is listed under Activities & Apps; "Ferrata Time" is the project's name. A second app, **Ferrata Demo**, built from the same source, plays a made-up climb. Ferrata Demo is published in the Connect IQ store first, ahead of Ferrata ([its listing](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c), from 2026-12-18), so that a climber can see Ferrata at work before taking it up a via ferrata (#256).
+A Garmin Connect IQ watch app for climbing via ferratas. On the watch it is called **Ferrata** and is listed under Activities & Apps; "Ferrata Time" is the project's name. A second app, **Ferrata Demo**, built from the same source, plays a made-up climb. Ferrata Demo is published in the Connect IQ store first, ahead of Ferrata ([its listing](https://apps.garmin.com/apps/ea0102a4-cd81-4b17-b558-12c76842373c)), so that a climber can see Ferrata at work before taking it up a via ferrata (#256).
 
 ## Prototype 0.5.0
 
