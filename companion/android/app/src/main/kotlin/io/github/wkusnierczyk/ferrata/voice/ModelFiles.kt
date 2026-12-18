@@ -1,6 +1,7 @@
 package io.github.wkusnierczyk.ferrata.voice
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
@@ -48,14 +49,18 @@ enum class ImportResult(val words: String) {
  * and [import] checks it (the name, the size, the SHA-256 of [known]), has it loaded once, and only
  * then keeps it, under its own name; a wrong file, a copy cut short or a file that does not load leaves
  * nothing behind. The copy is made in `import/` and moved into place once it checks out, so a crash
- * mid-copy leaves no model, only that directory, which [clean] removes. [usable] is the space the app
- * can have where [dir] is.
- * Pure but for the files, so the JVM tests drive it.
+ * mid-copy leaves no model, only that directory, which [clean] removes. [cache] is the engine's cache
+ * for the model (LiteRT-LM's packed weights), made for one file: it goes when the model is removed or
+ * another is imported. [usable] is the space the app can have where [dir] is; [allocate] sets the
+ * copy's bytes aside before copying (Android's `allocateBytes`, which frees caches for it), throwing an
+ * [IOException] when it cannot. Pure but for the files, so the JVM tests drive it.
  */
 class ModelFiles(
     private val dir: File,
     private val known: KnownModel,
+    private val cache: File?,
     private val usable: (File) -> Long,
+    private val allocate: (FileOutputStream, Long) -> Unit,
 ) {
     /** The model, where it is kept. */
     val file: File get() = File(dir, known.name)
@@ -70,9 +75,10 @@ class ModelFiles(
         staging.deleteRecursively()
     }
 
-    /** Removes the model, freeing its space; true once it is gone. */
+    /** Removes the model and its cache, freeing their space; true once it is gone. */
     fun remove(): Boolean {
         clean()
+        cache?.deleteRecursively()
         file.delete()
         return !file.exists()
     }
@@ -94,6 +100,7 @@ class ModelFiles(
         dir.mkdirs()
         if (usable(dir) < known.size + known.size / 10) return ImportResult.NO_SPACE
         clean()
+        cache?.deleteRecursively()
         staging.mkdirs()
         val copy = File(staging, known.name)
         try {
@@ -101,6 +108,7 @@ class ModelFiles(
             var copied = 0L
             open().use { input ->
                 copy.outputStream().use { output ->
+                    allocate(output, known.size)
                     val buffer = ByteArray(BUFFER)
                     while (true) {
                         val n = input.read(buffer)
@@ -112,6 +120,8 @@ class ModelFiles(
                         digest.update(buffer, 0, n)
                         progress(copied)
                     }
+                    // On the disk before it is moved into place: a power cut leaves no half model.
+                    output.fd.sync()
                 }
             }
             if (copied < known.size) return ImportResult.PARTIAL
@@ -121,8 +131,9 @@ class ModelFiles(
             // Into place in one step, over the model before if there was one.
             Files.move(copy.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             return ImportResult.INSTALLED
-        } catch (_: IOException) {
-            return ImportResult.PARTIAL
+        } catch (e: IOException) {
+            // The disk full is no damaged download (the review of PR #319).
+            return if (noSpace(e)) ImportResult.NO_SPACE else ImportResult.PARTIAL
         } finally {
             clean()
         }
@@ -130,5 +141,10 @@ class ModelFiles(
 
     private companion object {
         const val BUFFER = 1 shl 16
+
+        /** Android's errno for a full disk, in its message (`ErrnoException`'s too, as the cause). */
+        fun noSpace(e: Throwable?): Boolean = generateSequence(e) { it.cause }.any {
+            it.message.orEmpty().let { m -> "ENOSPC" in m || "No space left" in m }
+        }
     }
 }

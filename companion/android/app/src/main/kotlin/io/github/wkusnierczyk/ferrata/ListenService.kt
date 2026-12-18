@@ -60,7 +60,11 @@ class ListenService : Service() {
             },
             record = WatchLink::recordAsk,
             // The fixed phrases, then the model for the words they miss, when it is in use (#308).
-            understand = { text, done -> Understanding.understand(text, Gemma.classifier(this), done) },
+            // A reply that comes once the model is turned off or removed is dropped (Codex on PR #319).
+            understand = { text, done ->
+                val token = Gemma.token()
+                Understanding.understand(text, Gemma.classifier(this), { Gemma.stillInUse(token) }, done)
+            },
         )
     }
 

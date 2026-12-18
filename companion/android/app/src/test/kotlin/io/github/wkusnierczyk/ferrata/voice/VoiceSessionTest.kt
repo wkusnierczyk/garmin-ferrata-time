@@ -260,6 +260,28 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun `the model switched off while it works - the watch gets no question from it, nothing runs`() {
+        val replies = mutableListOf<(String?) -> Unit>()
+        var modelOn = true
+        val withModel = VoiceSession(
+            { ready }, listener, { said += it }, { ahead += it }, { s, w -> records += s to w },
+            understand = { text, done -> Understanding.understand(text, { _, reply -> replies += reply }, { modelOn }, done) },
+        )
+        withModel.listen(ID) { sent += it }
+        listener.events!!.heard("how much juice have I got")
+        modelOn = false
+        replies.single()("battery")
+        assertEquals("not understood, as without the model", Messages.notHeard("nomatch", ID), sent.last())
+        assertTrue(sent.none { it == Messages.ask("battery", ID) })
+        // And a command the model would give stays the rule's: none here.
+        modelOn = true
+        withModel.listen(ID) { sent += it }
+        listener.events!!.heard("be quiet")
+        replies.last()("aheadOff")
+        assertTrue("no command run", ahead.isEmpty())
+    }
+
+    @Test
     fun `whether Speak is offered, and why a listen cannot start`() {
         assertEquals(VoiceReady.OFF, VoiceReady.of(false, 34, true, Pack.INSTALLED))
         assertEquals(VoiceReady.OLD_ANDROID, VoiceReady.of(true, 30, true, Pack.INSTALLED))

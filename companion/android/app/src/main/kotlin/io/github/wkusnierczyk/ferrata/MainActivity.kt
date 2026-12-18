@@ -190,10 +190,7 @@ class MainActivity : ComponentActivity() {
                     model = AskModel(
                         info = model,
                         on = settings.useModel,
-                        onSwitch = { on ->
-                            FerrataApplication.settings.update { it.copy(useModel = on) }
-                            if (!on) Gemma.release()
-                        },
+                        onSwitch = { on -> Gemma.setUse(on) },
                         onGetIt = { openPage(GEMMA_PAGE) },
                         // .litertlm has no type of its own: the picker shows every file.
                         onPick = { pickModel.launch(arrayOf("*/*")) },

@@ -112,6 +112,30 @@ class UnderstandingTest {
     }
 
     @Test
+    fun `the model turned off or removed while it works - its reply is dropped`() {
+        // A model that replies later, as the real one does.
+        val waiting = mutableListOf<(String?) -> Unit>()
+        val slow = Classifier { _, done -> waiting += done }
+        var inUse = true
+        var got: Question? = Question.TIME
+        var calls = 0
+        Understanding.understand("how much juice have I got", slow, { inUse }) {
+            got = it
+            calls++
+        }
+        assertEquals("not yet", 0, calls)
+        inUse = false
+        waiting.single()("battery")
+        assertEquals(1, calls)
+        assertNull("the model's reply, after it went out of use, is no question", got)
+        // Still in use: the reply stands.
+        inUse = true
+        Understanding.understand("how much juice have I got", slow, { inUse }) { got = it }
+        waiting.last()("battery")
+        assertEquals(Question.BATTERY, got)
+    }
+
+    @Test
     fun `the instruction names every question and no command`() {
         val labels = Question.entries.filterNot { it.command }.map { it.id }
         assertEquals(labels + "none", Understanding.LABELS)

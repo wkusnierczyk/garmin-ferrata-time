@@ -52,11 +52,15 @@ object Understanding {
         "is it going to rain" to "none",
     )
 
-    /** The question for [text]: the fixed phrases', or else [model]'s, through [done], once. */
-    fun understand(text: String, model: Classifier?, done: (Question?) -> Unit) {
+    /**
+     * The question for [text]: the fixed phrases', or else [model]'s, through [done], once. A reply that
+     * comes once the model is no longer [inUse] (its switch turned off, or the model removed, while it
+     * worked; Codex on PR #319) is no question, as without the model.
+     */
+    fun understand(text: String, model: Classifier?, inUse: () -> Boolean = { true }, done: (Question?) -> Unit) {
         Question.match(text)?.let { return done(it) }
         if (model == null) return done(null)
-        model.classify(text) { reply -> done(accept(text, reply)) }
+        model.classify(text) { reply -> done(if (inUse()) accept(text, reply) else null) }
     }
 
     /**
