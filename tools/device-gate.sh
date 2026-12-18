@@ -8,8 +8,8 @@
 # manifest lists, with the product's watchdog lowered step by step to find the tenth of it the app
 # needs, and fails on more than 75 %, a watchdog stop, any other error or no answer. Every call on the
 # way is under the watchdog, the route list, the menus and the Start included; the tool's --stack
-# prints where the highest lowered limit stopped the app (in the first run, #280: in Pages.prepare,
-# under the Start, not in the frame).
+# prints where the highest lowered limit stopped the app (in #280's runs always under the Start, not
+# in the frame: in Pages.prepare, and with the phone app listening in Spoken.build after it).
 #
 #   tools/device-gate.sh [lite|premium|demo ...]      (make gate; default: all three)
 #
@@ -18,7 +18,8 @@
 # JOBS, containers at a time (3); UPDATES, frames to wait for on page 1 (5); DEV_KEY, the developer
 # key (the tool's default, ~/dev/garmin/garmin-keys/developer_key); CHECK_DEVICES, the tool
 # (~/dev/garmin/playbook/tools/check-devices.py). Needs Docker and the tester image, pulled once; about
-# 20 minutes an app with JOBS=4 on a laptop. Exits 1 if any product of any app is not a PASS.
+# 20 minutes an app with JOBS=4 on a laptop, where Docker's 8 GB ran one build of 69 out of memory
+# (SETUP: build, Killed): more memory, or the default 3. Exits 1 if any product of any app is not a PASS.
 #
 # How each app gets there, as a watch would, fresh install (the tool clears the storage each run):
 # the app opens on its View, every screen of the climb flow drawn by it. Ferrata and Ferrata Premium
