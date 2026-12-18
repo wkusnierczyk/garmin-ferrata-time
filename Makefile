@@ -234,7 +234,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 .PHONY: all build sim run sideload export check-manifests check-lite clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
   check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
-  play-graphics check-release check-dev-leak check-store gate
+  play-graphics check-release check-dev-leak check-store gate print-version
 
 all: build
 
@@ -662,7 +662,9 @@ replay:
 	@$(PYTHON) tools/fit2replay.py "$(FIT)" -o $(REPLAY_JSON) && echo "$(REPLAY_JSON)"
 
 # The store bundle (#140): every product in the app's manifest, signed with the developer key (the
-# store's identity for the app, so never CI's throwaway one), in release mode. About 70 s.
+# store's identity for the app), in release mode. About 70 s. build.yml's export job runs it on every
+# dev-* push and pull request into one with CI's throwaway key (#12), to prove every product builds:
+# such a bundle is not Ferrata to the store, and is never uploaded or kept.
 # Uploading a bundle publishes it at once (playbook, reference/store.md), so which one goes where:
 #   make export VERSION=beta                 export/FerrataTime-dev-beta.iq, Ferrata Beta, the store beta
 #                                            (BETA_ID, #183): the development build (#311), named Ferrata
@@ -717,6 +719,14 @@ else
 	@test "$(BETA_COPY)" = 1 || $(LEAK_CHECK)
 	@echo "Export complete: $(EXPORT)"
 endif
+
+# The version make stamps into the app's About page and its bundle, APP_VERSION, read from the app's
+# manifest as above: build.yml's export job compares the stamp with it (#12), rather than reading the
+# manifest a second way.
+## Print the app's manifest version, as make stamps it [EDITION=lite|premium DEMO=1]
+print-version:
+	@test -n "$(APP_VERSION)" || { echo "No MAJOR.MINOR.PATCH application version found in $(MANIFEST)." >&2; exit 1; }
+	@echo "$(APP_VERSION)"
 
 # The MIP palette mapping (#39): one resourcePath line per product whose device definition is a
 # 64-colour screen without alpha blending, in monkey.jungle. Python 3 and the device definitions.
