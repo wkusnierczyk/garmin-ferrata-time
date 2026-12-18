@@ -56,27 +56,40 @@ module AboutTest {
 
     // About is the hold-Up list's last row in every app, from the app's first screen, before any
     // activity (owner, 2026-12-18): on the ready screen, the climb not started, holding Up opens the
-    // list, which ends with About (after the development build's Edition, DevEditionTest); choosing
-    // it opens the page (AskDelegate; a test cannot push a view, so the row is checked).
+    // list (the flow's, #232), which ends with About (after the development build's Edition,
+    // DevEditionTest); choosing it opens the page (FlowMenus.showAbout; a test cannot push a view, so
+    // a test's flow counts it). During the climb it comes after the questions.
     (:test)
     function aboutEndsTheHoldUpListFromTheFirstScreen(logger as Logger) as Boolean {
-        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), del = new AskKeeper(v);
-        Test.assertMessage(v.flowOnScreen() && (v.flow as FlowMenus).phase() == Tracker.IDLE, "the ready screen");
-        Test.assertMessage(del.onMenu() && del.shown == 1, "holding Up opens the list there");
-        var menu = del.kept as WatchUi.Menu2, last = del.lastItems(), n = last.size();
-        Test.assertMessage(last[n - 1].getId() == :about, "About last");
-        Test.assertMessage("About".equals(last[n - 1].getLabel()), "labelled About");
-        Test.assertMessage(menu.findItemById(:about) >= 4, "after Ask's four questions");
+        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), del = new Delegate(v);
+        var fl = v.flow as FlowMenus;
+        Test.assertMessage(v.flowOnScreen() && fl.phase() == Tracker.IDLE, "the ready screen");
+        Test.assertMessage(del.onMenu(), "holding Up opens the list there");
+        var m = fl.menu as FlowMenu, n = m.items.size();
+        Test.assertEqualMessage(m.id, :ask, "the Ask list");
+        Test.assertMessage(m.items[n - 1].id == :about, "About last");
+        Test.assertEqualMessage(m.items[n - 1].label, "About", "labelled About");
         (v.feed as Feed).stop();
+        var f = FlowTest.flow() as UnitsFlow;
+        f.feed.start(:head);
+        f.openAsk();
+        m = f.menu as FlowMenu;
+        n = m.items.size();
+        Test.assertMessage(m.items[n - 1].id == :about && n > 7, "after the questions: " + FlowTest.ids(m));
+        m.sel = n - 1;
+        f.press(:start);
+        Test.assertEqualMessage(f.abouts, 1, "Start on it opens the page");
+        Test.assertMessage(f.menu == m, "over the list, which stays for Back");
+        f.feed.discard();
         return true;
     }
 
-    // The production apps have no Edition row: About alone after the questions.
+    // The production apps have no Edition row: About alone before the climb.
     (:test, :store)
     function noSwitchInTheProductionApps(logger as Logger) as Boolean {
-        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), del = new AskKeeper(v);
-        Test.assertEqualMessage(del.lastItems().size(), 1, "About alone");
-        (v.feed as Feed).stop();
+        var f = FlowTest.flow();
+        Test.assertMessage(f.openAsk(), "the list before the climb");
+        Test.assertEqualMessage(FlowTest.ids(f.menu), "About", "About alone");
         return true;
     }
 

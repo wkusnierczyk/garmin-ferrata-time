@@ -86,22 +86,6 @@ class RecFeed extends Feed {
     }
 }
 
-// A delegate that keeps the Ask list rather than pushing it.
-class AskKeeper extends Delegate {
-
-    var shown as Number = 0;
-    var kept as WatchUi.Menu2? = null;
-
-    function initialize(v as View) {
-        Delegate.initialize(v);
-    }
-
-    function showAsk(menu as WatchUi.Menu2) as Void {
-        shown++;
-        kept = menu;
-    }
-}
-
 // The climb recorded as a Garmin activity (#53): the session's timer follows the climb, a lap at the
 // head, Save and Discard reach it, never in the demo or a replay build; and the custom fields: the
 // section and the place each tick, the calibrations' error, and the usage. On the demo route, as
@@ -477,11 +461,11 @@ module RecorderTest {
     }
 
     // The head's offer counts as a prompt (FlowMenus.offerHead), taken by Start from head; holding Up
-    // off page 20 opens Ask, a menu opened (Delegate.onMenu).
+    // off page 20 opens the Ask list (#232), a menu opened (Delegate.onMenu).
     (:test)
     function headOfferAndAskAreCounted(logger as Logger) as Boolean {
         var v = recView();
-        var f = v.feed as RecFeed, fl = v.flow as FlowMenus, del = new AskKeeper(v);
+        var f = v.feed as RecFeed, fl = v.flow as FlowMenus, del = new Delegate(v);
         f.start(:approachPoint);
         var r = f.recorder as Recorder;
         Test.assertMessage(fl.offerHead(), "the head offered");
@@ -492,7 +476,7 @@ module RecorderTest {
         Test.assertEqualMessage(r.taken, 1, "taken by Start from head");
         v.page = 0;
         Test.assertMessage(del.onMenu(), "Ask");
-        Test.assertEqualMessage(del.shown, 1, "Ask shown");
+        Test.assertEqualMessage((fl.menu as FlowMenu).id, :ask, "the Ask list shown");
         Test.assertEqualMessage(r.otherMenus, 1, "another menu opened");
         Test.assertEqualMessage(r.pauseMenus, 0, "no pause menu");
         f.discard();

@@ -104,4 +104,34 @@ class MessagesTest {
         assertEquals(Message.Cue(Moment.STARTED, joined = false), Messages.parse(start))
         assertEquals(Message.Cue(Moment.STARTED, joined = false), Messages.parse(start + ("joined" to "yes")))
     }
+
+    @Test
+    fun `voice mode's messages from the watch are read (#232)`() {
+        assertEquals(Message.Listen(7), Messages.parse(mapOf("t" to "listen", "v" to 1, "id" to 7)))
+        assertEquals(Message.Listen(7), Messages.parse(mapOf("t" to "listen", "v" to 1, "id" to 7L)))
+        assertTrue("a listen with no id", Messages.parse(mapOf("t" to "listen", "v" to 1)) is Message.Unknown)
+        assertEquals(Message.Cancel(7), Messages.parse(mapOf("t" to "cancel", "v" to 1, "id" to 7)))
+        val answer = mapOf("t" to "answer", "v" to 1, "q" to "exit", "in" to 120, "row" to true)
+        assertEquals(Message.Answer(answer), Messages.parse(answer))
+        assertTrue(Messages.parse(mapOf("t" to "answer", "v" to 1)) is Message.Unknown)
+        assertTrue(Messages.parse(mapOf("t" to "listen", "v" to 2)) is Message.Unknown)
+    }
+
+    @Test
+    fun `voice mode's messages to the watch (#232)`() {
+        assertEquals(mapOf("t" to "hello", "v" to 1, "ask" to true), Messages.hello(ask = true))
+        assertEquals(mapOf("t" to "hello", "v" to 1, "ahead" to true, "ask" to true), Messages.hello(ahead = true, ask = true))
+        assertEquals(mapOf("t" to "listening", "v" to 1, "mic" to "headset", "id" to 7), Messages.listening(headset = true, 7))
+        assertEquals(mapOf("t" to "listening", "v" to 1, "mic" to "phone", "id" to 7), Messages.listening(headset = false, 7))
+        assertEquals(mapOf("t" to "heard", "v" to 1, "ok" to true, "text" to "what's next", "id" to 7), Messages.heard("what's next", 7))
+        assertEquals(mapOf("t" to "heard", "v" to 1, "ok" to false, "why" to "nomatch", "id" to 7), Messages.notHeard("nomatch", 7))
+        assertEquals(mapOf("t" to "ask", "v" to 1, "q" to "exit", "id" to 7), Messages.ask("exit", 7))
+    }
+
+    @Test
+    fun `what was heard goes in the watch's characters, at most some four lines`() {
+        assertEquals("how far to the exit?", Messages.forWatch("how far to the exit?"))
+        assertEquals("caf next 2 km", Messages.forWatch("café \"next\" — 2 km"))
+        assertEquals(Messages.HEARD_MAX, Messages.forWatch("a".repeat(100)).length)
+    }
 }
