@@ -67,7 +67,7 @@ The free edition lists Premium's routes and menu rows too, marked Premium; they 
 
 ## Features
 
-During the climb, Up and Down move through the pages that are on, each answering a different question ([Pages](docs/pages.md)). A default set is on (the approach's screen and pages 1, 5, 14, 28, 31, 32P and 37); turn others on or off in Garmin Connect's settings for Ferrata, or choose and order them with pictures in the Ferrata phone app's Pages screen (#235). Every height and distance follows the watch's units, metres or feet.
+During the climb, Up and Down move through the pages that are on, each answering a different question ([Pages](docs/pages.md)). A default set is on (the approach's screen and pages 1, 5, 14, 28, 31 and 32P, and 37 in Ferrata Premium); turn others on or off in Garmin Connect's settings for Ferrata, or, with Ferrata Premium, choose and order them with pictures in the Ferrata phone app's Pages screen (#235). Every height and distance follows the watch's units, metres or feet.
 
 | Screenshot | Description |
 |-|:-|
