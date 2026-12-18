@@ -12,8 +12,6 @@
 [![Google Play](https://img.shields.io/badge/Google%20Play-closed%20testing-red?logo=googleplay)](companion/android/README.md)
 [![Play release](https://img.shields.io/badge/Play%20release-v0.5.0-blue?logo=googleplay)](CHANGELOG.md)
 
----
-
 A via ferrata app for Garmin watches, which goes with you up the climb: it knows the route, and shows where you are on it, what comes next and how much is left. On the watch it is called **Ferrata**.
 
 ![Ferrata on four epix Pro watches: the route from the front, the time per grade, the profile and the climb done](store/lite/graphics/FerrataHero-small.png)
