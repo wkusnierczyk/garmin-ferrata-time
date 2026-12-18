@@ -6,6 +6,7 @@
   "short": "Demo",
   "place": "Made up",
   "source": {"geometry": "made up", "elevation": "made up", "text": "the 0.1.0 prototype's demo climb (Climb.mc)"},
+  "destination": {"name": "Cable car", "ride": "cable car", "walk": 20, "last": [{"from": "01-01", "to": "12-31", "time": "13:30"}], "sos": "112"},
   "approach": [
     {"len": 120, "up": 20, "grade": 0, "min": 12, "name": "Approach", "side": -1.0}
   ],

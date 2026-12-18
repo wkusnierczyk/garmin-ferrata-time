@@ -6,6 +6,7 @@
   "short": "Daubenhorn",
   "place": "Leukerbad",
   "source": {"geometry": "the points' coordinates from the owner's recording (2025-08-07); sides made up for the front view", "elevation": "the owner's recording, the published altitudes where there are any", "text": "https://www.bergsteigen.com/touren/klettersteig/klettersteig-leukerbad-daubenhorn/"},
+  "destination": {"name": "Gemmi top station", "ride": "cable car", "walk": 105, "last": [{"from": "05-15", "to": "06-25", "time": "17:00"}, {"from": "06-26", "to": "09-12", "time": "18:00"}, {"from": "09-13", "to": "11-14", "time": "17:00"}], "sos": "144"},
   "approach": [
     {"len": 2400, "up": -278, "grade": 0, "min": 40, "name": "Gemmi to the head", "side": -1.0}
   ],

@@ -19,13 +19,24 @@ import unicodedata
 import xml.etree.ElementTree as ET
 
 FORMAT = 1
-TOP_KEYS = ["format", "units", "id", "name", "short", "place", "source", "approach", "track", "sections",
-            "points"]
+TOP_KEYS = ["format", "units", "id", "name", "short", "place", "source", "destination", "approach", "track",
+            "sections", "points"]
 SECTION_KEYS = ["len", "up", "grade", "min", "name", "side"]
 POINT_KEYS = ["kind", "at", "alt", "type", "lat", "lon", "name"]
 LANDMARK_TYPES = ("rest", "bridge", "sign")  # what a landmark is; its details show it (#121)
 LANDMARK_TYPES_TEXT = "rest, bridge or sign"
 KINDS = {"approach", "head", "landmark", "danger", "exit", "top"}
+# The destination (#83, optional): where the walk from the top ends and the ride down leaves, for pages
+# 22 to 27. ride is a cable car, a bus, or the climber's own car (which has no last departure); walk
+# whole minutes from the top; last the ride's last departure by date range, each MM-DD to MM-DD (a
+# range may wrap the year end), the ranges apart; sos the number to call once it is missed.
+DESTINATION_KEYS = ["name", "ride", "walk", "last", "sos"]
+LAST_KEYS = ["from", "to", "time"]
+RIDES = ("cable car", "bus", "car")
+WALK_MAX = 600
+SOS_LEN = (2, 15)  # digits, as E.164 allows at most 15
+# Days in each month of a leap year: a range may hold 29 February.
+MONTH_DAYS = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 SHORT_MAX = 15  # the SDK's suggested maximum for a session name
 ALT_TOLERANCE = 15  # metres between the sections' height and the known altitudes
 EARTH_RADIUS = 6371000.0
@@ -98,7 +109,7 @@ def check_shape(r):
         if k not in TOP_KEYS:
             out.append(f"unknown key {k}")
     for k in TOP_KEYS:
-        if k not in r and k not in ("approach", "track"):
+        if k not in r and k not in ("approach", "track", "destination"):
             out.append(f"{k} is missing")
     if "format" in r and not (is_int(r["format"]) and r["format"] == FORMAT):
         out.append(f"format is {FORMAT}")
@@ -118,6 +129,8 @@ def check_shape(r):
             out.append(f"{k} is a string")
     if "source" in r and not isinstance(r["source"], dict):
         out.append("source is an object")
+    if "destination" in r:
+        out += check_destination(r["destination"])
 
     for part, key in (("approach", "approach"), ("section", "sections")):
         if key not in r:
@@ -171,6 +184,91 @@ def check_shape(r):
                 for k, lim in (("lat", 90), ("lon", 180)):
                     if k in p and not (is_num(p[k]) and -lim <= p[k] <= lim):
                         out.append(f"{label}: {k} is a number from -{lim} to {lim}")
+    return out
+
+
+def day_of_year(text):
+    """The day of a leap year (0 to 365) of a date written MM-DD, or None when it is not one."""
+    if not (isinstance(text, str) and len(text) == 5 and text[2] == "-" and text[:2].isdigit()
+            and text[3:].isdigit() and text.isascii()):
+        return None
+    m, d = int(text[:2]), int(text[3:])
+    if not (1 <= m <= 12 and 1 <= d <= MONTH_DAYS[m - 1]):
+        return None
+    return sum(MONTH_DAYS[:m - 1]) + d - 1
+
+
+def is_time(text):
+    """Whether text is a time of day written HH:MM, 00:00 to 23:59."""
+    return (isinstance(text, str) and len(text) == 5 and text[2] == ":" and text[:2].isdigit()
+            and text[3:].isdigit() and text.isascii() and int(text[:2]) < 24 and int(text[3:]) < 60)
+
+
+def days_of(a, b):
+    """The days of a leap year from day a to day b, both included, wrapping the year end when b < a."""
+    n = sum(MONTH_DAYS)
+    return {(a + i) % n for i in range((b - a) % n + 1)}
+
+
+def check_destination(d):
+    """The destination's keys, types and ranges (#83). Independent of the route's units: walk is in
+    minutes."""
+    if not isinstance(d, dict):
+        return ["destination is an object"]
+    out = []
+    for k in d:
+        if k not in DESTINATION_KEYS:
+            out.append(f"destination: unknown key {k}")
+    for k in ("name", "ride", "walk"):
+        if k not in d:
+            out.append(f"destination: {k} is missing")
+    if "name" in d:
+        if not isinstance(d["name"], str):
+            out.append("destination: name is a string")
+        elif not d["name"].strip():
+            out.append("destination: name is not empty")
+    if "ride" in d and d["ride"] not in RIDES:
+        out.append("destination: ride is cable car, bus or car")
+    if "walk" in d and not (is_int(d["walk"]) and 1 <= d["walk"] <= WALK_MAX):
+        out.append(f"destination: walk is whole minutes, 1 to {WALK_MAX}")
+    if "sos" in d:
+        v = d["sos"]
+        digits = v[1:] if isinstance(v, str) and v.startswith("+") else v
+        if not (isinstance(v, str) and SOS_LEN[0] <= len(digits) <= SOS_LEN[1] and digits.isdigit()
+                and digits.isascii()):
+            out.append(f"destination: sos is a phone number, {SOS_LEN[0]} to {SOS_LEN[1]} digits after an optional "
+                       "leading +")
+    if "last" not in d:
+        return out
+    if d.get("ride") == "car":
+        out.append("destination: last is for a cable car or a bus, not the climber's own car")
+    last = d["last"]
+    if not isinstance(last, list) or not last:
+        out.append("destination: last lists at least one {from, to, time}")
+        return out
+    ranges = []
+    for i, e in enumerate(last, 1):
+        if not isinstance(e, dict):
+            out.append(f"destination: last {i} is an object")
+            continue
+        for k in e:
+            if k not in LAST_KEYS:
+                out.append(f"destination: last {i}: unknown key {k}")
+        for k in LAST_KEYS:
+            if k not in e:
+                out.append(f"destination: last {i}: {k} is missing")
+        ends = [day_of_year(e.get(k)) for k in ("from", "to")]
+        for k, v in zip(("from", "to"), ends):
+            if k in e and v is None:
+                out.append(f"destination: last {i}: {k} is a date, MM-DD")
+        if "time" in e and not is_time(e["time"]):
+            out.append(f"destination: last {i}: time is a time of day, HH:MM")
+        if None not in ends:
+            ranges.append((i, e["from"], e["to"], days_of(*ends)))
+    for a, (i, f1, t1, s1) in enumerate(ranges):
+        for j, f2, t2, s2 in ranges[a + 1:]:
+            if s1 & s2:
+                out.append(f"destination: last {i} ({f1} to {t1}) and last {j} ({f2} to {t2}) overlap")
     return out
 
 
@@ -348,6 +446,8 @@ def fold_names(r):
 
     for k in ("name", "short", "place"):
         one(r, k, "")
+    if isinstance(r.get("destination"), dict):
+        one(r["destination"], "name", "destination: ")
     for part, key in (("approach", "approach"), ("section", "sections")):
         if isinstance(r.get(key), list):
             for i, s in enumerate(r[key], 1):
@@ -732,6 +832,11 @@ def build(r, track=None, stem=None, warnings=None):
         return ordered(p, POINT_KEYS)
 
     out = ordered(r, TOP_KEYS)
+    if "destination" in r:
+        d = ordered(r["destination"], DESTINATION_KEYS)
+        if "last" in d:
+            d["last"] = [ordered(e, LAST_KEYS) for e in d["last"]]
+        out["destination"] = d
     if "approach" in out:
         out["approach"] = [section(s) for s in r["approach"]]
     out["sections"] = [section(s) for s in r["sections"]]
