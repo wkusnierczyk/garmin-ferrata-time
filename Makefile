@@ -376,14 +376,12 @@ font-sources:
 # garmin-graphics-generator script, which may belong to another interpreter. 0.8.1 is the first
 # release that records the renderer in the jungle's "Regenerate with:" line.
 #
-# Every app, every time (#149): Ferrata Demo's icons are the logo inverted on a disc,
+# Both apps, every time (#149): Ferrata Demo's icons are the logo inverted on a disc,
 # design/logo/watch-demo.svg, drawn by the same file's render_demo into demo/resources-icon-<size>/
-# and mapped from demo.jungle, which only the demo's build reads; Ferrata Premium's (#298) the logo
-# with the gold star, design/logo/watch-premium.svg, drawn by render_premium into
-# premium/resources-icon-<size>/ and mapped from premium.jungle. The SVGs all come from tools/logo.py,
-# so a change to the logo is a change to every icon. No fallback icon for the demo or Premium: every
-# product is mapped. docs/devices.md's table serves every app, as their products are the same (make
-# check-manifests): Lite's call writes it, and every call checks it.
+# and mapped from demo.jungle, which only the demo's build reads. Both SVGs come from tools/logo.py,
+# so a change to the logo is a change to both. No fallback icon for the demo: every product is
+# mapped. docs/devices.md's table serves both apps, as their products are the same (make
+# check-manifests): the app's call writes it, and both check it.
 ## The generator's virtual environment, which install-garmin-graphics-generator replaces
 GRAPHICS_VENV ?= $(HOME)/.local/share/venvs/garmin-graphics-generator
 # test -x, not $(wildcard): wildcard splits a path with spaces, and reads [ and * as patterns.
@@ -437,27 +435,22 @@ ICONS_TOOL = "$(GRAPHICS_PYTHON)" -c 'import sys; from garmin_graphics_generator
   sys.argv[0] = "garmin-graphics-generator"; sys.exit(main())'
 ICONS_README := --readme docs/devices.md --readme-anchor 'Each supported product is mapped to the icon its device asks for'
 DEMO_ICONS := --manifest manifest-demo.xml --jungle demo.jungle --icon-root demo --no-fallback-icon
-PREMIUM_ICONS := --manifest manifest-premium.xml --jungle premium.jungle --icon-root premium --no-fallback-icon
 
-## Regenerate every app's launcher icons, their mappings in monkey.jungle, demo.jungle and premium.jungle, and docs/devices.md's table (needs rsvg-convert) [GRAPHICS_PYTHON]
+## Regenerate both apps' launcher icons, their mappings in monkey.jungle and demo.jungle and docs/devices.md's table (needs rsvg-convert) [GRAPHICS_PYTHON]
 icons:
 	$(require_graphics_tool)
 	@echo "Generating the launcher icons..."
 	@$(ICONS_TOOL) icons -R tools/launcher_icon.py $(ICONS_README)
 	@echo "Generating Ferrata Demo's launcher icons..."
 	@$(ICONS_TOOL) icons -R tools/launcher_icon.py:render_demo $(DEMO_ICONS)
-	@echo "Generating Ferrata Premium's launcher icons..."
-	@$(ICONS_TOOL) icons -R tools/launcher_icon.py:render_premium $(PREMIUM_ICONS)
 
-## Check every app's launcher icons, their mappings in monkey.jungle, demo.jungle and premium.jungle, and docs/devices.md's table [GRAPHICS_PYTHON]
+## Check both apps' launcher icons, their mappings in monkey.jungle and demo.jungle and docs/devices.md's table [GRAPHICS_PYTHON]
 check-icons:
 	$(require_graphics_tool)
 	@echo "Checking the launcher icons..."
 	@$(ICONS_TOOL) icons $(ICONS_README) --check
 	@echo "Checking Ferrata Demo's launcher icons..."
 	@$(ICONS_TOOL) icons $(DEMO_ICONS) $(ICONS_README) --check
-	@echo "Checking Ferrata Premium's launcher icons..."
-	@$(ICONS_TOOL) icons $(PREMIUM_ICONS) $(ICONS_README) --check
 	@echo "Checking the icons' pixels against the renderers..."
 	@"$(GRAPHICS_PYTHON)" tools/launcher_icon.py check
 
