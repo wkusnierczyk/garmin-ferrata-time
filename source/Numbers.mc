@@ -369,21 +369,23 @@ module Numbers {
     // ---------------------------------------------------------------- pages 20 and 21: per grade
 
     // Whether pages 20 and 21 show the grades still at 0:00 or 0 m: the showZeroRows property, a
-    // setting on the phone (resources/settings/settings.xml) and on the watch in either page's menu
-    // (FlowMenus.openPageMenu), one choice for both; Show by default, as the mocks.
+    // setting on the phone (premium/resources-pages/settings) and on the watch in either page's menu
+    // (FlowMenus.openPageMenu), one choice for both; Show by default, as the mocks. Premium's, as the
+    // pages are (#295): Lite has not the property, so it neither reads nor writes it (by
+    // Edition.isPremium, so the development build's switch reaches it).
     var showZero as Boolean = true;
     const SHOW_ZERO = "showZeroRows";
 
     // Read as the app starts and when the settings change; a value of another type leaves Show.
     function loadShowZero() as Void {
-        var v = Application.Properties.getValue(SHOW_ZERO);
+        var v = Edition.isPremium() ? Application.Properties.getValue(SHOW_ZERO) : null;
         showZero = v instanceof Boolean ? v : true;
     }
 
     // The menu's choice, written to the property, so the phone shows it too.
     function keepShowZero(show as Boolean) as Void {
         showZero = show;
-        Application.Properties.setValue(SHOW_ZERO, show);
+        if (Edition.isPremium()) { Application.Properties.setValue(SHOW_ZERO, show); }
     }
 
     // The rows 1.05 of the size apart (digits and capitals only, so a third of the size between them),

@@ -1,8 +1,12 @@
-<!-- The switches of the pages only Ferrata Premium has (#255, #295; PageSet.PREMIUM), page 37 on by
+<!-- The settings of the pages only Ferrata Premium has (#255, #295): pages 20 and 21's rows at 0, and
+     the switches of those pages (PageSet.PREMIUM), page 37 on by
      default (the default set, owner, 2026-12-06): Premium's, the development build's and Ferrata Demo's
      (premium.jungle, dev.jungle, demo.jungle add this folder), never Lite's. The other pages' switches
      and pageOrder are resources/properties's, shared. -->
 <properties>
+    <!-- Pages 20 and 21 show the grades still at 0:00 or 0 m (Show), or leave them out (Hide): Premium's,
+         as the pages are (#295). -->
+    <property id="showZeroRows" type="boolean">true</property>
     <property id="page12" type="boolean">false</property>
     <property id="page13" type="boolean">false</property>
     <property id="page15" type="boolean">false</property>

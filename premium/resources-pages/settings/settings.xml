@@ -5,6 +5,11 @@
      Pause (resources-ferrata/settings) included. Their properties are resources/properties's and, for
      the pages only Premium has, this folder's. -->
 <settings>
+    <!-- Pages 20 and 21's rows at 0 (#68, #69), Premium's as the pages are (#295): before the switches.
+         On the watch in either page's menu too (hold Up there). -->
+    <setting propertyKey="@Properties.showZeroRows" title="@Strings.ShowZeroRowsTitle">
+        <settingConfig type="boolean"/>
+    </setting>
     <!-- The pages Up and Down step through (#125), a switch each, in the site's groups, the app's order
          within each; their order is the phone app's (#235). Phone only (125.6). -->
     <group id="pagesBefore" title="@Strings.PagesGroupBefore" description="@Strings.PagesDescription">

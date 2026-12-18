@@ -1,6 +1,9 @@
-<!-- The titles of the switches of the pages only Ferrata Premium has (#255, #295), and of the groups only
-     they fill (premium/resources-pages/settings): not in Lite. -->
+<!-- The titles of the settings of the pages only Ferrata Premium has (#255, #295; premium/resources-pages/
+     settings): pages 20 and 21's rows at 0, the pages' switches and the groups only they fill. Not in
+     Lite. -->
 <resources>
+    <!-- The phone's setting for pages 20 and 21's menu (#68, #69). -->
+    <string id="ShowZeroRowsTitle">Time and ascent per grade: show the grades still at 0</string>
     <!-- Over Lite's (resources-pages/strings): in Premium the phone app sets the order too. -->
     <string id="PagesDescription">The pages Up and Down step through. A page turned on takes its place among them in the app's order; the Ferrata phone app for Android sets the order too.</string>
     <string id="PagesGroupPerGrade">Pages: Per grade</string>

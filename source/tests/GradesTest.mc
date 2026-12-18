@@ -168,9 +168,21 @@ module GradesTest {
         return true;
     }
 
+    // Lite has not pages 20 and 21 (#295), nor their setting: it reads none, and keeps none (Show).
+    (:test, :lite)
+    function liteHasNoRowsSetting(logger as Logger) as Boolean {
+        Numbers.showZero = false;
+        Numbers.loadShowZero();
+        Test.assertMessage(Numbers.showZero, "Show, no property read");
+        Numbers.keepShowZero(false);
+        Test.assertMessage(!Numbers.showZero, "the choice held, no property written");
+        Numbers.showZero = true;
+        return true;
+    }
+
     // The choice is the showZeroRows property, the phone's setting too: what the menu writes is what
-    // the app reads as it starts or the settings change.
-    (:test)
+    // the app reads as it starts or the settings change. Premium's (Lite has not pages 20 and 21).
+    (:test, :premium)
     function theChoiceIsAProperty(logger as Logger) as Boolean {
         try {
             Numbers.keepShowZero(false);
