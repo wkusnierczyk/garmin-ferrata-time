@@ -1,10 +1,10 @@
-# Ferrata, the app (#140): the watch's sensors, never the demo. Layered over monkey.jungle, and
-# always last:
+# Ferrata, the app (#140): the watch's sensors, never the demo. What its two editions share, Lite and
+# Premium (#294), and nothing that tells them apart, so it names no manifest: the edition's jungle,
+# which does, always follows it, and is always the LAST file in the list --
 #
-#   monkeyc -f "monkey.jungle;ferrata.jungle" ...                  (make build)
-#   monkeyc -f "monkey.jungle;replay.jungle;ferrata.jungle" ...    (make build REPLAY=1)
-
-project.manifest = manifest.xml
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...                  (make build)
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;premium.jungle" ...               (make build EDITION=premium)
+#   monkeyc -f "monkey.jungle;replay.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...    (make build REPLAY=1)
 
 # APPEND, never replace: replay.jungle replaces the list, which is why this file comes after it.
 # (:demo) is the demo app's side of Feed's choice of input (source/Feed.mc); the app keeps (:nodemo).
@@ -20,5 +20,7 @@ base.resourcePath = $(base.resourcePath);resources-ferrata
 base.resourcePath = $(base.resourcePath);resources-sounds
 
 # The pages' switches (#125), Garmin Connect's last settings: their own folder, after every other one
-# (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above.
+# (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above. Premium's
+# own folder, premium/resources-base, comes after this one (premium.jungle); today it holds Premium's
+# name alone, no setting.
 base.resourcePath = $(base.resourcePath);resources-pages
