@@ -17,6 +17,13 @@ module Flow {
     const GREY = 0x9aa0a3;
     const DIM = 0x4a5050;
     const SYNC = 0x8ecae6;
+    // Voice mode's orange (#232; the mock-up mocks/voice-mode): the Speak and Ask rows' outline, the
+    // microphone, LISTENING's ring and HEARD.
+    const VOICE = 0xff8a50;
+
+    // The Ask list's question rows (#232, 232.5 B), in order: Answers.QUESTIONS gives their ids in
+    // Premium. Lite shows them too, tagged Premium and inert (#255, #295).
+    const ASK_ROWS = ["Next", "Exit", "Time left", "Grade", "Where", "Last ride", "Battery"] as Array<String>;
 
     // The GPS prompt's reach, in metres (#52): a point it prompted stays suggested this near.
     const GPS = 50;

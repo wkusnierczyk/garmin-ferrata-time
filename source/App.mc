@@ -53,6 +53,7 @@ class App extends Application.AppBase {
 
     function phone() as Void {
         Phone.reset();
+        voiceReset();
         Communications.registerForPhoneAppMessages(method(:onPhone));
         startHello();
     }
@@ -103,6 +104,7 @@ class App extends Application.AppBase {
     }
 
     function onPhone(msg as Communications.PhoneAppMessage) as Void {
+        voiceHello(msg.data);
         if (Phone.take(msg.data)) {
             Log.say("app", Phone.listening ? "phone listens" : "phone bye");
             return;
@@ -111,11 +113,39 @@ class App extends Application.AppBase {
             WatchUi.requestUpdate();
             return;
         }
+        if (takeVoice(msg.data)) {
+            WatchUi.requestUpdate();
+            return;
+        }
         if (!PageSet.fromPhone(msg.data)) { return; }
         Log.say("app", "pages " + PageSet.order());
         var v = view;
         if (v != null) { v.pagesChanged(); }
     }
+
+    // Voice mode (#232, Premium's): the phone app's hello says whether it offers Speak (Ask.hello), and
+    // its listening, what it heard and the question come to the flow (FlowMenus.takeVoice). Lite takes
+    // none of them: none of voice mode is in Lite.
+    (:premium)
+    function voiceHello(data as Object?) as Void { Ask.hello(data); }
+
+    (:premium)
+    function takeVoice(data as Object?) as Boolean {
+        var v = view, fl = v != null ? v.flow : null;
+        return fl != null && fl.takeVoice(data);
+    }
+
+    (:premium)
+    function voiceReset() as Void { Ask.reset(); }
+
+    (:lite)
+    function voiceReset() as Void {}
+
+    (:lite)
+    function voiceHello(data as Object?) as Void {}
+
+    (:lite)
+    function takeVoice(data as Object?) as Boolean { return false; }
 
     // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
     // stale, or on a route no longer on the watch, is dropped without a word.

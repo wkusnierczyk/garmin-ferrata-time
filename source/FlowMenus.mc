@@ -1,5 +1,6 @@
 using Toybox.Communications;
 using Toybox.Math;
+using Toybox.System;
 
 import Toybox.Lang;
 
@@ -14,6 +15,9 @@ class FlowItem {
     var colour as Number;
     var point as Number = -1;
     var fill as Boolean = false;
+    // Lite's Premium row (#255, #295; the playbook's reference/editions.md): tagged Premium on its
+    // second line, inert (Start on it does nothing), not dimmed.
+    var premium as Boolean = false;
     var shown as Array<String?> = new Array<String?>[5];
     var fonts as Array<Number> = [0, 0, 0, 0, 0] as Array<Number>;
 
@@ -25,8 +29,8 @@ class FlowItem {
 }
 
 // A menu: which one (:routes, :start, :paused, :autoPause, :sounds, :calibrate, :landmarks, :end, :head, :summary,
-// :confirm, or pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and
-// :gradeScale), which also says its title (FlowDraw), its rows, the one selected, and the menu Back
+// :confirm, pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and
+// :gradeScale, or the Ask list, :ask, #232), which also says its title (FlowDraw), its rows, the one selected, and the menu Back
 // returns to.
 class FlowMenu {
 
@@ -246,6 +250,7 @@ class FlowMenus {
     // false; over the approach's screen, true.
     function screenUnder() as Boolean {
         if (isOpen()) { return true; }
+        if (voiceUp()) { return true; }
         if (calibrated != null) { return true; }
         if (toast != null && announced == null) { return true; }
         if (onApproach() && approachShown) { return true; }
@@ -293,6 +298,7 @@ class FlowMenus {
         if (!announcedHolds()) { closeToast(); }
         announce();
         ahead();
+        voiceTick(ms);
         keep(ms);
     }
 
@@ -359,6 +365,8 @@ class FlowMenus {
             if (key == :back || announced != null) { closeToast(); }
             if (!through) { return true; }
         }
+        // A voice screen (#232) takes every key: Back cancels the listening, any key closes an answer.
+        if (pressVoice(key)) { return true; }
         // The confirmation stays until Start or Back; the climb goes on behind it.
         if (calibrated != null) {
             if (key == :start || key == :back) { calibrated = null; }
@@ -453,6 +461,8 @@ class FlowMenus {
     }
 
     function select(m as FlowMenu, it as FlowItem) as Void {
+        // Lite's Premium row: inert (#255, #295).
+        if (it.premium) { return; }
         var id = it.id;
         if (id == :route) {
             pickRoute(m.sel);
@@ -541,6 +551,15 @@ class FlowMenus {
             // Back to the pause menu, the climb still paused.
             menu = m.parent;
             keepSounds(id == :soundsOn ? Sounds.ON : (id == :soundsPrompts ? Sounds.PROMPTS : Sounds.OFF));
+        } else if (id == :askChoice) {
+            // Pages 20 and 21's Ask row (#232): the Ask list, Back returning to GRADES.
+            open(askMenu(), m);
+        } else if (id == :speak) {
+            menu = null;
+            speak();
+        } else if (id == :askRow) {
+            menu = null;
+            askRow(it.point);
         }
     }
 
@@ -641,7 +660,140 @@ class FlowMenus {
     function gradesMenu(ascent as Boolean) as FlowMenu {
         return new FlowMenu(ascent ? :gradesAscent : :grades, [new FlowItem(:zeroChoice,
             ascent ? "Rows at 0 " + Flow.unit(feet()) : "Rows at 0:00", Flow.WHITE),
-            new FlowItem(:scaleChoice, "Scale", Flow.WHITE)] as Array<FlowItem>);
+            new FlowItem(:scaleChoice, "Scale", Flow.WHITE), askItem()] as Array<FlowItem>);
+    }
+
+    // Pages 20 and 21's Ask row (#232; owner, 2026-12-18): there holding Up opens GRADES, so Ask is
+    // its last row, in the voice's orange; Start on it opens the Ask list. Tagged Premium in Lite.
+    function askItem() as FlowItem {
+        var it = new FlowItem(:askChoice, "Ask", Flow.VOICE);
+        it.premium = lite();
+        return it;
+    }
+
+    // Whether this is Lite, whose Premium rows are tagged and inert (#255, #295).
+    (:lite) function lite() as Boolean { return true; }
+    (:premium) function lite() as Boolean { return false; }
+
+    // ---------------------------------------------------------------- Ask (#232)
+
+    // Holding Up elsewhere than pages 20 and 21 (Delegate.onMenu): the Ask list (232.1 A), while the
+    // climb goes on, over the pages or the approach's screen; not while anything of the flow is open
+    // over them, nor while the phone listens. Over an answer or an error, the list again. Auto Pause's
+    // toast over the page closes first (#218). False when none opens.
+    function openAsk() as Boolean {
+        if (toastOverPages()) { closeToast(); }
+        if (!feed.climbing() || isOpen() || calibrated != null || toast != null || voiceWaiting()) { return false; }
+        voiceClose();
+        open(askMenu(), null);
+        feed.recorder.menuOpened(false);
+        return true;
+    }
+
+    // ASK in Lite (#255, #295): Speak and the questions, every row tagged Premium and inert; none of
+    // voice mode's code is in Lite.
+    (:lite)
+    function askMenu() as FlowMenu {
+        var rows = [new FlowItem(:speak, "Speak", Flow.VOICE)] as Array<FlowItem>;
+        for (var i = 0; i < Flow.ASK_ROWS.size(); i++) {
+            var it = new FlowItem(:askRow, Flow.ASK_ROWS[i], Flow.WHITE);
+            it.point = i;
+            rows.add(it);
+        }
+        for (var i = 0; i < rows.size(); i++) { rows[i].premium = lite(); }
+        return new FlowMenu(:ask, rows);
+    }
+
+    (:lite) function voiceUp() as Boolean { return false; }
+    (:lite) function voiceWaiting() as Boolean { return false; }
+    (:lite) function voiceClose() as Void {}
+    (:lite) function voiceTick(ms as Number) as Void {}
+    (:lite) function pressVoice(key as Symbol) as Boolean { return false; }
+    (:lite) function speak() as Void {}
+    (:lite) function askRow(i as Number) as Void {}
+
+    // ASK in Premium (232.1 A): Speak first while the phone app offers it (Ask.offered: its Ask by
+    // voice switch on, 232.7 A), in the voice's orange, then the questions (Answers.QUESTIONS).
+    (:premium)
+    function askMenu() as FlowMenu {
+        var rows = [] as Array<FlowItem>;
+        if (Ask.offered && Phone.listening) { rows.add(new FlowItem(:speak, "Speak", Flow.VOICE)); }
+        for (var i = 0; i < Flow.ASK_ROWS.size(); i++) {
+            var it = new FlowItem(:askRow, Flow.ASK_ROWS[i], Flow.WHITE);
+            it.point = i;
+            rows.add(it);
+        }
+        return new FlowMenu(:ask, rows);
+    }
+
+    (:premium) function voiceUp() as Boolean { return Ask.up(); }
+    (:premium) function voiceWaiting() as Boolean { return Ask.waiting(); }
+    (:premium) function voiceClose() as Void { Ask.close(); }
+
+    // Each tick: the voice screen's time (Ask.tick). Anything of the flow opening over it (a GPS
+    // prompt, the climb ended) closes it, cancelling the listening.
+    (:premium)
+    function voiceTick(ms as Number) as Void {
+        if (!Ask.up()) { return; }
+        if (isOpen() || calibrated != null || !feed.climbing()) {
+            if (Ask.waiting()) { sendVoice(Ask.cancel()); }
+            Ask.close();
+            return;
+        }
+        Ask.tick(ms);
+    }
+
+    (:premium)
+    function pressVoice(key as Symbol) as Boolean {
+        if (!Ask.press(key)) { return false; }
+        if (Ask.cancelled) { sendVoice(Ask.cancel()); }
+        return true;
+    }
+
+    // Speak: the phone app listens (LISTENING), or NO PHONE.
+    (:premium)
+    function speak() as Void {
+        var c = Ask.speak(phoneConnected());
+        if (c != null) { sendVoice(c); }
+    }
+
+    // A question row: answered at once, on the watch (232.1 A), and said by the phone app if it listens.
+    (:premium)
+    function askRow(i as Number) as Void {
+        answer(Answers.QUESTIONS[i], true);
+    }
+
+    // The question q (or one of the phone's commands, which it acted on already): its figures to the
+    // phone app while it listens, which says them, and its words on the screen (232.6 A). The pages'
+    // figures are set as for a frame first (View.draw), as the screen under may be the flow's.
+    (:premium)
+    function answer(q as String, row as Boolean) as Void {
+        var t = feed.tracker, said = Phone.listening && phoneConnected();
+        Numbers.fromTracker(t, feed.startPace());
+        Numbers.drain = t.drain;
+        var a = Answers.figures(q, t.state(), feed.route, row);
+        if (a != null && said) { sendVoice(Answers.message(a)); }
+        Ask.show(Answers.words(a != null ? a : {"q" => q} as Dictionary<String, Object>), said);
+    }
+
+    // A message from the phone app about voice (Ask.take): true when it was one; a question that comes
+    // while the watch waits for one is answered.
+    (:premium)
+    function takeVoice(data as Object?) as Boolean {
+        var q = Ask.take(data);
+        if (q == null) { return false; }
+        if (q.length() > 0) { answer(q, false); }
+        return true;
+    }
+
+    // Whether the phone is connected; a test's flow says.
+    function phoneConnected() as Boolean { return System.getDeviceSettings().phoneConnected; }
+
+    // A message of voice mode to the phone app (Ask): a listen whose send fails shows NO PHONE. A
+    // test's flow keeps them.
+    (:premium)
+    function sendVoice(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void {
+        AskSend.send(c);
     }
 
     // ROWS at 0:00 (or at 0 m): Show or Hide, on the one in use (#68, #69).

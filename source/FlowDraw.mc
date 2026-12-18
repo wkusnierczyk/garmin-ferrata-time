@@ -43,6 +43,8 @@ module FlowDraw {
         } else if (m != null) {
             d.clear();
             if (m.id == :summary) { summary(d, f, m); } else { menu(d, m); }
+        } else if (voice(d, f)) {
+            // Voice mode's screen over the pages (#232).
         } else if (f.phase() == Tracker.IDLE) {
             d.clear();
             ready(d, f);
@@ -65,7 +67,7 @@ module FlowDraw {
     // Whether the approach's own screen (F4) is what screen draws: no menu, entry, point's details or
     // CALIBRATED over it. Mirrors screen's branches: keep the two in step.
     function onApproachScreen(f as FlowMenus) as Boolean {
-        if (f.detail != null || f.entry != null || f.menu != null || f.calibrated != null) { return false; }
+        if (f.detail != null || f.entry != null || f.menu != null || f.calibrated != null || f.voiceUp()) { return false; }
         // onApproach is a climb started, so never the ready screen (IDLE).
         return f.onApproach() && f.approachShown;
     }
@@ -157,6 +159,8 @@ module FlowDraw {
             title(d, "AUTO PAUSE", Flow.WHITE);
         } else if (id == :sounds) {
             title(d, "SOUNDS", Flow.WHITE);
+        } else if (id == :ask) {
+            title(d, "ASK", Flow.WHITE);
         } else {
             titleParts(d, [[id == :start ? "START" : (id == :end ? "END" : "CALIBRATE"), Flow.WHITE, true],
                 [" at", Flow.GREY, false]]);
@@ -168,6 +172,24 @@ module FlowDraw {
             d.dot(0.5 + 0.455 * Math.cos(a), 0.5 + 0.455 * Math.sin(a), 0.009, i == m.sel ? Flow.WHITE : Flow.DIM);
         }
     }
+
+    // Lite's Premium tag in the selected pill (#255, #295): SemiBold 0.045, grey, under the label, which
+    // rises to make room.
+    const PREMIUM_TAG = 0.045;
+    const PREMIUM_RAISE = 0.025;
+    const PREMIUM_DROP = 0.05;
+
+    // Voice mode's screen (#232, AskDraw), when one is up: Premium's; none in Lite.
+    (:premium)
+    function voice(d as Draw, f as FlowMenus) as Boolean {
+        if (!Ask.up()) { return false; }
+        d.clear();
+        AskDraw.draw(d);
+        return true;
+    }
+
+    (:lite)
+    function voice(d as Draw, f as FlowMenus) as Boolean { return false; }
 
     // Degrees between the menu's dots: 6, closer on a long list, so they keep within 60 degrees of
     // three o'clock, clear of the title.
@@ -195,7 +217,12 @@ module FlowDraw {
                 } else {
                     outline(d, 0.08, top, 0.84, h, h / 2, it.colour, 0.009);
                 }
-                d.textCapCentre(0.5, y, f, it.shown[2] as String, it.fill ? Graphics.COLOR_BLACK : Flow.WHITE);
+                // Lite's Premium row (#255, #295): its label raised, Premium on the second line.
+                var ly = it.premium ? y - PREMIUM_RAISE : y;
+                d.textCapCentre(0.5, ly, f, it.shown[2] as String, it.fill ? Graphics.COLOR_BLACK : Flow.WHITE);
+                if (it.premium) { d.textCapCentre(0.5, y + PREMIUM_DROP, font(d, false, size(false, PREMIUM_TAG)), "Premium", Flow.GREY); }
+                // Voice mode's rows (#232): the microphone at the pill's left, in the row's colour.
+                if (it.id == :speak || it.id == :askChoice) { Symbols.mic(d, 0.2, y + 0.01, 0.05, it.colour); }
             } else {
                 var near = r == -1 || r == 1, ty = y + (r > 0 ? 0.02 : -0.02);
                 var k = label(d, it, r, near ? 0.055 : 0.044, chord(ty) * 0.8);

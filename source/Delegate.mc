@@ -5,7 +5,8 @@ import Toybox.Lang;
 
 // The buttons go to the climb flow (#51) first: Start and Back open its menus (before the start Back
 // closes the app at once, #121), and Up and Down move in them while the flow has the
-// screen, else change page. Holding Up opens page 20 or 21's menu there (#68, #69), else Ask.
+// screen, else change page. Holding Up opens page 20 or 21's menu there (#68, #69), else the Ask list
+// (#232).
 // On page 15 a tap on a chevron steps the previewed section; other taps do nothing.
 // A button's behaviour (onSelect, onBack, onNextPage ...) comes first, and onKey only when it returns
 // false (BehaviorDelegate's documented order, #117).
@@ -95,33 +96,10 @@ class Delegate extends WatchUi.BehaviorDelegate {
         return view.press(:back);
     }
 
-    // Holding Up: on page 20 or 21 its menu (#68, #69), elsewhere Ask.
+    // Holding Up: on page 20 or 21 its menu (#68, #69), with an Ask row; elsewhere the Ask list (#232),
+    // drawn by the flow (FlowMenus.openAsk) while the climb goes on.
     function onMenu() as Boolean {
         if (view.openPageMenu()) { return true; }
-        view.menuOpened();
-        var menu = new WatchUi.Menu2({:title => "Ask"});
-        menu.addItem(new WatchUi.MenuItem("Next", "what comes", :next, null));
-        menu.addItem(new WatchUi.MenuItem("So far", "summary", :soFar, null));
-        menu.addItem(new WatchUi.MenuItem("Pace", "vs guidebook", :pace, null));
-        menu.addItem(new WatchUi.MenuItem("Exits", "ways off", :exits, null));
-        showAsk(menu);
-        return true;
-    }
-
-    // The Ask list on the screen; a test's delegate keeps it instead.
-    function showAsk(menu as WatchUi.Menu2) as Void {
-        WatchUi.pushView(menu, new AskDelegate(), WatchUi.SLIDE_UP);
-    }
-}
-
-// The phone app does not exist yet: choosing a question only closes the list.
-class AskDelegate extends WatchUi.Menu2InputDelegate {
-
-    function initialize() {
-        Menu2InputDelegate.initialize();
-    }
-
-    function onSelect(item as WatchUi.MenuItem) as Void {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return view.openAsk();
     }
 }
