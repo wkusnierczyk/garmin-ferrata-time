@@ -29,6 +29,8 @@ import io.github.wkusnierczyk.ferrata.audio.CuePlayer
 import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
 import io.github.wkusnierczyk.ferrata.audio.VoiceStatus
 import io.github.wkusnierczyk.ferrata.audio.shownVoice
+import io.github.wkusnierczyk.ferrata.partner.PartnerLink
+import io.github.wkusnierczyk.ferrata.partner.PartnerPermissions
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
@@ -38,6 +40,7 @@ import io.github.wkusnierczyk.ferrata.ui.AskModel
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
 import io.github.wkusnierczyk.ferrata.ui.FerrataTheme
 import io.github.wkusnierczyk.ferrata.ui.Notifications
+import io.github.wkusnierczyk.ferrata.ui.PartnerCard
 import io.github.wkusnierczyk.ferrata.ui.PagesScreen
 import io.github.wkusnierczyk.ferrata.ui.SetupScreen
 import io.github.wkusnierczyk.ferrata.voice.GEMMA_PAGE
@@ -90,6 +93,17 @@ class MainActivity : ComponentActivity() {
         val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) Gemma.import(this, uri)
         }
+        // Page 34's partner (#82): the Nearby permissions are asked at the first Find a partner, never at
+        // start; refused, the card says where to allow them.
+        val partner by PartnerLink.state.collectAsStateWithLifecycle()
+        var partnerRefused by rememberSaveable { mutableStateOf(false) }
+        var partnerName by rememberSaveable { mutableStateOf("") }
+        val askNearby = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            partnerRefused = !result.values.all { it }
+            if (!partnerRefused) PartnerLink.find(this, partnerName)
+        }
+        // Looking for a partner stops when the app leaves the screen (Look again brings it back).
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { PartnerLink.leave() }
         val voices by VoiceStatus.settled.collectAsStateWithLifecycle()
         // The listening service's voice while it listens: its cues are the climb's.
         val voice = shownVoice(voices[VoiceOwner.TEST], voices[VoiceOwner.LISTEN], link.listening)
@@ -105,6 +119,7 @@ class MainActivity : ComponentActivity() {
             VoiceCheck.refresh(this@MainActivity)
             // Whether the model is installed (#308), as when the app starts.
             Gemma.refresh(this@MainActivity)
+            if (partnerMissing().isEmpty()) partnerRefused = false
             val microphone = Recognizer.microphone(this@MainActivity)
             if (microphone) micRefused = false
             if (microphone != lastMicrophone) {
@@ -197,6 +212,25 @@ class MainActivity : ComponentActivity() {
                         onRemove = { Gemma.remove(this) },
                     ),
                 ),
+                partner = PartnerCard(
+                    state = partner,
+                    name = settings.partnerName,
+                    available = PartnerLink.available(this),
+                    refused = partnerRefused,
+                    location = PartnerPermissions.location(Build.VERSION.SDK_INT),
+                    onFind = { name ->
+                        FerrataApplication.settings.update { it.copy(partnerName = name) }
+                        partnerName = name
+                        val missing = partnerMissing()
+                        if (missing.isEmpty()) PartnerLink.find(this, name) else askNearby.launch(missing.toTypedArray())
+                    },
+                    onLookAgain = PartnerLink::lookAgain,
+                    onPick = PartnerLink::pick,
+                    onAccept = PartnerLink::accept,
+                    onCancel = PartnerLink::cancel,
+                    onStop = PartnerLink::stop,
+                    onAppSettings = { openAppSettings() },
+                ),
             )
             Screen.PAGES -> PagesScreen(
                 pages = pages,
@@ -263,6 +297,15 @@ class MainActivity : ComponentActivity() {
         FerrataApplication.settings.update { it.copy(askByVoice = on) }
         VoiceCheck.refresh(this)
         ListenService.refresh(this)
+    }
+
+    /** The Nearby permissions this Android asks for (#82) not yet allowed. */
+    private fun partnerMissing(): List<String> {
+        val sdk = Build.VERSION.SDK_INT
+        val granted = PartnerPermissions.needed(sdk)
+            .filter { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }.toSet()
+        // On Android 12, coarse goes again with fine whenever fine is missing (the reviews of PR #321).
+        return PartnerPermissions.toAsk(sdk, granted)
     }
 
     private fun openAppSettings() {

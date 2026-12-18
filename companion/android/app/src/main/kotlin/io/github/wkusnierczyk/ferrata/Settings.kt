@@ -42,6 +42,11 @@ data class SettingsState(
     val useModel: Boolean = false,
     /** The first-run checklist has been passed once. */
     val setupDone: Boolean = false,
+    /**
+     * #82: the name a partner sees, on their phone only (82.4 A: their watch shows "partner"), asked at
+     * the first Find a partner; empty until then.
+     */
+    val partnerName: String = "",
 )
 
 class Settings(context: Context) {
@@ -59,6 +64,7 @@ class Settings(context: Context) {
         askByVoice = prefs.getBoolean(ASK, false),
         useModel = prefs.getBoolean(MODEL, false),
         setupDone = prefs.getBoolean(SETUP, false),
+        partnerName = prefs.getString(PARTNER_NAME, null).orEmpty(),
     )
 
     fun update(change: (SettingsState) -> SettingsState) {
@@ -72,6 +78,7 @@ class Settings(context: Context) {
             putBoolean(ASK, new.askByVoice)
             putBoolean(MODEL, new.useModel)
             putBoolean(SETUP, new.setupDone)
+            putString(PARTNER_NAME, new.partnerName)
         }
         state.value = new
     }
@@ -85,6 +92,7 @@ class Settings(context: Context) {
         const val ASK = "ask_by_voice"
         const val MODEL = "use_model"
         const val SETUP = "setup_done"
+        const val PARTNER_NAME = "partner_name"
 
         inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
             enumValues<E>().firstOrNull { it.name == name } ?: default

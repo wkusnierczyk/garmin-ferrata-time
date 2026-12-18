@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Listening (80.3): a foreground service of type connectedDevice, the type Play lists
          wearables under. CHANGE_NETWORK_STATE is the type's prerequisite that needs no prompt. -->
@@ -15,6 +16,22 @@
          service is of type microphone too, so it hears with the screen off. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Page 34's partner (#82): Nearby Connections, phone to phone over Bluetooth and Wi-Fi, Google's
+         list for it. Asked for at the first Find a partner, never at start (PartnerPermissions): the
+         Nearby devices ones on Android 12 and later (Nearby Wi-Fi devices on 13 and later), and
+         location up to 12L, which Bluetooth and Wi-Fi scans need there; never for location, which
+         the app does not read. ACCESS_LOCAL_NETWORK, which Google lists from API 37, is for apps
+         targeting 37; this one targets 36. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
 
     <!-- Android's text to speech, for Voice. -->
     <queries>
@@ -54,6 +71,14 @@
             android:name=".ListenService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone" />
+
+        <!-- play-services-nearby's service for Exposure Notifications, which the app does not use: only
+             Nearby Connections (#82). Removed, so the app exports nothing it does not need. The class
+             is Google Play services' own, not in the library: hence MissingClass. -->
+        <service
+            android:name="com.google.android.gms.nearby.exposurenotification.WakeUpService"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
 
         <!-- The optional model for Ask by voice (#308): LiteRT-LM's engine in a process of its own, so a
              crash in its native code ends that process only, never the listening service and its cues. -->

@@ -110,7 +110,7 @@ class App extends Application.AppBase {
     // spoken cues either (Say what's ahead is Premium's: Phone.ahead stays false). Premium takes the
     // rest (takePremium). By Edition.isPremium, so the development build's switch reaches it (#311).
     function take(data as Object?) as Void {
-        voiceHello(data);
+        premiumHello(data);
         if (Phone.take(data)) {
             if (!Edition.isPremium()) { Phone.ahead = false; }
             Log.say("app", Phone.listening ? "phone listens" : "phone bye");
@@ -119,11 +119,16 @@ class App extends Application.AppBase {
         takePremium(data);
     }
 
-    // Premium's from the phone (#295: none of it in Lite): its battery for pages 26 and 27 (#81), voice
-    // mode's messages (#232) and the list of pages on (#125, #235).
+    // Premium's from the phone (#295: none of it in Lite): page 34's partner's values (#82,
+    // Partner.take), its battery for pages 26 and 27 (#81), voice mode's messages (#232) and the list of
+    // pages on (#125, #235).
     (:premium)
     function takePremium(data as Object?) as Void {
         if (!Edition.isPremium()) { return; }
+        if (Partner.take(data, System.getTimer())) {
+            WatchUi.requestUpdate();
+            return;
+        }
         if (Phone.takeBattery(data, System.getTimer())) {
             WatchUi.requestUpdate();
             return;
@@ -141,12 +146,15 @@ class App extends Application.AppBase {
     (:lite)
     function takePremium(data as Object?) as Void {}
 
-    // Voice mode (#232, Premium's): the phone app's hello says whether it offers Speak (Ask.hello), and
-    // its listening, what it heard and the question come to the flow (FlowMenus.takeVoice). Lite takes
-    // none of them: none of voice mode is in Lite.
+    // The phone app's hello, as Premium reads it before Phone.take does: whether it offers Speak (voice
+    // mode, #232, Ask.hello) and whether a partner is linked (page 34, #82, Partner.hello). Voice mode's
+    // listening, what it heard and the question come to the flow (FlowMenus.takeVoice). Lite takes none
+    // of it: none of voice mode or the partner is in Lite.
     (:premium)
-    function voiceHello(data as Object?) as Void {
-        if (Edition.isPremium()) { Ask.hello(data); }
+    function premiumHello(data as Object?) as Void {
+        if (!Edition.isPremium()) { return; }
+        Ask.hello(data);
+        Partner.hello(data);
     }
 
     (:premium)
@@ -162,7 +170,7 @@ class App extends Application.AppBase {
     function voiceReset() as Void {}
 
     (:lite)
-    function voiceHello(data as Object?) as Void {}
+    function premiumHello(data as Object?) as Void {}
 
     // A climb kept from the last run (#54): the app opens on its route, to ask RESUME CLIMB?. One
     // stale, or on a route no longer on the watch, is dropped without a word.

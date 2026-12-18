@@ -92,7 +92,10 @@ function premiumNames() as Array<Array> {
         ["Route.destination", RouteTest.demo() has :destination],
         ["Route.destinationOf", RouteTest.demo() has :destinationOf],
         ["Numbers.drain", Numbers has :drain], ["Numbers.previous", Numbers has :previous],
-        ["Numbers.gradeS", Numbers has :gradeS]
+        ["Numbers.gradeS", Numbers has :gradeS],
+        // Page 34's partner (#82, #321).
+        ["Partner", $ has :Partner], ["Numbers.partnerRef", Numbers has :partnerRef],
+        ["Numbers.PARTNER_DEMO", Numbers has :PARTNER_DEMO]
     ] as Array<Array>;
 }
 

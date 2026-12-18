@@ -10,6 +10,9 @@ androidx-core = "1.18.0"
 connectiq = "2.4.0"
 # Google's LiteRT-LM, to run the optional Gemma model the climber imports for Ask by voice (#308).
 litertlm = "0.21.0"
+# Google's Nearby Connections (#82): page 34's partner, phone to phone. 19.5.0, not 19.5.1, which
+# brings ARCore (com.google.ar:core) and its install flow with it.
+play-services-nearby = "19.5.0"
 junit4 = "4.13.2"
 
 [libraries]
@@ -23,6 +26,7 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 connectiq = { module = "com.garmin.connectiq:ciq-companion-app-sdk", version.ref = "connectiq" }
 litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
+play-services-nearby = { module = "com.google.android.gms:play-services-nearby", version.ref = "play-services-nearby" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 
 [plugins]
