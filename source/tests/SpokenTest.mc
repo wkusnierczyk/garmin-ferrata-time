@@ -124,6 +124,30 @@ module SpokenTest {
         return true;
     }
 
+    // Each moment falls due where Widgets.distanceAtPath and Climb.minuteAtDistance put its place less
+    // how far ahead it is said, to the bit: build walks the sections once rather than looking each up
+    // from the head (#309), on the real routes, the demo's and one that dips and climbs.
+    (:test)
+    function momentsFallDueAsLookedUp(logger as Logger) as Boolean {
+        var routes = [GradesTest.daubenhorn(), GradesTest.sulzfluh(), RouteTest.demo(),
+            RouteTest.made([[40, 30], [100, -20], [5, 60], [300, 0], [60, 45]] as Array<Array<Number> >)] as Array<Route>;
+        for (var r = 0; r < routes.size(); r++) {
+            Climb.use(routes[r], :ferrata);
+            Spoken.build();
+            var ks = Spoken.kinds as Array<Number>;
+            Test.assertMessage(ks.size() > 1, "route " + r + ": moments built");
+            for (var i = 0; i < ks.size(); i++) {
+                var ahead = ks[i] == Spoken.NEXT ? (Spoken.mark[i] ? Spoken.at[i] : Spoken.GRADE_AHEAD)
+                    : (ks[i] == Spoken.END ? 0.0 : Spoken.POINT_AHEAD);
+                var due = Spoken.at[i] - ahead, d = Widgets.distanceAtPath(due > 0 ? due : 0.0);
+                var where = "route " + r + ", moment " + i + " (" + Spoken.KINDS[ks[i]] + " at " + Spoken.at[i] + "): ";
+                Test.assertEqualMessage(Spoken.dueD[i], d, where + "the distance");
+                Test.assertEqualMessage(Spoken.dueM[i], Climb.minuteAtDistance(d), where + "the minute");
+            }
+        }
+        return true;
+    }
+
     // A point 30 m of path ahead, a new grade 20 m before it starts, the first section at the head, the
     // end at the top; on the K scale the grade says so. A rest stretch is a rest, no grade, and ends a
     // run: the C after it is said again.

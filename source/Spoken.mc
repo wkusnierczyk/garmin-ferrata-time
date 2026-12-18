@@ -106,13 +106,21 @@ module Spoken {
     function build() as Void {
         var k = [] as Array<Number>, p = [] as Array<Float>, due = [] as Array<Float>;
         var g = [] as Array<Number>, l = [] as Array<Float>, f = [] as Array<Boolean>;
+        // The path, distance and minutes at each section's start (Widgets.pathAt, Climb.dAt, Climb.mAt),
+        // built if not yet, read here directly: the look-ups, a few hundred calls, came with the Start
+        // on Head near the watchdog (#309).
+        var cnt = Climb.count();
+        Widgets.pathAt(0);
+        Climb.dAt(0);
+        Climb.mAt(0);
+        var pc = Widgets.pathCum as Array<Float>, cd = Climb.cumD as Array<Number>, cm = Climb.cumM as Array<Number>;
         // The runs of one grade: a rest ends one, and is no run.
         var run = -1;
-        for (var i = 0; i < Climb.count(); i++) {
-            var gi = Climb.GRADE[i], span = Widgets.pathAt(i + 1) - Widgets.pathAt(i);
+        for (var i = 0; i < cnt; i++) {
+            var gi = Climb.GRADE[i], span = pc[i + 1] - pc[i];
             if (gi < 0) { run = -1; continue; }
             if (run >= 0 && g[run] == gi) { l[run] += span; continue; }
-            var s = Widgets.pathAt(i);
+            var s = pc[i];
             k.add(NEXT); p.add(s); due.add(i == 0 ? 0.0 : s - GRADE_AHEAD); g.add(gi); l.add(span); f.add(i == 0);
             run = k.size() - 1;
         }
@@ -125,7 +133,7 @@ module Spoken {
                 f.add(j == 0 && q == pts[j].size() - 1);
             }
         }
-        var top = Widgets.pathAt(Climb.count());
+        var top = pc[cnt];
         k.add(END); p.add(top); due.add(top); g.add(0); l.add(0.0); f.add(false);
         // Into the order they fall due (a few dozen, once a part): an insertion sort, stable.
         var n = k.size(), order = new Array<Number>[n];
@@ -142,12 +150,28 @@ module Spoken {
         len = new Array<Float>[n];
         mark = new Array<Boolean>[n];
         said = new Array<Boolean>[n];
+        // Where each falls due, along the part and in guidebook minutes, as Widgets.distanceAtPath and
+        // Climb.minuteAtDistance work them out: in this order neither goes back, so one walk along the
+        // sections finds each (ps the section of the path, ds of the distance).
+        var totalD = cd[cnt], ps = 0, ds = 0;
         for (var i = 0; i < n; i++) {
-            var o = order[i], d = Widgets.distanceAtPath(due[o] > 0 ? due[o] : 0.0);
+            var o = order[i], pa = due[o] > 0 ? due[o] : 0.0, d = totalD.toFloat();
+            while (ps < cnt && pa > pc[ps + 1]) { ps++; }
+            if (ps < cnt) {
+                var span = pc[ps + 1] - pc[ps];
+                d = cd[ps] + (span > 0 ? (pa - pc[ps]) / span : 0.0) * Climb.LEN[ps];
+            }
+            var dm = cm[cnt].toFloat();
+            if (d <= 0) {
+                dm = 0.0;
+            } else if (d < totalD) {
+                while (ds < cnt - 1 && d > cd[ds + 1]) { ds++; }
+                dm = cm[ds] + (d - cd[ds]) / Climb.LEN[ds].toFloat() * Climb.MIN[ds];
+            }
             (kinds as Array<Number>)[i] = k[o];
             at[i] = p[o];
             dueD[i] = d;
-            dueM[i] = Climb.minuteAtDistance(d);
+            dueM[i] = dm;
             grade[i] = g[o];
             len[i] = l[o];
             mark[i] = f[o];
