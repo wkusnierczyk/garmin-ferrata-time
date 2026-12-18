@@ -312,6 +312,12 @@ module PagesTest {
                 Test.assertMessage(k > 0 && RouteTest.near(s[j][1], Widgets.profileNetY(Climb.netAt(k).toFloat(), y0, h)), where + "the joint on the route");
             }
         }
+        // A stretch starting on a section end: the section ending there (Climb.sectionAt's, the 600 m
+        // traverse) adds no stroke, so one stroke, with a length.
+        var d = brushCount();
+        Widgets.stretch(d, 600.0, 650.0, x0, w, y0, h, Widgets.CLIMBER, 0.033654);
+        Test.assertEqualMessage(d.outline.size(), 1, "from a section end: strokes");
+        Test.assertMessage(d.outline[0][2] > d.outline[0][0], "from a section end: the stroke has a length");
         return true;
     }
 
