@@ -114,15 +114,19 @@ def run_main(sg, tmp_path, monkeypatch):
     (mocks / "page-1.html").write_text("")
     monkeypatch.setattr(sg, "devices_dir", lambda: tmp_path)
     monkeypatch.setattr(sg, "cover", lambda app: Image.new("RGB", (sg.COVER, sg.COVER)))
-    monkeypatch.setattr(sg, "render_pages",
-                        lambda mocks, gallery: [Image.new("RGB", (sg.SCREEN, sg.SCREEN), COLOURS[n])
-                                                for n, *_ in gallery])
+    marks = []
+
+    def render(mocks, gallery, marked=None):
+        marks.append(marked)
+        return [Image.new("RGB", (sg.SCREEN, sg.SCREEN), COLOURS[n]) for n, *_ in gallery]
+    monkeypatch.setattr(sg, "render_pages", render)
     monkeypatch.setattr(sg, "in_watch", lambda shot, device: shot.resize(sg.GALLERY_SIZE))
     out = tmp_path / "out"
 
     def run(ghg, *flags):
         monkeypatch.setattr(sg.subprocess, "run", ghg)
         sg.main(["store-graphics.py", *flags, str(mocks), str(out)])
+    run.marks = marks
     return run, out
 
 
@@ -135,6 +139,19 @@ def test_main_publishes_every_image_and_leaves_no_work(run_main, flags, name):
                 ["Cover", "Capture", "1", "2", "3", "4", "Hero", "Hero-small"]}
     assert {f.name for f in out.iterdir()} == expected
     assert not list(out.parent.glob(".store-graphics-*"))
+
+
+# Ferrata Demo's pages carry its Premium mark (#297) where the watch draws it: the app's own list
+# and constants, read from the source; Ferrata's and Ferrata Premium's none.
+@pytest.mark.parametrize("flags, marked", [((), False), (("--premium",), False), (("--demo",), True)])
+def test_only_the_demos_pages_are_marked(run_main, flags, marked):
+    run, out = run_main
+    run(FakeGhg(), *flags)
+    assert [m is not None for m in run.marks] == [marked]
+    if marked:
+        m = run.marks[0]
+        assert len(m["pages"]) == 22 and "20" in m["pages"] and not {"1", "3", "16"} & set(m["pages"])
+        assert (m["word"], m["size"], m["track"], m["base"], m["colour"]) == ("PREMIUM", 0.0481, 0.0048, 0.944, "#c24e22")
 
 
 @pytest.mark.parametrize("ghg", [FakeGhg(returncode=1), FakeGhg(size=(900, 900))])
