@@ -532,8 +532,8 @@ class FlowMenus {
             resumeClimb();
         } else if (id == :dropClimb) {
             dropClimb();
-        } else if (id == :zeroChoice) {
-            open(zeroMenu(m.id == :gradesAscent), m);
+        } else if (selectGrades(m, id)) {
+            // Pages 20 and 21's own rows (Premium's).
         } else if (id == :scaleChoice) {
             open(scaleMenu(), m);
         } else if (id == :scaleAf || id == :scaleK) {
@@ -541,9 +541,6 @@ class FlowMenus {
             var up = m.parent;
             menu = up != null && up.id == :paused ? up : null;
             keepGradeScale(id == :scaleK);
-        } else if (id == :showZero || id == :hideZero) {
-            menu = null;
-            keepShowZero(id == :showZero);
         } else if (id == :autoChoice) {
             open(autoPauseMenu(), m);
         } else if (id == :autoOn || id == :autoOff) {
@@ -651,6 +648,7 @@ class FlowMenus {
     // was. On page 21 (#69) the same menu and choices, one for both pages, its rows' item at 0 m (or
     // ft). Not while the flow has the screen. False when none opens (pages 32 to 34's VALUES menu is
     // gone, #209: their values are always coloured).
+    (:premium)
     function openPageMenu(place as Number) as Boolean {
         var ascent = place == Pages.ASCENT_GRADES_PAGE;
         // Over the page, Auto Pause's toast closes and the hold goes on to the page (#218).
@@ -664,11 +662,34 @@ class FlowMenus {
         return true;
     }
 
+    // GRADES's rows' choices (#58, #68): ROWS at 0:00 opens, Show or Hide sets the rows at 0. True when
+    // the row was one of them. Premium's, as pages 20 and 21 are (#295).
+    (:premium)
+    function selectGrades(m as FlowMenu, id as Symbol) as Boolean {
+        if (id == :zeroChoice) {
+            open(zeroMenu(m.id == :gradesAscent), m);
+        } else if (id == :showZero || id == :hideZero) {
+            menu = null;
+            keepShowZero(id == :showZero);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    (:lite)
+    function selectGrades(m as FlowMenu, id as Symbol) as Boolean { return false; }
+
+    // Lite has not pages 20 and 21 (#295): holding Up on a page opens the Ask list, never GRADES.
+    (:lite)
+    function openPageMenu(place as Number) as Boolean { return false; }
+
     // Pages 20 and 21's menu (#58), what holding Up there opens: GRADES, two rows, Rows at 0:00 (on
     // page 21 at 0 m, or ft), whose choice is the ROWS menu above, and Scale; Start on one opens its
     // choice, Back there returns to GRADES. The grade scale is one
     // choice for every page that names a grade; the grade pages, 20 and 21, hold it as they hold the
     // rows', so it is never more than a hold of Up and four presses away during a climb.
+    (:premium)
     function gradesMenu(ascent as Boolean) as FlowMenu {
         return new FlowMenu(ascent ? :gradesAscent : :grades, [new FlowItem(:zeroChoice,
             ascent ? "Rows at 0 " + Flow.unit(feet()) : "Rows at 0:00", Flow.WHITE),
@@ -678,6 +699,7 @@ class FlowMenus {
     // Pages 20 and 21's Ask row (#232; owner, 2026-12-18): there holding Up opens GRADES, so Ask is
     // its last row, in the voice's orange; Start on it opens the Ask list. Tagged Premium in Lite (by
     // Edition.isPremium, so the development build's switch reaches it, #311).
+    (:premium)
     function askItem() as FlowItem {
         var it = new FlowItem(:askChoice, "Ask", Flow.VOICE);
         it.premium = !Edition.isPremium();
@@ -840,6 +862,7 @@ class FlowMenus {
     }
 
     // ROWS at 0:00 (or at 0 m): Show or Hide, on the one in use (#68, #69).
+    (:premium)
     function zeroMenu(ascent as Boolean) as FlowMenu {
         var m = new FlowMenu(ascent ? :zeroAscent : :zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
             new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
@@ -861,6 +884,7 @@ class FlowMenus {
 
     // Written to the showZeroRows property, the phone's setting too, for pages 20 and 21 (Numbers); a test's flow keeps it
     // itself.
+    (:premium)
     function keepShowZero(show as Boolean) as Void { Numbers.keepShowZero(show); }
 
     // Written to the autoPause property, the phone's setting too (#208); a test's flow keeps it itself.

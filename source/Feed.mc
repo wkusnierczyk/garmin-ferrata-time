@@ -46,6 +46,7 @@ class Feed {
     // was kept does not fit the route. Read at each new climb.
     var previous as Array<Number>? = null;
     // The saved climbs' times, by route id, in a feed that keeps them nowhere else: a test's.
+    (:premium)
     var previousKept as Dictionary<String, Array<Number> > = {} as Dictionary<String, Array<Number> >;
 
     // A feed on r, none without a route: a test's view's (the app's is an AppFeed).
@@ -148,14 +149,38 @@ class Feed {
     // A saved climb's times kept for its route, and read back (null when none). These keep them here
     // only, so a test's feed never writes the simulator's storage; the app's (AppFeed) keeps them in
     // the watch's.
+    (:premium)
     function storePrevious(id as String, times as Array<Number>) as Void { previousKept[id] = times; }
 
+    (:premium)
     function readPrevious(id as String) as Object? { return previousKept[id]; }
+
+    // The route's previous climb, read at each new climb, for page 33 (Premium's, #295: Lite reads none,
+    // and keeps none at a save, which it never makes).
+    (:premium)
+    function readPreviousClimb() as Void {
+        previous = demo ? null : checkPrevious(readPrevious(route.id), route.sections.size());
+    }
+
+    (:lite)
+    function readPreviousClimb() as Void {}
+
+    // The route's previous climb for page 33 (#74): this one, when it recorded and passed a section
+    // boundary past the head (b, Tracker.bounds); a climb that never left the approach or the head
+    // keeps the last.
+    (:premium)
+    function keepPrevious(b as Array<Number>) as Void {
+        if (records() && b.size() >= 2) { storePrevious(route.id, b); }
+    }
+
+    (:lite)
+    function keepPrevious(b as Array<Number>) as Void {}
 
     // Times read back, checked against a ferrata of n sections: an array of 2 to n + 1 whole seconds,
     // from 0 at the head, never decreasing; else null (storage that cannot be read, or a route file
     // changed since to fewer sections). Only the shape is checked: a route re-split into as many or
     // more sections passes, its times then against other boundaries.
+    (:premium)
     static function checkPrevious(x as Object?, n as Number) as Array<Number>? {
         if (!(x instanceof Array) || x.size() < 2 || x.size() > n + 1) { return null; }
         var last = 0;
@@ -207,7 +232,7 @@ class Feed {
     function ready() as Void {
         demoMs = 0;
         auto = null;
-        previous = demo ? null : checkPrevious(readPrevious(route.id), route.sections.size());
+        readPreviousClimb();
         var t = new Tracker(route);
         if (demo) { t.basePace = Climb.PACE; }
         t.demoRests = demo;
@@ -425,10 +450,7 @@ class Feed {
     // then.
     function save() as Boolean {
         if (!recorder.save(tracker)) { return false; }
-        // The route's previous climb for page 33 (#74): this one, when it recorded and passed a section
-        // boundary past the head; a climb that never left the approach or the head keeps the last.
-        var b = tracker.bounds;
-        if (records() && b.size() >= 2) { storePrevious(route.id, b); }
+        keepPrevious(tracker.bounds);
         changed = true;
         recorder = new NullRecorder();
         input.rewind();
@@ -488,6 +510,7 @@ class AppFeed extends Feed {
     // In the watch's storage, one key a route (#74): an array of at most a section and one whole
     // numbers, under 100 bytes for the bundled routes. Storage that cannot take it or be read is no
     // reason to stop: then there is no previous climb.
+    (:premium)
     function storePrevious(id as String, times as Array<Number>) as Void {
         try {
             Application.Storage.setValue(PREVIOUS + id, times as Array<Application.Storage.ValueType>);
@@ -496,6 +519,7 @@ class AppFeed extends Feed {
         }
     }
 
+    (:premium)
     function readPrevious(id as String) as Object? {
         try {
             return Application.Storage.getValue(PREVIOUS + id);
@@ -507,6 +531,8 @@ class AppFeed extends Feed {
     // On moving time since #208 (owner, Q82): the times a build before kept, on active time, are under
     // "previous." and left unread, as another clock; the route has no previous climb until the next
     // save.
+    (:premium)
     static const PREVIOUS = "moving.";
+    (:premium)
     static const OLD_PREVIOUS = "previous.";
 }

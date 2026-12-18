@@ -147,7 +147,7 @@ module GradeTimeTest {
 
     // Page 20 reads the tracker's count (the view's fromTracker): its seconds in minutes, h:mm; on the
     // approach none, the ferrata not started.
-    (:test)
+    (:premium, :test)
     function thePageReadsTheCount(logger as Logger) as Boolean {
         var t = new Tracker(route()), want = Tracker.noGrades();
         t.start(:head, reading(0));

@@ -180,6 +180,7 @@ module PageSet {
     // pages the app has not (carries) and repeats are dropped, F4 anywhere is F4 on; a list with no page of
     // 1 to 37, or any other message, is ignored (false). Taken, it is written to the properties, as
     // Connect would, and used at once. Premium's: Lite takes no list from the phone (#295, App.take).
+    (:premium)
     function fromPhone(data as Object?) as Boolean {
         if (!(data instanceof Dictionary)) { return false; }
         var t = data.get("t"), v = data.get("v"), l = data.get("list");
@@ -202,6 +203,7 @@ module PageSet {
 
     // Every switch the app has (carries) and the order, as the set is; only what differs is written (each
     // write is a write of the app's settings).
+    (:premium)
     function write() as Void {
         for (var p = 0; p < IDS.size(); p++) {
             if (carries(IDS[p])) { keep(PREFIX + IDS[p], places.indexOf(p) >= 0); }

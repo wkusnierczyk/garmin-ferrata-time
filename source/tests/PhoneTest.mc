@@ -23,8 +23,8 @@ module PhoneTest {
             app.take({"t" => "hello", "v" => 1, "ahead" => true, "speak" => true});
             Test.assertMessage(Phone.listening, "the hello taken");
             Test.assertMessage(!Phone.ahead, "no spoken cues: Premium's");
+            // The phone's battery: Lite has none to keep (#295, EditionTest.liteHasNoPremiumCode).
             app.take({"t" => "battery", "v" => 1, "charge" => 80, "rate" => 2.0});
-            Test.assertMessage(Phone.battery == null, "no battery");
             app.take({"t" => "pages", "v" => 1, "list" => ["1", "2", "20"]});
             Test.assertEqualMessage(PageSet.order(), "F4 1 5 14 28 31 32P", "the pages as they were");
             app.take({"t" => "bye", "v" => 1});
@@ -36,7 +36,7 @@ module PhoneTest {
         return true;
     }
 
-    // Premium takes them (the development build's switch on Premium too).
+    // Premium takes them (the store builds; the development build's switch may stand either way).
     (:test, :premium, :store)
     function premiumTakesThePhonesData(logger as Logger) as Boolean {
         var app = Application.getApp() as App;
@@ -134,7 +134,7 @@ module PhoneTest {
     // The phone's battery: {"t" => "battery", "v" => 1, "charge" => percent, "rate" => percent an
     // hour}, numbers of any kind; anything else ignored, the last value kept. It is neither a hello nor
     // a bye, and a bye keeps it.
-    (:test)
+    (:premium, :test)
     function phoneBatteryTaken(logger as Logger) as Boolean {
         Phone.reset();
         Test.assertMessage(Phone.battery == null && Phone.charge(1000, true) == null, "none at first");
@@ -184,7 +184,7 @@ module PhoneTest {
     // Its age in minutes; none once older than an hour (the phone app sends it at least every quarter
     // of an hour while it listens), and none from the moment the phone disconnects: when it is read
     // (charge, not waiting for the minute's Phone.due), and at Phone.due.
-    (:test)
+    (:premium, :test)
     function phoneBatteryAgesAndGoes(logger as Logger) as Boolean {
         Phone.reset();
         Test.assertEqualMessage(Phone.STALE_MS, 3600000, "stale after an hour");

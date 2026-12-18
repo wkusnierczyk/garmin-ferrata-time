@@ -37,17 +37,20 @@ module Phone {
     // (charge, due), or once STALE_MS old (charge). The phone app sends it at least every quarter of an
     // hour while it listens, and every minute's hello gets it while it does not (BatteryFeed.kt), so a
     // value that old means the app has gone.
+    (:premium)
     var battery as [Float, Float, Number]? = null;
 
     // The age, in ms, past which the phone's battery is no longer shown.
+    (:premium)
     const STALE_MS = 3600000;
     // The fastest rate of fall taken, in percent an hour: anything above is junk.
+    (:premium)
     const MAX_RATE = 100.0;
 
     function reset() as Void {
         listening = false;
         ahead = false;
-        battery = null;
+        forgetBattery();
         heard = null;
         said = null;
     }
@@ -81,7 +84,7 @@ module Phone {
     function due(connected as Boolean, now as Number) as Boolean {
         if (!connected) {
             listening = false;
-            battery = null;
+            forgetBattery();
             return false;
         }
         var h = heard, s = said;
@@ -96,6 +99,7 @@ module Phone {
     // Float (not NaN, nor infinite, nor a Double too large for a Float); anything else: false, the
     // last value kept. A bye keeps it: the app that stopped listening may still run, and answers the
     // hellos that follow, and the value goes stale if not.
+    (:premium)
     function takeBattery(data as Object?, at as Number) as Boolean {
         if (!(data instanceof Dictionary)) { return false; }
         var t = data.get("t"), v = data.get("v");
@@ -109,9 +113,17 @@ module Phone {
         return true;
     }
 
+    // The phone's battery, Premium's (pages 26 and 27, #295): none in Lite.
+    (:premium)
+    function forgetBattery() as Void { battery = null; }
+
+    (:lite)
+    function forgetBattery() as Void {}
+
     // The phone's battery at the System.getTimer() now: [its charge, its rate, the minutes since it
     // came]; null before the first, or once STALE_MS old; with the phone not connected, null and
     // dropped at once, not at the minute's due.
+    (:premium)
     function charge(now as Number, connected as Boolean) as [Float, Float, Float]? {
         if (!connected) { battery = null; }
         var b = battery;
@@ -124,11 +136,13 @@ module Phone {
     // Whether x is NaN. The simulator does not compare NaN the IEEE way, so by its text ("nan", either
     // sign, any case): verified in the simulator only. On a watch that compares the IEEE way, x != x
     // catches it too; in the simulator that test does no harm.
+    (:premium)
     function isNaN(x as Float) as Boolean {
         return x.toString().toLower().find("nan") != null || x != x;
     }
 
     // A number of any kind as a Float; null for anything else.
+    (:premium)
     function number(x as Object?) as Float? {
         if (x instanceof Number || x instanceof Float || x instanceof Long || x instanceof Double) {
             return x.toFloat();

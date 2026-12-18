@@ -211,7 +211,7 @@ module SpeedTest {
 
     // What is read back is checked against the route: whole seconds from 0, never falling, at most a
     // section and one.
-    (:test)
+    (:premium, :test)
     function previousIsChecked(logger as Logger) as Boolean {
         Test.assertMessage(Feed.checkPrevious([0, 60, 120] as Array<Number>, 2) != null, "as kept");
         Test.assertMessage(Feed.checkPrevious(null, 2) == null, "none");

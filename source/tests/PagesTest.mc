@@ -48,7 +48,7 @@ module PagesTest {
 
     // Page 15 names the ferrata's head on its first section and the route's top on its last, and
     // neither on the approach, which starts elsewhere and ends at the head.
-    (:test)
+    (:premium, :test)
     function headAndTopOnlyOnTheFerrata(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
         var n = Climb.count(), first = Widgets.sectionPoints(0), last = Widgets.sectionPoints(n - 1);

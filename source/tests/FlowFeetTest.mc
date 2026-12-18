@@ -25,7 +25,8 @@ class UnitsFlow extends FlowMenus {
     // The grade scale (#58), not kept in the watch's storage.
     function keepGradeScale(k as Boolean) as Void { Widgets.kScale = k; }
 
-    // Page 20's choice, not kept in the watch's storage.
+    // Page 20's choice, not kept in the watch's storage. Premium's, as the page is (#295).
+    (:premium)
     function keepShowZero(show as Boolean) as Void { Numbers.showZero = show; }
 
     // Auto Pause's (#208), the same.

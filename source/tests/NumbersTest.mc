@@ -431,7 +431,7 @@ module NumbersTest {
     // right edge and the two lines stay where they were at the start (only the symbol moves), the value
     // done sits after its symbol, and the group stays 6 % clear of the edge, from the symbol or "of" at
     // the left to the second baseline.
-    (:test)
+    (:premium, :test)
     function pagesSeventeenToNineteenStayPut(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
         for (var p = 0; p < ps.size(); p++) {

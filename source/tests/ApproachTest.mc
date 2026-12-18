@@ -306,7 +306,7 @@ module ApproachTest {
     // Page 15 on the approach: the first section's foot shows the distance and the time to the head,
     // not its altitude (below the box; above it when the section descends); the next section shows
     // both its altitudes, as on the ferrata.
-    (:test)
+    (:premium, :test)
     function sectionPreviewFoot(logger as Logger) as Boolean {
         var d = NextTest.recorder(), routes = [RouteTest.demo(), descentFirst()] as Array<Route>;
         Widgets.feetSet = false;
@@ -525,7 +525,7 @@ module ApproachTest {
     // Pages 20 and 21 on the approach: the ferrata's grades, every one at 0:00 or 0 m, none current (all
     // at the zero tone), no row for the approach's walk or the head (owner, 2026-11-25); with Hide too,
     // as none is reached, every row. Page 21 in feet too: its unit, and the ferrata's layout for feet.
-    (:test)
+    (:premium, :test)
     function gradesNotStarted(logger as Logger) as Boolean {
         var r = GradesTest.daubenhorn(), d = NextTest.recorder();
         Widgets.feetSet = false;
@@ -578,7 +578,7 @@ module ApproachTest {
     // Drawing pages 16 to 21 on the approach keeps the approach's own sizes and rows apart: page 22's,
     // page 28's and page 37's layouts, laid out on the approach, are the same after, and so are the
     // approach's grades; none of the ferrata's lands in the approach's.
-    (:test)
+    (:premium, :test)
     function approachLayoutsKept(logger as Logger) as Boolean {
         var d = NextTest.recorder();
         Numbers.toHead = null;

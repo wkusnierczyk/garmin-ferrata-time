@@ -28,10 +28,15 @@ module PageSetTest {
         return a.toString().equals(b.toString());
     }
 
-    // The default set, its switches and its order written back, whatever a test changed.
+    // The default set, its switches and its order written back, whatever a test changed (the switches
+    // the app has: Lite has not Premium's, #295).
     function restore() as Void {
         PageSet.reset();
-        PageSet.write();
+        for (var p = 0; p < PageSet.IDS.size(); p++) {
+            if (PageSet.carries(PageSet.IDS[p])) { PageSet.keep(PageSet.PREFIX + PageSet.IDS[p], PageSet.places.indexOf(p) >= 0); }
+        }
+        PageSet.keep(PageSet.PREFIX + PageSet.F4, PageSet.approach);
+        PageSet.keep(PageSet.ORDER, PageSet.order());
     }
 
     // The ids are the site's and the phone app's, one per place in the cycle (Pages.pageAt): the app's
@@ -120,22 +125,6 @@ module PageSetTest {
             PageSet.load();
             Test.assertEqualMessage(PageSet.order(), "F4 1 5 14 28 31 32P", "page 37 dropped");
             Test.assertEqualMessage(Application.Properties.getValue(PageSet.ORDER), "F4 1 5 14 28 31 32P", "and written");
-        } finally {
-            restore();
-        }
-        return true;
-    }
-
-    // Lite's cycle never holds a Premium page (#295), whatever list comes: the phone app sends Lite none
-    // (App.take refuses it, PhoneTest), and its pages would be dropped.
-    (:test, :lite)
-    function litePhoneListKeepsLitesPages(logger as Logger) as Boolean {
-        try {
-            PageSet.reset();
-            Test.assertMessage(!PageSet.fromPhone({"t" => "pages", "v" => 1, "list" => ["20", "37"]}), "Premium's pages alone: ignored");
-            Test.assertMessage(PageSet.fromPhone({"t" => "pages", "v" => 1, "list" => ["20", "1", "37", "16L"]}), "taken");
-            Test.assertMessage(same(PageSet.places, places(["1", "16L"] as Array<String>)), "Lite's pages alone: " + PageSet.places);
-            Test.assertEqualMessage(Application.Properties.getValue(PageSet.ORDER), "1 16L", "the order written");
         } finally {
             restore();
         }

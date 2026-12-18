@@ -519,7 +519,7 @@ module GradeScaleTest {
 
     // Page 37 chooses its size in the 416 fonts' widths (Numbers.REF_GRADE_K on the K scale): they are
     // the fonts' own, on a 416 screen.
-    (:test)
+    (:premium, :test)
     function kWidthsAreTheFonts(logger as Logger) as Boolean {
         var d = PagesTest.draw();
         if (d.w < 415.5 || d.w > 416.5) { return true; }
