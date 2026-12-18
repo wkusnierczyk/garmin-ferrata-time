@@ -490,10 +490,12 @@ class Draw {
     function brush(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric, r as Numeric, c as Number) as Void {
         ink(c);
         var dx = x2 - x1, dy = y2 - y1;
-        var n = brushSteps(dx, dy);
+        var n = brushSteps(dx, dy), R = s(r);
+        // s() written out, as it is the frame's longest loop (#132): the same pixels, without its
+        // three calls a circle.
         for (var i = 0; i <= n; i++) {
-            var f = i.toFloat() / n;
-            dc.fillCircle(s(x1 + dx * f), s(y1 + dy * f), s(r));
+            var f = i.toFloat() / n, px = (x1 + dx * f) * w, py = (y1 + dy * f) * w;
+            dc.fillCircle((px < 0 ? px - NUDGE : px + NUDGE).toNumber(), (py < 0 ? py - NUDGE : py + NUDGE).toNumber(), R);
         }
     }
 
