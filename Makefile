@@ -598,20 +598,21 @@ check-lite:
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make check-lite DEV_KEY=/path/to/developer_key"; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" tools/check-lite-invariant.sh $(DEVICES)
 
-# The device gate (#280; playbook reference/devices.md, tools/device-gate.sh): page 1's first draw on
-# the ferrata at the head, the app's costliest frame, on one product of each group of limits the
-# manifest lists, within 75 % of its watchdog, with the family's check-devices.py in the tester image
-# build.yml pins (Docker), in each app: Ferrata, Ferrata Premium and Ferrata Demo, or those GATE_APPS
+# The device gate (#280; playbook reference/devices.md, tools/device-gate.sh): a climb started at the
+# head of the ferrata and page 1's first frames there, the app's costliest calls (the Start on Head's
+# Pages.prepare, page 1's uncertain stretch), on one product of each group of limits the manifest
+# lists, within 75 % of its watchdog, with the family's check-devices.py in the tester image build.yml
+# pins (Docker), in each app: Ferrata, Ferrata Premium and Ferrata Demo, or those GATE_APPS
 # names. GATE_REF gates a commit or branch instead of the working tree (the release's preflight:
-# GATE_REF=origin/dev-<version>); GATE_DEVICES runs those products instead of the survey's. About half
-# an hour an app.
+# GATE_REF=origin/dev-<version>); GATE_DEVICES runs those products instead of the survey's. About 20
+# minutes an app with JOBS=4 (containers at a time, 3 by default).
 ## The apps make gate runs: lite, premium, demo
 GATE_APPS ?= lite premium demo
 ## A commit or branch for make gate instead of the working tree
 GATE_REF ?=
 ## Products for make gate instead of one of each group of limits
 GATE_DEVICES ?=
-## Run page 1's first draw on the ferrata on the listed watches, within 75 % of their limits (Docker) [GATE_APPS GATE_REF GATE_DEVICES]
+## Start a climb at the head and draw page 1 on the listed watches, within 75 % of their limits (Docker) [GATE_APPS GATE_REF GATE_DEVICES]
 gate:
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make gate DEV_KEY=/path/to/developer_key"; exit 1; }
 	@DEV_KEY="$(KEY)" REF="$(GATE_REF)" DEVICES="$(GATE_DEVICES)" tools/device-gate.sh $(GATE_APPS)

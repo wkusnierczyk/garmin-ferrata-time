@@ -1,11 +1,15 @@
 #!/bin/bash
 # The device gate (#280; playbook reference/devices.md, "The device gate"): does each listed watch run
-# Ferrata's heaviest scene within 75 % of its limits? Page 1's first draw on the ferrata at the head is
-# the app's costliest frame (#116, #132): the climber's uncertain stretch over the Daubenhorn's flat
-# 600 m traverse. The family's tool, check-devices.py, runs it in the tester container on one product
-# of each group of limits the manifest lists, with the product's watchdog lowered step by step to find
-# the tenth of it the app needs, and fails on more than 75 %, a watchdog stop, any other error or no
-# answer. Every call on the way is under the watchdog, the route list and the menus included.
+# Ferrata's heaviest scene within 75 % of its limits? It comes as a climb starts at the head of the
+# ferrata: the Start on Head works out page 1's left for the route in its own call, the ascent numbers'
+# ink against the round screen's edge (Pages.prepare, #109, #153), then page 1's first frames draw the
+# climber's uncertain stretch over the Daubenhorn's flat 600 m traverse (#116, #132). The family's
+# tool, check-devices.py, runs it in the tester container on one product of each group of limits the
+# manifest lists, with the product's watchdog lowered step by step to find the tenth of it the app
+# needs, and fails on more than 75 %, a watchdog stop, any other error or no answer. Every call on the
+# way is under the watchdog, the route list, the menus and the Start included; the tool's --stack
+# prints where the highest lowered limit stopped the app (in the first run, #280: in Pages.prepare,
+# under the Start, not in the frame).
 #
 #   tools/device-gate.sh [lite|premium|demo ...]      (make gate; default: all three)
 #
@@ -14,7 +18,7 @@
 # JOBS, containers at a time (3); UPDATES, frames to wait for on page 1 (5); DEV_KEY, the developer
 # key (the tool's default, ~/dev/garmin/garmin-keys/developer_key); CHECK_DEVICES, the tool
 # (~/dev/garmin/playbook/tools/check-devices.py). Needs Docker and the tester image, pulled once; about
-# half an hour an app on a laptop. Exits 1 if any product of any app is not a PASS.
+# 20 minutes an app with JOBS=4 on a laptop. Exits 1 if any product of any app is not a PASS.
 #
 # How each app gets there, as a watch would, fresh install (the tool clears the storage each run):
 # the app opens on its View, every screen of the climb flow drawn by it. Ferrata and Ferrata Premium
@@ -34,7 +38,8 @@
 # left out, as in the unit tests (test.jungle in phone.jungle's place): its transmit opens the
 # simulator's modal "no data connection" dialog, which stops the app before its first frame; and the
 # line above. Not covered: the band at its widest (50 m, after four hours without a calibration), which
-# the gate cannot wait for, and a debug build is counted, not the store's.
+# the gate cannot wait for; the other unit (the simulator shows feet, and the ascent numbers Pages.prepare
+# measures differ in metres); and a debug build is counted, not the store's.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 TOOL=${CHECK_DEVICES:-$HOME/dev/garmin/playbook/tools/check-devices.py}
@@ -55,8 +60,9 @@ IMAGE=$(printf '%s\n' "$build" | grep -oE 'ghcr\.io/[a-z0-9_./-]*connectiq-teste
 
 # The line page 1 on the ferrata prints, after View.draw's Pages.draw: GATE page 1 <route> <d>.
 EDIT='source/View.mc:(\n        Pages\.draw\(page, d, f\.tracker\.state\(\)\);):\1\n        if (page == 0 && Climb.FERRATA) { System.println("GATE page 1 " + f.route.id + " " + f.tracker.d); }'
-EXPECT_OK=0
-"$TOOL" --help 2>/dev/null | grep -q -- '--expect' && EXPECT_OK=1
+# --expect and --stack are wkusnierczyk/garmin-playbook#144's: used when the tool has them.
+HELP=$("$TOOL" --help 2>/dev/null)
+EXPECT_OK=0; grep -q -- '--expect' <<<"$HELP" && EXPECT_OK=1
 
 common=(--run --view View --image "$IMAGE" --jobs "${JOBS:-3}" --updates "${UPDATES:-5}")
 [ -n "$REF" ] && common+=(--ref "$REF")
@@ -65,6 +71,7 @@ if [ -n "${DEV_KEY:-}" ]; then
   [ -f "$DEV_KEY" ] || { echo "No developer key at $DEV_KEY."; exit 1; }
   common+=(--key "$(cd "$(dirname "$DEV_KEY")" && pwd -P)/$(basename "$DEV_KEY")")
 fi
+grep -q -- '--stack' <<<"$HELP" && common+=(--stack)
 for d in ${DEVICES:-}; do common+=(-d "$d"); done
 
 failed=()
@@ -75,7 +82,7 @@ for app in "${APPS[@]}"; do
     demo)    NAME="Ferrata Demo";  JUNGLE="monkey.jungle;test.jungle;demo.jungle";                   ROUTE=demo;       STEPS="Return Return";;
     *) echo "Not an app: $app (lite, premium or demo)."; exit 1;;
   esac
-  echo; echo "== $NAME: page 1's first draw on the ferrata at the head of the $ROUTE route${REF:+, at $REF}"
+  echo; echo "== $NAME: a climb started at the head of the $ROUTE route, and page 1 there${REF:+, at $REF}"
   extra=(--edit "$EDIT")
   if [ $EXPECT_OK = 1 ]; then
     extra+=(--expect "GATE page 1 $ROUTE ")
@@ -89,4 +96,4 @@ if [ ${#failed[@]} -gt 0 ]; then
   echo "FAIL: $(IFS=,; echo "${failed[*]}" | sed 's/,/, /g'): a product is not a PASS (above)."
   exit 1
 fi
-echo "PASS: ${APPS[*]}: every product run draws page 1 on the ferrata within 75 % of its limits."
+echo "PASS: ${APPS[*]}: every product run starts the climb and draws page 1 within 75 % of its limits."
