@@ -31,22 +31,33 @@ enum class Question(val id: String, val row: String?, private val pattern: Strin
         /** The question [text] asks, or null when no phrase matches. */
         fun match(text: String): Question? {
             val s = " " + text.lowercase().replace('’', '\'').replace(Regex("[^a-z' ]+"), " ") + " "
-            return command(s) ?: entries.firstOrNull { !it.command && it.regex.containsMatchIn(s) }
+            if (CUES.containsMatchIn(s)) return command(s)
+            val first = entries.firstOrNull { !it.command && it.regex.containsMatchIn(s) }
+            // The next of a kind: what's next, unless the battery, the last ride or the exit came first.
+            if (NEXT_KIND.containsMatchIn(s) && first !in listOf(BATTERY, RIDE, EXIT)) return NEXT
+            return first
         }
+
+        /**
+         * The next of a kind, "how long to the next rest", is what's next, not the time to the top (the
+         * review of PR #306); the next exit is the exit's, which comes before.
+         */
+        private val NEXT_KIND = Regex("""\bnext (rest|danger|grade|section|bit|part|stretch|pitch)\b""")
+
+        /** A question about the cues, "is the feedback on?": not a command, and not understood. */
+        private val STATUS = Regex("""^ *(is|are|was|were)\b""")
 
         /** What the spoken cues are called: Say what's ahead, feedback, the cues. */
         private val CUES = Regex("""\b(say what'?s ahead|feedback|cues?|spoken)\b""")
 
-        /** A verb that says what to do, which makes "ahead" alone name them too ("turn off ahead"). */
-        private val VERB = Regex("""\b(enable|disable|turn (on|off)|switch (on|off)|resume|stop|mute|silence)\b""")
-
         /**
-         * A command: words about the spoken cues and what to do with them. The action decides, an off
-         * word anywhere winning over an on word (Codex on PR #306: "stop feedback on the phone" is off,
-         * though "on" follows), so a stop is never heard as a start; with neither, none.
+         * A command: words naming the spoken cues ([CUES]; a verb alone, "a rest stop ahead", never is,
+         * the review of PR #306) and what to do with them. The action decides, an off word anywhere
+         * winning over an on word (Codex on PR #306: "stop feedback on the phone" is off, though "on"
+         * follows), so a stop is never heard as a start; a question about them, or neither word, none.
          */
         private fun command(s: String): Question? {
-            if (!CUES.containsMatchIn(s) && !(VERB.containsMatchIn(s) && Regex("""\bahead\b""").containsMatchIn(s))) return null
+            if (STATUS.containsMatchIn(s)) return null
             return when {
                 AHEAD_OFF.regex.containsMatchIn(s) -> AHEAD_OFF
                 AHEAD_ON.regex.containsMatchIn(s) -> AHEAD_ON
