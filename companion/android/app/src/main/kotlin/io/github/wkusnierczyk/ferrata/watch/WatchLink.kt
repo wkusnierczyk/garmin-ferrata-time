@@ -131,22 +131,24 @@ data class LinkState(
 ) {
     /**
      * The edition whose features the screens show (#296): of the Ferrata running on a watch, or, with
-     * none running, of the one installed; of several, Premium's, then the Demo's, then Lite's. Null
-     * while no Ferrata is known: every feature then shows as it is.
+     * none running, of the one installed on a connected watch, or, with none, of the one last seen on
+     * a watch not connected (#314); of several, Premium's, then the Demo's, then Lite's. Null while no
+     * Ferrata is known: every feature then shows as it is.
      */
     val edition: Edition?
-        get() {
-            val running = watches.mapNotNull { it.runningApp?.edition }
-            val known = running.ifEmpty { watches.mapNotNull { it.ferrata?.edition } }
-            return known.minByOrNull { it.shownRank }
-        }
+        get() = ranked().firstNotNullOfOrNull { tier -> tier.mapNotNull { it.app?.edition }.minByOrNull { it.shownRank } }
 
     /**
-     * The watch the setup checklist names with its Ferrata ([Watch.app]): the one whose Ferrata is
-     * the [edition] shown, so the checklist and the climb screen agree; null while none is known.
+     * The watch the setup checklist names with its Ferrata ([Watch.app]): one whose Ferrata is the
+     * [edition] shown, so the checklist and the climb screen agree, running first, then connected,
+     * then last seen (#314); null while none is known.
      */
     val ferrataWatch: Watch?
-        get() = edition?.let { shown -> watches.firstOrNull { it.app?.edition == shown } }
+        get() = edition?.let { shown -> ranked().firstNotNullOfOrNull { tier -> tier.firstOrNull { it.app?.edition == shown } } }
+
+    /** The watches running Ferrata, then the connected ones, then the rest: the order Ferrata is known by. */
+    private fun ranked(): List<List<Watch>> =
+        listOf(watches.filter { it.running }, watches.filter { it.connected }, watches)
 }
 
 /**
