@@ -54,10 +54,17 @@ class QuestionTest {
         "feedback on" to on, "turn the cues back on" to on, "switch on the feedback" to on,
         "resume the spoken cues" to on, "turn feedback on on the phone" to on, "turn on the cues" to on,
         "feedback back on" to on,
-        // A request put as a question is a question (the review, round 2: an auxiliary before the name),
-        // so not a command: never a change asked for by mistake.
-        "can you turn off the feedback" to null, "could you stop the cues" to null,
-        "would you turn on feedback" to null,
+        // A polite request is a command (the owner, Q24 on PR #306, 2026-12-18): can, could, would or will
+        // you, or please, then an explicit action on the feature's name. Asking whether, or anything
+        // else with an auxiliary, stays a question.
+        "can you turn off the feedback" to off, "could you stop the cues" to off,
+        "would you turn on feedback" to on, "would you turn on say what's ahead" to on,
+        "can you please mute the feedback" to off, "could you switch the feedback off" to off,
+        "will you stop saying what's ahead" to off, "please turn off the cues" to off,
+        "could you please start the cues again" to on, "can you turn say what's ahead back on" to on,
+        "could you check whether the cues are on" to null, "can you tell me what's ahead" to next,
+        "can the feedback be turned off" to null, "can I turn off the feedback" to null,
+        "would the cues stop" to null, "do you turn off the feedback" to null,
         // A verb counts only with the cues named (the review, round 1).
         "Is there a rest stop ahead?" to next, "any place to stop ahead" to next,
         "is there a turn-off ahead" to next, "a turn off ahead?" to next,
