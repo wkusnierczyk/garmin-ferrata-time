@@ -27,7 +27,8 @@ module AscentGradesTest {
         return climbing([[3, 50], [-1, 10], [5, 40], [5, -20], [3, 30]] as Array<Array<Number> >);
     }
 
-    function at(d as Float) as Climb.State { return GradesTest.at(d, 1.0); }
+    // A state at d at the guidebook's pace, the time counted in each grade as there (GradesTest.counted).
+    function at(d as Float) as Climb.State { return GradesTest.counted(GradesTest.at(d, 1.0)); }
 
     // The rows as text: "{m} {unit} in {grade}" each, top to bottom, in feet (ft) or metres.
     function rows(st as Climb.State, ft as Boolean) as String {
@@ -86,7 +87,7 @@ module AscentGradesTest {
             Test.assertEqualMessage(rows(st, false), "25 m in B, 0 m in W", "a flat walk with time: 0 m in W");
             Test.assertEqualMessage(GradesTest.rows(st), "0:05 in B, 0:10 in W", "page 20's rows, the same grades");
             Test.assertEqualMessage(Numbers.gradeTone(false, h[0]), 2, "W dimmed as a zero");
-            Test.assertEqualMessage(Numbers.gradeTone(false, Numbers.spent(st)[0]), 1, "on page 20 a grade done");
+            Test.assertEqualMessage(Numbers.gradeTone(false, Numbers.timeIn(st)[0]), 1, "on page 20 a grade done");
             Numbers.showZero = true;
             Test.assertEqualMessage(rows(st, false), "0 m in C, 25 m in B, 0 m in W", "with Show, every grade");
         } catch (e) {
@@ -139,9 +140,9 @@ module AscentGradesTest {
                     for (var z = 0; z < 2; z++) {
                         Numbers.showZero = z == 0;
                         Numbers.forget();
-                        first = Numbers.gradesLayoutIn(d, sts[0], ft);
+                        first = Numbers.gradesLayoutIn(d, GradesTest.counted(sts[0]), ft);
                         for (var s = 0; s < sts.size(); s++) {
-                            var L = Numbers.gradesLayoutIn(d, sts[s], ft);
+                            var L = Numbers.gradesLayoutIn(d, GradesTest.counted(sts[s]), ft);
                             if (L[3] < 0.5) {
                                 for (var i = 0; i < 5; i++) { Test.assertEqualMessage(L[i], first[i], where + "layout " + i + " at state " + s); }
                             }
@@ -194,7 +195,7 @@ module AscentGradesTest {
                 for (var p = 0; p < ps.size(); p++) {
                     Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
                     var sts = GradesTest.states();
-                    for (var s = 0; s < sts.size(); s++) { Pages.drawPage(20, d, sts[s]); }
+                    for (var s = 0; s < sts.size(); s++) { Pages.drawPage(20, d, GradesTest.counted(sts[s])); }
                 }
             }
         } catch (e) {

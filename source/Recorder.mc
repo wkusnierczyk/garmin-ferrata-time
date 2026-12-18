@@ -146,7 +146,8 @@ class NullRecorder {
 //   landmark (the start at a known point and the head's included) and to an altitude; the pause menus opened and the other menus
 //   (pages 20 and 21's, Ask); the GPS prompts taken and
 //   ignored; and, hidden, the seconds on each screen, an array: the approach's screen in slot 0, page
-//   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle.
+//   n in slot n (pages 1 to 37), by number, so it reads the same whatever the cycle; and the seconds in
+//   each grade (#171, page 20's: the tracker's count), an array by grade, 0 the walk to 12 F/G.
 //
 // For the resume after a crash (#54), what is kept and restored (toDict, restore): atLandmark,
 // atAltitude, pauseMenus, otherMenus, prompts, taken, promptedAt, screenMs, calT, part, lapDrift0 and
@@ -191,6 +192,7 @@ class Recorder extends NullRecorder {
     static const F_OTHER_MENUS = 14;
     static const F_LAP_OFFSET = 15;
     static const F_LAP_DRIFT = 16;
+    static const F_GRADE_TIME = 17;
 
     // The screens' slots: the approach's own screen (F4), then the pages by number (1 to 37), then
     // pages 16L to 19L (38 to 41, #202: Pages.pageAt's LEFT to LEFT + 3, plus 1), then page 32P (42,
@@ -261,6 +263,7 @@ class Recorder extends NullRecorder {
         add(F_SCREEN_TIME, "screen_time", UINT16, SESSION, SLOTS, "s");
         add(F_LAP_OFFSET, "lap_offset", FLOAT, LAP, 1, "m");
         add(F_LAP_DRIFT, "lap_drift", FLOAT, LAP, 1, "m");
+        add(F_GRADE_TIME, "grade_time", UINT16, SESSION, 13, "s");
         // No calibration yet: the error fields read 0 until the first.
         set(F_CALS, 0);
         set(F_CAL_JUMP, 0);
@@ -453,6 +456,11 @@ class Recorder extends NullRecorder {
         var secs = new Array<Number>[SLOTS];
         for (var i = 0; i < SLOTS; i++) { secs[i] = clamp(screenMs[i] / 1000, MAX16); }
         set(F_SCREEN_TIME, secs);
+        // The time in each grade (#171), the tracker's count so far: a resumed climb's goes on from the
+        // first activity's, as the other counts do.
+        var g = new Array<Number>[13];
+        for (var i = 0; i < 13; i++) { g[i] = clamp(t.gradeS[i], MAX16); }
+        set(F_GRADE_TIME, g);
         stopTimer();
         return session.save();
     }

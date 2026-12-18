@@ -125,9 +125,11 @@ module Numbers {
 
     // What the number pages read from the tracker, set by the view before each frame: the part's
     // active time, and on the approach the rest of it (toHead); the whole activity's time, resting time
-    // and stops (pages 35 and 36); and the ferrata's starting pace.
+    // and stops (pages 35 and 36); the time counted in each grade (page 20, #171); and the ferrata's
+    // starting pace.
     function fromTracker(t as Tracker, pace as Float) as Void {
         activeMin = (t.activeS - t.partActiveS) / 60.0;
+        gradeS = t.gradeS;
         movingMin = t.movingS() / 60.0;
         totalMin = t.actS() / 60.0;
         restMin = t.resting() / 60.0;
@@ -408,9 +410,23 @@ module Numbers {
         return g;
     }
 
-    // The minutes spent in each grade so far, by grade (0 the walk to 12 F/G): the guidebook's minutes
-    // of its sections done and of the current one up to the place, at the climber's pace (the tracker's,
-    // as the time left). A rest counts in none.
+    // The tracker's seconds in each grade (Tracker.gradeS, #171), set by fromTracker; null before.
+    var gradeS as Array<Number>? = null;
+
+    // Page 20: the minutes spent in each grade so far, by grade (0 the walk to 12 F/G), as the tracker
+    // counted them (Tracker.gradeS, #171): the ferrata's active time, each reading's to the grade the
+    // place was in, pauses left out; a rest's time counts in none. A grade done keeps its time whatever
+    // the pace does after. On the approach (#90) none, the ferrata not started.
+    function timeIn(st as Climb.State) as Array<Float> {
+        var t = new Array<Float>[13], s = st.toHead == null ? gradeS : null;
+        for (var g = 0; g < 13; g++) { t[g] = s != null ? s[g] / 60.0 : 0.0; }
+        return t;
+    }
+
+    // The guidebook's minutes done in each grade, by grade, at the climber's pace (the tracker's, as the
+    // time left): of its sections done and of the current one up to the place; a rest counts in none.
+    // Page 37 takes it off the ferrata's whole for the time still ahead (aheadIn): the forecast's
+    // measure, where page 20 shows the time counted (timeIn).
     function spent(st as Climb.State) as Array<Float> {
         var t = new Array<Float>[13];
         for (var g = 0; g < 13; g++) { t[g] = 0.0; }
@@ -460,7 +476,7 @@ module Numbers {
     function shownGrades(st as Climb.State) as Array<Number> {
         var all = partGrades();
         if (showZero) { return all; }
-        var t = spent(st), h = gained(st, Widgets.feet());
+        var t = timeIn(st), h = gained(st, Widgets.feet());
         var cur = currentGrade(st), out = [] as Array<Number>;
         for (var k = 0; k < all.size(); k++) {
             var g = all[k];
@@ -515,7 +531,8 @@ module Numbers {
     }
 
     // Page 20's layout, once per part (again once when a grade passes ten hours, then kept for the part,
-    // so a pace that brings the time back under does not switch it back): [the size, the grades'
+    // a safeguard: the time counted never comes back under within a part, and a resume or a new climb
+    // lays the page out afresh, Climb.use): [the size, the grades'
     // size, the "in" column's centre across, 1 past ten hours, 1 in feet, 1 on the K scale]. The size the largest from 64 down the
     // table (64, 58, 52 ... 32, the mock's STEPS) at which a row for every grade of the part keeps 6 % of
     // the width clear of the edge, each row's own box (from the widest time to the widest grade name,
@@ -532,7 +549,7 @@ module Numbers {
         var L = cache[GRADES_KEY];
         if (L != null && ((L[4] > 0.5) != ft || L[5] != Widgets.scaleKey())) { L = null; }
         if (L != null && L[3] > 0.5) { return L; }
-        var long = longGrade(spent(st));
+        var long = longGrade(timeIn(st));
         if (L != null && !long) { return L; }
         var n = partGrades().size(), inW = d.width(d.semi(F32), "in"), size = F32, cx = 0.5;
         for (var i = 0; sizeBelow(F64, i) >= F32 - 0.0001; i++) {
@@ -551,7 +568,8 @@ module Numbers {
         return L;
     }
 
-    // Page 20: the time spent in each grade, "{time} in {grade}", aligned on "in": the times white,
+    // Page 20: the time spent in each grade, as the tracker counted it (timeIn, #171), "{time} in
+    // {grade}", aligned on "in": the times white,
     // right-aligned before it, "in" grey, the grades Bold in their colours after it, hardest at the top.
     // Page 21 (ascent): the height gained in each, "{m} in {grade}" in page 20's layout, the unit (m or
     // ft) grey at "in"'s size, UNIT_GAP after the digits, the two right-aligned together where the
@@ -566,7 +584,7 @@ module Numbers {
     // times tell those two apart (the owner judges it on the fenix 7X). With Hide, the rows still at
     // 0:00 are left out and the rest centred.
     function perGrade(d as Draw, st as Climb.State, ascent as Boolean) as Void {
-        var L = gradesLayout(d, st), ft = L[4] > 0.5, t = ascent ? gained(st, ft) : spent(st);
+        var L = gradesLayout(d, st), ft = L[4] > 0.5, t = ascent ? gained(st, ft) : timeIn(st);
         var rows = shownGrades(st), n = rows.size();
         if (n == 0) { return; }
         var fs = L[0], font = d.semi(fs), gfont = d.bold(L[1]), inF = d.semi(F32);
@@ -1704,10 +1722,10 @@ module Numbers {
     }
 
     // What is left ahead in each grade, by grade: [the height still to gain, in feet (ft) or metres;
-    // the guidebook's minutes still to go at the climber's pace (the tracker's, pauses left out, as
-    // page 20's)]. The ferrata's whole, less what pages 20 and 21 count done (spent, gained: the
-    // sections done and the current one up to the place); on the approach (#90) the whole ferrata, as
-    // at the head.
+    // the guidebook's minutes still to go at the climber's pace (the tracker's, pauses left out)]. The
+    // ferrata's whole, less what is done (gained, and spent, the guidebook's minutes done at that pace,
+    // not page 20's time counted: the sections done and the current one up to the place); on the
+    // approach (#90) the whole ferrata, as at the head.
     function aheadIn(st as Climb.State, ft as Boolean) as Array<Array<Float> > {
         var k = ft ? FEET : 1.0, up = new Array<Float>[13], min = new Array<Float>[13];
         var doneUp = Climb.FERRATA ? gained(st, ft) : null, doneMin = Climb.FERRATA ? spent(st) : null;

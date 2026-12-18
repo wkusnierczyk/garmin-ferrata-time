@@ -18,6 +18,7 @@
     <string id="FitPromptsTaken">GPS prompts taken</string>
     <string id="FitPromptsIgnored">GPS prompts ignored</string>
     <string id="FitScreenTime">Time on each screen</string>
+    <string id="FitGradeTime">Time in each grade</string>
     <string id="FitNumber">#</string>
     <string id="FitTimes">times</string>
     <string id="FitMetres">m</string>
