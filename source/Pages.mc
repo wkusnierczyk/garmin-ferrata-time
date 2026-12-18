@@ -124,28 +124,35 @@ module Pages {
     const MARK_BASE = 0.944;
     (:demo)
     const MARK_COLOUR = 0xc24e22;
-    // Each letter's left edge, worked out on first use: the word's width does not change.
+    // The letters, and each one's left edge, worked out on first use: the word's width does not
+    // change, and a frame allocates nothing for it (review of #316).
+    (:demo)
+    var markLetters as Array<String>? = null;
     (:demo)
     var markAt as Array<Float>? = null;
 
     (:demo)
     function premiumMark(d as Draw, place as Number) as Void {
         if (!PageSet.premium(place)) { return; }
-        var font = d.bold(MARK_SIZE), a = MARK.toCharArray(), at = markAt;
-        if (at == null) {
+        var font = d.bold(MARK_SIZE), ls = markLetters, at = markAt;
+        if (ls == null || at == null) {
+            var a = MARK.toCharArray();
+            ls = new Array<String>[a.size()];
             at = new Array<Float>[a.size()];
             var x = 0.0;
             for (var i = 0; i < a.size(); i++) {
+                ls[i] = a[i].toString();
                 at[i] = x;
-                x += d.width(font, a[i].toString()) + MARK_TRACK;
+                x += d.width(font, ls[i]) + MARK_TRACK;
             }
             // The spacing after the last letter is not the word's: centre the letters alone.
             var left = 0.5 - (x - MARK_TRACK) / 2;
             for (var i = 0; i < a.size(); i++) { at[i] += left; }
+            markLetters = ls;
             markAt = at;
         }
-        for (var i = 0; i < a.size(); i++) {
-            d.textBase(at[i], MARK_BASE, font, a[i].toString(), MARK_COLOUR, Graphics.TEXT_JUSTIFY_LEFT);
+        for (var i = 0; i < ls.size(); i++) {
+            d.textBase(at[i], MARK_BASE, font, ls[i], MARK_COLOUR, Graphics.TEXT_JUSTIFY_LEFT);
         }
     }
 
