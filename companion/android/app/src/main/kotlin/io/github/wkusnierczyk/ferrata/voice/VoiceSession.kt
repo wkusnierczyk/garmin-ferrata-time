@@ -108,7 +108,7 @@ class VoiceSession(
      * Speak on the watch, request [id]: listen, then ask it, through [reply] (to the watch that sent
      * the listen). Every reply echoes [id], so the watch drops one that comes after it asked again.
      */
-    fun listen(id: Int, reply: (Map<String, Any>) -> Unit) {
+    fun listen(id: Int, owner: Any? = null, reply: (Map<String, Any>) -> Unit) {
         ready().why?.let { why ->
             reply(Messages.notHeard(why.id, id))
             why.words?.let(say)
@@ -183,7 +183,7 @@ class VoiceSession(
      * Back on the watch while the phone listens for request [id] (null: whichever): it stops, and says
      * nothing. A cancel of another request than the one listening is dropped.
      */
-    fun cancel(id: Int? = null) {
+    fun cancel(id: Int? = null, from: Any? = null) {
         val pending = current
         if (id != null && pending != null && pending.id != id) return
         current = null

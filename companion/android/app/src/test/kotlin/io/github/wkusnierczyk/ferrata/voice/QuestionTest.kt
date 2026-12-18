@@ -6,35 +6,77 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The fixed phrases of voice mode (#232, 232.4 C's first half): what each wording asks. */
+/**
+ * The fixed phrases of voice mode (#232, 232.4 C's first half): what each wording asks. One table of
+ * every phrasing the issue, the mock-up (`mocks/voice-mode`: its phrases and what each also catches)
+ * and the reviews of PR #306 named, with what it must give, so no change regresses one silently. Null
+ * is not understood.
+ */
 class QuestionTest {
-    private fun asks(want: Question?, vararg said: String) = said.forEach { assertEquals(it, want, Question.match(it)) }
+    private val next = Question.NEXT
+    private val time = Question.TIME
+    private val exit = Question.EXIT
+    private val grade = Question.GRADE
+    private val where = Question.WHERE
+    private val ride = Question.RIDE
+    private val battery = Question.BATTERY
+    private val on = Question.AHEAD_ON
+    private val off = Question.AHEAD_OFF
+
+    private val table: List<Pair<String, Question?>> = listOf(
+        // The issue's four questions and two commands.
+        "What's next?" to next, "Time remaining?" to time, "How far to the exit?" to exit,
+        "What grade is this?" to grade, "Enable feedback" to on, "Stop feedback" to off,
+        // The mock-up's phrases (232.5 B adds where, the last ride and the batteries).
+        "How long to the top?" to time, "Where am I?" to where, "When's the last cable car?" to ride,
+        "How's the battery?" to battery, "Say what's ahead on" to on, "Say what's ahead off" to off,
+        "Is it going to rain?" to null,
+        // What the mock-up says each also catches.
+        "anything ahead" to next, "what's coming" to next, "how long" to time, "time left" to time,
+        "when's the top" to time, "nearest exit" to exit, "way off" to exit, "how hard is this" to grade,
+        "altitude" to where, "how high" to where, "last cable car" to ride, "will I make the lift" to ride,
+        "how much charge" to battery, "start feedback" to on, "cues on" to on, "stop feedback" to off,
+        "cues quiet" to off,
+        // More of the same questions.
+        "what comes after this" to next, "when do I finish" to time, "how much time is left" to time,
+        "is there a way off" to exit, "can I bail out" to exit, "how difficult" to grade,
+        "what's my altitude" to where, "how high am I" to where, "last bus" to ride,
+        "when does the gondola leave" to ride, "how much charge is left" to battery, "batteries" to battery,
+        "hello" to null, "tell me a joke" to null, "" to null,
+        "WHAT’S NEXT!!!" to next, "what's... next" to next,
+        // Commands, the action word deciding (Codex, round 1).
+        "stop feedback on the phone" to off, "turn off feedback on this phone" to off,
+        "disable the cues on my phone" to off, "mute the spoken cues on the phone" to off,
+        "stop say what's ahead" to off, "turn the feedback off" to off, "feedback off" to off,
+        "switch off the cues" to off, "switch the feedback off on the phone" to off,
+        "silence the cues on my watch" to off, "turn off the cues" to off, "mute the feedback" to off,
+        "turn on feedback" to on, "enable feedback on the phone" to on, "start the cues on this phone" to on,
+        "feedback on" to on, "turn the cues back on" to on, "switch on the feedback" to on,
+        "resume the spoken cues" to on, "turn feedback on on the phone" to on, "turn on the cues" to on,
+        "feedback back on" to on,
+        "can you turn off the feedback" to off, "could you stop the cues" to off,
+        "would you turn on feedback" to on,
+        // A verb counts only with the cues named (the review, round 1).
+        "Is there a rest stop ahead?" to next, "any place to stop ahead" to next,
+        "is there a turn-off ahead" to next, "a turn off ahead?" to next,
+        // Asking whether the cues are on changes nothing (the review, round 1; Codex, round 2).
+        "is the feedback on?" to null, "are the cues off" to null, "is say what's ahead on" to null,
+        "are spoken cues on" to null, "Isn't the feedback on?" to null, "Do I have feedback on?" to null,
+        "Have I got the cues on?" to null, "does the feedback work" to null, "aren't the cues off?" to null,
+        "did I turn the feedback off?" to null, "what's the feedback set to" to null,
+        // The next of a kind is next (the review, round 1).
+        "How long to the next rest?" to next, "how far to the next danger" to next,
+        "when is the next grade" to next, "what's the next section" to next,
+        "how far to the next exit" to exit, "how long to the top" to time,
+        // A request to say what's ahead, with no on or off, is the question (Codex, round 2).
+        "Say what's ahead" to next, "Please say what's ahead" to next, "say what's ahead please" to next,
+    )
 
     @Test
-    fun `the issue's four questions and two commands`() {
-        asks(Question.NEXT, "What's next?", "anything ahead", "What's coming", "what comes after this")
-        asks(Question.TIME, "Time remaining?", "How long to the top?", "when do I finish", "how much time is left")
-        asks(Question.EXIT, "How far to the exit?", "nearest exit", "is there a way off", "can I bail out")
-        asks(Question.GRADE, "What grade is this?", "how hard is this", "how difficult")
-        asks(Question.AHEAD_ON, "Enable feedback", "turn on the cues", "Say what's ahead on", "feedback back on")
-        asks(Question.AHEAD_OFF, "Stop feedback", "turn off the cues", "say what's ahead off", "mute the feedback", "cues quiet")
-    }
-
-    @Test
-    fun `232 5 B's three more`() {
-        asks(Question.WHERE, "Where am I?", "what's my altitude", "how high am I")
-        asks(Question.RIDE, "When's the last cable car?", "will I make the lift", "last bus", "when does the gondola leave")
-        asks(Question.BATTERY, "How's the battery?", "how much charge is left", "batteries")
-    }
-
-    @Test
-    fun `wording not in the set matches nothing`() {
-        asks(null, "Is it going to rain?", "", "hello", "tell me a joke")
-    }
-
-    @Test
-    fun `curly apostrophes, capitals and punctuation do not matter`() {
-        asks(Question.NEXT, "WHAT’S NEXT!!!", "what's... next")
+    fun `every phrasing named gives what it must`() {
+        val wrong = table.filter { (said, want) -> Question.match(said) != want }
+            .map { (said, want) -> "\"$said\": ${Question.match(said)}, not $want" }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
     @Test
@@ -48,38 +90,5 @@ class QuestionTest {
         )
         assertEquals(Question.EXIT, Question.ofId("exit"))
         assertNull(Question.ofId("rain"))
-    }
-
-    @Test
-    fun `the action word decides a command, whatever "on" follows it (Codex on PR #306)`() {
-        asks(
-            Question.AHEAD_OFF,
-            "stop feedback on the phone", "turn off feedback on this phone", "disable the cues on my phone",
-            "mute the spoken cues on the phone", "stop say what's ahead", "turn the feedback off", "feedback off",
-            "switch off the cues", "switch the feedback off on the phone", "silence the cues on my watch",
-        )
-        asks(
-            Question.AHEAD_ON,
-            "turn on feedback", "enable feedback on the phone", "start the cues on this phone", "feedback on",
-            "turn the cues back on", "say what's ahead on", "switch on the feedback", "resume the spoken cues",
-            "turn feedback on on the phone",
-        )
-    }
-
-    @Test
-    fun `a verb counts only with the cues - a stop or a turn-off ahead is a question (the review of PR #306)`() {
-        asks(Question.NEXT, "Is there a rest stop ahead?", "any place to stop ahead", "is there a turn-off ahead", "a turn off ahead?")
-    }
-
-    @Test
-    fun `asking whether the cues are on changes nothing - not understood`() {
-        asks(null, "is the feedback on?", "are the cues off", "is say what's ahead on", "are spoken cues on")
-    }
-
-    @Test
-    fun `the next rest, danger or grade is next, not the time to the top`() {
-        asks(Question.NEXT, "How long to the next rest?", "how far to the next danger", "when is the next grade", "what's the next section")
-        asks(Question.EXIT, "how far to the next exit")
-        asks(Question.TIME, "how long to the top")
     }
 }

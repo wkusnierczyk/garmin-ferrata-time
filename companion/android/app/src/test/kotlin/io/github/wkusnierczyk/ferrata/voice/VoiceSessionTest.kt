@@ -155,6 +155,17 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun `only the watch that asked can cancel its question (Codex, round 2)`() {
+        session.listen(ID, owner = "watch A") { sent += it }
+        session.cancel(from = "watch B")
+        assertEquals("another watch's bye: ignored", 0, listener.cancelled)
+        session.cancel(ID, from = "watch B")
+        assertEquals("nor its cancel", 0, listener.cancelled)
+        session.cancel(from = "watch A")
+        assertEquals("the asking watch's bye cancels", 1, listener.cancelled)
+    }
+
+    @Test
     fun `whether Speak is offered, and why a listen cannot start`() {
         assertEquals(VoiceReady.OFF, VoiceReady.of(false, 34, true, Pack.INSTALLED))
         assertEquals(VoiceReady.OLD_ANDROID, VoiceReady.of(true, 30, true, Pack.INSTALLED))
