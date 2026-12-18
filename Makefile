@@ -35,8 +35,12 @@ EDITION ?= lite
 ifneq ($(findstring environment,$(origin EDITION)),)
   override EDITION := lite
 endif
-ifeq ($(filter lite premium,$(EDITION)),)
-  $(error EDITION must be lite or premium, not "$(EDITION)")
+# Exactly one of the two, compared whole: $(filter) splits on white space, so "premium " passed it and
+# then, as no ifeq below matched it, built Lite.
+ifneq ($(EDITION),lite)
+  ifneq ($(EDITION),premium)
+    $(error EDITION must be lite or premium, not "$(EDITION)")
+  endif
 endif
 ## 1 builds the replay build (Ferrata's, simulator only); command line only
 REPLAY ?=
