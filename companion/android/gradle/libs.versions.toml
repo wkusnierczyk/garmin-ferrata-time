@@ -8,6 +8,8 @@ androidx-lifecycle = "2.11.0"
 androidx-core = "1.18.0"
 # Garmin's Connect IQ Mobile SDK for Android: the watch's messages, through Garmin Connect.
 connectiq = "2.4.0"
+# Google's LiteRT-LM, to run the optional Gemma model the climber imports for Ask by voice (#308).
+litertlm = "0.21.0"
 junit4 = "4.13.2"
 
 [libraries]
@@ -20,6 +22,7 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 connectiq = { module = "com.garmin.connectiq:ciq-companion-app-sdk", version.ref = "connectiq" }
+litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 
 [plugins]

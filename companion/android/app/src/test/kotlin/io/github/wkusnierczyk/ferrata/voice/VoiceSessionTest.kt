@@ -175,6 +175,112 @@ class VoiceSessionTest {
         assertEquals("the words heard still quoted", "“How far to the exit”", records.last().first)
     }
 
+    /** A matching step that answers later, as the model does (#308): [answer] gives its result. */
+    private val waiting = mutableListOf<Pair<String, (Question?) -> Unit>>()
+    private val slow = VoiceSession(
+        { ready }, listener, { said += it }, { ahead += it }, { s, w -> records += s to w },
+        understand = { text, done -> waiting += text to done },
+    )
+
+    private fun answer(question: Question?) = waiting.removeAt(0).second(question)
+
+    @Test
+    fun `with a slow matching step, the watch has the words at once and the question once it is understood`() {
+        slow.listen(ID) { sent += it }
+        listener.events!!.heard("how much juice have I got")
+        assertEquals(listOf(Messages.heard("how much juice have I got", ID)), sent)
+        assertEquals("how much juice have I got", waiting.single().first)
+        answer(Question.BATTERY)
+        assertEquals(Messages.ask("battery", ID), sent.last())
+        slow.answer(mapOf("q" to "battery", "watch" to 64, "id" to ID))
+        assertEquals("“How much juice have I got”" to "Watch 64 percent.", records.last())
+    }
+
+    @Test
+    fun `a slow matching step that understands nothing says so`() {
+        slow.listen(ID) { sent += it }
+        listener.events!!.heard("is it going to rain")
+        answer(null)
+        assertEquals(Messages.notHeard("nomatch", ID), sent.last())
+        assertEquals(Why.NOMATCH.words, said.last())
+    }
+
+    @Test
+    fun `Back, the bye or a new question while it is understood - its result is dropped`() {
+        slow.listen(ID, owner = "watch A") { sent += it }
+        listener.events!!.heard("stop feedback")
+        slow.cancel(ID, from = "watch B")
+        slow.cancel(99, from = "watch A")
+        slow.cancel(ID, from = "watch A")
+        answer(Question.AHEAD_OFF)
+        assertTrue("no command run", ahead.isEmpty())
+        assertEquals(listOf(Messages.heard("stop feedback", ID)), sent)
+
+        slow.listen(ID, owner = "watch A") { sent += it }
+        listener.events!!.heard("what's next")
+        slow.cancel(from = "watch A")
+        answer(Question.NEXT)
+        assertEquals(Messages.heard("what's next", ID), sent.last())
+
+        slow.listen(ID) { sent += it }
+        listener.events!!.heard("stop feedback")
+        slow.listen(ID + 1) { sent += it }
+        answer(Question.AHEAD_OFF)
+        assertTrue("the request before: dropped", ahead.isEmpty())
+    }
+
+    @Test
+    fun `another watch's cancel leaves a question being understood`() {
+        slow.listen(ID, owner = "watch A") { sent += it }
+        listener.events!!.heard("how much juice have I got")
+        slow.cancel(from = "watch B")
+        answer(Question.BATTERY)
+        assertEquals(Messages.ask("battery", ID), sent.last())
+    }
+
+    @Test
+    fun `Ask by voice off while it is understood - the watch is told, and no command runs`() {
+        slow.listen(ID) { sent += it }
+        listener.events!!.heard("stop feedback")
+        ready = VoiceReady.OFF
+        slow.recheck()
+        assertEquals(Messages.notHeard("off", ID), sent.last())
+        val count = sent.size
+        answer(Question.AHEAD_OFF)
+        assertTrue("no command run", ahead.isEmpty())
+        assertEquals("nothing more sent", count, sent.size)
+        // Off by the time the result comes, with no recheck: still not acted on.
+        ready = VoiceReady.ON
+        slow.listen(ID) { sent += it }
+        listener.events!!.heard("stop feedback")
+        ready = VoiceReady.NO_MICROPHONE
+        answer(Question.AHEAD_OFF)
+        assertTrue("no command run", ahead.isEmpty())
+        assertEquals(Messages.notHeard("off", ID), sent.last())
+    }
+
+    @Test
+    fun `the model switched off while it works - the watch gets no question from it, nothing runs`() {
+        val replies = mutableListOf<(String?) -> Unit>()
+        var modelOn = true
+        val withModel = VoiceSession(
+            { ready }, listener, { said += it }, { ahead += it }, { s, w -> records += s to w },
+            understand = { text, done -> Understanding.understand(text, { _, reply -> replies += reply }, { modelOn }, done) },
+        )
+        withModel.listen(ID) { sent += it }
+        listener.events!!.heard("how much juice have I got")
+        modelOn = false
+        replies.single()("battery")
+        assertEquals("not understood, as without the model", Messages.notHeard("nomatch", ID), sent.last())
+        assertTrue(sent.none { it == Messages.ask("battery", ID) })
+        // And a command the model would give stays the rule's: none here.
+        modelOn = true
+        withModel.listen(ID) { sent += it }
+        listener.events!!.heard("be quiet")
+        replies.last()("aheadOff")
+        assertTrue("no command run", ahead.isEmpty())
+    }
+
     @Test
     fun `whether Speak is offered, and why a listen cannot start`() {
         assertEquals(VoiceReady.OFF, VoiceReady.of(false, 34, true, Pack.INSTALLED))
