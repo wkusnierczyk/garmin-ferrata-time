@@ -137,7 +137,7 @@ module InputsTest {
         return true;
     }
 
-    // Ferrata Demo's tiring climber (#196) against its example destination (Numbers.demoDestination),
+    // Ferrata Demo's tiring climber (#196) against its example destination (its route's, #83),
     // driven as the view drives it: page 22's margin falls through green, yellow with a walker, red with
     // a runner, to missed with the call sign and 112 by the top, each colour first seen in that order,
     // from the head and from the approach (then the ferrata from the head, the climber as tired as the
@@ -151,7 +151,7 @@ module InputsTest {
         var starts = [:head, :approachPoint] as Array<Symbol>, names = ["from the head", "from the approach"] as Array<String>;
         for (var k = 0; k < starts.size(); k++) {
             MarginTest.none();
-            Numbers.useDemoDestination();
+            Numbers.useDestination(RouteTest.demo());
             var f = new TestFeed(RouteTest.demo(), true, false);
             f.start(starts[k]);
             var input = f.input as DemoInput, first = [-1, -1, -1, -1] as Array<Number>, ticks = 0, t = null;
@@ -165,7 +165,7 @@ module InputsTest {
                     Numbers.toHead = Climb.FERRATA ? null : f.tracker.toHead();
                     var st = f.tracker.state();
                     t = Numbers.times(st);
-                    var m = Numbers.margin(t, (Numbers.destination as [Float, Float])[1]) as Float;
+                    var m = Numbers.margin(t, (Numbers.destination as [Float, Float?])[1]) as Float;
                     var c = m >= 60 ? 0 : (m >= 30 ? 1 : (m >= 0 ? 2 : 3));
                     if (first[c] < 0) { first[c] = ticks; }
                     if (last != null && m - last > rise) { rise = m - last; riseAt = ticks; }

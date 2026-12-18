@@ -21,6 +21,12 @@ class Route {
     // The approach's track from the file (#143), [lat, lon] from the approach's start to the head; null
     // when the file has none.
     var track as Array<Array<Numeric> >?;
+    // The destination (#83), where the walk from the top ends and the ride down leaves, for pages 22 to
+    // 27: [the walk, in minutes (Float); the ride, :cable (a cable car), :bus or :car (the climber's
+    // own); the emergency number, or null; the last departures by date range, [from, to, the minute of
+    // the day] with from and to as month * 100 + day, or null without them]. Null when the file has
+    // none, or one the app cannot read (destinationOf).
+    var destination as Array?;
 
     function initialize(data as Dictionary) {
         id = data["id"] as String;
@@ -33,6 +39,7 @@ class Route {
         sections = data["sections"] as Array<Dictionary>;
         points = data["points"] as Array<Dictionary>;
         track = data["track"] as Array<Array<Numeric> >?;
+        destination = destinationOf(data["destination"] as Object?);
     }
 
     // The route in data, or null when the app cannot read it: another format (this app reads format
@@ -98,6 +105,53 @@ class Route {
         if (d["lat"] != null && !isNumeric(d["lat"] as Object?)) { return false; }
         if (d["lon"] != null && !isNumeric(d["lon"] as Object?)) { return false; }
         return true;
+    }
+
+    // The file's destination as Route.destination holds it, or null when it has none or the app cannot
+    // read it: not an object, a ride the app does not know, a walk not a whole number above 0, an
+    // emergency number not 2 to 4 digits (what page 22's hint has room for, its fonts having no "+";
+    // Codex on PR #302), or a last departure not {from, to, time} with dates MM-DD and a time
+    // HH:MM. The route tool checks the rest (the ranges apart, the dates real). A destination the app
+    // cannot read is left out and the route climbed without it, as it feeds only pages 22 to 27. The
+    // rides by the names the route tool writes (tools/route.py, RIDES), and their signs.
+    static function destinationOf(d as Object?) as Array? {
+        if (!(d instanceof Dictionary)) { return null; }
+        var rides = ["cable car", "bus", "car"] as Array<String>, signs = [:cable, :bus, :car] as Array<Symbol>;
+        var walk = d["walk"], ride = rides.indexOf(d["ride"] as Object?), sos = d["sos"], last = d["last"];
+        if (!(walk instanceof Number) || walk <= 0 || ride < 0) { return null; }
+        if (sos != null && (!(sos instanceof String) || sos.length() < 2 || sos.length() > 4
+            || digitsOf(sos) == null)) { return null; }
+        var lasts = null as Array<Array<Number> >?;
+        if (last != null) {
+            if (!(last instanceof Array)) { return null; }
+            lasts = [] as Array<Array<Number> >;
+            for (var i = 0; i < last.size(); i++) {
+                var e = last[i];
+                if (!(e instanceof Dictionary)) { return null; }
+                var f = clockPair(e["from"] as Object?, "-"), t = clockPair(e["to"] as Object?, "-"), h = clockPair(e["time"] as Object?, ":");
+                if (f == null || t == null || h == null || f[0] < 1 || f[0] > 12 || f[1] < 1 || f[1] > 31
+                    || t[0] < 1 || t[0] > 12 || t[1] < 1 || t[1] > 31 || h[0] > 23 || h[1] > 59) { return null; }
+                lasts.add([f[0] * 100 + f[1], t[0] * 100 + t[1], h[0] * 60 + h[1]] as Array<Number>);
+            }
+        }
+        return [walk.toFloat(), signs[ride], sos, lasts] as Array;
+    }
+
+    // Two numbers of two digits each, written with the separator sep between them (a date MM-DD, a time
+    // HH:MM), or null when v is not that.
+    static function clockPair(v as Object?, sep as String) as [Number, Number]? {
+        if (!(v instanceof String) || v.length() != 5 || !sep.equals(v.substring(2, 3))) { return null; }
+        var a = digitsOf(v.substring(0, 2) as String), b = digitsOf(v.substring(3, 5) as String);
+        return a != null && b != null ? [a, b] : null;
+    }
+
+    // The number s writes in digits alone, or null when it holds anything else.
+    static function digitsOf(s as String) as Number? {
+        var c = s.toCharArray();
+        for (var i = 0; i < c.size(); i++) {
+            if (c[i] < '0' || c[i] > '9') { return null; }
+        }
+        return s.toNumber();
     }
 
     // A list of at least two [lat, lon], each a number.

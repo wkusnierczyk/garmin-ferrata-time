@@ -63,9 +63,9 @@ module Climb {
     // A), so its pace so far, which the tracker measures (Tracker.repace), is B + TIRING (m - A) / T,
     // up from B at A to about 2 at the top.
     // Every forecast at that pace then grows as a real tired climber's would, and the margin to the
-    // demo's last car (Numbers.demoDestination) falls by TIRING a guidebook minute from A: the mock's,
-    // two hours at the head and none at 85 % of the climb, 120 / (0.85 x 154 - 10) for the demo
-    // route's 154 minutes.
+    // demo's last car (its route's destination, #83) falls by TIRING a guidebook minute from A: the
+    // mock's, two hours at the head and none at 85 % of the climb, 120 / (0.85 x 154 - 10) for the
+    // demo route's 154 minutes.
     const TIRING = 0.99;
     // The demo clock reads 08:22 at the start.
     const START_CLOCK = 8 * 60 + 22;

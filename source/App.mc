@@ -32,7 +32,6 @@ class App extends Application.AppBase {
         Flow.loadAutoPause();
         Sounds.load();
         PageSet.load();
-        Numbers.useDemoDestination();
         routes = Routes.load();
         last = Routes.last(routes);
         keptClimb();

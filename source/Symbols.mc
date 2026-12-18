@@ -112,7 +112,8 @@ module Symbols {
     // Pages 22 to 27's signs (the pages mock's symbol22, as the demo port drew them on the watch), in a
     // unit box of size k centred on (cx, cy), in the colour c: :clock (a clock face, its hands at three
     // o'clock: a point in time; the stopwatch, row's :watch, is a duration), :summit (a peak with a
-    // flag), :car (a cable car on its cable), :bus (a bus from the front), :phone (a handset in a filled
+    // flag), :cable (a cable car on its cable), :bus (a bus from the front), :car (the climber's own car,
+    // from the front as the bus: a low body under a narrower cabin, #83), :phone (a handset in a filled
     // disc), :walker and :runner (after Garmin's activity figures, filled, the limbs tapering). The
     // figures are drawn PACE_K times the box, as a thin figure reads smaller than the clock or the cable
     // car beside it, and centred on their own extent, not their box: the runner leans (owner,
@@ -210,7 +211,7 @@ module Symbols {
             var f = (figures as Array<Array<Array<Float> > >)[kind == :walker ? 0 : 1], circles = f[0];
             for (var i = 0; i + 2 < circles.size(); i += 3) { d.dot(u(cx, k, circles[i]), u(cy, k, circles[i + 1]), circles[i + 2] * k, c); }
             for (var i = 1; i < f.size(); i++) { fill(d, cx, cy, k, f[i], c); }
-        } else if (kind == :car) {
+        } else if (kind == :cable) {
             stroke(d, cx, cy, k, [0.04, 0.2, 0.96, 0.06] as Array<Float>, STROKE, c);
             stroke(d, cx, cy, k, [0.5, 0.13, 0.5, 0.32] as Array<Float>, STROKE, c);
             stroke(d, cx, cy, k, [0.38, 0.18, 0.62, 0.18] as Array<Float>, STROKE, c);
@@ -218,6 +219,15 @@ module Symbols {
             unitRect(d, cx, cy, k, 0.27, 0.44, 0.46, 0.18, 0.0, black);
             unitRect(d, cx, cy, k, 0.395, 0.44, 0.05, 0.18, 0.0, c);
             unitRect(d, cx, cy, k, 0.555, 0.44, 0.05, 0.18, 0.0, c);
+        } else if (kind == :car) {
+            // The cabin, the body, the windscreen cut out, the lights and the wheels.
+            fill(d, cx, cy, k, [0.27, 0.16, 0.73, 0.16, 0.84, 0.46, 0.16, 0.46] as Array<Float>, c);
+            unitRect(d, cx, cy, k, 0.06, 0.42, 0.88, 0.36, 0.1, c);
+            fill(d, cx, cy, k, [0.32, 0.23, 0.68, 0.23, 0.74, 0.4, 0.26, 0.4] as Array<Float>, black);
+            d.dot(u(cx, k, 0.22), u(cy, k, 0.58), 0.07 * k, black);
+            d.dot(u(cx, k, 0.78), u(cy, k, 0.58), 0.07 * k, black);
+            unitRect(d, cx, cy, k, 0.12, 0.78, 0.18, 0.14, 0.04, c);
+            unitRect(d, cx, cy, k, 0.7, 0.78, 0.18, 0.14, 0.04, c);
         } else if (kind == :sun || kind == :dusk) {
             for (var i = 0; i < 8; i++) {
                 var a = i * Math.PI / 4, co = Math.cos(a), si = Math.sin(a);
