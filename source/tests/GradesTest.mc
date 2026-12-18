@@ -1,13 +1,14 @@
 using Toybox.Application;
+using Toybox.Math;
 using Toybox.WatchUi;
 
 import Toybox.Lang;
 import Toybox.Test;
 
 // Page 20 (#68, design/page-20.md): the time spent in each grade, "{time} in {grade}", hardest first,
-// from the tracker's state; laid out once per part from the widest values, so nothing moves, 6 % of
-// the width clear of the edge at every size the app builds for; its menu shows or hides the grades
-// still at 0:00.
+// as the tracker counted it (#171, GradeTimeTest); laid out once per part from the widest values, so
+// nothing moves, 6 % of the width clear of the edge at every size the app builds for; its menu shows or
+// hides the grades still at 0:00.
 module GradesTest {
 
     // A route of sections [grade, guidebook minutes], each 100 m long and 50 m up.
@@ -49,6 +50,16 @@ module GradesTest {
         return Climb.State.placed(d, Climb.heightAtDistance(d), Climb.minuteAtDistance(d) * pace, pace, 480.0, 25);
     }
 
+    // The time counted in each grade (Numbers.gradeS, the tracker's, #171) set as a climb at st's pace
+    // would have it, the guidebook's minutes done in each grade at that pace (Numbers.spent), to the
+    // second; st returned.
+    function counted(st as Climb.State) as Climb.State {
+        var m = Numbers.spent(st), s = new Array<Number>[13];
+        for (var g = 0; g < 13; g++) { s[g] = Math.round(m[g] * 60).toNumber(); }
+        Numbers.gradeS = s;
+        return st;
+    }
+
     // States along the part in use: every section's start, middle and end, at the guidebook's pace, and
     // the top once more at a pace that puts more than ten hours in the grade with the most minutes
     // (h:mm a digit wider).
@@ -84,7 +95,7 @@ module GradesTest {
 
     // The rows as text: "{time} in {grade}" each, top to bottom.
     function rows(st as Climb.State) as String {
-        var t = Numbers.spent(st), shown = Numbers.shownGrades(st), s = "";
+        var t = Numbers.timeIn(st), shown = Numbers.shownGrades(st), s = "";
         for (var k = 0; k < shown.size(); k++) {
             s += (k > 0 ? ", " : "") + Numbers.hmm(t[shown[k]]) + " in " + Widgets.BOX_NAME[shown[k]];
         }
@@ -106,23 +117,25 @@ module GradesTest {
     function oneRowPerGradeHardestFirst(logger as Logger) as Boolean {
         Numbers.showZero = true;
         Climb.use(graded([[3, 10], [-1, 5], [0, 4], [5, 20], [3, 10], [12, 6]] as Array<Array<Number> >), :ferrata);
-        Test.assertEqualMessage(rows(at(0.0, 1.0)), "0:00 in F/G, 0:00 in C, 0:00 in B, 0:00 in W", "the grades, hardest first");
+        Test.assertEqualMessage(rows(counted(at(0.0, 1.0))), "0:00 in F/G, 0:00 in C, 0:00 in B, 0:00 in W", "the grades, hardest first");
         Climb.use(daubenhorn(), :ferrata);
         Test.assertEqualMessage(Numbers.partGrades().toString(), [8, 7, 6, 5, 4, 3, 1].toString(), "the Daubenhorn's");
         return true;
     }
 
-    // The time in a grade: the guidebook's minutes of its sections done and of the current one up to
-    // the place, at the climber's pace; a rest counts in none. Halfway along the C section (20 minutes)
-    // after B (10) and a rest (5): 10 in C and 10 in B at the guidebook's pace, 15 each at 1.5.
+    // The time in a grade is the tracker's count (#171), not the guidebook's minutes at the pace: the
+    // pace and the place change nothing of it (the estimate before it moved a grade done with the pace,
+    // the review of PR #168); h:mm, past ten hours too.
     (:test)
     function timeSpentPerGrade(logger as Logger) as Boolean {
         Numbers.showZero = true;
         Climb.use(graded([[3, 10], [-1, 5], [5, 20], [3, 10]] as Array<Array<Number> >), :ferrata);
-        Test.assertEqualMessage(rows(at(250.0, 1.0)), "0:10 in C, 0:10 in B", "halfway along C");
-        Test.assertEqualMessage(rows(at(250.0, 1.5)), "0:15 in C, 0:15 in B", "at 1.5 the guidebook's time");
-        Test.assertEqualMessage(rows(at(400.0, 1.0)), "0:20 in C, 0:20 in B", "at the top");
-        Test.assertEqualMessage(rows(at(400.0, 40.0)), "13:20 in C, 13:20 in B", "past ten hours");
+        Numbers.gradeS = [0, 0, 0, 1530, 0, 545, 0, 0, 0, 0, 0, 0, 0] as Array<Number>;
+        Test.assertEqualMessage(rows(at(250.0, 1.0)), "0:09 in C, 0:26 in B", "halfway along C");
+        Test.assertEqualMessage(rows(at(250.0, 1.5)), "0:09 in C, 0:26 in B", "at 1.5: the same");
+        Test.assertEqualMessage(rows(at(400.0, 1.0)), "0:09 in C, 0:26 in B", "at the top: the same");
+        Numbers.gradeS = [0, 0, 0, 48000, 0, 36000, 0, 0, 0, 0, 0, 0, 0] as Array<Number>;
+        Test.assertEqualMessage(rows(at(400.0, 1.0)), "10:00 in C, 13:20 in B", "past ten hours");
         return true;
     }
 
@@ -133,14 +146,14 @@ module GradesTest {
         try {
             Climb.use(graded([[3, 10], [-1, 5], [5, 20], [3, 10]] as Array<Array<Number> >), :ferrata);
             Numbers.showZero = false;
-            Test.assertEqualMessage(rows(at(0.0, 1.0)), "0:00 in B", "at the head: the current grade alone");
-            Test.assertEqualMessage(rows(at(150.0, 1.0)), "0:10 in B", "on the rest: none current");
-            Test.assertEqualMessage(rows(at(250.0, 1.0)), "0:10 in C, 0:10 in B", "in C");
+            Test.assertEqualMessage(rows(counted(at(0.0, 1.0))), "0:00 in B", "at the head: the current grade alone");
+            Test.assertEqualMessage(rows(counted(at(150.0, 1.0))), "0:10 in B", "on the rest: none current");
+            Test.assertEqualMessage(rows(counted(at(250.0, 1.0))), "0:10 in C, 0:10 in B", "in C");
             // On a rest before any grade has time, none would show: every row does (review of #168).
             Climb.use(graded([[-1, 5], [3, 10], [5, 10]] as Array<Array<Number> >), :ferrata);
-            Test.assertEqualMessage(rows(at(50.0, 1.0)), "0:00 in C, 0:00 in B", "on a first rest: every row");
+            Test.assertEqualMessage(rows(counted(at(50.0, 1.0))), "0:00 in C, 0:00 in B", "on a first rest: every row");
             Numbers.showZero = true;
-            Test.assertEqualMessage(rows(at(50.0, 1.0)), "0:00 in C, 0:00 in B", "with Show, every grade");
+            Test.assertEqualMessage(rows(counted(at(50.0, 1.0))), "0:00 in C, 0:00 in B", "with Show, every grade");
         } catch (e) {
             Numbers.showZero = true;
             throw e;
@@ -181,10 +194,10 @@ module GradesTest {
         return out;
     }
 
-    // Through the climb of every ferrata, the layout chosen at the start holds (the size, the grades'
-    // size and the "in" column) until a grade passes ten hours; then it is chosen again for the wider
-    // time, as afresh, and kept for the rest of the part, even should the pace bring the time back
-    // under (review of #168). Every row, all of them shown, keeps 6 % of the width clear of the edge.
+    // Through the climb of every ferrata, the time counted as at each state's pace (counted), the layout
+    // chosen at the start holds (the size, the grades' size and the "in" column) until a grade passes
+    // ten hours; then it is chosen again for the wider time, as afresh, and kept for the rest of the
+    // part, even should the time come back under (a resume that drops it; review of #168). Every row, all of them shown, keeps 6 % of the width clear of the edge.
     // The left column is as wide as the widest time or page 21's ascent in the unit shown, both units
     // checked: on the Daubenhorn in metres the times at 44 (0.1058), as in the mock (the simulator may
     // show feet). Logged: the size per part.
@@ -196,10 +209,10 @@ module GradesTest {
             var sts = states(), where = "part " + p + ": ", n = Numbers.partGrades().size();
             sts.add(at(Climb.totalD().toFloat(), 1.0));
             Numbers.forget();
-            var first = Numbers.gradesLayout(d, sts[0]), long = null as Array<Float>?;
+            var first = Numbers.gradesLayout(d, counted(sts[0])), long = null as Array<Float>?;
             for (var s = 0; s < sts.size(); s++) {
-                var L = Numbers.gradesLayout(d, sts[s]);
-                if (long == null && Numbers.longGrade(Numbers.spent(sts[s]))) {
+                var L = Numbers.gradesLayout(d, counted(sts[s]));
+                if (long == null && Numbers.longGrade(Numbers.timeIn(sts[s]))) {
                     Test.assertEqualMessage(L[3], 1.0, where + "chosen again past ten hours at state " + s);
                     Numbers.forget();
                     var fresh = Numbers.gradesLayout(d, sts[s]);
@@ -218,7 +231,7 @@ module GradesTest {
             Test.assertMessage(long != null, where + "a grade passed ten hours");
             // In either unit, whichever the watch shows: in metres the column is the mock's.
             Numbers.forget();
-            var m = Numbers.gradesLayoutIn(d, sts[0], false);
+            var m = Numbers.gradesLayoutIn(d, counted(sts[0]), false);
             Numbers.forget();
             var f = Numbers.gradesLayoutIn(d, sts[0], true);
             for (var k = 0; k < n; k++) {
@@ -245,7 +258,7 @@ module GradesTest {
                 for (var p = 0; p < ps.size(); p++) {
                     Climb.use(ps[p][0] as Route, ps[p][1] as Symbol);
                     var sts = states();
-                    for (var s = 0; s < sts.size(); s++) { Pages.drawPage(19, d, sts[s]); }
+                    for (var s = 0; s < sts.size(); s++) { Pages.drawPage(19, d, counted(sts[s])); }
                 }
             }
         } catch (e) {
