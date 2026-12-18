@@ -281,7 +281,7 @@ module SpeedTest {
     // At altitude partway up a ferrata with no approach (startAt): no boundary is known below the
     // start, so the climb takes none and is never kept as a previous climb; the average counts from
     // the start, the guidebook's and the previous climb's too.
-    (:test)
+    (:premium, :test)
     function startedPartwayUp(logger as Logger) as Boolean {
         var f = new UnitsFlow(new FlowFeed(wall()), false);
         input(f).alt = 1050.0;
@@ -312,7 +312,7 @@ module SpeedTest {
 
     // A climbing section the previous climb passed in no time (a jump: an end at the top, a
     // calibration ahead) has nothing to compare with: white, not the flat stretch's grey.
-    (:test)
+    (:premium, :test)
     function sectionPassedInAJump(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -335,7 +335,7 @@ module SpeedTest {
     // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to 25 % slower, red
     // slower still, grey where the reference is under 1 m/h (a flat stretch); white without a
     // reference.
-    (:test)
+    (:premium, :test)
     function coloursAgainstTheReference(logger as Logger) as Boolean {
         Test.assertEqualMessage(Numbers.speedColour(106.0, 100.0), Widgets.GREEN, "faster");
         Test.assertEqualMessage(Numbers.speedColour(105.0, 100.0), Widgets.REST, "5 % faster: on pace");
@@ -388,7 +388,7 @@ module SpeedTest {
 
     // Against the previous climb: its times between the section's boundaries, the place's in
     // proportion; nothing past where it ended. In Ferrata Demo a steady 1.15 of the guidebook's.
-    (:test)
+    (:premium, :test)
     function valuesAgainstThePreviousClimb(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -438,7 +438,7 @@ module SpeedTest {
     // Page 32 on the wall at 50 m: VERTICAL white, the unit grey; current 500 against 600, yellow;
     // average 250 against 600, red; the names dim; "guidebook" in a white box. Always coloured: no
     // setting turns them white (#209).
-    (:test)
+    (:premium, :test)
     function pageThirtyTwoDrawsTheMock(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -488,7 +488,7 @@ module SpeedTest {
     }
 
     // On the approach (#90) and in the ferrata's first minute: en dashes in the flat stretch's grey.
-    (:test)
+    (:premium, :test)
     function dashesBeforeARate(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
