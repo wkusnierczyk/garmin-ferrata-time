@@ -46,25 +46,29 @@ CHANGELOG = '''# Changelog
 
 
 # Each app's bundle at 0.2.0, as the bundle list gives it to release.yml's matrix.
-FERRATA = {"edition": "lite", "app": "FerrataTime", "demo": "", "version": "0.2.0", "new": True}
-DEMO = {"edition": "demo", "app": "FerrataTime-demo", "demo": "1", "version": "0.2.0", "new": True}
+FERRATA = {"edition": "lite", "app": "FerrataTime", "make": "EDITION=lite", "version": "0.2.0", "new": True}
+PREMIUM = {"edition": "premium", "app": "FerrataTime-premium", "make": "EDITION=premium", "version": "0.2.0",
+           "new": True}
+DEMO = {"edition": "demo", "app": "FerrataTime-demo", "make": "DEMO=1", "version": "0.2.0", "new": True}
+# Each app's manifest and store directory.
+APPS = (("manifest.xml", "lite"), ("manifest-premium.xml", "premium"), ("manifest-demo.xml", "demo"))
 
 
 class Tree:
-    """A made-up repository for v0.2.0, complete: Ferrata and Ferrata Demo at 0.2.0, the section,
-    both apps' store texts."""
+    """A made-up repository for v0.2.0, complete: Ferrata, Ferrata Premium and Ferrata Demo at 0.2.0,
+    the section, every app's store texts."""
 
     def __init__(self, root):
         self.root = root
         self.write("CHANGELOG.md", CHANGELOG)
-        for manifest, store in (("manifest.xml", "lite"), ("manifest-demo.xml", "demo")):
+        for manifest, store in APPS:
             self.write(manifest, MANIFEST.format(version="0.2.0"))
             self.write(f"store/{store}/description.txt", "The description.\n")
             self.write(f"store/{store}/whats-new-0.2.0.txt", "What is new.\n")
 
     def bump(self, version):
-        """Both manifests to `version`, as make check-manifests keeps them, with its What's New."""
-        for manifest, store in (("manifest.xml", "lite"), ("manifest-demo.xml", "demo")):
+        """Every manifest to `version`, with its What's New."""
+        for manifest, store in APPS:
             self.write(manifest, MANIFEST.format(version=version))
             self.write(f"store/{store}/whats-new-{version}.txt", "What is new.\n")
 
@@ -106,8 +110,9 @@ def test_complete_tree_passes(tree):
     assert "The first thing" not in result.stdout
     assert "## 0.2.0" not in result.stdout
     assert "`FerrataTime-0.2.0.iq`: Ferrata 0.2.0, a new version" in result.stdout
+    assert "`FerrataTime-premium-0.2.0.iq`: Ferrata Premium 0.2.0, a new version" in result.stdout
     assert "`FerrataTime-demo-0.2.0.iq`: Ferrata Demo 0.2.0, a new version" in result.stdout
-    assert tree.bundles() == [FERRATA, DEMO]
+    assert tree.bundles() == [FERRATA, PREMIUM, DEMO]
 
 
 def test_tag_without_v(tree):
@@ -123,11 +128,40 @@ def test_manifest_ahead_of_tag(tree):
     tree.refused("v0.1.0", "manifest.xml (0.2.0) is ahead of the tag (0.1.0)")
 
 
+def test_premium_ahead_of_tag(tree):
+    tree.write("manifest-premium.xml", MANIFEST.format(version="1.0.0"))
+    tree.refused("v0.2.0", "manifest-premium.xml (1.0.0) is ahead of the tag (0.2.0)")
+
+
 @pytest.mark.parametrize("manifest", ["manifest.xml", "manifest-demo.xml"])
 def test_manifests_at_different_versions(tree, manifest):
-    # make check-manifests holds the two apps' versions equal: one behind is refused, not carried over.
+    # make check-manifests holds Ferrata's and the demo's versions equal: one behind is refused, not
+    # carried over.
     tree.write(manifest, MANIFEST.format(version="0.1.0"))
-    tree.refused("v0.2.0", "the manifests carry different versions", f"{manifest} 0.1.0")
+    tree.refused("v0.2.0", "Ferrata's and Ferrata Demo's manifests carry different versions",
+                 f"{manifest} 0.1.0")
+
+
+def test_premium_s_version_is_its_own(tree):
+    # Ferrata Premium carries 0.1.0 over while Ferrata and the demo get 0.2.0.
+    tree.write("manifest-premium.xml", MANIFEST.format(version="0.1.0"))
+    tree.remove("store/premium/whats-new-0.2.0.txt")
+    result = tree.run("v0.2.0", "-b", "bundles.json")
+    assert result.returncode == 0, result.stderr
+    assert "`FerrataTime-premium-0.1.0.iq`: Ferrata Premium 0.1.0, carried over" in result.stdout
+    assert tree.bundles() == [FERRATA, dict(PREMIUM, version="0.1.0", new=False), DEMO]
+
+
+def test_premium_alone_gets_a_new_version(tree):
+    # Ferrata and the demo carry 0.1.0 over; Ferrata Premium gets 0.2.0.
+    for manifest, store in (("manifest.xml", "lite"), ("manifest-demo.xml", "demo")):
+        tree.write(manifest, MANIFEST.format(version="0.1.0"))
+        tree.remove(f"store/{store}/whats-new-0.2.0.txt")
+    result = tree.run("v0.2.0", "-o", "notes.md", "-b", "bundles.json")
+    assert result.returncode == 0, result.stderr
+    assert "v0.2.0: new versions of Ferrata Premium; notes written to notes.md" in result.stderr
+    assert tree.bundles() == [dict(FERRATA, version="0.1.0", new=False), PREMIUM,
+                              dict(DEMO, version="0.1.0", new=False)]
 
 
 def test_manifest_without_version(tree):
@@ -135,7 +169,7 @@ def test_manifest_without_version(tree):
     tree.refused("v0.2.0", "no iq:application version found in manifest.xml")
 
 
-@pytest.mark.parametrize("manifest", ["manifest.xml", "manifest-demo.xml"])
+@pytest.mark.parametrize("manifest", ["manifest.xml", "manifest-premium.xml", "manifest-demo.xml"])
 def test_manifest_missing(tree, manifest):
     tree.remove(manifest)
     tree.refused("v0.2.0", f"cannot read {manifest}")
@@ -169,6 +203,12 @@ def test_no_demo_description(tree):
     tree.refused("v0.2.0", "store/demo/description.txt (Ferrata Demo's store description) does not exist")
 
 
+def test_no_premium_description(tree):
+    tree.remove("store/premium/description.txt")
+    tree.refused("v0.2.0",
+                 "store/premium/description.txt (Ferrata Premium's store description) does not exist")
+
+
 def test_empty_description(tree):
     tree.write("store/lite/description.txt", " \n")
     tree.refused("v0.2.0", "store/lite/description.txt (Ferrata's store description) is empty")
@@ -185,6 +225,12 @@ def test_no_demo_whats_new_for_a_new_version(tree):
                  "store/demo/whats-new-0.2.0.txt (Ferrata Demo 0.2.0's What's New) does not exist")
 
 
+def test_no_premium_whats_new_for_a_new_version(tree):
+    tree.remove("store/premium/whats-new-0.2.0.txt")
+    tree.refused("v0.2.0",
+                 "store/premium/whats-new-0.2.0.txt (Ferrata Premium 0.2.0's What's New) does not exist")
+
+
 def test_empty_whats_new(tree):
     tree.write("store/lite/whats-new-0.2.0.txt", "\n \n")
     tree.refused("v0.2.0", "store/lite/whats-new-0.2.0.txt (Ferrata 0.2.0's What's New) is empty")
@@ -192,21 +238,23 @@ def test_empty_whats_new(tree):
 
 def test_carried_over_version_needs_no_whats_new(tree):
     # A tooling-only release: the manifests stay at 0.1.0, the tag is 0.2.0.
-    for manifest, store in (("manifest.xml", "lite"), ("manifest-demo.xml", "demo")):
+    for manifest, store in APPS:
         tree.write(manifest, MANIFEST.format(version="0.1.0"))
         tree.remove(f"store/{store}/whats-new-0.2.0.txt")
     result = tree.run("v0.2.0", "-b", "bundles.json")
     assert result.returncode == 0, result.stderr
     assert "`FerrataTime-0.1.0.iq`: Ferrata 0.1.0, carried over" in result.stdout
+    assert "`FerrataTime-premium-0.1.0.iq`: Ferrata Premium 0.1.0, carried over" in result.stdout
     assert "`FerrataTime-demo-0.1.0.iq`: Ferrata Demo 0.1.0, carried over" in result.stdout
-    assert tree.bundles() == [dict(FERRATA, version="0.1.0", new=False), dict(DEMO, version="0.1.0", new=False)]
+    assert tree.bundles() == [dict(b, version="0.1.0", new=False) for b in (FERRATA, PREMIUM, DEMO)]
 
 
 def test_forgotten_manifest_bump(tree):
     # Everything written for 0.2.0, the manifests left at 0.1.0: not "carried over".
-    for manifest in ("manifest.xml", "manifest-demo.xml"):
+    for manifest, _ in APPS:
         tree.write(manifest, MANIFEST.format(version="0.1.0"))
     tree.refused("v0.2.0", "store/lite/whats-new-0.2.0.txt exists, but manifest.xml is at 0.1.0, not 0.2.0",
+                 "store/premium/whats-new-0.2.0.txt exists, but manifest-premium.xml is at 0.1.0, not 0.2.0",
                  "store/demo/whats-new-0.2.0.txt exists, but manifest-demo.xml is at 0.1.0, not 0.2.0")
 
 
@@ -229,13 +277,15 @@ def test_the_workflow_s_invocation(tree):
     result = tree.run("v0.2.0", "-o", "notes.md", "-b", "bundles.json")
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
-    assert "v0.2.0: new versions of Ferrata, Ferrata Demo; notes written to notes.md" in result.stderr
+    assert "v0.2.0: new versions of Ferrata, Ferrata Premium, Ferrata Demo; notes written to notes.md" \
+        in result.stderr
     notes = tree.path("notes.md").read_text(encoding="utf-8")
     assert notes.startswith("### Added\n\n* The second thing.\n"), notes
     assert notes.endswith(
         "### Bundles\n\n- `FerrataTime-0.2.0.iq`: Ferrata 0.2.0, a new version in this release.\n"
+        "- `FerrataTime-premium-0.2.0.iq`: Ferrata Premium 0.2.0, a new version in this release.\n"
         "- `FerrataTime-demo-0.2.0.iq`: Ferrata Demo 0.2.0, a new version in this release.\n"), notes
-    assert tree.bundles() == [FERRATA, DEMO]
+    assert tree.bundles() == [FERRATA, PREMIUM, DEMO]
 
 
 def test_a_refused_tag_writes_no_files(tree):
@@ -247,45 +297,47 @@ def test_a_refused_tag_writes_no_files(tree):
 
 
 def test_everything_missing_is_named_at_once(tree):
-    for manifest in ("manifest.xml", "manifest-demo.xml"):
+    for manifest, store in APPS:
         tree.write(manifest, MANIFEST.format(version="0.3.0"))
-    tree.remove("store/lite/description.txt")
-    tree.remove("store/demo/description.txt")
+        tree.remove(f"store/{store}/description.txt")
     tree.refused("v0.3.0", "CHANGELOG.md has no section headed",
                  "store/lite/description.txt", "store/lite/whats-new-0.3.0.txt",
+                 "store/premium/description.txt", "store/premium/whats-new-0.3.0.txt",
                  "store/demo/description.txt", "store/demo/whats-new-0.3.0.txt")
 
 
 def test_the_apps_are_this_repository_s():
     # Against the real tree: every app the script releases has its manifest, which the Makefile pairs
-    # with the bundle name the script expects (BUILD, export/<app>.iq), on the side of its DEMO that
-    # the script gives release.yml for make export, which renames the bundle to <app>-<version>.iq and
-    # attaches it; and its store directory with a description. No store beta's
+    # with the bundle name the script expects (BUILD, export/<app>.iq), on the side of the variable
+    # (EDITION or DEMO) the script gives release.yml for make export, which renames the bundle to
+    # <app>-<version>.iq and attaches it; and its store directory with a description. No store beta's
     # id is in a released manifest, compared as make export compares it (no dashes, any case): a
     # public export of it would be the beta's, which make export refuses, but only at the release.
     spec = importlib.util.spec_from_file_location("release_notes", SCRIPT)
     notes = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(notes)
-    assert set(notes.MANIFESTS) == set(notes.APPS) == set(notes.NAMES) == set(notes.DEMO)
+    assert set(notes.MANIFESTS) == set(notes.APPS) == set(notes.NAMES) == set(notes.MAKE)
     makefile = (REPO / "Makefile").read_text(encoding="utf-8")
-    sides = re.search(r"^ifeq \(\$\(DEMO\),1\)\n(.*?)^else\n(.*?)^endif$", makefile, re.M | re.S)
-    assert sides, "the Makefile has no ifeq ($(DEMO),1) ... else ... endif choosing the app"
-    side = {"1": sides.group(1), "": sides.group(2)}
+    sides = re.search(r"^ifeq \(\$\(DEMO\),1\)\n(.*?)^else ifeq \(\$\(EDITION\),premium\)\n(.*?)^else\n(.*?)^endif$",
+                      makefile, re.M | re.S)
+    assert sides, "the Makefile has no ifeq ($(DEMO),1) ... else ifeq ($(EDITION),premium) ... else ... endif"
+    side = {"DEMO=1": sides.group(1), "EDITION=premium": sides.group(2), "EDITION=lite": sides.group(3)}
+    assert re.search(r"^EDITION \?= lite$", makefile, re.M), "Lite is the Makefile's default edition"
     app = re.search(r"^APP\s*:= (\S+)$", makefile, re.M).group(1)
     betas = re.findall(r"^BETA_ID\s*:= (\S+)$", makefile, re.M)
     assert betas
     workflow = (REPO / ".github/workflows/release.yml").read_text(encoding="utf-8")
     assert 'export/$BUNDLE_APP.iq' in workflow
-    assert 'BUNDLE_DEMO: ${{ matrix.demo }}' in workflow
-    assert 'DEMO="$BUNDLE_DEMO"' in workflow
+    assert 'BUNDLE_MAKE: ${{ matrix.make }}' in workflow
+    assert '"${make[@]}"' in workflow
     attached = re.search(r"^\s*artifacts/(\S+\.iq)\s*$", workflow, re.M).group(1)
     for key, manifest in notes.MANIFESTS.items():
         assert (REPO / manifest).is_file(), manifest
         build = re.search(rf"^MANIFEST := {re.escape(manifest)}\nBUILD\s*:= (\S+)$", makefile, re.M)
         assert build, f"the Makefile sets no BUILD beside MANIFEST := {manifest}"
         assert build.group(1).replace("$(APP)", app) == notes.APPS[key]
-        assert f"MANIFEST := {manifest}\n" in side[notes.DEMO[key]], \
-            f"DEMO={notes.DEMO[key]} does not build {manifest}"
+        assert f"MANIFEST := {manifest}\n" in side[notes.MAKE[key]], \
+            f"{notes.MAKE[key]} does not build {manifest}"
         assert (REPO / notes.STORE / key / "description.txt").is_file()
         assert fnmatch.fnmatch(f"{notes.APPS[key]}-1.2.3.iq", attached), attached
         text = (REPO / manifest).read_text(encoding="utf-8").replace("-", "").lower()
