@@ -499,18 +499,19 @@ module FlowDraw {
         return 0.5 - vw / 2 >= left && 0.5 + vw / 2 + BIG_GAP + width(d, false, uk, unit) <= right;
     }
 
-    // A name cut to max (a share of the width), with an ellipsis where it does not fit (F18's): measured
-    // letter by letter, so done once, when the screen opens.
+    // A name cut to max (a share of the width), with an ellipsis where it does not fit (F18's), never
+    // after a space, down to its first letter: done once, when the screen opens. The longest start that
+    // fits is found by halving (#98), since a longer start is never narrower (the fonts have no
+    // kerning): about log2 of the name's length measured, not one text a letter.
     function cut(d as Draw, f as Graphics.FontType, t as String, max as Float) as String {
         if (d.width(f, t) <= max) { return t; }
-        var n = t.length();
-        while (n > 1) {
-            n--;
-            while (n > 1 && " ".equals(t.substring(n - 1, n))) { n--; }
-            var u = (t.substring(0, n) as String) + "…";
-            if (d.width(f, u) <= max) { return u; }
+        var lo = 1, hi = t.length() - 1;
+        while (lo < hi) {
+            var n = (lo + hi + 1) / 2;
+            if (d.width(f, (t.substring(0, n) as String) + "…") <= max) { lo = n; } else { hi = n - 1; }
         }
-        return (t.substring(0, 1) as String) + "…";
+        while (lo > 1 && " ".equals(t.substring(lo - 1, lo))) { lo--; }
+        return (t.substring(0, lo) as String) + "…";
     }
 
     // A menu row's label, at row r from the selected one: its size, its text kept in the row (shown).
