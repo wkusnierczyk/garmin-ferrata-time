@@ -1,0 +1,5 @@
+<resources>
+    <!-- Overrides resources/strings/strings.xml's AppName in the Premium build only (#294,
+         premium.jungle): Ferrata Premium's name on the watch, its manifest's name="@Strings.AppName". -->
+    <string id="AppName">Ferrata Premium</string>
+</resources>
