@@ -284,7 +284,13 @@ module MarkTest {
                 if (d.hits.size() > 0) { Test.assertMessage(false, "page " + id + ", " + names[s] + ", within the mark's margin: " + d.hits); }
             }
         }
+        // The check sees a page: the same box over page 20's rows comes into them.
+        v.page = PageSet.placeOf("20");
+        d.reset();
+        d.near = [0.3, 0.4, 0.7, 0.6] as Array<Float>;
+        v.draw(d, f, fl);
         d.near = null;
+        Test.assertMessage(d.hits.size() > 0, "page 20's rows seen through a box over them");
         return true;
     }
 
