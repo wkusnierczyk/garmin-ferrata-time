@@ -151,4 +151,17 @@ class AfterToneTest {
         after.clear()
         assertEquals(listOf("true@0", "false@0"), awake)
     }
+
+    @Test
+    fun `a joined moment left to the words still holds them until the watch's tone has sounded`() {
+        // Start at the head in Sounds (#231, 231.5 A): the moment's tone gives way to the spoken cue,
+        // whose words must not start over the watch's own tone.
+        after.hold(AfterTone.waitMs(Moment.STARTED))
+        after.add(0L) { sounded += "ahead@$clock" }
+        assertEquals(emptyList<String>(), sounded)
+        advanceTo(499)
+        assertEquals(emptyList<String>(), sounded)
+        advanceTo(500)
+        assertEquals(listOf("ahead@500"), sounded)
+    }
 }

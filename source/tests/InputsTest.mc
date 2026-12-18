@@ -60,6 +60,25 @@ module InputsTest {
         return true;
     }
 
+    // Ferrata Demo at half speed (owner on #231's review): each part, the approach and the ferrata, is
+    // still going 120 s after its start and at its end at 240 s. Fixed times, not LOOP_MS.
+    (:test)
+    function aPartTakesFourMinutes(logger as Logger) as Boolean {
+        var r = RouteTest.demo();
+        var parts = [:ferrata, :approach] as Array<Symbol>;
+        for (var k = 0; k < parts.size(); k++) {
+            var input = new DemoInput(r);
+            Climb.use(r, parts[k]);
+            input.read(0);
+            input.read(120000);
+            Test.assertMessage(!input.atEnd(), parts[k] + ": still going at 120 s, minute " + input.minute);
+            input.read(240000);
+            Test.assertMessage(input.atEnd(), parts[k] + ": at its end at 240 s, minute " + input.minute);
+        }
+        Climb.use(r, :ferrata);
+        return true;
+    }
+
     // The demo's vertical pace weighs a descent by its height, as a climb (the review of #101): the
     // Dihedral, down 110 m at grade 7, takes as long as a climb of 110 m at grade 7, not a moment as a
     // flat stretch; a flat one weighs 5 m.

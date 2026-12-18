@@ -83,6 +83,7 @@ class ListenService : Service() {
             player.play(moment, now, afterWatchTone, played = line::played) { if (moment.endsClimb) stop() }
             line.first(player.styleNow(now.style))
         } else {
+            if (action == CueAction.IN_WORDS) player.withhold(moment)
             action.outcome
         }
         if (action.stopsNow(moment)) stop()

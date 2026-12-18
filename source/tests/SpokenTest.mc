@@ -307,4 +307,35 @@ module SpokenTest {
         Phone.reset();
         return true;
     }
+
+    // A spoken cue said between the minute's checkpoints is kept at once, so a crash right after it
+    // and a resume from what was kept say it not again (#54; Codex's second round on #284).
+    (:test)
+    function aCrashAfterASpokenCueSaysItNotAgain(logger as Logger) as Boolean {
+        Phone.reset();
+        Sounds.setting = Sounds.ON;
+        Phone.take({"t" => "hello", "v" => 1, "ahead" => true});
+        var f = ResumeTest.flow() as UnitsFlow;
+        ResumeTest.input(f).alt = 1100.0;
+        f.press(:start);
+        FlowTest.choose(f, :atHead);
+        f.tick(1000);
+        Test.assertEqualMessage(f.said.size(), 1, "the first grade at the start");
+        // 75 m along: the Gully exit, at 100, is 30 m of path ahead; within the minute of the last keep.
+        f.feed.tracker.d = 75.0;
+        f.tick(1000);
+        Test.assertEqualMessage(f.said.size(), 2, "the exit");
+        Test.assertMessage(text(f.said[1]).find("exit") != null, "exit: " + text(f.said[1]));
+        // The crash: the app gone; the next launch resumes what was kept.
+        var g = ResumeTest.resumedFrom(f.feed.kept as Dictionary, ResumeTest.input(f).t + 60) as UnitsFlow;
+        g.press(:start);
+        var m = g.menu as FlowMenu;
+        m.sel = m.indexOf(:continue);
+        g.press(:start);
+        Test.assertEqualMessage(g.phase(), Tracker.ASCENT, "going again");
+        g.tick(1000);
+        Test.assertEqualMessage(g.said.size(), 0, "nothing said again: " + (g.said.size() > 0 ? text(g.said[0]) : ""));
+        Phone.reset();
+        return true;
+    }
 }

@@ -282,6 +282,12 @@ class CuePlayer(context: Context, private val owner: VoiceOwner) {
     /** What a cue sounds as: its words, its tone for want of them, and a tag for its utterance ids. */
     private class Said(val tag: String, val words: String, val tone: Tone)
 
+    /**
+     * A moment left to the spoken cue's words (#231, `CueAction.IN_WORDS`): nothing sounds for it, but
+     * what follows waits as behind it, so the words do not start over the watch's own tone.
+     */
+    fun withhold(moment: Moment) = afterTone.hold(AfterTone.waitMs(moment))
+
     /** The style a cue chosen as [chosen] would sound in now. */
     fun styleNow(chosen: CueStyle): CueStyle = styleFor(chosen, engine)
 

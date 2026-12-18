@@ -914,7 +914,7 @@ class FlowMenus {
     function cue(m as Number) as Void {
         var c = aheadWith(m);
         play(m, c != null);
-        if (c != null) { say(c); }
+        if (c != null) { spoken(c); }
     }
 
     // The moment's sounds and cue (Sounds.play); a test's flow counts them instead.
@@ -934,7 +934,14 @@ class FlowMenus {
     function ahead() as Void {
         if (phase() != Tracker.ASCENT || !Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return; }
         var t = feed.tracker, c = Spoken.check(t.d, t.pace);
-        if (c != null) { say(c); }
+        if (c != null) { spoken(c); }
+    }
+
+    // A spoken cue goes: a change of the climb, kept at once (keep, after it in the tick), so a crash
+    // before the minute's checkpoint does not say it again at the resume (#54).
+    function spoken(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void {
+        feed.changed = true;
+        say(c);
     }
 
     // A spoken cue's message to the phone app, with no sound on the watch; a test's flow keeps them.
