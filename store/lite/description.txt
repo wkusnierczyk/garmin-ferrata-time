@@ -14,6 +14,7 @@ Ferrata Premium, the paid edition, adds:
 - The time spent and the height climbed in each grade
 - Forecasts at your pace: the last cable car or bus, the daylight, and the battery, the watch's and the phone's, as clock times and as time from now
 - What is left in the hardest grades ahead
+- The time moving, resting and in all, side by side, on a page of its own
 - Your vertical speed against the guidebook, against your last climb of the route, and against a partner climbing live
 - With the phone app: the pages chosen and ordered with their pictures, the phone saying what is ahead on the ferrata, and a voice mode to ask the phone about the climb
 

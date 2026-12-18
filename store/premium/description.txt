@@ -2,12 +2,13 @@ Ferrata Premium is the paid edition of Ferrata, a via ferrata app for Garmin wat
 
 It keeps everything in the free edition, Ferrata: the route's profile with your place on it and the grade of each section, from the side and from the front, each also close up; a column of the grades ahead; the current grade; the distance, ascent and time done and left; the distance, ascent and time to the next exit, rest, danger and the top; your vertical speed; and the time moving and resting, with the stops. And it adds:
 - Every bundled route, the Daubenhorn above Leukerbad and the Sulzfluh above St. Antönien, picked from a list when the app opens
-- Each climb saved to Garmin Connect as a Mountaineering activity, the approach and the ferrata a lap each, with Ferrata's own fields: the section, the place, the calibrations and the drift
+- Each climb saved to Garmin Connect as a Mountaineering activity, the approach and the ferrata a lap each, with Ferrata's own fields, among them the section, the place, the calibrations and the drift
 - The route as a gauge around the edge of the screen, by length or by ascent, and a preview of any section, ahead or behind
 - The distance, ascent and time done and left, each on a page of its own
 - The time spent and the height climbed in each grade
 - Forecasts at your pace: the last cable car or bus, the daylight, and the battery, the watch's and the phone's, each as a clock time and as time from now
 - What is left in the hardest grades ahead
+- The time moving, resting and in all, side by side, on a page of its own
 - Your vertical speed against the guidebook, against your last climb of the route, and against a partner climbing live
 
 A short set of pages is on at first; turn the others on, or off, in Garmin Connect's settings. Grades are named A to F or K1 to K6, as you choose.

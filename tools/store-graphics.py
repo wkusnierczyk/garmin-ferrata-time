@@ -25,7 +25,8 @@ Premium's show the time per grade, page 20, which is Premium's alone.
 The heroes come from the family's hero generator, ghg (wkusnierczyk/garmin-hero-generator, #270): a
 picture of watches with blank screens, drawn once by an image model, each screen filled with a page
 by perspective warp. The layout is 4b-white (four scattered on white, two near and two further
-back); its slots, left to right, take pages 3, 20, 1 (the third, the largest) and 16, as rendered
+back); its slots, left to right, take Lite's pages 3, 5, 1 (the third, the largest) and 16, and
+Premium's and the Demo's 3, 20, 1 and 16, as rendered
 here at 416 x 416. ghg is pinned (GHG below), and so are the Pillow and numpy its warp runs on
 (GHG_WITH: ghg's own requirement is only a floor, and another version can change its pixels); it is
 run with uv's uvx, so no environment needs it installed, and the first run fetches it from PyPI.
@@ -49,7 +50,8 @@ images are rendered into a temporary directory beside the output and moved in on
 are made, so a failure leaves the old set whole.
 
 The mocks directory defaults to design/demo/, whose copies of the gallery's mocks are the working
-copies' (pages 1, 3 and 20; page-16-left.html is in design/demo/ alone); a mock missing from the
+copies' (pages 1, 3, 5 and 20, the editions' galleries together; page-16-left.html is in design/demo/
+alone); a mock missing from the
 directory given is taken from design/demo/, as tools/site-gifs.py does.
 
 python3 tools/store-graphics.py [--premium|--demo] [<mocks-dir> [<out-dir>]]
