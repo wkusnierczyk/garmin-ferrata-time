@@ -17,7 +17,11 @@ import io.github.wkusnierczyk.ferrata.audio.CuePlayer
 import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.voice.Gemma
+import io.github.wkusnierczyk.ferrata.voice.ListenEvents
+import io.github.wkusnierczyk.ferrata.voice.Listener
 import io.github.wkusnierczyk.ferrata.voice.Recognizer
+import io.github.wkusnierczyk.ferrata.voice.Understanding
 import io.github.wkusnierczyk.ferrata.voice.VoiceCheck
 import io.github.wkusnierczyk.ferrata.voice.VoiceSession
 import io.github.wkusnierczyk.ferrata.watch.WatchLink
@@ -38,15 +42,25 @@ class ListenService : Service() {
     override fun onCreate() {
         super.onCreate()
         player = CuePlayer(this, VoiceOwner.LISTEN)
+        val recognizer = Recognizer(this)
         voice = VoiceSession(
             ready = { VoiceCheck.state.value.ready },
-            listener = Recognizer(this),
+            // The model, when in use (#308), loads at the first Speak, while the phone listens, so it is
+            // ready for the words, and stays loaded until listening stops.
+            listener = object : Listener by recognizer {
+                override fun start(events: ListenEvents) {
+                    Gemma.warm(this@ListenService)
+                    recognizer.start(events)
+                }
+            },
             say = ::sayAnswer,
             setAhead = { on ->
                 FerrataApplication.settings.update { it.copy(sayAhead = on) }
                 WatchLink.helloChanged()
             },
             record = WatchLink::recordAsk,
+            // The fixed phrases, then the model for the words they miss, when it is in use (#308).
+            understand = { text, done -> Understanding.understand(text, Gemma.classifier(this), done) },
         )
     }
 
@@ -165,6 +179,8 @@ class ListenService : Service() {
 
     override fun onDestroy() {
         endListening()
+        // The model's memory is the climb's only (#308).
+        Gemma.release()
         player.shutdown()
         super.onDestroy()
     }

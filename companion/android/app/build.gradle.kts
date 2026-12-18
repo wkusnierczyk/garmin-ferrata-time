@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -100,6 +102,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.connectiq)
+    implementation(libs.litertlm)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit4)
@@ -122,4 +125,32 @@ tasks.withType<Test>().configureEach {
     ).withPropertyName("repositoryFiles").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repo.dir("docs/stills")).withPropertyName("stills").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repo.dir("docs/gifs")).withPropertyName("animations").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// No internet permission (#308; the owner, 2026-12-18): the privacy policy and Play's Data safety
+// answers rest on it (store/android/play-console.md). LiteRT-LM and the libraries it brings declare
+// none; should a library ever bring INTERNET into the merged manifest, assembling or bundling fails
+// here, so it is seen and decided, not shipped.
+abstract class NoInternet : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val text = manifest.get().asFile.readText()
+        if (Regex("""android\.permission\.INTERNET\b""").containsMatchIn(text)) {
+            throw GradleException("The merged manifest ${manifest.get().asFile} asks for INTERNET; the app must not (#308)")
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val check = tasks.register<NoInternet>("noInternet$name") {
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.matching { it.name == "assemble$name" || it.name == "bundle$name" }.configureEach { dependsOn(check) }
+    }
 }

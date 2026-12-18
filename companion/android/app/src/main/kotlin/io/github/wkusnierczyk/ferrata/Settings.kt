@@ -35,6 +35,11 @@ data class SettingsState(
      * with its on-device recognizer. Turning it on asks for the microphone.
      */
     val askByVoice: Boolean = false,
+    /**
+     * #308: Ask by voice understands more ways of asking with the model the climber imported, off until
+     * they turn it on (the owner, 2026-12-18); shown only while a model is installed.
+     */
+    val useModel: Boolean = false,
     /** The first-run checklist has been passed once. */
     val setupDone: Boolean = false,
 )
@@ -52,6 +57,7 @@ class Settings(context: Context) {
         style = enumOr(prefs.getString(STYLE, null), CueStyle.VOICE),
         sayAhead = prefs.getBoolean(AHEAD, false),
         askByVoice = prefs.getBoolean(ASK, false),
+        useModel = prefs.getBoolean(MODEL, false),
         setupDone = prefs.getBoolean(SETUP, false),
     )
 
@@ -64,6 +70,7 @@ class Settings(context: Context) {
             putString(STYLE, new.style.name)
             putBoolean(AHEAD, new.sayAhead)
             putBoolean(ASK, new.askByVoice)
+            putBoolean(MODEL, new.useModel)
             putBoolean(SETUP, new.setupDone)
         }
         state.value = new
@@ -76,6 +83,7 @@ class Settings(context: Context) {
         const val STYLE = "style"
         const val AHEAD = "say_ahead"
         const val ASK = "ask_by_voice"
+        const val MODEL = "use_model"
         const val SETUP = "setup_done"
 
         inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

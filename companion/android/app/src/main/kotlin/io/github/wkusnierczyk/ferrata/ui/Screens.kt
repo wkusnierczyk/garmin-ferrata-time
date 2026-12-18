@@ -575,6 +575,8 @@ data class AskByVoice(
     val onSwitch: (Boolean) -> Unit = {},
     val onDownload: (() -> Unit)? = null,
     val onAppSettings: () -> Unit = {},
+    /** The optional model (#308), below the pack. */
+    val model: AskModel = AskModel(),
 )
 
 /**
@@ -626,12 +628,13 @@ private fun AskByVoiceRow(settings: SettingsState, ask: AskByVoice, live: Boolea
                     }
                 }
             }
+            ModelRow(ask.model)
         }
     }
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Row(verticalAlignment = Alignment.Top) {
         Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))

@@ -34,11 +34,14 @@ import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
 import io.github.wkusnierczyk.ferrata.ui.AboutScreen
 import io.github.wkusnierczyk.ferrata.ui.AskByVoice
+import io.github.wkusnierczyk.ferrata.ui.AskModel
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
 import io.github.wkusnierczyk.ferrata.ui.FerrataTheme
 import io.github.wkusnierczyk.ferrata.ui.Notifications
 import io.github.wkusnierczyk.ferrata.ui.PagesScreen
 import io.github.wkusnierczyk.ferrata.ui.SetupScreen
+import io.github.wkusnierczyk.ferrata.voice.GEMMA_PAGE
+import io.github.wkusnierczyk.ferrata.voice.Gemma
 import io.github.wkusnierczyk.ferrata.voice.Recognizer
 import io.github.wkusnierczyk.ferrata.voice.VoiceCheck
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
@@ -82,6 +85,11 @@ class MainActivity : ComponentActivity() {
             micRefused = !granted
             if (granted) setAskByVoice(true)
         }
+        // The optional model (#308): the climber picks the file they downloaded with the system's picker.
+        val model by Gemma.state.collectAsStateWithLifecycle()
+        val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) Gemma.import(this, uri)
+        }
         val voices by VoiceStatus.settled.collectAsStateWithLifecycle()
         // The listening service's voice while it listens: its cues are the climb's.
         val voice = shownVoice(voices[VoiceOwner.TEST], voices[VoiceOwner.LISTEN], link.listening)
@@ -95,6 +103,8 @@ class MainActivity : ComponentActivity() {
             // microphone allowed or taken away in Android's settings renews the listening service's
             // types, so it hears with the screen off (the review of PR #306).
             VoiceCheck.refresh(this@MainActivity)
+            // Whether the model is installed (#308), as when the app starts.
+            Gemma.refresh(this@MainActivity)
             val microphone = Recognizer.microphone(this@MainActivity)
             if (microphone) micRefused = false
             if (microphone != lastMicrophone) {
@@ -177,6 +187,18 @@ class MainActivity : ComponentActivity() {
                         null
                     },
                     onAppSettings = { openAppSettings() },
+                    model = AskModel(
+                        info = model,
+                        on = settings.useModel,
+                        onSwitch = { on ->
+                            FerrataApplication.settings.update { it.copy(useModel = on) }
+                            if (!on) Gemma.release()
+                        },
+                        onGetIt = { openPage(GEMMA_PAGE) },
+                        // .litertlm has no type of its own: the picker shows every file.
+                        onPick = { pickModel.launch(arrayOf("*/*")) },
+                        onRemove = { Gemma.remove(this) },
+                    ),
                 ),
             )
             Screen.PAGES -> PagesScreen(
@@ -260,6 +282,14 @@ class MainActivity : ComponentActivity() {
             Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName),
         )
+    }
+
+    /** A page in the browser (#308): the app itself has no internet permission. */
+    private fun openPage(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+        }
     }
 
     private fun openPlayStore(pkg: String) {
