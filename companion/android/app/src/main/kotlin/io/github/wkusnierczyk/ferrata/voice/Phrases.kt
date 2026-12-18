@@ -3,16 +3,32 @@ package io.github.wkusnierczyk.ferrata.voice
 /**
  * What the climber can ask by voice (#232, 232.5 B), and the phrases that ask it: the fixed set of
  * 232.4, matched by their words, no model (the mock-up's, `mocks/voice-mode`). "What's next", "anything
- * ahead" and "what's coming" all mean [NEXT]. The commands come first ([command]): words about the
- * spoken cues, their action deciding which. Then the questions, in this order, the first that matches
- * winning, so the last ride comes before the time ("when's the last cable car").
+ * ahead" and "what's coming" all mean [NEXT].
+ *
+ * **The rule for the two commands** (Say what's ahead on and off; the reviews of PR #306). A phrase is
+ * a command only when it has an explicit action governing the feature's name:
+ * - **the name**: "say what's ahead" (or saying, telling me, announcing; "what is ahead"), "what's
+ *   ahead" after an action, "feedback", "the cues", "spoken cues", or a bare "ahead" with turn or switch
+ *   on or off and nothing else ("turn off ahead");
+ * - **the action**: before the name, turn on or off, switch on or off, stop, quit, mute, silence,
+ *   disable (off), start, resume, enable, unmute (on); or turn or switch, the name, then on or off
+ *   ("turn the feedback off"); or on, off, back on or quiet right after the name at the end ("cues off",
+ *   "say what is ahead off"), so "on this section" is no action.
+ *
+ * And never when it is a question or a report: a question word or an auxiliary anywhere before the name
+ * ("is the feedback on?", "can you turn off the feedback?"), "if" or "whether" anywhere ("check if the
+ * feedback is off"), or a copula anywhere once the name is taken out ("the feedback's on", "cues are
+ * off"). The danger warnings are never changed by mistake: a phrase in doubt is no command. What is not
+ * a command falls to the questions, in this order, the first that matches winning, so the last ride
+ * comes before the time ("when's the last cable car"), and the next of a kind is next ("how long to the
+ * next rest").
  *
  * [id] is the question on the wire ([io.github.wkusnierczyk.ferrata.protocol.Messages.ask]); [row] the
  * watch's Ask list row it matches, for the last-ask card when the climber asked by a row.
  */
 enum class Question(val id: String, val row: String?, private val pattern: String) {
-    AHEAD_ON("aheadOn", null, """\b(on|back|enable|start|resume)\b"""),
-    AHEAD_OFF("aheadOff", null, """\b(off|stop|disable|mute|silence|quiet)\b"""),
+    AHEAD_ON("aheadOn", null, ""),
+    AHEAD_OFF("aheadOff", null, ""),
     BATTERY("battery", "Battery", """\b(battery|batteries|charge|power)\b"""),
     RIDE("ride", "Last ride", """\b(cable ?car|gondola|lift|bus|train|ride|departure|last (one|car)|miss)\b"""),
     EXIT("exit", "Exit", """\b(exit|exits|way off|bail|escape)\b"""),
@@ -30,54 +46,65 @@ enum class Question(val id: String, val row: String?, private val pattern: Strin
     companion object {
         /** The question [text] asks, or null when no phrase matches. */
         fun match(text: String): Question? {
-            val s = " " + text.lowercase().replace('’', '\'').replace(Regex("[^a-z' ]+"), " ") + " "
-            if (CUES.containsMatchIn(s)) return command(s)
+            val s = text.lowercase().replace('’', '\'').replace(Regex("[^a-z' ]+"), " ").replace(Regex(" +"), " ").trim()
+            command(s)?.let { return it }
             val first = entries.firstOrNull { !it.command && it.regex.containsMatchIn(s) }
             // The next of a kind: what's next, unless the battery, the last ride or the exit came first.
             if (NEXT_KIND.containsMatchIn(s) && first !in listOf(BATTERY, RIDE, EXIT)) return NEXT
             return first
         }
 
-        /**
-         * The next of a kind, "how long to the next rest", is what's next, not the time to the top (the
-         * review of PR #306); the next exit is the exit's, which comes before.
-         */
+        /** The next of a kind, "how long to the next rest"; the next exit is the exit's, which comes before. */
         private val NEXT_KIND = Regex("""\bnext (rest|danger|grade|section|bit|part|stretch|pitch)\b""")
 
-        /**
-         * A question about the cues, by its form (Codex on PR #306): a question word or an auxiliary
-         * first, negated or not, after a filler ("is the feedback on?", "isn't it on?", "do I have
-         * feedback on?", "have I got the cues on?", "did I turn it off?"). Not a command, and not
-         * understood. A request with can, could, will or would ("can you turn off the feedback") is a
-         * command, and so is one with please.
-         */
-        private val STATUS = Regex(
-            """^ *(?:(?:hey|ok|okay|so|and|um|uh|now|well) +)*""" +
-                """(?:is|are|was|were|am|isn't|aren't|wasn't|weren't|isnt|arent|do|does|did|don't|doesn't|didn't|dont|doesnt|didnt|""" +
-                """have|has|had|haven't|hasn't|havent|hasnt|what|what's|whats|which|why|how|how's|hows|when|where|who|should|shall)\b""",
+        /** The feature's name (above). */
+        private val NAME = Regex(
+            """\b(?:(?:say|saying|tell me|telling me|announce|announcing) )?what(?:'s| is) ahead\b|""" +
+                """\b(?:spoken )?cues?\b|\bfeedback\b|\bspoken\b""",
         )
 
-        /** Say what's ahead, by its name. */
-        private val SAY_AHEAD = Regex("""\bsay what'?s ahead\b""")
+        /** Say, saying, telling me or announcing before "what's ahead". */
+        private val SAID = Regex("""^(?:say|saying|tell me|telling me|announce|announcing) """)
 
-        /** What the spoken cues are called: Say what's ahead, feedback, the cues. */
-        private val CUES = Regex("""\b(say what'?s ahead|feedback|cues?|spoken)\b""")
+        /** A bare "ahead", the whole phrase: turn or switch it on or off. */
+        private val BARE = Regex("""^(?:please )?(?:turn|switch) (?:(on|off) (?:the )?ahead|ahead (on|off))(?: please)?$""")
 
-        /**
-         * A command: words naming the spoken cues ([CUES]; a verb alone, "a rest stop ahead", never is,
-         * the review of PR #306) and what to do with them. The action decides, an off word anywhere
-         * winning over an on word (Codex on PR #306: "stop feedback on the phone" is off, though "on"
-         * follows), so a stop is never heard as a start; a question about them, or neither word, none.
-         */
+        /** The actions before the name, the nearest one governing, and those that turn it on. */
+        private val ACTION = Regex("""\b(turn on|switch on|start|resume|enable|unmute|turn off|switch off|stop|quit|mute|silence|disable)\b""")
+        private val ON_WORDS = setOf("turn on", "switch on", "start", "resume", "enable", "unmute")
+
+        /** Turn or switch, the name, then on or off. */
+        private fun split(name: String) = Regex("""\b(?:turn|switch) (?:[a-z']+ ){0,3}?${Regex.escape(name)} (?:back )?(on|off)\b""")
+
+        /** On, off, back on or quiet right after the name, at the end. */
+        private fun trailing(name: String) = Regex("""${Regex.escape(name)} (?:back )?(on|off|quiet)(?: (?:please|again|now))*$""")
+
+        /** A question or a report: a question word or an auxiliary (before the name), if or whether, a copula. */
+        private val ASKING = Regex(
+            """\b(?:is|are|was|were|am|isn't|aren't|wasn't|weren't|isnt|arent|do|does|did|don't|doesn't|didn't|""" +
+                """dont|doesnt|didnt|have|has|had|haven't|hasn't|havent|hasnt|can|could|will|would|won't|shall|should|""" +
+                """may|might|must|what|what's|whats|which|why|how|how's|hows|when|where|who|whose)\b""",
+        )
+        private val IF = Regex("""\b(?:if|whether)\b""")
+        private val COPULA = Regex("""\b(?:is|are|was|were|am|isn't|aren't|wasn't|weren't|isnt|arent)\b|\b(?!let's\b)[a-z]+'s\b""")
+
+        private fun direction(word: String) = if (word == "on" || word in ON_WORDS) AHEAD_ON else AHEAD_OFF
+
+        /** The command [s] gives by the rule above, or null when it gives none. */
         private fun command(s: String): Question? {
-            if (STATUS.containsMatchIn(s)) return null
-            return when {
-                AHEAD_OFF.regex.containsMatchIn(s) -> AHEAD_OFF
-                AHEAD_ON.regex.containsMatchIn(s) -> AHEAD_ON
-                // Asked to say what's ahead, with no on or off: the question (Codex on PR #306).
-                SAY_AHEAD.containsMatchIn(s) -> NEXT
-                else -> null
-            }
+            BARE.find(s)?.let { m -> return direction(m.groupValues[1].ifEmpty { m.groupValues[2] }) }
+            if (IF.containsMatchIn(s)) return null
+            val name = NAME.find(s) ?: return null
+            val before = s.substring(0, name.range.first)
+            if (ASKING.containsMatchIn(before)) return null
+            if (COPULA.containsMatchIn(NAME.replace(s, " "))) return null
+            val action = ACTION.findAll(before).lastOrNull()
+            // "what's ahead" names the feature only after "say" or an action: alone it is the question.
+            if (name.value.startsWith("what") && action == null) return null
+            if (action != null) return direction(action.value)
+            split(name.value).find(s)?.let { return direction(it.groupValues[1]) }
+            trailing(name.value).find(s)?.let { return direction(it.groupValues[1]) }
+            return null
         }
 
         fun ofId(id: String): Question? = entries.firstOrNull { it.id == id }
