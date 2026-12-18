@@ -4,8 +4,8 @@ import Toybox.Lang;
 import Toybox.Test;
 
 // Pages 32 to 34 (#74, design/page-32.md): the vertical speed now and on average, against the
-// guidebook (32), the climber's previous climb of the route (33) and a partner (34, none until a
-// companion app relays one); page 32P (#209) the same plain, white, with no reference. Current is
+// guidebook (32), the climber's previous climb of the route (33) and a partner (34, none until the
+// phone app links one: premium/source/tests/PartnerTest.mc, #82); page 32P (#209) the same plain, white, with no reference. Current is
 // the height gained over the last 3 minutes of active time (a ring of samples in the tracker),
 // average the height gained over the ferrata's active time; the values always coloured against the
 // reference (the setting for white values is gone, #209); the previous climb is the last saved
@@ -461,7 +461,7 @@ module SpeedTest {
     }
 
     // Page 33 without a previous climb (the route's first): white values, "previous" in a dim box;
-    // page 34, until a companion app relays a partner: the same with "partner".
+    // page 34 with no partner linked: the same with "partner".
     (:test)
     function pagesWithoutTheirReference(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);

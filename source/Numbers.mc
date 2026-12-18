@@ -1940,8 +1940,8 @@ module Numbers {
     const PREVIOUS_DEMO = 1.15;
 
     // The references, what the box under the table names: the guidebook (page 32), the previous climb
-    // (33), a partner (34: none until a companion app relays one, #80, #82); none on page 32P, which
-    // has no box (#209).
+    // (33), a partner climbing now (34, Premium's: relayed by the phone app, #82, partnerRef); none on
+    // page 32P, which has no box (#209).
     const REF_GUIDE = 0;
     const REF_PREVIOUS = 1;
     const REF_PARTNER = 2;
@@ -1982,7 +1982,13 @@ module Numbers {
         if (up < 0) { up = 0.0; }
         var avg = mins >= 1 ? up / mins * 60 : null;
         var rc = null, ra = null;
-        if (hasReference(ref)) {
+        if (ref == REF_PARTNER) {
+            var p = partnerRef(st);
+            if (p != null) {
+                rc = p[0];
+                ra = p[1];
+            }
+        } else if (hasReference(ref)) {
             var a = refAt(ref, st.cur), b = refAt(ref, st.cur + 1), gain = Climb.gain(st.cur);
             if (a != null && b != null) {
                 rc = gain == 0 ? 0.0 : (b > a ? gain * 60 / (b - a) : null);
@@ -2010,8 +2016,8 @@ module Numbers {
     }
 
     // Whether the page has its reference: the route's guidebook times (Route.hasTimes), a previous
-    // climb saved on the route (or the demo's), never a partner yet. Without, the box under the
-    // table is dim and the values white.
+    // climb saved on the route (or the demo's); a partner's is partnerRef's, which needs the place.
+    // Without, the box under the table is dim and the values white.
     function hasReference(ref as Number) as Boolean {
         if (ref == REF_GUIDE) {
             var r = Climb.route;
@@ -2019,6 +2025,27 @@ module Numbers {
         }
         return ref == REF_PREVIOUS && (previousDemo || previous != null);
     }
+
+    // Page 34's partner (#82, Premium's): [their current, their average], either null while they have
+    // none (on the approach, or in their first minute); null with no partner linked, or once their
+    // values are 2 minutes old (Partner.rates, 82.5 A). In Ferrata Demo, which links no one, a partner
+    // at a steady PARTNER_DEMO of the guidebook's time (the demo's, as the mock's and the scratch port's
+    // page 34 had it), with the route's times; none without them.
+    (:premium)
+    function partnerRef(st as Climb.State) as Array<Float?>? {
+        if (previousDemo) {
+            if (!hasReference(REF_GUIDE)) { return null; }
+            var g = speedIn(st, REF_GUIDE), c = g[2], a = g[3];
+            return [c != null ? c / PARTNER_DEMO : null, a != null ? a / PARTNER_DEMO : null] as Array<Float?>;
+        }
+        return Edition.isPremium() ? Partner.rates(System.getTimer()) : null;
+    }
+
+    (:lite)
+    function partnerRef(st as Climb.State) as Array<Float?>? { return null; }
+
+    // The demo's partner, a steady 1.2 of the guidebook's time.
+    const PARTNER_DEMO = 1.2;
 
     // The reference's minutes from the head to boundary i: the guidebook's, or the previous climb's
     // (null past where it ended).
@@ -2087,7 +2114,7 @@ module Numbers {
     // the middle, the left column right-aligned and the right one left-aligned: current and average
     // large, coloured against the reference (or white), "Current" and "Average" small and dim below;
     // under it the reference's word, black in a box filled white when the page has its reference, dim
-    // when not. On the approach (#90) not started: en dashes in the flat stretch's grey, as before the
+    // when not (page 34: a partner linked and heard from in the last 2 minutes, 82.4 A, 82.5 A). On the approach (#90) not started: en dashes in the flat stretch's grey, as before the
     // climb's first minute; the box as on the ferrata. Page 32P (ref REF_NONE, #209): the same at the
     // same sizes, the values white, no box, the stack centred without it.
     function speed(d as Draw, st as Climb.State, ref as Number, approach as Boolean) as Void {
@@ -2108,7 +2135,8 @@ module Numbers {
         left(d, xr, L[2], small, "Average", Pages.DIM);
         if (!box) { return; }
         var bw = d.width(tf, REF_NAME[ref]) + 2 * SPEED_BOX_PAD;
-        d.roundRect(0.5 - d.half(bw), L[3], bw, SPEED_BOX_H, SPEED_BOX_R, hasReference(ref) ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
+        var lit = ref == REF_PARTNER ? partnerRef(st) != null : hasReference(ref);
+        d.roundRect(0.5 - d.half(bw), L[3], bw, SPEED_BOX_H, SPEED_BOX_R, lit ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
         d.textCapCentre(0.5, L[3] + SPEED_BOX_H / 2, tf, REF_NAME[ref], Graphics.COLOR_BLACK);
     }
 }
