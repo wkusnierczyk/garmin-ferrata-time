@@ -167,6 +167,7 @@ svg.still text { font-kerning: none; font-variant-numeric: tabular-nums; font-va
 .page figcaption b { font: 700 16px/1.25 var(--display); }
 .page figcaption b i { font-style: normal; color: var(--accent); margin-right: 6px; font-variant-numeric: tabular-nums; }
 .page figcaption span { font-size: 15px; line-height: 1.45; color: var(--muted); }
+.page figcaption b em { font: 600 11px var(--ui); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-left: 8px; white-space: nowrap; }
 .page .dial img { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .thumb .dial img { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .group > .note { color: var(--muted); font-size: 15px; }
@@ -251,7 +252,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
 
   <section id="pages" aria-labelledby="pages-h">
     <h2 id="pages-h">Every page</h2>
-    <p>During the climb, the Up and Down buttons move through a sequence of screens, each answering a different question. Each picture plays the climb from the head to the top. On the approach, pages 1 to 7 and 12 to 15 show the ferrata not started yet, with HEAD and the distance and time to it; the others count the approach in or show the ferrata's totals. Every height and distance follows the watch's units, metres or feet. A default set of pages is on, pages 1, 5, 14, 28, 31 and 32P after the approach's screen, and 37 in Ferrata Premium; turn the others on or off in Garmin Connect's settings for Ferrata, or, with Ferrata Premium, choose and order them with their pictures in the Ferrata phone app for Android.</p>
+    <p>During the climb, the Up and Down buttons move through a sequence of screens, each answering a different question. Each picture plays the climb from the head to the top. On the approach, pages 1 to 7 and 12 to 15 show the ferrata not started yet, with HEAD and the distance and time to it; the others count the approach in or show the ferrata's totals. Every height and distance follows the watch's units, metres or feet. Ferrata, the free edition, has the pages not marked Premium below; Ferrata Premium has every page. A default set of pages is on, pages 1, 5, 14, 28, 31 and 32P after the approach's screen, and 37 in Ferrata Premium; turn the others on or off in Garmin Connect's settings for Ferrata, or, with Ferrata Premium, choose and order them with their pictures in the Ferrata phone app for Android.</p>
     <p class="muted">The ferrata difficulty grades run from A, easy, to F, very hard, with half steps such as C/D, or K1 to K6 if you prefer; W is walking and R a rest. Each grade has its own colour, cool for the easy ones and hot for the hard ones. The orange outline indicates your position on the route.</p>
     <div class="legend" id="legend"></div>
     <div class="controls"><button type="button" id="motion">Pause animations</button></div>
@@ -996,6 +997,9 @@ const GROUPS = [
     ["36", "Moving and resting, large", "The moving and resting times large, the total and the stops underneath."],
   ]],
 ];
+// The pages only Ferrata Premium has (#255, #295; the app's PageSet.PREMIUM), marked in their captions.
+const PREMIUM = new Set(["12", "13", "15", "17", "18", "19", "17L", "18L", "19L", "20", "21", "22", "23", "24",
+  "25", "26", "27", "32", "33", "34", "35", "37"]);
 const cols = n => n > 5 ? (n % 4 === 0 ? 4 : 3) : n;
 // Each page's picture: its GIF, or its still (one frame) under reduced motion or once paused.
 let paused = reduced;
@@ -1010,7 +1014,7 @@ function pages() {
   document.getElementById("groups").innerHTML = GROUPS.map(([h, intro, list, note]) =>
     `<div class="group"><h3>${h}</h3><p>${intro}</p>${note ? `<p class="note">${note}</p>` : ""}<div class="pgrid" style="--cols:${cols(list.length)}">${list.map(([n, name, d]) =>
       `<figure class="page"><div class="dial"><img data-page="${n}" src="${picture(n)}" width="300" height="300" loading="lazy" alt="Page ${n}, ${esc(name)}"></div>` +
-      `<figcaption><b><i>${n}</i>${name}</b><span>${d}</span></figcaption></figure>`).join("")}</div></div>`).join("");
+      `<figcaption><b><i>${n}</i>${name}${PREMIUM.has(n) ? "<em>Premium</em>" : ""}</b><span>${d}</span></figcaption></figure>`).join("")}</div></div>`).join("");
 }
 
 function drawAll() {
