@@ -606,7 +606,7 @@ module RouteTest {
     // number, the last departures by date range, [from, to, the minute of the day], from and to as
     // month * 100 + day]. The Daubenhorn's the Gemmi's cable car, by season; the Sulzfluh's the car at
     // Garstett P6, with no last departure; the demo's 13:30 all year.
-    (:test)
+    (:premium, :test)
     function theBundledDestinations(logger as Logger) as Boolean {
         var d = GradesTest.daubenhorn().destination as Array;
         Test.assertEqualMessage(d[0] as Float, 105.0, "the Daubenhorn's walk");
@@ -630,7 +630,7 @@ module RouteTest {
     // A destination the app cannot read is left out, the route climbed without it (it feeds only pages
     // 22 to 27); one with only the walk and the ride is read, a bus too. An emergency number the page
     // cannot draw (more than four digits, a "+" the fonts lack; Codex on PR #302) is one it cannot read.
-    (:test)
+    (:premium, :test)
     function aBadDestinationIsLeftOut(logger as Logger) as Boolean {
         var good = {"name" => "Bus stop", "ride" => "bus", "walk" => 30} as Dictionary;
         var data = source();

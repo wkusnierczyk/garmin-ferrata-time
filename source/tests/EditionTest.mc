@@ -57,7 +57,7 @@ function theDemoIsPremium(logger as Logger) as Boolean {
 // build alone, so it adds nothing to a release build.
 (:nophone)
 function premiumNames() as Array<Array> {
-    var feed = new FlowFeed(RouteTest.demo()), flow = new UnitsFlow(feed, false);
+    var feed = new FlowFeed(RouteTest.demo()), flow = new UnitsFlow(feed, false), tracker = feed.tracker;
     return [
         ["Recorder", $ has :Recorder], ["FitSession", $ has :FitSession], ["FitField", $ has :FitField],
         ["GarminSession", $ has :GarminSession], ["Spoken", $ has :Spoken], ["Ask", $ has :Ask],
@@ -82,7 +82,17 @@ function premiumNames() as Array<Array> {
         ["Pages.sectionCount", Pages has :sectionCount], ["Widgets.headFigures", Widgets has :headFigures],
         ["Widgets.sectionAltitudes", Widgets has :sectionAltitudes],
         ["FlowMenus.phoneConnected", flow has :phoneConnected],
-        ["Route.hasTimes", RouteTest.demo() has :hasTimes]
+        ["Route.hasTimes", RouteTest.demo() has :hasTimes],
+        // The independent review's second round on PR #318: what Lite would compute for Premium's pages
+        // alone (a producer lite-reach.py cannot see, being called).
+        ["Drain", $ has :Drain], ["Tracker.drain", tracker has :drain], ["Tracker.gradeS", tracker has :gradeS],
+        ["Tracker.noGrades", Tracker has :noGrades], ["Tracker.keptGrades", Tracker has :keptGrades],
+        ["Tracker.bounds", tracker has :bounds], ["Tracker.onFerrata", tracker has :onFerrata],
+        ["Climb.ferrataSums", Climb has :ferrataSums], ["Climb.FERRATA_UP", Climb has :FERRATA_UP],
+        ["Route.destination", RouteTest.demo() has :destination],
+        ["Route.destinationOf", RouteTest.demo() has :destinationOf],
+        ["Numbers.drain", Numbers has :drain], ["Numbers.previous", Numbers has :previous],
+        ["Numbers.gradeS", Numbers has :gradeS]
     ] as Array<Array>;
 }
 

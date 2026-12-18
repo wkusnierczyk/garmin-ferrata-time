@@ -166,15 +166,16 @@ class Feed {
     function readPreviousClimb() as Void {}
 
     // The route's previous climb for page 33 (#74): this one, when it recorded and passed a section
-    // boundary past the head (b, Tracker.bounds); a climb that never left the approach or the head
+    // boundary past the head (Tracker.bounds); a climb that never left the approach or the head
     // keeps the last.
     (:premium)
-    function keepPrevious(b as Array<Number>) as Void {
+    function keepPrevious() as Void {
+        var b = tracker.bounds;
         if (records() && b.size() >= 2) { storePrevious(route.id, b); }
     }
 
     (:lite)
-    function keepPrevious(b as Array<Number>) as Void {}
+    function keepPrevious() as Void {}
 
     // Times read back, checked against a ferrata of n sections: an array of 2 to n + 1 whole seconds,
     // from 0 at the head, never decreasing; else null (storage that cannot be read, or a route file
@@ -450,7 +451,7 @@ class Feed {
     // then.
     function save() as Boolean {
         if (!recorder.save(tracker)) { return false; }
-        keepPrevious(tracker.bounds);
+        keepPrevious();
         changed = true;
         recorder = new NullRecorder();
         input.rewind();

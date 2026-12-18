@@ -54,7 +54,7 @@ module GradeTimeTest {
     // two sections together, C's, none to the rest; the rows and the rest's time add up to the
     // ferrata's active time, page 16's stopwatch. At the guidebook's pace about 20 minutes in B and
     // 20 in C, to a reading at each boundary.
-    (:test)
+    (:premium, :test)
     function eachReadingCountsInTheGradeOfThePlace(logger as Logger) as Boolean {
         var t = new Tracker(route()), want = Tracker.noGrades();
         t.start(:head, reading(0));
@@ -71,7 +71,7 @@ module GradeTimeTest {
     // A pause counts in no grade, nor does an auto pause (#208), whose time is not the activity's: the
     // count grows by the active time only, the place's grade's, the time standing before the stop is
     // seen included (the timer is not paused back in time).
-    (:test)
+    (:premium, :test)
     function pausesCountInNone(logger as Logger) as Boolean {
         var t = new Tracker(route()), want = Tracker.noGrades();
         t.start(:head, reading(0));
@@ -99,7 +99,7 @@ module GradeTimeTest {
     // The approach counts in no grade (page 20 shows the ferrata's, none started, #90); the ferrata from
     // the head, its first section's grade while the place holds there (no altitude, so time does not
     // move it either; the time is active all the same).
-    (:test)
+    (:premium, :test)
     function theApproachCountsInNone(logger as Logger) as Boolean {
         var t = new Tracker(RouteTest.demo());
         t.start(:approachPoint, new Reading(1270.0, null, null, 0));
@@ -120,7 +120,7 @@ module GradeTimeTest {
     // before them resumes with none, and one with them out of range (not 13, a negative, not a whole
     // number, more than the ferrata's active time in all, a sum that would wrap a 32-bit Number past
     // it) with none either: the climb kept, the count starting again from the resume.
-    (:test)
+    (:premium, :test)
     function keptThroughAResume(logger as Logger) as Boolean {
         var r = route(), t = new Tracker(r), want = Tracker.noGrades();
         t.start(:head, reading(0));

@@ -99,7 +99,7 @@ module AutoPauseTest {
     // walking: about 180 m on from where the standing began (less the seconds of walking the
     // detection counts as resting either side of the stop), not 300 (the 2 minutes before the stop
     // was seen kept as progress).
-    (:test)
+    (:premium, :test)
     function aStopSeenHoldsThePlace(logger as Logger) as Boolean {
         var t = new Tracker(RouteTest.made([[100, 100], [600, 0], [100, 100]]));
         t.start(:head, new Reading(1000.0, 46.0, 7.0, 0));

@@ -92,10 +92,27 @@ class View extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // The activity's time per screen is Premium's (#295): Lite records nothing.
+    (:lite)
+    function timeScreen(f as Feed, fl as FlowMenus) as Void {}
+
+    // What only Premium's pages read, set before each frame: the previous climb (page 33) and the
+    // battery's rate (pages 26 and 27). None in Lite (#295).
+    (:premium)
+    function premiumFigures(f as Feed) as Void {
+        Numbers.previous = f.previous;
+        Numbers.previousDemo = f.demo;
+        Numbers.drain = f.tracker.drain;
+    }
+
+    (:lite)
+    function premiumFigures(f as Feed) as Void {}
+
     // The time on each screen, for the activity (#53): the approach's own (F4) and the pages, by number,
     // while the climb is started and no menu is over them; not the ready screen, the menus, the
     // CALIBRATED confirmation or the summary. Auto Pause's toast over the pages or the approach's
     // screen (#218) is that screen's time (the review of PR #220).
+    (:premium)
     function timeScreen(f as Feed, fl as FlowMenus) as Void {
         if (!f.climbing()) { return; }
         var over = fl.toastOverPages();
@@ -143,11 +160,9 @@ class View extends WatchUi.View {
         followPart();
         Pages.selected = sel;
         Numbers.fromTracker(f.tracker, f.startPace());
-        Numbers.previous = f.previous;
-        Numbers.previousDemo = f.demo;
         Numbers.fix = f.tracker.lastFix;
         Numbers.clockOffset = f.input.offset;
-        Numbers.drain = f.tracker.drain;
+        premiumFigures(f);
         Pages.draw(page, d, f.tracker.state());
         Pages.premiumMark(d, page);
         if (dotsMs > 0) { pageDots(d); }

@@ -47,12 +47,21 @@ module SpeedTest {
         Numbers.activeMin = 0.0;
         Numbers.movingMin = 0.0;
         Numbers.climbRate = null;
-        Numbers.previous = null;
-        Numbers.previousDemo = false;
+        cleanPremium();
         Numbers.startD = 0.0;
         Numbers.forget();
         return true;
     }
+
+    // Page 33's previous climb, Premium's (#295).
+    (:premium)
+    function cleanPremium() as Void {
+        Numbers.previous = null;
+        Numbers.previousDemo = false;
+    }
+
+    (:lite)
+    function cleanPremium() as Void {}
 
     function near(a as Float?, b as Float, what as String) as Void {
         Test.assertMessage(a != null && (a - b).abs() < 0.01, what + ": " + a + ", not " + b);
@@ -135,7 +144,7 @@ module SpeedTest {
     }
 
     // The approach has none: the page shows dashes there; the ferrata's starts at the head.
-    (:test)
+    (:premium, :test)
     function noCurrentOnTheApproach(logger as Logger) as Boolean {
         var f = new UnitsFlow(new FlowFeed(RouteTest.demo()), false);
         f.feed.start(:approachPoint);
@@ -152,7 +161,7 @@ module SpeedTest {
 
     // Each section boundary the place reaches takes the ferrata's active seconds then; a jump over two
     // gives both the same; the end's are undone by Resume on the summary.
-    (:test)
+    (:premium, :test)
     function boundariesTakeTheActiveTime(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         var t = new Tracker(wall()), rd = new Reading(1000.0, null, null, 30000);
@@ -225,7 +234,7 @@ module SpeedTest {
     }
 
     // Kept for a resume (#54) with the boundaries; one kept before them resumes without.
-    (:test)
+    (:premium, :test)
     function boundariesKeptForAResume(logger as Logger) as Boolean {
         var r = wall(), rd = new Reading(1000.0, null, null, 30000);
         Climb.use(r, :ferrata);
@@ -263,7 +272,7 @@ module SpeedTest {
     }
 
     // After the approach the boundaries count the ferrata's own active time, from 0 at the head.
-    (:test)
+    (:premium, :test)
     function boundariesAfterTheApproach(logger as Logger) as Boolean {
         var r = RouteTest.demo(), t = new Tracker(r);
         t.start(:approachPoint, new Reading(1270.0, null, null, 30000));

@@ -144,9 +144,16 @@ module Numbers {
     // active time, and on the approach the rest of it (toHead); the whole activity's time, resting time
     // and stops (pages 35 and 36); the time counted in each grade (page 20, #171); and the ferrata's
     // starting pace.
+    // Page 20's count, the tracker's (Premium's, #295).
+    (:premium)
+    function gradesFrom(t as Tracker) as Void { gradeS = t.gradeS; }
+
+    (:lite)
+    function gradesFrom(t as Tracker) as Void {}
+
     function fromTracker(t as Tracker, pace as Float) as Void {
         activeMin = (t.activeS - t.partActiveS) / 60.0;
-        gradeS = t.gradeS;
+        gradesFrom(t);
         movingMin = t.movingS() / 60.0;
         totalMin = t.actS() / 60.0;
         restMin = t.resting() / 60.0;
@@ -443,6 +450,7 @@ module Numbers {
     }
 
     // The tracker's seconds in each grade (Tracker.gradeS, #171), set by fromTracker; null before.
+    (:premium)
     var gradeS as Array<Number>? = null;
 
     // Page 20: the minutes spent in each grade so far, by grade (0 the walk to 12 F/G), as the tracker
@@ -1285,6 +1293,7 @@ module Numbers {
 
     // The tracker's battery readings (Tracker.drain), set by the view before each frame; null where
     // there are none (the tests), when the watch's charge now and the starting rate are taken.
+    (:premium)
     var drain as Drain? = null;
 
     // The rows drawn (batteryGeometry), by page, worked out once per part and again when page 27's
@@ -2096,7 +2105,9 @@ module Numbers {
     // last saved climb passed (Feed.previous), null without one; in Ferrata Demo, which never saves,
     // demo data instead (previousDemo): a steady 1.15 of the guidebook's time, as the mock. Set by the
     // view before each frame.
+    (:premium)
     var previous as Array<Number>? = null;
+    (:premium)
     var previousDemo as Boolean = false;
     (:premium)
     const PREVIOUS_DEMO = 1.15;

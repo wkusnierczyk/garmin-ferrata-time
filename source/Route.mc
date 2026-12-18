@@ -25,8 +25,10 @@ class Route {
     // 27: [the walk, in minutes (Float); the ride, :cable (a cable car), :bus or :car (the climber's
     // own); the emergency number, or null; the last departures by date range, [from, to, the minute of
     // the day] with from and to as month * 100 + day, or null without them]. Null when the file has
-    // none, or one the app cannot read (destinationOf).
-    var destination as Array?;
+    // none, or one the app cannot read (destinationOf). Premium's, as pages 22 to 27 are (#295): Lite
+    // reads none.
+    (:premium)
+    var destination as Array? = null;
 
     function initialize(data as Dictionary) {
         id = data["id"] as String;
@@ -39,8 +41,14 @@ class Route {
         sections = data["sections"] as Array<Dictionary>;
         points = data["points"] as Array<Dictionary>;
         track = data["track"] as Array<Array<Numeric> >?;
-        destination = destinationOf(data["destination"] as Object?);
+        readDestination(data);
     }
+
+    (:premium)
+    function readDestination(data as Dictionary) as Void { destination = destinationOf(data["destination"] as Object?); }
+
+    (:lite)
+    function readDestination(data as Dictionary) as Void {}
 
     // The route in data, or null when the app cannot read it: another format (this app reads format
     // 1), units other than metres (a route declares them, never assumed: the route tool converts, #143),
@@ -114,6 +122,7 @@ class Route {
     // HH:MM. The route tool checks the rest (the ranges apart, the dates real). A destination the app
     // cannot read is left out and the route climbed without it, as it feeds only pages 22 to 27. The
     // rides by the names the route tool writes (tools/route.py, RIDES), and their signs.
+    (:premium)
     static function destinationOf(d as Object?) as Array? {
         if (!(d instanceof Dictionary)) { return null; }
         var rides = ["cable car", "bus", "car"] as Array<String>, signs = [:cable, :bus, :car] as Array<Symbol>;
@@ -139,6 +148,7 @@ class Route {
 
     // Two numbers of two digits each, written with the separator sep between them (a date MM-DD, a time
     // HH:MM), or null when v is not that.
+    (:premium)
     static function clockPair(v as Object?, sep as String) as [Number, Number]? {
         if (!(v instanceof String) || v.length() != 5 || !sep.equals(v.substring(2, 3))) { return null; }
         var a = digitsOf(v.substring(0, 2) as String), b = digitsOf(v.substring(3, 5) as String);
@@ -146,6 +156,7 @@ class Route {
     }
 
     // The number s writes in digits alone, or null when it holds anything else.
+    (:premium)
     static function digitsOf(s as String) as Number? {
         var c = s.toCharArray();
         for (var i = 0; i < c.size(); i++) {

@@ -40,8 +40,11 @@ module Climb {
     // The ferrata's height gained and guidebook minutes in each grade (0 the walk to 12 F/G), and
     // whether it has the grade, whichever part is in use: page 37 shows the hard climbing still ahead,
     // and on the approach that is the whole ferrata (#76). A rest counts in none.
+    (:premium)
     var FERRATA_UP as Array<Number> = [] as Array<Number>;
+    (:premium)
     var FERRATA_MIN as Array<Number> = [] as Array<Number>;
+    (:premium)
     var FERRATA_HAS as Array<Boolean> = [] as Array<Boolean>;
     // The ferrata's points pages 28 to 31 count down to, whichever part is in use (on the approach the
     // whole ferrata is ahead, #90), by kind: 0 the exits, 1 the rests (the start of each rest stretch),
@@ -110,7 +113,7 @@ module Climb {
             SIDE[i] = (s["side"] as Numeric).toFloat();
         }
         cumD = null; cumU = null; cumM = null; cumN = null; cumW = null; netRange = null;
-        ferrataSums(r.sections);
+        premiumSums(r.sections);
         ferrataPoints(r);
         Widgets.forgetRoute();
         forgetSpoken();
@@ -145,8 +148,16 @@ module Climb {
         }
     }
 
+    // Page 37's sums (#295: Premium's, as the page is; Lite works none out).
+    (:premium)
+    function premiumSums(list as Array<Dictionary>) as Void { ferrataSums(list); }
+
+    (:lite)
+    function premiumSums(list as Array<Dictionary>) as Void {}
+
     // FERRATA_UP, FERRATA_MIN and FERRATA_HAS from the ferrata's sections, keyed as GRADE (gradeOf),
     // so page 37 subtracts what pages 20 and 21 count done, keyed by GRADE, grade for grade.
+    (:premium)
     function ferrataSums(list as Array<Dictionary>) as Void {
         FERRATA_UP = new Array<Number>[13];
         FERRATA_MIN = new Array<Number>[13];
