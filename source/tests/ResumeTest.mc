@@ -597,6 +597,20 @@ module ResumeTest {
         return true;
     }
 
+    // A climb kept on a route Lite only lists by name, tagged Premium (the development build's switch
+    // turned to Lite after a climb on the Sulzfluh, #295), is not on the watch for Lite: dropped, as
+    // one on a route gone.
+    (:test, :lite)
+    function liteDropsAClimbOnAPremiumRoute(logger as Logger) as Boolean {
+        var d = walked().kept() as Dictionary, list = Routes.load();
+        Test.assertEqualMessage(Resume.offered(d, list, Resume.now(), Resume.today()), -1, "its route is not on the watch");
+        d["route"] = "daubenhorn";
+        Test.assertEqualMessage(Resume.offered(d, list, Resume.now(), Resume.today()), 0, "the Daubenhorn's is offered");
+        d["route"] = "sulzfluh";
+        Test.assertEqualMessage(Resume.offered(d, list, Resume.now(), Resume.today()), -1, "the Sulzfluh's is not");
+        return true;
+    }
+
     // An ended climb is not kept, and closing the app then saves its activity.
     (:test)
     function closingAnEndedClimb(logger as Logger) as Boolean {
