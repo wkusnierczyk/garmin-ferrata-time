@@ -44,8 +44,21 @@ enum class Question(val id: String, val row: String?, private val pattern: Strin
          */
         private val NEXT_KIND = Regex("""\bnext (rest|danger|grade|section|bit|part|stretch|pitch)\b""")
 
-        /** A question about the cues, "is the feedback on?": not a command, and not understood. */
-        private val STATUS = Regex("""^ *(is|are|was|were)\b""")
+        /**
+         * A question about the cues, by its form (Codex on PR #306): a question word or an auxiliary
+         * first, negated or not, after a filler ("is the feedback on?", "isn't it on?", "do I have
+         * feedback on?", "have I got the cues on?", "did I turn it off?"). Not a command, and not
+         * understood. A request with can, could, will or would ("can you turn off the feedback") is a
+         * command, and so is one with please.
+         */
+        private val STATUS = Regex(
+            """^ *(?:(?:hey|ok|okay|so|and|um|uh|now|well) +)*""" +
+                """(?:is|are|was|were|am|isn't|aren't|wasn't|weren't|isnt|arent|do|does|did|don't|doesn't|didn't|dont|doesnt|didnt|""" +
+                """have|has|had|haven't|hasn't|havent|hasnt|what|what's|whats|which|why|how|how's|hows|when|where|who|should|shall)\b""",
+        )
+
+        /** Say what's ahead, by its name. */
+        private val SAY_AHEAD = Regex("""\bsay what'?s ahead\b""")
 
         /** What the spoken cues are called: Say what's ahead, feedback, the cues. */
         private val CUES = Regex("""\b(say what'?s ahead|feedback|cues?|spoken)\b""")
@@ -61,6 +74,8 @@ enum class Question(val id: String, val row: String?, private val pattern: Strin
             return when {
                 AHEAD_OFF.regex.containsMatchIn(s) -> AHEAD_OFF
                 AHEAD_ON.regex.containsMatchIn(s) -> AHEAD_ON
+                // Asked to say what's ahead, with no on or off: the question (Codex on PR #306).
+                SAY_AHEAD.containsMatchIn(s) -> NEXT
                 else -> null
             }
         }
