@@ -330,4 +330,16 @@ module Symbols {
         d.seg(cx - r, cy - r, cx + r, cy + r, pen, c, true);
         d.seg(cx + r, cy - r, cx - r, cy + r, pen, c, true);
     }
+
+    // Voice mode's microphone (#232; the mock-up mocks/voice-mode's): a capsule, the cradle under it and
+    // its stem, in a box of size k centred on (cx, cy). On the Speak and Ask rows, and over LISTENING
+    // and HEARD.
+    function mic(d as Draw, cx as Float, cy as Float, k as Float, c as Number) as Void {
+        d.roundRect(cx - k * 0.28, cy - k * 0.9, k * 0.56, k * 1.15, k * 0.28, c);
+        var pen = k * 0.13, r = k * 0.55;
+        d.ink(c);
+        d.dc.setPenWidth(d.s(pen) < 1 ? 1 : d.s(pen));
+        d.dc.drawArc(d.s(cx), d.s(cy - k * 0.1), d.s(r), Graphics.ARC_COUNTER_CLOCKWISE, 180, 360);
+        d.seg(cx, cy + k * 0.45, cx, cy + k * 0.75, pen, c, true);
+    }
 }

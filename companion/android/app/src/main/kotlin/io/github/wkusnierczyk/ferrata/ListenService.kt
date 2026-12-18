@@ -17,13 +17,19 @@ import io.github.wkusnierczyk.ferrata.audio.CuePlayer
 import io.github.wkusnierczyk.ferrata.audio.VoiceOwner
 import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
+import io.github.wkusnierczyk.ferrata.voice.Recognizer
+import io.github.wkusnierczyk.ferrata.voice.VoiceCheck
+import io.github.wkusnierczyk.ferrata.voice.VoiceSession
 import io.github.wkusnierczyk.ferrata.watch.WatchLink
 
 /**
  * Listening during a climb (80.3, manual): a foreground service of type `connectedDevice`, started
  * by the Listen button, so the watch's cues sound with the screen off and the app may take the
  * audio focus from the background (Android 15 and later). Its notification holds Stop and a test.
- * It stops itself once the climb is saved or discarded.
+ * It stops itself once the climb is saved or discarded. With Ask by voice on and the microphone
+ * allowed (#232), of type `microphone` too, so the recognizer may hear with the screen off: Android
+ * lets an app use the microphone from the background only from a foreground service of that type,
+ * started while the app was on the screen (the Listen button, or the switch while listening).
  */
 class ListenService : Service() {
     private lateinit var player: CuePlayer
@@ -32,7 +38,19 @@ class ListenService : Service() {
     override fun onCreate() {
         super.onCreate()
         player = CuePlayer(this, VoiceOwner.LISTEN)
+        voice = VoiceSession(
+            ready = { VoiceCheck.state.value.ready },
+            listener = Recognizer(this),
+            say = ::sayAnswer,
+            setAhead = { on ->
+                FerrataApplication.settings.update { it.copy(sayAhead = on) }
+                WatchLink.helloChanged()
+            },
+            record = WatchLink::recordAsk,
+        )
     }
+
+    private lateinit var voice: VoiceSession
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -46,17 +64,42 @@ class ListenService : Service() {
                 return START_NOT_STICKY
             }
         }
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            notification(),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0,
-        )
+        foreground()
+        if (intent?.action == ACTION_REFRESH) {
+            // Ask by voice turned off while the phone listens for a question: it stops (Codex on #306).
+            voice.recheck()
+            return START_NOT_STICKY
+        }
+        VoiceCheck.refresh(this)
         WatchLink.start(this)
+        WatchLink.voice = voice
         WatchLink.cueHandler = { cue, id -> play(cue.moment, cue.quiet, id = id, joined = cue.joined) }
         WatchLink.aheadHandler = { items, id -> say(items, id) }
         WatchLink.setListening(true)
         return START_NOT_STICKY
+    }
+
+    /**
+     * In the foreground, of type `connectedDevice`, and `microphone` while Ask by voice may listen
+     * (#232): its switch on and the microphone allowed. Again when the switch changes while listening
+     * ([refresh]); should Android refuse the microphone's type, without it.
+     */
+    private fun foreground() {
+        val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && settings.value.askByVoice && Recognizer.microphone(this)) {
+            val both = device or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            if (runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), both) }.isSuccess) return
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), device)
+    }
+
+    /**
+     * Says an answer the watch worked out, or what voice mode has to say (#232), in words, as a
+     * spoken cue is said, as Play cues on this phone and the volume allow.
+     */
+    private fun sayAnswer(words: String) {
+        val now = settings.value
+        if (CueAction.of(false, now.playOnPhone, now.volume) == CueAction.PLAY) player.say(words, now)
     }
 
     /**
@@ -116,6 +159,8 @@ class ListenService : Service() {
         WatchLink.setListening(false)
         WatchLink.cueHandler = null
         WatchLink.aheadHandler = null
+        if (WatchLink.voice === voice) WatchLink.voice = null
+        voice.cancel()
     }
 
     override fun onDestroy() {
@@ -160,10 +205,20 @@ class ListenService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "io.github.wkusnierczyk.ferrata.STOP"
         private const val ACTION_TEST = "io.github.wkusnierczyk.ferrata.TEST"
+        private const val ACTION_REFRESH = "io.github.wkusnierczyk.ferrata.REFRESH"
 
         /** Starts listening: from the app, on screen, as Android 12 and later require. */
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, ListenService::class.java))
+
+        /**
+         * Ask by voice changed while listening (#232): the service's types again, the microphone's with
+         * it or without, from the app on the screen. Nothing while not listening.
+         */
+        fun refresh(context: Context) {
+            if (!WatchLink.state.value.listening) return
+            context.startService(Intent(context, ListenService::class.java).setAction(ACTION_REFRESH))
+        }
 
         fun stop(context: Context) {
             context.startService(Intent(context, ListenService::class.java).setAction(ACTION_STOP))

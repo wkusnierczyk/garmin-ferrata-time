@@ -30,6 +30,11 @@ data class SettingsState(
      * watch for them while it is on; they are spoken in Sounds too.
      */
     val sayAhead: Boolean = false,
+    /**
+     * 232.7 A: Ask by voice (#232), off by default: Speak on the watch's Ask list, the phone listening
+     * with its on-device recognizer. Turning it on asks for the microphone.
+     */
+    val askByVoice: Boolean = false,
     /** The first-run checklist has been passed once. */
     val setupDone: Boolean = false,
 )
@@ -46,6 +51,7 @@ class Settings(context: Context) {
         volume = prefs.getInt(VOLUME, 80).coerceIn(0, 100),
         style = enumOr(prefs.getString(STYLE, null), CueStyle.VOICE),
         sayAhead = prefs.getBoolean(AHEAD, false),
+        askByVoice = prefs.getBoolean(ASK, false),
         setupDone = prefs.getBoolean(SETUP, false),
     )
 
@@ -57,6 +63,7 @@ class Settings(context: Context) {
             putInt(VOLUME, new.volume)
             putString(STYLE, new.style.name)
             putBoolean(AHEAD, new.sayAhead)
+            putBoolean(ASK, new.askByVoice)
             putBoolean(SETUP, new.setupDone)
         }
         state.value = new
@@ -68,6 +75,7 @@ class Settings(context: Context) {
         const val VOLUME = "volume"
         const val STYLE = "style"
         const val AHEAD = "say_ahead"
+        const val ASK = "ask_by_voice"
         const val SETUP = "setup_done"
 
         inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

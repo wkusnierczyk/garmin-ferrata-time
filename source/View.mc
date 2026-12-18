@@ -12,8 +12,7 @@ import Toybox.Lang;
 // end and while anything of it is open; the pages have it on the ferrata.
 class View extends WatchUi.View {
 
-    // The page dots show for this long after the view appears (the app opening, or coming back from
-    // the Ask list) or the page changes; counted down by the timer, not by the system clock, which wraps.
+    // The page dots show for this long after the view appears (the app opening) or the page changes; counted down by the timer, not by the system clock, which wraps.
     const DOTS_MS = 2000;
 
     // The place in the page cycle, from 0 (Pages.pageAt gives the page drawn): one of the pages on
@@ -112,12 +111,6 @@ class View extends WatchUi.View {
     function toastOff() as Void {
         var fl = flow;
         if (fl != null && fl.toastOverPages() && !fl.screenUnder()) { fl.closeToast(); }
-    }
-
-    // The climber opened a menu (the Ask list), for the activity (#53).
-    function menuOpened() as Void {
-        var f = feed;
-        if (f != null) { f.recorder.menuOpened(false); }
     }
 
     // After Back on the route list, or on the ready screen with one route (#121, #141), the app leaves.
@@ -267,6 +260,14 @@ class View extends WatchUi.View {
     function openPageMenu() as Boolean {
         var fl = flow;
         if (fl == null || !fl.openPageMenu(page)) { return false; }
+        WatchUi.requestUpdate();
+        return true;
+    }
+
+    // Holding Up off pages 20 and 21: the Ask list (#232, FlowMenus.openAsk); false where none opens.
+    function openAsk() as Boolean {
+        var fl = flow;
+        if (fl == null || !fl.openAsk()) { return false; }
         WatchUi.requestUpdate();
         return true;
     }

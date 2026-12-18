@@ -33,17 +33,23 @@ import io.github.wkusnierczyk.ferrata.protocol.Ahead
 import io.github.wkusnierczyk.ferrata.protocol.Moment
 import io.github.wkusnierczyk.ferrata.protocol.PhoneFeature
 import io.github.wkusnierczyk.ferrata.ui.AboutScreen
+import io.github.wkusnierczyk.ferrata.ui.AskByVoice
 import io.github.wkusnierczyk.ferrata.ui.ClimbScreen
 import io.github.wkusnierczyk.ferrata.ui.FerrataTheme
 import io.github.wkusnierczyk.ferrata.ui.Notifications
 import io.github.wkusnierczyk.ferrata.ui.PagesScreen
 import io.github.wkusnierczyk.ferrata.ui.SetupScreen
+import io.github.wkusnierczyk.ferrata.voice.Recognizer
+import io.github.wkusnierczyk.ferrata.voice.VoiceCheck
 import io.github.wkusnierczyk.ferrata.watch.GarminConnect
 import io.github.wkusnierczyk.ferrata.watch.WatchLink
 
 /** The app's one activity: the setup checklist (first run), the climb screen, Pages, and About. */
 class MainActivity : ComponentActivity() {
     private lateinit var tester: CuePlayer
+
+    /** Whether the microphone was allowed when the app last came to the front (#232). */
+    private var lastMicrophone: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +75,13 @@ class MainActivity : ComponentActivity() {
             notificationsAllowed = it
             askedForNotifications = true
         }
+        // Ask by voice (#232): turning it on asks for the microphone; refused, the switch stays off.
+        val voiceInfo by VoiceCheck.state.collectAsStateWithLifecycle()
+        var micRefused by rememberSaveable { mutableStateOf(false) }
+        val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            micRefused = !granted
+            if (granted) setAskByVoice(true)
+        }
         val voices by VoiceStatus.settled.collectAsStateWithLifecycle()
         // The listening service's voice while it listens: its cues are the climb's.
         val voice = shownVoice(voices[VoiceOwner.TEST], voices[VoiceOwner.LISTEN], link.listening)
@@ -78,6 +91,16 @@ class MainActivity : ComponentActivity() {
             // A voice may have been installed meanwhile, in Android's text-to-speech settings: every
             // live player looks again, the listening service's too.
             VoiceStatus.recheckAll()
+            // The microphone or the offline English pack may have changed meanwhile (#232); the
+            // microphone allowed or taken away in Android's settings renews the listening service's
+            // types, so it hears with the screen off (the review of PR #306).
+            VoiceCheck.refresh(this@MainActivity)
+            val microphone = Recognizer.microphone(this@MainActivity)
+            if (microphone) micRefused = false
+            if (microphone != lastMicrophone) {
+                lastMicrophone = microphone
+                ListenService.refresh(this@MainActivity)
+            }
         }
         // The checklist comes back whenever Garmin Connect or the watch goes missing.
         val missing = link.garminConnect in listOf(GarminConnect.NOT_INSTALLED, GarminConnect.UPGRADE_NEEDED) ||
@@ -130,13 +153,31 @@ class MainActivity : ComponentActivity() {
                 onSettings = { change ->
                     val ahead = FerrataApplication.settings.value.sayAhead
                     FerrataApplication.settings.update(change)
-                    if (FerrataApplication.settings.value.sayAhead != ahead) WatchLink.aheadChanged()
+                    if (FerrataApplication.settings.value.sayAhead != ahead) WatchLink.helloChanged()
                 },
                 onTest = { moment -> test(moment) },
                 onTestAhead = { testAhead() },
                 onNotifications = askOrOpen,
                 onPages = { screen = Screen.PAGES },
                 onAbout = { screen = Screen.ABOUT },
+                ask = AskByVoice(
+                    info = voiceInfo,
+                    headset = Recognizer.headset(this),
+                    refused = micRefused,
+                    onSwitch = { on ->
+                        if (on && !Recognizer.microphone(this)) {
+                            askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+                        } else {
+                            setAskByVoice(on)
+                        }
+                    },
+                    onDownload = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        { Recognizer.downloadPack(this) }
+                    } else {
+                        null
+                    },
+                    onAppSettings = { openAppSettings() },
+                ),
             )
             Screen.PAGES -> PagesScreen(
                 pages = pages,
@@ -193,6 +234,22 @@ class MainActivity : ComponentActivity() {
             line.first(tester.styleNow(CueStyle.VOICE))
         }
         WatchLink.recordTest(items, outcome, id)
+    }
+
+    /**
+     * Ask by voice on or off (#232): kept, looked at again (the hello offers Speak from it), and the
+     * listening service's types again, with the microphone's or without.
+     */
+    private fun setAskByVoice(on: Boolean) {
+        FerrataApplication.settings.update { it.copy(askByVoice = on) }
+        VoiceCheck.refresh(this)
+        ListenService.refresh(this)
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).setData("package:$packageName".toUri()),
+        )
     }
 
     private fun notificationsAllowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
