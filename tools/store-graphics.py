@@ -33,9 +33,9 @@ Each hero is ghg's own file, written at its size (--size), not resized here. The
 
 Ferrata Premium's (--premium) are the same kinds under its own names (FerrataPremiumCover.png,
 FerrataPremium1.png and so on), with page 20 in page 5's place in the gallery and the hero; its small
-hero is the README's banner. Its cover is the logo's design/logo/store-premium.svg, Ferrata's store
-icon with the family's Premium mark, a gold star on a black disc in the top-right corner (playbook,
-reference/graphics.md: Lite's cover is Premium's without the star).
+hero is the README's banner. Its cover is Ferrata's, design/logo/store-ferrata.svg, with no star: the
+owner's decision on #255 (2026-12-17), unlike the faces' Premium covers. Its launcher icon has the
+star (tools/launcher_icon.py).
 
 Ferrata Demo's (--demo) are Premium's pictures under its own names (FerrataDemoCover.png,
 FerrataDemo1.png and so on), since the demo shows every page (#255): its cover is the logo's
@@ -116,7 +116,7 @@ APPS = {
     "lite": {"out": ROOT / "store" / "lite" / "graphics", "name": "Ferrata",
              "cover": LOGO / "store-ferrata.svg", "gallery": LITE_GALLERY, "hero": ["3", "5", "1", "16"]},
     "premium": {"out": ROOT / "store" / "premium" / "graphics", "name": "FerrataPremium",
-                "cover": LOGO / "store-premium.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"]},
+                "cover": LOGO / "store-ferrata.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"]},
     "demo": {"out": ROOT / "store" / "demo" / "graphics", "name": "FerrataDemo",
              "cover": LOGO / "phone-play.svg", "gallery": GALLERY, "hero": ["3", "20", "1", "16"]},
 }

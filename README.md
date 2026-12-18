@@ -54,7 +54,7 @@ From 0.6.0 Ferrata comes in two editions, built from one source tree as two Conn
 
 | | Ferrata | Ferrata Premium |
 |:--|:--|:--|
-| Store cover | <img src="store/lite/graphics/FerrataCover.png" width="80" alt="Ferrata's cover: a white mountain and a rust route on black"> | <img src="store/premium/graphics/FerrataPremiumCover.png" width="80" alt="Ferrata Premium's cover: Ferrata's with a gold star in the top-right corner"> |
+| Store cover | <img src="store/lite/graphics/FerrataCover.png" width="80" alt="Ferrata's cover: a white mountain and a rust route on black"> | <img src="store/premium/graphics/FerrataPremiumCover.png" width="80" alt="Ferrata Premium's cover: Ferrata's, a white mountain and a rust route on black"> |
 | Routes | the Daubenhorn | every bundled route: the Daubenhorn and the Sulzfluh |
 | Recording | none: the climb is shown live, and nothing is saved to Garmin Connect | each climb saved as a Mountaineering activity, with Ferrata's own fields ([Recording](docs/recording.md)) |
 | Pages | the approach (F4); the route (1 to 4); the grades ahead (5 to 7); the current grade (14); done and left (16, 16L); what is ahead (28 to 31); the vertical speed (32P); moving and resting (36) | every page: also the gauges and the section preview (12, 13, 15); each figure done and left on its own (17 to 19, 17L to 19L); per grade (20, 21); time, light and battery (22 to 27); pace against the guidebook, your last climb and a partner (32 to 34); moving and resting side by side (35); the hard grades ahead (37) |

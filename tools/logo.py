@@ -18,17 +18,17 @@ owner's picks, 2026-12-17, on #264):
     store-ferrata.svg    Ferrata's Connect IQ store icon: black ground, white mountain, rust route
                          (Ferrata Demo's is phone-play.svg)
     watch-premium.svg    Ferrata Premium's launcher icon: watch-ferrata.svg with the gold star
-    store-premium.svg    Ferrata Premium's store icon: store-ferrata.svg with the gold star
     site-mark-light.svg  the product page's mark, rust, cropped to the mountain; on the page it is
     site-mark-dark.svg   inline (site_mark()) and takes the site's --accent, these are its two colours
     favicon.svg          the site's tab icon: the mark, rust, #ff7a4a in a dark browser (written to
                          docs/favicon.svg too)
 
-Ferrata Premium's icon and store icon are Ferrata's with the family's Premium mark (#298; playbook,
-reference/graphics.md, #189 and #220): a five-point gold star in the top-right corner on a black
-disc, the star 0.19 of the edge, as Matrix Time, Heartrate Time and Rockits have it, so the two
-editions differ by the star alone. Drawn here, in the SVG, so rsvg-convert draws the icons and the
-cover in one pass, as it draws the others.
+Ferrata Premium's launcher icon is Ferrata's with the family's Premium mark (#298; playbook,
+reference/graphics.md, #189): a five-point gold star in the top-right corner on a black disc, the
+star 0.19 of the edge, as Matrix Time, Heartrate Time and Rockits have it. Drawn here, in the SVG, so
+rsvg-convert draws the icons in one pass, as it draws the others. Its store cover has no star: it is
+Ferrata's, store-ferrata.svg, as the owner decided on #255 (2026-12-17), unlike the faces' Premium
+covers.
 
 A vector drawable cannot mask, so the phone's one-colour icons take the cut-out as an outline:
 outline() is the mountain and the route's outline, a stroke with round joins and a disc at each end,
@@ -162,15 +162,13 @@ def designs():
     """Every design, file name to SVG."""
     dark = f"<style>@media (prefers-color-scheme: dark) {{ .m {{ fill: {SITE_DARK}; }} }}</style>"
     watch = drawing(THICKER, 1.2, BRIGHT, "#000")
-    store = f'<rect width="48" height="48" fill="#000000"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'
     return {
         "watch-ferrata.svg": svg(watch),
         "watch-premium.svg": svg(watch + star()),
         "watch-demo.svg": svg(f'<circle cx="24" cy="24" r="24" fill="{BRIGHT}"/>{drawing(THICKER, 0.95, "#000", BRIGHT)}'),
         "phone-play.svg": svg(f'<rect width="48" height="48" fill="{RUST}"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
         "phone-mono.svg": cut_out("#000000", "0 0 48 48", CENTRE),
-        "store-ferrata.svg": svg(store),
-        "store-premium.svg": svg(store + star()),
+        "store-ferrata.svg": svg(f'<rect width="48" height="48" fill="#000000"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
         "site-mark-light.svg": cut_out(RUST, MARK_BOX, ""),
         "site-mark-dark.svg": cut_out(SITE_DARK, MARK_BOX, ""),
         "favicon.svg": cut_out(RUST, "0 0 48 48", CENTRE, dark),
