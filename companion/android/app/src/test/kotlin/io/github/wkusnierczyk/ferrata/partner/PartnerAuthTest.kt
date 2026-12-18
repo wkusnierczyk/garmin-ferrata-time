@@ -27,8 +27,8 @@ class PartnerAuthTest {
 
     @Test
     fun `each phone's proof of the other's nonce passes there`() {
-        val mine = "0a0a0a0a0a0a0a0a"
-        val theirs = "0b0b0b0b0b0b0b0b"
+        val mine = PartnerAuth.newHalf()
+        val theirs = PartnerAuth.newHalf()
         // What this phone sends, the other checks: its nonce is the other's "mine".
         val sent = PartnerAuth.proof(key, token, forNonce = theirs, fromNonce = mine)
         assertTrue(PartnerAuth.verify(key, token, mine = theirs, theirs = mine, proof = sent))
@@ -36,8 +36,8 @@ class PartnerAuthTest {
 
     @Test
     fun `a reflected proof, another key, another connection or the same nonce fail`() {
-        val mine = "0a0a0a0a0a0a0a0a"
-        val theirs = "0b0b0b0b0b0b0b0b"
+        val mine = PartnerAuth.newHalf()
+        val theirs = PartnerAuth.newHalf()
         val mineProof = PartnerAuth.proof(key, token, forNonce = theirs, fromNonce = mine)
         assertFalse("its own proof sent back", PartnerAuth.verify(key, token, mine = mine, theirs = theirs, proof = mineProof))
         val other = PartnerAuth.key(a, a)
@@ -48,5 +48,31 @@ class PartnerAuthTest {
         val same = PartnerAuth.proof(key, token, forNonce = mine, fromNonce = mine)
         assertFalse("the nonce echoed", PartnerAuth.verify(key, token, mine = mine, theirs = mine, proof = same))
         assertFalse("junk", PartnerAuth.verify(key, token, mine = mine, theirs = theirs, proof = "zz"))
+    }
+
+    @Test
+    fun `nonces are 32 hex, 16 random bytes, as the wire takes them`() {
+        val n = PartnerAuth.newHalf()
+        assertEquals(32, n.length)
+        assertEquals(Payload.Nonce(n), Wire.parse(Wire.nonce(n)))
+    }
+
+    @Test
+    fun `the advert MAC and a proof are separate domains, one never passing for the other`() {
+        val salt = PartnerAuth.newHalf()
+        val epoch = 2_943_333L
+        val mac = PartnerAuth.advertMac(key, epoch, salt)
+        // A proof made with inputs spelling the same text after its prefix is still another HMAC.
+        val proof = PartnerAuth.proof(key, ByteArray(0), forNonce = "$epoch", fromNonce = salt)
+        assertFalse(proof.startsWith(mac))
+        assertFalse(PartnerAuth.verify(key, ByteArray(0), mine = "$epoch", theirs = salt, proof = mac))
+        assertEquals(16, mac.length)
+    }
+
+    @Test
+    fun `a missing or short connection token is not taken`() {
+        assertFalse(PartnerAuth.tokenOk(null))
+        assertFalse(PartnerAuth.tokenOk(ByteArray(PartnerAuth.MIN_TOKEN - 1)))
+        assertTrue(PartnerAuth.tokenOk(ByteArray(PartnerAuth.MIN_TOKEN)))
     }
 }

@@ -27,12 +27,29 @@ object PartnerAuth {
         return MessageDigest.getInstance("SHA-256").digest("ferrata-partner|$lo|$hi".toByteArray())
     }
 
-    /** The out-of-reach advert's MAC of its [salt]: 8 bytes, hex. */
-    fun advertMac(key: ByteArray, salt: String): String = hmac(key, "advert|$salt").take(16)
+    /** The advert's epoch: ten minutes of the wall clock, so a recorded advert goes stale. */
+    const val EPOCH_MS = 10 * 60_000L
 
-    /** Whether an out-of-reach advert is the partner's: made under this link's key. */
-    fun isPartner(key: ByteArray, advert: Advert.Back): Boolean =
-        MessageDigest.isEqual(advertMac(key, advert.salt).toByteArray(), advert.mac.toByteArray())
+    /** The shortest connection token taken for a proof (Nearby's raw token is far longer than its digits). */
+    const val MIN_TOKEN = 8
+
+    fun epoch(wall: Long): Long = wall / EPOCH_MS
+
+    /** The out-of-reach advert's MAC of its [salt] in [epoch]: 8 bytes, hex. */
+    fun advertMac(key: ByteArray, epoch: Long, salt: String): String = hmac(key, "advert|$epoch|$salt").take(16)
+
+    /**
+     * Whether an out-of-reach advert is the partner's: made under this link's key, in this epoch or the
+     * one before (an advert lasts a burst, which may cross an epoch's end; the phones' clocks may differ
+     * a little); a recording replayed later is not.
+     */
+    fun isPartner(key: ByteArray, advert: Advert.Back, wall: Long): Boolean {
+        val e = epoch(wall)
+        return listOf(e, e - 1).any { MessageDigest.isEqual(advertMac(key, it, advert.salt).toByteArray(), advert.mac.toByteArray()) }
+    }
+
+    /** Whether a connection's raw authentication token is there and long enough to bind a proof to. */
+    fun tokenOk(token: ByteArray?): Boolean = token != null && token.size >= MIN_TOKEN
 
     /** The proof a phone sends: of the other's nonce ([forNonce]), with its own ([fromNonce]), on the connection's [token]. */
     fun proof(key: ByteArray, token: ByteArray, forNonce: String, fromNonce: String): String =
@@ -51,20 +68,4 @@ object PartnerAuth {
     }
 
     private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
-}
-
-/** At most one send every [intervalMs]: the latest kept by the caller, sent when [wait] says 0. */
-class Throttle(private val intervalMs: Long) {
-    private var last: Long? = null
-
-    /** How long, at [now], before the next send may go: 0 for at once. */
-    fun wait(now: Long): Long = last?.let { (it + intervalMs - now).coerceAtLeast(0L) } ?: 0L
-
-    fun sent(now: Long) {
-        last = now
-    }
-
-    fun reset() {
-        last = null
-    }
 }

@@ -45,8 +45,14 @@ object PartnerRules {
     const val BURST_MS = 2 * 60_000L
     const val REST_MS = 3 * 60_000L
 
-    /** A reconnect's proof must come within this long, or the connection ends. */
-    const val PROOF_MS = 20_000L
+    /**
+     * A reconnect's proof must come within this long from the request, or the connection's start on
+     * the phone asked, or it ends: a half-open request holds the advertising phone no longer.
+     */
+    const val PROOF_MS = 8_000L
+
+    /** At most this many payloads that came before this phone's own connection result are kept for it. */
+    const val EARLY_MAX = 4
 
     /** At most this many phones found are listed. */
     const val FOUND_MAX = 8
@@ -116,6 +122,18 @@ object PartnerPermissions {
             add("android.permission.BLUETOOTH_CONNECT")
         }
         if (sdk >= 33) add("android.permission.NEARBY_WIFI_DEVICES")
+    }
+
+    /**
+     * What to ask for, with [granted] already allowed: the rest of [needed], and on Android 12 coarse
+     * location again with fine whenever fine is missing, as Android requires for an upgrade to precise.
+     */
+    fun toAsk(sdk: Int, granted: Set<String>): List<String> {
+        val all = needed(sdk)
+        val missing = all.filterNot { it in granted }
+        val fine = "android.permission.ACCESS_FINE_LOCATION"
+        val coarse = "android.permission.ACCESS_COARSE_LOCATION"
+        return if (sdk in 31..32 && fine in missing) all.filter { it == coarse || it in missing } else missing
     }
 
     /** Whether location is among them, which the card then explains. */

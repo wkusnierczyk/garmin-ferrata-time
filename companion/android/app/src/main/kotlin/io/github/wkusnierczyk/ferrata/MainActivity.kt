@@ -300,8 +300,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The Nearby permissions this Android asks for (#82) not yet allowed. */
-    private fun partnerMissing(): List<String> = PartnerPermissions.needed(Build.VERSION.SDK_INT)
-        .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+    private fun partnerMissing(): List<String> {
+        val sdk = Build.VERSION.SDK_INT
+        val granted = PartnerPermissions.needed(sdk)
+            .filter { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }.toSet()
+        // On Android 12, coarse goes again with fine whenever fine is missing (the reviews of PR #321).
+        return PartnerPermissions.toAsk(sdk, granted)
+    }
 
     private fun openAppSettings() {
         startActivity(

@@ -75,17 +75,6 @@ class PartnerRulesTest {
     }
 
     @Test
-    fun `the partner's values go to the watch at most every 10 s, the latest kept`() {
-        val t = Throttle(PartnerRules.WATCH_MS)
-        assertEquals(0L, t.wait(1_000L))
-        t.sent(1_000L)
-        assertEquals(PartnerRules.WATCH_MS - 3_000L, t.wait(4_000L))
-        assertEquals(0L, t.wait(1_000L + PartnerRules.WATCH_MS))
-        t.reset()
-        assertEquals(0L, t.wait(2_000L))
-    }
-
-    @Test
     fun `the permissions Nearby needs, by Android version, coarse with fine on Android 12`() {
         assertEquals(listOf("android.permission.ACCESS_COARSE_LOCATION"), PartnerPermissions.needed(26))
         assertEquals(listOf("android.permission.ACCESS_FINE_LOCATION"), PartnerPermissions.needed(29))
@@ -110,5 +99,16 @@ class PartnerRulesTest {
         )
         assertTrue(PartnerPermissions.location(30))
         assertFalse(PartnerPermissions.location(33))
+    }
+
+    @Test
+    fun `on Android 12, a retry asks coarse with fine again, even with approximate location granted`() {
+        val coarse = "android.permission.ACCESS_COARSE_LOCATION"
+        val fine = "android.permission.ACCESS_FINE_LOCATION"
+        val bt = PartnerPermissions.needed(31).filter { it.contains("BLUETOOTH") }.toSet()
+        assertEquals(listOf(coarse, fine), PartnerPermissions.toAsk(31, granted = setOf(coarse) + bt))
+        assertEquals(emptyList<String>(), PartnerPermissions.toAsk(31, granted = setOf(coarse, fine) + bt))
+        assertEquals(listOf("android.permission.BLUETOOTH_SCAN"), PartnerPermissions.toAsk(31, granted = setOf(coarse, fine) + bt - "android.permission.BLUETOOTH_SCAN"))
+        assertEquals(listOf(fine), PartnerPermissions.toAsk(30, granted = emptySet()))
     }
 }

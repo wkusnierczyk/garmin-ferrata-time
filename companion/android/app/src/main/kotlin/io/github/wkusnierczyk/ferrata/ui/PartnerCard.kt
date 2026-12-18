@@ -228,7 +228,7 @@ private fun Linked(card: PartnerCard) {
     }
     Text(
         if (lost) "Looking for $name's phone; it links again by itself."
-        else "Shared with $name every 30 s: your name and your vertical speed, now and average.",
+        else "Shared with $name: your name once, when you linked, then your vertical speed, now and average, every 30 s.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -243,11 +243,11 @@ private fun ConfirmDialog(confirm: Confirm, card: PartnerCard) {
         title = { Text("Climb with phone ${confirm.tag}?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Check that your partner's phone shows the same code:")
+                Text("Check that your partner's phone shows the same four digits:")
                 Text(confirm.digits, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Text(
-                    "Your partner sees, every 30 s until either of you finishes: your name, and your vertical speed now and on " +
-                        "average. You see the same of theirs. Nothing is kept or sent anywhere else.",
+                    "Your partner sees your name, once, then your vertical speed now and on average, every 30 s until either of " +
+                        "you finishes. You see the same of theirs. Nothing is kept or sent anywhere else.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (confirm.accepted) Note("Waiting for your partner to accept.")

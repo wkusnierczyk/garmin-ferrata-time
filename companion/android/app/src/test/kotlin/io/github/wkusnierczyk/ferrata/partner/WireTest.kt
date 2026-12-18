@@ -77,15 +77,20 @@ class WireTest {
     }
 
     @Test
-    fun `out of reach, the advert is a fresh salt and its MAC under the link's key`() {
+    fun `out of reach, the advert is a fresh salt and its MAC under the link's key, for the epoch it was made in`() {
         val key = PartnerAuth.key("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100")
-        val advert = Advert.back(key, "a1b2c3d4")
+        val wall = 1_766_000_000_000L
+        val epoch = PartnerAuth.epoch(wall)
+        val advert = Advert.back(key, epoch, "a1b2c3d4a1b2c3d4")
         val parsed = Advert.parse(advert) as Advert.Back
-        assertEquals("a1b2c3d4", parsed.salt)
-        assertTrue("the partner knows it", PartnerAuth.isPartner(key, parsed))
+        assertEquals("a1b2c3d4a1b2c3d4", parsed.salt)
+        assertTrue("the partner knows it", PartnerAuth.isPartner(key, parsed, wall))
+        assertTrue("in the next epoch too", PartnerAuth.isPartner(key, parsed, wall + PartnerAuth.EPOCH_MS))
+        assertFalse("not two epochs on: a replay later is refused", PartnerAuth.isPartner(key, parsed, wall + 2 * PartnerAuth.EPOCH_MS))
         val other = PartnerAuth.key("00112233445566778899aabbccddeeff", "00000000000000000000000000000000")
-        assertFalse("another link's does not", PartnerAuth.isPartner(other, parsed))
-        assertFalse("a new salt, a new advert", Advert.back(key, "a1b2c3d5") == advert)
+        assertFalse("another link's does not", PartnerAuth.isPartner(other, parsed, wall))
+        assertFalse("a new salt, a new advert", Advert.back(key, epoch, "a1b2c3d4a1b2c3d5") == advert)
         assertFalse("the key is not in it", advert.contains("0011"))
+        assertNull("the reconnect request's own name is no advert", Advert.parse(Advert.RECONNECT))
     }
 }

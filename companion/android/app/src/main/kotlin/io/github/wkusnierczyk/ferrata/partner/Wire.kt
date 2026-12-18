@@ -37,7 +37,7 @@ sealed interface Payload {
  *   left out while there is none (the approach, the first minute);
  * - `{"v": 1, "t": "end"}`, the sender stops sharing, so the other phone stops too rather than look
  *   for it;
- * - `{"v": 1, "t": "nonce", "n": "<16 hex>"}` and `{"v": 1, "t": "proof", "p": "<64 hex>"}`, back in
+ * - `{"v": 1, "t": "nonce", "n": "<32 hex>"}` and `{"v": 1, "t": "proof", "p": "<64 hex>"}`, back in
  *   reach, before any value flows ([PartnerAuth]).
  *
  * Its own reader and writer: the objects are flat and tiny, and Android's `org.json` does nothing in
@@ -201,8 +201,9 @@ object Wire {
  * - [Looking]: `F` and a [tag] of four letters and digits drawn at each Find a partner, which the
  *   climber's own card shows ("Your phone shows as 7K3P"), so the partner picks the right phone; the
  *   name goes only over the link, once both accepted.
- * - [Back]: out of reach, `R`, a fresh random [salt] and its [mac] under the link's key, which only the
- *   partner can make and check; a new salt each time it advertises, so outsiders can't follow it.
+ * - [Back]: out of reach, `R`, a fresh random [salt] and its [mac] under the link's key and the
+ *   advert's ten-minute epoch, which only the partner can make and check; a new salt each time it
+ *   advertises, so outsiders can't follow it, and a recording replayed later is stale.
  */
 sealed interface Advert {
     data class Looking(val tag: String) : Advert
@@ -222,7 +223,10 @@ sealed interface Advert {
 
         fun looking(tag: String): String = "F$tag"
 
-        fun back(key: ByteArray, salt: String): String = "R$salt.${PartnerAuth.advertMac(key, salt)}"
+        fun back(key: ByteArray, epoch: Long, salt: String): String = "R$salt.${PartnerAuth.advertMac(key, epoch, salt)}"
+
+        /** The endpoint name a reconnect's request goes with: no advert, nothing in it. */
+        const val RECONNECT = "R"
 
         /** An endpoint's name read back; null for another app's, or junk. */
         fun parse(endpointName: String?): Advert? {
