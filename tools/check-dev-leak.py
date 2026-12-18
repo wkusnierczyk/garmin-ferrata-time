@@ -80,6 +80,18 @@ NAME = re.compile(rb"\x01([\x00-\xff]{2})(Ferrata (?:Dev|Beta)[A-Za-z0-9 ]*)\x00
 BUNDLE_NAMES = {_manifests.normal(beta): _manifests.BETA_NAMES[manifest]
                 for manifest, (_, beta) in _manifests.PINNED.items() if beta}
 DEV_NAME = "Ferrata Dev"
+# The published apps' names (tools/check-manifests.py, APP_NAMES), and the one a bundle under each of
+# their ids carries, its own: the control inside a production binary (the review of #312), which
+# proves the record search reads that binary. Ferrata Demo's beta keeps the demo's name.
+PUBLISHED = {_manifests.APP_NAMES[m][2] for m in (_manifests.LITE, _manifests.PREMIUM, _manifests.DEMO)}
+_OWN = {_manifests.normal(_manifests.PINNED[m][0]): _manifests.APP_NAMES[m][2]
+        for m in (_manifests.LITE, _manifests.PREMIUM, _manifests.DEMO)}
+_OWN[_manifests.normal(_manifests.PINNED[_manifests.DEMO][1])] = _manifests.APP_NAMES[_manifests.DEMO][2]
+
+
+def published_name(app_id):
+    """The published name a bundle under app_id must hold, or None for an id not a listing's."""
+    return _OWN.get(_manifests.normal(app_id))
 
 # Strings of the development build that a production build may hold too, each for a reason.
 ALLOWED = {
@@ -192,7 +204,9 @@ def bundle(path):
 
 
 def binaries(paths, controls):
-    """([(label, bytes)] production, [(label, bytes)] control) for the files given."""
+    """([(label, bytes, name, own)] production, [... ] control) for the files given: name, the Dev or Beta
+    name the binary must carry (check_name), and own, the published name a production one must hold
+    (a bundle's by its id; a .prg's, any of them), None for none."""
     production, control = [], []
     for path, is_control in [(p, False) for p in paths] + [(p, True) for p in controls]:
         if str(path).endswith(".iq"):
@@ -206,10 +220,11 @@ def binaries(paths, controls):
             print(f"  --    {path}: application id {read[0]}, "
                   + ("the development build's: a control" if dev else "a production bundle")
                   + (f", to be named {name}" if name else ""))
-            (control if dev else production).extend((label, binary, name) for label, binary in read[1])
+            own = None if dev or name else published_name(read[0])
+            (control if dev else production).extend((label, binary, name, own) for label, binary in read[1])
         else:
             (control if is_control else production).append(
-                (str(path), Path(path).read_bytes(), DEV_NAME if is_control else None))
+                (str(path), Path(path).read_bytes(), DEV_NAME if is_control else None, None if is_control else "*"))
     return production, control
 
 
@@ -243,14 +258,21 @@ def check_binaries(paths, controls, require):
     if not control:
         missing = f"a control must be there: {CONTROL} (make build EDITION=dev), or a bundle under its id"
         check(False, missing) if require else print(f"  --    no control: {missing}")
-    for label, binary, name in control:
+    for label, binary, name, _ in control:
         missing = sorted(set(strings) - set(present(binary, strings)))
+        # A bundle under Ferrata Beta's id exported before #311 was Lite's (export/FerrataTime-beta.iq):
+        # it holds none of the development build (the review of #312).
+        hint = (": a bundle under Ferrata Beta's id exported before #311 was Lite's; delete it and export "
+                "again (make export VERSION=beta)") if strings and len(missing) == len(strings) else ""
         check(not missing, f"{label}, the control, must hold every one of them"
-              + (f" (not found: {', '.join(missing)})" if missing else ""))
-    for label, binary, name in production:
+              + (f" (not found: {', '.join(missing)}){hint}" if missing else ""))
+    for label, binary, name, own in production:
         held = present(binary, strings)
         check(not held, f"{label} must hold none of them" + (f" (found: {', '.join(held)})" if held else ""))
-    for label, binary, name in control + production:
+        if own:
+            want = sorted(PUBLISHED) if own == "*" else [own]
+            check(bool(present(binary, want)), f"{label} must be named {' or '.join(want)}, the control inside it")
+    for label, binary, name, _ in control + production:
         check_name(label, names(binary), name)
     if not production:
         print("  --    no production binary here: only the jungles were checked.")

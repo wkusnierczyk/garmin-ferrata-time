@@ -673,7 +673,12 @@ replay:
 # tools/export-beta.sh exports the beta from (BETA_COPY=1) takes it. A listing's bundle names a
 # commit (the About page's Build, STAMP above), so it is refused from a tree with uncommitted work, a
 # -dirty APP_COMMIT; a beta is not. Every bundle is then searched for the development build's code
-# (make check-dev-leak): a listing's must hold none of it, Ferrata Beta's all of it.
+# (make check-dev-leak): a listing's must hold none of it, Ferrata Beta's all of it. A bundle that
+# fails is moved to <bundle>.failed, so the name an upload is taken from never holds it (the review of
+# #312); monkeyc names the .prg files inside after -o, so it is built under its own name, not checked
+# under another. LEAK_CHECK is that step.
+LEAK_CHECK = $(PYTHON) tools/check-dev-leak.py $(EXPORT) || { mv -f $(EXPORT) $(EXPORT).failed; \
+  echo "$(EXPORT) failed the check: moved to $(EXPORT).failed, which must not be uploaded."; exit 1; }
 ## Build the signed .iq store bundle: VERSION=beta, Ferrata Beta [EDITION=lite|premium DEMO=1 VERSION=public|beta]
 export: check-manifests
 	$(refuse_demo_replay)
@@ -684,7 +689,7 @@ ifeq ($(VERSION),beta)
 	@test -n "$(BETA_ID)" || { echo "$(NAME) has no store beta: no BETA_ID is set for it$(if $(BETA_NAME), (its beta, $(BETA_NAME), gets one in the Makefile once the owner creates its listing))."; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" DEMO="$(DEMO)" EDITION="$(if $(filter 1,$(DEMO)),,$(EDITION))" \
 	  MANIFEST="$(MANIFEST)" BETA_ID="$(BETA_ID)" tools/export-beta.sh $(EXPORT)
-	@$(PYTHON) tools/check-dev-leak.py $(EXPORT)
+	@$(LEAK_CHECK)
 	@echo "In the store, type the version as $(APP_VERSION)-beta ($(MANIFEST)'s, with -beta)."
 else
 	@test "$(VERSION)" = public || { echo 'VERSION must be public or beta, not "$(VERSION)".'; exit 1; }
@@ -703,7 +708,7 @@ else
 	@echo "Exporting $(EXPORT) for every product in $(MANIFEST)..."
 	@mkdir -p export
 	@$(MONKEYC) -f "$(JUNGLE)" -e -r -w -y "$(KEY)" -o $(EXPORT)
-	@test "$(BETA_COPY)" = 1 || $(PYTHON) tools/check-dev-leak.py $(EXPORT)
+	@test "$(BETA_COPY)" = 1 || $(LEAK_CHECK)
 	@echo "Export complete: $(EXPORT)"
 endif
 

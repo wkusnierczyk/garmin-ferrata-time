@@ -167,3 +167,18 @@ def test_only_the_demo_exempts_a_public_export_of_the_default(demo, tmp_path):
     result = run("export", f"DEMO={demo}", tmp=tmp_path)
     assert result.returncode != 0
     assert "The development build has no store listing" in result.stdout + result.stderr
+
+
+def test_a_bundle_that_fails_the_leak_check_leaves_the_upload_name(tmp_path):
+    # The review of #312: a bundle that fails tools/check-dev-leak.py must not stay at the name an
+    # upload is taken from. Not a bundle at all, it fails the check's read.
+    bundle = tmp_path / "FerrataTime.iq"
+    bundle.write_bytes(b"not a bundle")
+    # The step alone, from a makefile that includes the repository's (macOS's make 3.81 has no --eval).
+    wrapper = tmp_path / "leak.mk"
+    wrapper.write_text(f"include {REPO / 'Makefile'}\nleak-check-test: ; @$(LEAK_CHECK)\n")
+    result = subprocess.run(["make", "--no-print-directory", "-f", str(wrapper), "leak-check-test", f"EXPORT={bundle}"],
+                            cwd=REPO, capture_output=True, text=True, check=False)
+    assert result.returncode != 0
+    assert not bundle.exists()
+    assert (tmp_path / "FerrataTime.iq.failed").read_bytes() == b"not a bundle"

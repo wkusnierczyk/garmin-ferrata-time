@@ -218,17 +218,19 @@ jobs:
           done <<< "$devices"
           exit $status
 
-      # The About page's stamp (#311, STAMP in the Makefile): each app's the commit, not -dirty, as a
-      # fresh checkout's must be, since make export refuses a listing's bundle from uncommitted work
-      # and release.yml exports on such a checkout. bin/ and the stamps are ignored; a directory CI
-      # wrote and git did not ignore would show here.
+      # The About page's stamp (#311, STAMP in the Makefile): each app's the checkout's commit, not
+      # -dirty, as a fresh checkout's must be, since make export refuses a listing's bundle from
+      # uncommitted work and release.yml exports on such a checkout. bin/ and the stamps are ignored; a
+      # directory CI wrote and git did not ignore would show here.
       - name: Check that the About page's stamp is the commit
         shell: bash
         run: |
+          commit=$(git -c safe.directory="$PWD" rev-parse HEAD | cut -c1-7)
+          test -n "$commit" || { echo "::error::no commit to compare the stamps with"; exit 1; }
           for app in lite premium demo dev; do
-            grep -E '<string id="AppCommit">[0-9a-f]{7}</string>' "$app/resources-stamp/strings/stamp.xml" || {
+            grep -F "<string id=\"AppCommit\">$commit</string>" "$app/resources-stamp/strings/stamp.xml" || {
               echo "::error::$app's stamp is not the bare commit:"; cat "$app/resources-stamp/strings/stamp.xml"
-              git -c safe.directory="$PWD" status --porcelain; exit 1; }
+              git -c safe.directory="$PWD" status --porcelain --untracked-files=all; exit 1; }
           done
 
       # Nothing of the development build in a production build (#311, tools/check-dev-leak.py): the
