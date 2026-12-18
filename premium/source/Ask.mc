@@ -112,7 +112,7 @@ module Ask {
     }
 
     // The listen could not be sent: NO PHONE, while still waiting for the phone.
-    function notSent() as Void {
+    function notSent(id as Number) as Void {
         if (waiting()) { fail("phone"); }
     }
 

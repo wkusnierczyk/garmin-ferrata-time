@@ -65,4 +65,21 @@ class QuestionTest {
             "turn feedback on on the phone",
         )
     }
+
+    @Test
+    fun `a verb counts only with the cues - a stop or a turn-off ahead is a question (the review of PR #306)`() {
+        asks(Question.NEXT, "Is there a rest stop ahead?", "any place to stop ahead", "is there a turn-off ahead", "a turn off ahead?")
+    }
+
+    @Test
+    fun `asking whether the cues are on changes nothing - not understood`() {
+        asks(null, "is the feedback on?", "are the cues off", "is say what's ahead on", "are spoken cues on")
+    }
+
+    @Test
+    fun `the next rest, danger or grade is next, not the time to the top`() {
+        asks(Question.NEXT, "How long to the next rest?", "how far to the next danger", "when is the next grade", "what's the next section")
+        asks(Question.EXIT, "how far to the next exit")
+        asks(Question.TIME, "how long to the top")
+    }
 }

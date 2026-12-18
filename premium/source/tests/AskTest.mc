@@ -149,8 +149,8 @@ module AskTest {
         eq(Ask.state, Ask.ANSWER, "the answer shows its time");
         Ask.tick(1);
         eq(Ask.state, Ask.IDLE, "then goes");
-        Ask.speak(true);
-        Ask.notSent();
+        var sp = Ask.speak(true) as Dictionary;
+        Ask.notSent(sp["id"] as Number);
         eq(Ask.title, "NO PHONE", "the listen not sent");
         done();
         return true;
@@ -304,6 +304,61 @@ module AskTest {
         var row = f.sent[f.sent.size() - 1], rid = row["id"] as Object?;
         eq(row["t"] as Object?, "answer", "a row's answer");
         Test.assertMessage(rid instanceof Number && !rid.equals(b), "with an id of its own: " + rid);
+        f.feed.discard();
+        done();
+        return true;
+    }
+
+    // The review of PR #306: the watch tells the phone to stop when it gives up waiting (NOTHING HEARD,
+    // NOT UNDERSTOOD), so a late command never runs; the ring starts again when the phone says it
+    // listens; a failed send of an earlier request leaves the current one alone.
+    (:test)
+    function givingUpCancelsAndTheRingFollowsThePhone(logger as Logger) as Boolean {
+        done();
+        var f = new VoiceFlow();
+        f.feed.start(:head);
+        hello(true);
+        f.openAsk();
+        f.press(:start);
+        var id = lastId(f);
+        f.tick(5000);
+        f.takeVoice(re({"t" => "listening", "v" => 1, "mic" => "phone"}, id));
+        Test.assertMessage(Ask.left() > 0.99, "the ring full again once the phone listens: " + Ask.left());
+        f.tick(Ask.LISTEN_MS + Ask.GRACE_MS);
+        eq(Ask.title, "NOTHING HEARD", "nothing came");
+        eq(f.last(), "cancel", "the phone told to stop");
+        eq(f.sent[f.sent.size() - 1]["id"] as Object?, id as Object, "that request");
+        f.press(:start);
+        f.openAsk();
+        f.press(:start);
+        id = lastId(f);
+        f.takeVoice(re({"t" => "heard", "v" => 1, "ok" => true, "text" => "hm"}, id));
+        f.tick(Ask.HEARD_MS);
+        eq(Ask.title, "NOT UNDERSTOOD", "no question came");
+        eq(f.last(), "cancel", "the phone told to stop again");
+        f.press(:start);
+        var a = Ask.speak(true) as Dictionary;
+        Ask.press(:back);
+        Ask.speak(true);
+        Ask.notSent(a["id"] as Number);
+        eq(Ask.state, Ask.LISTENING, "an earlier request's failed send: ignored");
+        f.feed.discard();
+        done();
+        return true;
+    }
+
+    // Holding Up over an answer on page 20 or 21 opens its GRADES, as without it (the review of PR #306).
+    (:test)
+    function holdingUpOverAnAnswerOnPageTwenty(logger as Logger) as Boolean {
+        done();
+        var f = new VoiceFlow();
+        f.feed.start(:head);
+        f.openAsk();
+        f.press(:start);
+        eq(Ask.state, Ask.ANSWER, "an answer");
+        Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "GRADES over it");
+        eq((f.menu as FlowMenu).id, :grades, "GRADES");
+        Test.assertMessage(!Ask.up(), "the answer gone");
         f.feed.discard();
         done();
         return true;

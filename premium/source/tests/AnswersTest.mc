@@ -101,6 +101,9 @@ module AnswersTest {
         eq(words(Answers.figures("where", st, r, false) as Dictionary<String, Object>),
             "Meadow ledge, bench, section 4 of 14. 2,210 metres, 40 percent of the way.", "where");
         eq(words(Answers.figures("grade", st, r, false) as Dictionary<String, Object>), "A rest: Meadow ledge, bench.", "a rest");
+        // The altitude as the pages show it, to 10 m (Widgets.altitudeValue; the review of PR #306):
+        // 2,212 m at 730 m along, shown 2,210.
+        eq((Answers.figures("where", GradesTest.at(730.0, 1.0), r, false) as Dictionary<String, Object>)["alt"] as Object?, 2210, "the altitude rounded as the pages round it");
         st = GradesTest.at(770.0, 1.0);
         eq(words(Answers.figures("grade", st, r, false) as Dictionary<String, Object>),
             "Grade B to C: Ladders. Then grade C to D in 60 metres.", "the Ladders");

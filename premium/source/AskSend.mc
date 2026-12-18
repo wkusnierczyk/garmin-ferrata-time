@@ -29,6 +29,6 @@ class AskSent extends Communications.ConnectionListener {
     }
 
     function onError() as Void {
-        Ask.notSent();
+        Ask.notSent(Ask.request);
     }
 }
