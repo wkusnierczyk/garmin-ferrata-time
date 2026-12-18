@@ -64,6 +64,15 @@ data class Watch(
     val installedApps: Set<FerrataApp> = emptySet(),
     /** The Ferrata that said hello (or sent a cue) since the watch last connected; null when none runs. */
     val runningApp: FerrataApp? = null,
+    /**
+     * Garmin Connect's device status says the watch is connected; unlike [connected], a message from
+     * the watch does not set it. What [Presence] goes by (#314).
+     */
+    val linked: Boolean = connected,
+    /** The round of questions on which Ferrata the watch has ([Presence.asking]). */
+    val round: Int = 0,
+    /** The apps Garmin Connect said, in this [round], are on the watch. */
+    val confirmed: Set<FerrataApp> = emptySet(),
 ) {
     /**
      * Which of Ferrata's apps is on the watch: of several, Premium, then the Demo, then Lite
@@ -277,6 +286,7 @@ object WatchLink {
                         connected = status == IQDeviceStatus.CONNECTED,
                         installedApps = old?.installedApps.orEmpty(),
                         runningApp = old?.runningApp.takeIf { status == IQDeviceStatus.CONNECTED },
+                        round = old?.round ?: 0,
                     )
                 },
             )
@@ -284,20 +294,23 @@ object WatchLink {
         known.forEach { device -> listenTo(ciq, device) }
     }
 
+    /**
+     * Listens to the watch, and asks which Ferrata it has if it is connected: a watch out of reach is
+     * asked when it is back ([deviceListener]). Its first registration calls the device listener at
+     * once with its status, which [Presence.status] does not take for a return.
+     */
     private fun listenTo(ciq: ConnectIQ, device: IQDevice) {
         runCatching {
             ciq.registerForDeviceEvents(device, deviceListener)
             FerrataApp.entries.forEach { app -> ciq.registerForAppEvents(device, IQApp(app.id), appListener) }
         }.onFailure { Log.w(TAG, "Not listening to ${device.friendlyName}", it) }
-        askApps(ciq, device)
+        if (watch(device.deviceIdentifier)?.linked == true) askApps(ciq, device)
     }
 
     /**
-     * Asks Garmin Connect which Ferrata, if any, is on the watch: of several, Premium, then the Demo,
-     * then Lite. A watch it cannot reach is answered "not installed" for every app (#314), so that
-     * answer counts only while the watch is connected, by its status as the answer comes, and by the
-     * watch's own state ([Watch.notInstalled]); the SDK drops the questions still open when the watch
-     * disconnects, and [deviceListener] asks again when it connects.
+     * Asks Garmin Connect which Ferrata, if any, is on the watch (of several, Premium, then the Demo,
+     * then Lite), in a new round. A "not installed" counts only as [Presence.notInstalled] says (#314),
+     * with the watch's device status as the answer comes: `CONNECTED`, or it counts as not connected.
      */
     private fun askApps(ciq: ConnectIQ, device: IQDevice) {
         val id = device.deviceIdentifier
