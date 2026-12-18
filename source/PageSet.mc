@@ -50,9 +50,19 @@ module PageSet {
         return -1;
     }
 
-    // Whether the page at a place in the cycle is one only Ferrata Premium has (PREMIUM).
+    // Whether the page at a place in the cycle is one only Ferrata Premium has (PREMIUM): by place, from
+    // a table built on first use, since Ferrata Demo asks on every frame (review of #316).
+    var premiumAt as Array<Boolean>? = null;
+
     function premium(place as Number) as Boolean {
-        return place >= 0 && place < IDS.size() && named(PREMIUM, IDS[place]);
+        if (place < 0 || place >= IDS.size()) { return false; }
+        var t = premiumAt;
+        if (t == null) {
+            t = new Array<Boolean>[IDS.size()];
+            for (var p = 0; p < IDS.size(); p++) { t[p] = named(PREMIUM, IDS[p]); }
+            premiumAt = t;
+        }
+        return t[place];
     }
 
     // Whether the app has the page with this id (F4 too): Premium every page; Lite (#295) all but

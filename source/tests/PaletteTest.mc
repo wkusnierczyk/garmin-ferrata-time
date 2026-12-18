@@ -21,7 +21,7 @@ module PaletteTest {
                 "333333" => "555555", "ff6f3c" => "FF5500", "3a86ff" => "0055FF", "3fd77f" => "55FF55",
                 "ff4b4b" => "FF0000", "ffd60a" => "FFFF00", "8ecae6" => "AAFFFF",
                 "ff8c1a" => "FFAA00", "ff8a50" => "FFAA55", "1f2426" => "000000", "3a4245" => "555555",
-                "7d8a8e" => "AAAAAA"}
+                "7d8a8e" => "AAAAAA", "c24e22" => "AA5500"}
         } as Dictionary;
     }
 

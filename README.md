@@ -64,7 +64,7 @@ From 0.6.0 Ferrata comes in two editions, built from one source tree as two Conn
 | Both | the climb flow, the approach by GPS, calibration, Auto Pause, Sounds, the grade scale, resuming after a crash, the page switches in Garmin Connect's settings (each edition's own pages) | the same, and pages 20 and 21's rows at 0 |
 | Price | free | paid |
 
-The free edition lists Premium's routes and menu rows too, marked Premium; they do nothing when picked, and their code is not in it at all, so nothing the phone sends can turn it into Premium (#295). Ferrata Premium is bought in the Connect IQ store, which ties it to your Garmin account; the phone app is free for both and has no purchase of its own. Ferrata Demo, free, shows every page, Premium's marked as Premium (#297).
+The free edition lists Premium's routes and menu rows too, marked Premium; they do nothing when picked, and their code is not in it at all, so nothing the phone sends can turn it into Premium (#295). Ferrata Premium is bought in the Connect IQ store, which ties it to your Garmin account; the phone app is free for both and has no purchase of its own. Ferrata Demo, free, shows every page, Premium's marked with a small PREMIUM in rust at the bottom edge (#297).
 
 ## Features
 
