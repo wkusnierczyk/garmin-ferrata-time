@@ -259,6 +259,7 @@ module NumbersTest {
             var st = shown(states()[0]);
             for (var i = 0; i < 8; i++) {
                 var left = i >= 4, page = left ? Pages.LEFT + i - 4 : 15 + i, word = left ? "LEFT" : "DONE";
+                if (!PagesTest.inBuild(page)) { continue; }
                 var where = "part " + p + ", page " + (16 + i % 4) + (left ? "L" : "");
                 d.reset();
                 Pages.drawPage(page, d, st);
@@ -431,7 +432,7 @@ module NumbersTest {
     // right edge and the two lines stay where they were at the start (only the symbol moves), the value
     // done sits after its symbol, and the group stays 6 % clear of the edge, from the symbol or "of" at
     // the left to the second baseline.
-    (:test)
+    (:premium, :test)
     function pagesSeventeenToNineteenStayPut(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
         for (var p = 0; p < ps.size(); p++) {

@@ -334,7 +334,7 @@ module SpokenTest {
 
     // A spoken cue said between the minute's checkpoints is kept at once, so a crash right after it
     // and a resume from what was kept say it not again (#54; Codex's second round on #284).
-    (:test)
+    (:test, :premium)
     function aCrashAfterASpokenCueSaysItNotAgain(logger as Logger) as Boolean {
         Phone.reset();
         Sounds.setting = Sounds.ON;

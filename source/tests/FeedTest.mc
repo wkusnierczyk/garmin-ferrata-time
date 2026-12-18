@@ -173,22 +173,41 @@ module FeedTest {
         return true;
     }
 
-    // The demo never records; the sensors may (the Recorder, #53, keys on records()). Not in a replay
-    // build, where nothing records (ReplayTest.replayBuildPlaysTheRecording).
+    // The demo never records; the sensors may (the Recorder, #53, keys on records()), in Ferrata
+    // Premium alone (#295). Both keep the climb for a resume but the demo (keeps(), #54). Not in a
+    // replay build, where nothing records (ReplayTest.replayBuildPlaysTheRecording).
     (:test, :noreplay)
     function onlyTheSensorsRecord(logger as Logger) as Boolean {
         Test.assertMessage(!(new TestFeed(RouteTest.demo(), true, true)).records(), "the demo");
-        Test.assertMessage((new TestFeed(RouteTest.demo(), false, true)).records(), "the sensors");
+        Test.assertMessage(!(new TestFeed(RouteTest.demo(), true, true)).keeps(), "the demo keeps nothing");
+        Test.assertEqualMessage((new TestFeed(RouteTest.demo(), false, true)).records(), Edition.isPremium(), "the sensors, in Premium");
+        Test.assertMessage((new TestFeed(RouteTest.demo(), false, true)).keeps(), "the sensors keep the climb");
         return true;
     }
 
-    // Ferrata reads the sensors and may record (#140): no setting, fixed when the app is built. Not in
-    // a replay build, where the replay takes the sensors' place (ReplayTest.replayBuildPlaysTheRecording).
+    // Lite's feed records nothing (#255, #295): from the start to the end its recorder is one that
+    // records nothing, with no activity's counts to keep. (Lite has no Recorder at all.)
+    (:test, :lite, :noreplay)
+    function liteNeverRecords(logger as Logger) as Boolean {
+        var f = new FlowFeed(RouteTest.demo());
+        Test.assertMessage(!f.records() && f.keeps(), "Lite records nothing, and keeps the climb");
+        f.start(:head);
+        for (var k = 0; k < 5; k++) { f.tick(); }
+        Test.assertMessage(!f.recorder.timing() && f.recorder.toDict() == null, "no activity");
+        f.end(-1);
+        f.discard();
+        return true;
+    }
+
+    // Ferrata reads the sensors (#140): no setting, fixed when the app is built; Ferrata Premium
+    // records, Lite never (#255, #295). Not in a replay build, where the replay takes the sensors' place
+    // (ReplayTest.replayBuildPlaysTheRecording).
     (:test, :noreplay, :nodemo)
     function appReadsTheSensors(logger as Logger) as Boolean {
         var f = new Feed(RouteTest.demo());
         Test.assertMessage(!f.demo && f.input instanceof SensorInput, "the sensors");
-        Test.assertMessage(f.records(), "recorded");
+        Test.assertEqualMessage(f.records(), Edition.isPremium(), "recorded in Premium alone");
+        Test.assertMessage(f.keeps(), "kept for a resume, in both");
         Test.assertEqualMessage(f.tickMs(), Feed.SENSOR_TICK_MS, "read once a second");
         f.stop();
         return true;

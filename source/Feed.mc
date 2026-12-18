@@ -23,7 +23,7 @@ class Feed {
     var input as Input;
     var tracker as Tracker;
     // The climb's activity (#53): a Recorder from the start to Save or Discard when the climb may be
-    // recorded (records()), else one that records nothing.
+    // recorded (records(), Ferrata Premium's alone), else one that records nothing.
     var recorder as NullRecorder = new NullRecorder();
     // The offset before the last calibration, while it waits for a reading with an altitude (the
     // tracker's pending): its change goes to the recorder when it settles.
@@ -46,6 +46,7 @@ class Feed {
     // was kept does not fit the route. Read at each new climb.
     var previous as Array<Number>? = null;
     // The saved climbs' times, by route id, in a feed that keeps them nowhere else: a test's.
+    (:premium)
     var previousKept as Dictionary<String, Array<Number> > = {} as Dictionary<String, Array<Number> >;
 
     // A feed on r, none without a route: a test's view's (the app's is an AppFeed).
@@ -88,21 +89,48 @@ class Feed {
     }
 
     // Whether the climb may be recorded as a Garmin activity (the Recorder, #53, keys on this, not on
-    // demo): never in the demo, never in a replay build, whose input is not the watch's.
+    // demo): in Ferrata Premium alone (#255, #295: Lite shows the climb live and saves nothing; by
+    // Edition.isPremium, so the development build's switch reaches it; Lite has neither the session's
+    // code, GarminSession, nor the Fit permissions), never in the demo, never in a replay build, whose
+    // input is not the watch's.
     (:noreplay)
-    function records() as Boolean { return !demo; }
+    function records() as Boolean { return !demo && Edition.isPremium(); }
 
     (:replay)
     function records() as Boolean { return false; }
 
+    // Whether the climb is kept for a resume after a crash or a restart (#54; FlowMenus.keep): in both
+    // editions (#295), never in the demo or a replay build, which neither offer nor drop a climb kept.
+    (:noreplay)
+    function keeps() as Boolean { return !demo; }
+
+    (:replay)
+    function keeps() as Boolean { return false; }
+
     // The climb's recorder, made at its start: a Recorder only when records() says so.
     function newRecorder() as NullRecorder {
-        return records() ? new Recorder(newSession(route.short)) as NullRecorder : new NullRecorder();
+        return records() ? recording() : new NullRecorder();
     }
+
+    // A Recorder on a new session: Premium's (premium/source/Recorder.mc; none of it in Lite, #295).
+    (:premium)
+    function recording() as NullRecorder { return new Recorder(newSession(route.short)); }
+
+    (:lite)
+    function recording() as NullRecorder { return new NullRecorder(); }
+
+    // Whether a climb kept for a resume carries the activity's counts whole (Recorder.restore), for a
+    // feed that records; Lite has no counts to check.
+    (:premium)
+    function countsKept(k as Kept) as Boolean { return (new Recorder(new FitSession())).restore(k); }
+
+    (:lite)
+    function countsKept(k as Kept) as Boolean { return true; }
 
     // The activity a Recorder writes. This one records nothing, so a test's feed, or a test's view's,
     // never starts one in the simulator; the app's (AppFeed, which only App.getInitialView makes) is
     // the watch's.
+    (:premium)
     function newSession(name as String) as FitSession { return new FitSession(); }
 
     function tickMs() as Number { return demo ? DEMO_TICK_MS : SENSOR_TICK_MS; }
@@ -121,14 +149,39 @@ class Feed {
     // A saved climb's times kept for its route, and read back (null when none). These keep them here
     // only, so a test's feed never writes the simulator's storage; the app's (AppFeed) keeps them in
     // the watch's.
+    (:premium)
     function storePrevious(id as String, times as Array<Number>) as Void { previousKept[id] = times; }
 
+    (:premium)
     function readPrevious(id as String) as Object? { return previousKept[id]; }
+
+    // The route's previous climb, read at each new climb, for page 33 (Premium's, #295: Lite reads none,
+    // and keeps none at a save, which it never makes).
+    (:premium)
+    function readPreviousClimb() as Void {
+        previous = demo ? null : checkPrevious(readPrevious(route.id), route.sections.size());
+    }
+
+    (:lite)
+    function readPreviousClimb() as Void {}
+
+    // The route's previous climb for page 33 (#74): this one, when it recorded and passed a section
+    // boundary past the head (Tracker.bounds); a climb that never left the approach or the head
+    // keeps the last.
+    (:premium)
+    function keepPrevious() as Void {
+        var b = tracker.bounds;
+        if (records() && b.size() >= 2) { storePrevious(route.id, b); }
+    }
+
+    (:lite)
+    function keepPrevious() as Void {}
 
     // Times read back, checked against a ferrata of n sections: an array of 2 to n + 1 whole seconds,
     // from 0 at the head, never decreasing; else null (storage that cannot be read, or a route file
     // changed since to fewer sections). Only the shape is checked: a route re-split into as many or
     // more sections passes, its times then against other boundaries.
+    (:premium)
     static function checkPrevious(x as Object?, n as Number) as Array<Number>? {
         if (!(x instanceof Array) || x.size() < 2 || x.size() > n + 1) { return null; }
         var last = 0;
@@ -180,7 +233,7 @@ class Feed {
     function ready() as Void {
         demoMs = 0;
         auto = null;
-        previous = demo ? null : checkPrevious(readPrevious(route.id), route.sections.size());
+        readPreviousClimb();
         var t = new Tracker(route);
         if (demo) { t.basePace = Climb.PACE; }
         t.demoRests = demo;
@@ -398,10 +451,7 @@ class Feed {
     // then.
     function save() as Boolean {
         if (!recorder.save(tracker)) { return false; }
-        // The route's previous climb for page 33 (#74): this one, when it recorded and passed a section
-        // boundary past the head; a climb that never left the approach or the head keeps the last.
-        var b = tracker.bounds;
-        if (records() && b.size() >= 2) { storePrevious(route.id, b); }
+        keepPrevious();
         changed = true;
         recorder = new NullRecorder();
         input.rewind();
@@ -442,15 +492,17 @@ class Feed {
 }
 
 // The app's feed, made only by App.getInitialView for the app's view: its Recorder writes the watch's own activity
-// (#53), and the climb is kept in the watch's storage for a resume (#54). Ferrata Demo has no session
-// (it never records, and asks for no Fit permission), and keeps no climb (records() is false there).
+// (#53), in Ferrata Premium, and the climb is kept in the watch's storage for a resume (#54). Ferrata
+// (Lite) and Ferrata Demo have no session (neither records, and neither asks for the Fit permissions:
+// GarminSession is Premium's, premium/source, and (:nodemo)), and Ferrata Demo keeps no climb (keeps()
+// is false there).
 class AppFeed extends Feed {
 
     function initialize(r as Route) {
         Feed.initialize(r);
     }
 
-    (:nodemo)
+    (:premium, :nodemo)
     function newSession(name as String) as FitSession { return new GarminSession(name); }
 
     // In the watch's storage, for the next launch (#54).
@@ -459,6 +511,7 @@ class AppFeed extends Feed {
     // In the watch's storage, one key a route (#74): an array of at most a section and one whole
     // numbers, under 100 bytes for the bundled routes. Storage that cannot take it or be read is no
     // reason to stop: then there is no previous climb.
+    (:premium)
     function storePrevious(id as String, times as Array<Number>) as Void {
         try {
             Application.Storage.setValue(PREVIOUS + id, times as Array<Application.Storage.ValueType>);
@@ -467,6 +520,7 @@ class AppFeed extends Feed {
         }
     }
 
+    (:premium)
     function readPrevious(id as String) as Object? {
         try {
             return Application.Storage.getValue(PREVIOUS + id);
@@ -478,6 +532,8 @@ class AppFeed extends Feed {
     // On moving time since #208 (owner, Q82): the times a build before kept, on active time, are under
     // "previous." and left unread, as another clock; the route has no previous climb until the next
     // save.
+    (:premium)
     static const PREVIOUS = "moving.";
+    (:premium)
     static const OLD_PREVIOUS = "previous.";
 }

@@ -18,7 +18,8 @@ holds them together:
     manifest may carry its own app's store beta id instead, pinned beside it, and never another's;
   - each asks for exactly the permissions in PERMISSIONS: the demo reads no sensors (SensorInput is
     (:nodemo)) and records nothing (GarminSession is (:nodemo), #53), so it asks for the
-    communications alone. Pinned per app, so Lite's may change on its own (#295);
+    communications alone; Lite records nothing either (#255, #295: GarminSession is Premium's,
+    premium/source), so it asks for no Fit permission. Pinned per app;
   - Premium's version may differ from Lite's: each edition gets a new version on its own terms; and
     the development build's, raised before each beta upload. The demo's may not: it follows Ferrata's
     releases. The demo's name differs (DemoAppName); Premium's and the development build's do not,
@@ -30,7 +31,8 @@ holds them together:
     the list. A jungle that excluded the wrong edition (lite.jungle excluding lite) builds the other
     edition's code into it and every other check passes (playbook, reference/editions.md, as
     garmin-sauna-app found). premium/ is on the paths of premium.jungle, demo.jungle and dev.jungle
-    alone, and dev/ on dev.jungle's alone (make check-dev-leak checks the builds);
+    alone, but for PREMIUM_FOLDERS (the unit tests' Sulzfluh, #295), and dev/ on dev.jungle's alone
+    (make check-dev-leak checks the builds);
   - the names on the watch (owner, 2026-12-18: up to four Ferratas on one watch, each saying what it
     is), in the resources the manifests' name="@Strings..." reach: Ferrata, Ferrata Premium and Ferrata
     Demo, which never say Dev or Beta, and the development build's Ferrata Dev, which never is the
@@ -67,7 +69,7 @@ PINNED = {
 }
 # The permissions each app asks for, exactly. The development build's are Premium's, whose code it is.
 PERMISSIONS = {
-    LITE: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
+    LITE: ["Communications", "Positioning", "Sensor"],
     PREMIUM: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
     DEMO: ["Communications"],
     DEV: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
@@ -90,6 +92,11 @@ EXCLUDES = {
 }
 # The jungles that may put premium/, and dev/, on a path.
 PREMIUM_PATHS = ("premium.jungle", "demo.jungle", "dev.jungle")
+# The folders of premium/ a jungle not in PREMIUM_PATHS may put on its path, and nothing else of it:
+# test.jungle, the unit tests' alone, the routes only Premium bundles, which every build's tests climb
+# (#295; Lite's app has not their files). The device gate builds with test.jungle too
+# (tools/device-gate.sh), so its Lite carries the Sulzfluh's file, unread.
+PREMIUM_FOLDERS = {"test.jungle": ("premium/resources-routes",)}
 DEV_PATHS = ("dev.jungle",)
 
 # Each app's name on the watch: the string resource, the file it is in, and its text, pinned.
@@ -184,7 +191,11 @@ def jungle_problems(root):
         if named != ([want] if want else []):
             found.append(f"{jungle.name}: names the manifest {named or 'nowhere'}, "
                          + (f"{want} wanted" if want else "and only the apps' jungles may name one"))
-        if jungle.name not in PREMIUM_PATHS and any("premium/" in value for _, value in lines):
+        allowed = PREMIUM_FOLDERS.get(jungle.name, ())
+        if jungle.name not in PREMIUM_PATHS and any(
+                part.strip().startswith("premium/") and part.strip() not in allowed
+                or "premium/" in part and not part.strip().startswith("premium/")
+                for _, value in lines for part in value.split(";")):
             found.append(f"{jungle.name}: puts premium/ on a path, which only "
                          f"{', '.join(PREMIUM_PATHS)} may")
         if jungle.name not in DEV_PATHS and any(re.search(r"(^|[;=\s])dev/", value) for _, value in lines):

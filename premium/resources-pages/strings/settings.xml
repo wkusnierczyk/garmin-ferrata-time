@@ -1,0 +1,33 @@
+<!-- The titles of the settings of the pages only Ferrata Premium has (#255, #295; premium/resources-pages/
+     settings): pages 20 and 21's rows at 0, the pages' switches and the groups only they fill. Not in
+     Lite. -->
+<resources>
+    <!-- The phone's setting for pages 20 and 21's menu (#68, #69). -->
+    <string id="ShowZeroRowsTitle">Time and ascent per grade: show the grades still at 0</string>
+    <!-- Over Lite's (resources-pages/strings): in Premium the phone app sets the order too. -->
+    <string id="PagesDescription">The pages Up and Down step through. A page turned on takes its place among them in the app's order; the Ferrata phone app for Android sets the order too.</string>
+    <string id="PagesGroupPerGrade">Pages: Per grade</string>
+    <string id="PagesGroupTimeLight">Pages: Time, light and battery</string>
+    <string id="Page12Title">12 · Gauge by length</string>
+    <string id="Page13Title">13 · Gauge by ascent</string>
+    <string id="Page15Title">15 · Section preview</string>
+    <string id="Page17Title">17 · Distance done</string>
+    <string id="Page18Title">18 · Ascent done</string>
+    <string id="Page19Title">19 · Time done</string>
+    <string id="Page17LTitle">17L · Distance left</string>
+    <string id="Page18LTitle">18L · Ascent left</string>
+    <string id="Page19LTitle">19L · Time left</string>
+    <string id="Page20Title">20 · Time per grade</string>
+    <string id="Page21Title">21 · Ascent per grade</string>
+    <string id="Page22Title">22 · Last departure</string>
+    <string id="Page23Title">23 · Last departure, from now</string>
+    <string id="Page24Title">24 · Daylight</string>
+    <string id="Page25Title">25 · Daylight, from now</string>
+    <string id="Page26Title">26 · Battery</string>
+    <string id="Page27Title">27 · Battery, from now</string>
+    <string id="Page32Title">32 · Against the guidebook</string>
+    <string id="Page33Title">33 · Against your last climb</string>
+    <string id="Page34Title">34 · Against a partner</string>
+    <string id="Page35Title">35 · Moving and resting</string>
+    <string id="Page37Title">37 · Ahead in the hard grades</string>
+</resources>

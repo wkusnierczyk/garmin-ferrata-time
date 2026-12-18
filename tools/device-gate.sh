@@ -22,26 +22,31 @@
 # (SETUP: build, Killed): more memory, or the default 3. Exits 1 if any product of any app is not a PASS.
 #
 # How each app gets there, as a watch would, fresh install (the tool clears the storage each run):
-# the app opens on its View, every screen of the climb flow drawn by it. Ferrata and Ferrata Premium
-# carry the Daubenhorn and the Sulzfluh, so they open on the route list, the Daubenhorn first: Start
-# picks it (the ready screen), Start opens the Start menu, Start on its first row, Head, starts the
-# climb there, on page 1 (PageSet's default first page). Ferrata Demo has one route, so it opens on the
+# the app opens on its View, every screen of the climb flow drawn by it. Ferrata Premium carries the
+# Daubenhorn and the Sulzfluh, and Ferrata (Lite) the Daubenhorn alone, but lists the Sulzfluh after it,
+# tagged Premium (#295), so both open on the route list, the Daubenhorn first: Start picks it (the
+# ready screen), Start opens the Start menu, Start on its first row, Head, starts the climb there, on
+# page 1 (PageSet's default first page, in both editions). Ferrata Demo has one route, so it opens on the
 # ready screen: one Start less. From the approach, Start from head lands on the same frame: it syncs at
 # the head as Head does (Tracker.startAscent), so the head is the one scene.
 #
 # Since every screen is the same View, the steps would end on it whatever they did: a lost key would
 # gate the route list and pass. So the container's copy prints a line on every draw of page 1 on the
 # ferrata, with the route's id, and the tool's --expect fails a run that never printed it (ELSEWHERE).
-# A change of the routes an app carries (Lite with the Daubenhorn alone, #295) changes its steps: the
-# gate then fails as ELSEWHERE until STEPS below follows.
+# A change of the routes an app lists changes its steps: the gate then fails as ELSEWHERE until STEPS
+# below follows. (Lite's Daubenhorn alone, #295, did not: its route list stays, with the Sulzfluh's row
+# tagged.)
 #
 # Three differences from the store build, all in the container's copy only: the phone app's hello is
 # left out, as in the unit tests (test.jungle in phone.jungle's place): its transmit opens the
 # simulator's modal "no data connection" dialog, which stops the app before its first frame; the
 # phone app listens with its spoken cues on all the same (Phone.reset sets listening and ahead), so
 # the Start on Head also works out the climb's spoken cues (Spoken.build, #231) as it does with the
-# phone app on, in the call that already costs the most; and the line above. The cues go nowhere:
-# without the hello's jungle, Sounds.send is its (:nophone) twin. Not covered: the band at its widest (50 m, after four hours without a calibration), which
+# phone app on, in the call that already costs the most (in Premium and the Demo: Lite has no Spoken,
+# #295, so its Start works out no cues); and the line above. The cues go nowhere:
+# without the hello's jungle, Sounds.send is its (:nophone) twin. Lite's copy also carries the
+# Sulzfluh's route (test.jungle puts premium/resources-routes on the unit tests' path, for their
+# sake), which Lite's code never reads: its route list names it, tagged Premium, as the store build's. Not covered: the band at its widest (50 m, after four hours without a calibration), which
 # the gate cannot wait for; the other unit (the simulator shows feet, and the ascent numbers Pages.prepare
 # measures differ in metres); and a debug build is counted, not the store's.
 set -u

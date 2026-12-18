@@ -120,22 +120,30 @@ module Symbols {
     // 2026-11-23). Pages 24 and 25's daylight signs (the mock's daylightSign, owner, 2026-11-21): :sun a
     // filled sun, :dusk an outlined one, eight rays round each, :moon an outlined crescent, their
     // strokes 0.09 of the box.
+    (:premium)
     const PACE_K = 1.4;
+    (:premium)
     const DAY_PEN = 0.09;
     // The walker and the runner in a 100-unit box: the head [x, y, r], then the limbs, each circles
     // [x, y, r ...] joined by their outer tangents.
+    (:premium)
     const WALKER = [[55, 11, 9.5], [53, 26, 9, 49, 51, 8], [54, 29, 5, 59, 43, 3.6, 61, 56, 2.6],
         [49, 29, 5, 43, 42, 3.6, 38, 53, 2.6], [51, 54, 6.6, 57, 72, 4.6, 61, 91, 2.8],
         [47, 54, 6.6, 41, 71, 4.6, 30, 88, 2.8]] as Array<Array<Numeric> >;
+    (:premium)
     const RUNNER = [[65, 11, 9.5], [59, 26, 9, 49, 49, 8], [60, 29, 5, 72, 37, 3.6, 80, 27, 2.6],
         [55, 29, 5, 42, 33, 3.6, 33, 43, 2.6], [52, 53, 6.6, 67, 60, 4.6, 62, 80, 2.8],
         [47, 53, 6.6, 34, 66, 4.6, 12, 67, 2.8]] as Array<Array<Numeric> >;
 
     // The cable car's cabin, the moon's outline and the two figures in the unit box, worked out once.
+    (:premium)
     var cabin as Array<Float>? = null;
+    (:premium)
     var moon as Array<Float>? = null;
+    (:premium)
     var figures as Array<Array<Array<Float> > >? = null;
 
+    (:premium)
     function signShapes() as Void {
         if (cabin != null) { return; }
         // A box with a half-ellipse bottom, radii 0.28 across and 0.26 down round (0.5, 0.7).
@@ -158,6 +166,7 @@ module Symbols {
 
     // A figure in the unit box, PACE_K of it, centred on its own extent: [its circles x, y, r ...], then
     // the polygon joining each pair of circles along a limb, [x0, y0 ... x3, y3].
+    (:premium)
     function figure(f as Array<Array<Numeric> >) as Array<Array<Float> > {
         var lo = [999.0, 999.0] as Array<Float>, hi = [-999.0, -999.0] as Array<Float>;
         for (var i = 0; i < f.size(); i++) {
@@ -192,6 +201,7 @@ module Symbols {
 
     // A rectangle in the unit box, its corners rounded r (a share of k) only where that makes a pixel,
     // as the stopwatch's crown.
+    (:premium)
     function unitRect(d as Draw, cx as Float, cy as Float, k as Float, x as Float, y as Float, w as Float, h as Float,
             r as Float, c as Number) as Void {
         if (r * k * d.w >= 1) {
@@ -201,6 +211,7 @@ module Symbols {
         }
     }
 
+    (:premium)
     function sign(d as Draw, kind as Symbol, cx as Float, cy as Float, k as Float, c as Number) as Void {
         signShapes();
         var black = Graphics.COLOR_BLACK;
@@ -260,6 +271,7 @@ module Symbols {
     // watch), in a unit box of size k centred on (cx, cy), in the colour c: the watch (phone false), a
     // round face with two straps, its hands at three o'clock and the crown; the phone, an old mobile
     // with its aerial, a black screen and a keypad of nine black keys. Strokes 0.1 of the box.
+    (:premium)
     function device(d as Draw, phone as Boolean, cx as Float, cy as Float, k as Float, c as Number) as Void {
         if (!phone) {
             unitRect(d, cx, cy, k, 0.34, 0.02, 0.32, 0.2, 0.04, c);

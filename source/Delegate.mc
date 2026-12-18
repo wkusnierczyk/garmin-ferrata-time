@@ -43,7 +43,14 @@ class Delegate extends WatchUi.BehaviorDelegate {
     // A tap beside page 15's difficulty box, level with it, steps the section that way. The zone's edges
     // are shares of the screen's width, in whole pixels as the page draws them (a share is a decimal a
     // hair off its pixel).
-    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+    function onTap(evt as WatchUi.ClickEvent) as Boolean { return sectionTap(evt); }
+
+    // Page 15 is Premium's (#295): Lite takes no tap.
+    (:lite)
+    function sectionTap(evt as WatchUi.ClickEvent) as Boolean { return false; }
+
+    (:premium)
+    function sectionTap(evt as WatchUi.ClickEvent) as Boolean {
         if (view.page != Pages.SECTION_PAGE) { return false; }
         view.toastOff();
         if (view.flowOnScreen()) { return false; }

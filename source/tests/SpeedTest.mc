@@ -47,30 +47,39 @@ module SpeedTest {
         Numbers.activeMin = 0.0;
         Numbers.movingMin = 0.0;
         Numbers.climbRate = null;
-        Numbers.previous = null;
-        Numbers.previousDemo = false;
+        cleanPremium();
         Numbers.startD = 0.0;
         Numbers.forget();
         return true;
     }
+
+    // Page 33's previous climb, Premium's (#295).
+    (:premium)
+    function cleanPremium() as Void {
+        Numbers.previous = null;
+        Numbers.previousDemo = false;
+    }
+
+    (:lite)
+    function cleanPremium() as Void {}
 
     function near(a as Float?, b as Float, what as String) as Void {
         Test.assertMessage(a != null && (a - b).abs() < 0.01, what + ": " + a + ", not " + b);
     }
 
     // Page 32P follows page 31 (pages 28 to 31, #73; #209), pages 32 to 34 after it, page 37 after
-    // them, the cycle's last; each page once, and each its own screen-time slot (Recorder.SLOTS: page
+    // them, the cycle's last; each page once, and each its own screen-time slot (NullRecorder.SLOTS: page
     // n in slot n, page 32P in slot 42, after pages 16L to 19L's).
     (:test)
     function pagesFollowPageThirtyOne(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.PLAIN_PAGE, Pages.NEXT_PAGE + 4, "page 32P after page 31");
         Test.assertEqualMessage(Pages.pageAt(Pages.PLAIN_PAGE), Pages.PLAIN, "page 32P at its place");
         Test.assertEqualMessage(Pages.PLAIN, Pages.LEFT + 4, "drawn after pages 16L to 19L");
-        Test.assertEqualMessage(Pages.PLAIN + 1, Recorder.SLOTS - 1, "its slot, the last");
+        Test.assertEqualMessage(Pages.PLAIN + 1, NullRecorder.SLOTS - 1, "its slot, the last");
         Test.assertEqualMessage(Pages.SPEED_PAGE, Pages.PLAIN_PAGE + 1, "page 32 after page 32P");
         for (var k = 0; k < 3; k++) {
             Test.assertEqualMessage(Pages.pageAt(Pages.SPEED_PAGE + k), 31 + k, "page " + (32 + k) + " at its place");
-            Test.assertMessage(Pages.pageAt(Pages.SPEED_PAGE + k) + 1 < Recorder.SLOTS, "its slot");
+            Test.assertMessage(Pages.pageAt(Pages.SPEED_PAGE + k) + 1 < NullRecorder.SLOTS, "its slot");
         }
         Test.assertEqualMessage(Pages.ACTIVITY_PAGE, Pages.SPEED_PAGE + 3, "page 35 after page 34 (#75)");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.ACTIVITY_PAGE + 2, "page 37 after page 36");
@@ -135,7 +144,7 @@ module SpeedTest {
     }
 
     // The approach has none: the page shows dashes there; the ferrata's starts at the head.
-    (:test)
+    (:premium, :test)
     function noCurrentOnTheApproach(logger as Logger) as Boolean {
         var f = new UnitsFlow(new FlowFeed(RouteTest.demo()), false);
         f.feed.start(:approachPoint);
@@ -152,7 +161,7 @@ module SpeedTest {
 
     // Each section boundary the place reaches takes the ferrata's active seconds then; a jump over two
     // gives both the same; the end's are undone by Resume on the summary.
-    (:test)
+    (:premium, :test)
     function boundariesTakeTheActiveTime(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         var t = new Tracker(wall()), rd = new Reading(1000.0, null, null, 30000);
@@ -183,8 +192,9 @@ module SpeedTest {
     // Save keeps the climb's times for its route (here in the feed; the app's AppFeed in the watch's
     // storage), the next climb
     // reads them; Discard keeps the last saved, as does a save that never passed a boundary past the
-    // head. Not in the replay build, which records nothing (Feed.records).
-    (:test, :noreplay)
+    // head. Not in the replay build, which records nothing (Feed.records), nor in Lite, which records
+    // nothing and has not page 33 (#295).
+    (:test, :premium, :noreplay)
     function saveKeepsThePreviousClimb(logger as Logger) as Boolean {
         var f = started();
         Test.assertMessage(f.feed.previous == null, "none before the first save");
@@ -210,7 +220,7 @@ module SpeedTest {
 
     // What is read back is checked against the route: whole seconds from 0, never falling, at most a
     // section and one.
-    (:test)
+    (:premium, :test)
     function previousIsChecked(logger as Logger) as Boolean {
         Test.assertMessage(Feed.checkPrevious([0, 60, 120] as Array<Number>, 2) != null, "as kept");
         Test.assertMessage(Feed.checkPrevious(null, 2) == null, "none");
@@ -224,7 +234,7 @@ module SpeedTest {
     }
 
     // Kept for a resume (#54) with the boundaries; one kept before them resumes without.
-    (:test)
+    (:premium, :test)
     function boundariesKeptForAResume(logger as Logger) as Boolean {
         var r = wall(), rd = new Reading(1000.0, null, null, 30000);
         Climb.use(r, :ferrata);
@@ -262,7 +272,7 @@ module SpeedTest {
     }
 
     // After the approach the boundaries count the ferrata's own active time, from 0 at the head.
-    (:test)
+    (:premium, :test)
     function boundariesAfterTheApproach(logger as Logger) as Boolean {
         var r = RouteTest.demo(), t = new Tracker(r);
         t.start(:approachPoint, new Reading(1270.0, null, null, 30000));
@@ -280,7 +290,7 @@ module SpeedTest {
     // At altitude partway up a ferrata with no approach (startAt): no boundary is known below the
     // start, so the climb takes none and is never kept as a previous climb; the average counts from
     // the start, the guidebook's and the previous climb's too.
-    (:test)
+    (:premium, :test)
     function startedPartwayUp(logger as Logger) as Boolean {
         var f = new UnitsFlow(new FlowFeed(wall()), false);
         input(f).alt = 1050.0;
@@ -311,7 +321,7 @@ module SpeedTest {
 
     // A climbing section the previous climb passed in no time (a jump: an end at the top, a
     // calibration ahead) has nothing to compare with: white, not the flat stretch's grey.
-    (:test)
+    (:premium, :test)
     function sectionPassedInAJump(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -334,7 +344,7 @@ module SpeedTest {
     // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to 25 % slower, red
     // slower still, grey where the reference is under 1 m/h (a flat stretch); white without a
     // reference.
-    (:test)
+    (:premium, :test)
     function coloursAgainstTheReference(logger as Logger) as Boolean {
         Test.assertEqualMessage(Numbers.speedColour(106.0, 100.0), Widgets.GREEN, "faster");
         Test.assertEqualMessage(Numbers.speedColour(105.0, 100.0), Widgets.REST, "5 % faster: on pace");
@@ -352,7 +362,7 @@ module SpeedTest {
     // Against the guidebook: the section's height over its minutes now, the height to the place over
     // the minutes to it on average; average over the active time; nothing to compare with on a page
     // without its reference.
-    (:test)
+    (:premium, :test)
     function valuesAgainstTheGuidebook(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.previous = null;
@@ -387,7 +397,7 @@ module SpeedTest {
 
     // Against the previous climb: its times between the section's boundaries, the place's in
     // proportion; nothing past where it ended. In Ferrata Demo a steady 1.15 of the guidebook's.
-    (:test)
+    (:premium, :test)
     function valuesAgainstThePreviousClimb(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -437,7 +447,7 @@ module SpeedTest {
     // Page 32 on the wall at 50 m: VERTICAL white, the unit grey; current 500 against 600, yellow;
     // average 250 against 600, red; the names dim; "guidebook" in a white box. Always coloured: no
     // setting turns them white (#209).
-    (:test)
+    (:premium, :test)
     function pageThirtyTwoDrawsTheMock(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -462,7 +472,7 @@ module SpeedTest {
 
     // Page 33 without a previous climb (the route's first): white values, "previous" in a dim box;
     // page 34 with no partner linked: the same with "partner".
-    (:test)
+    (:premium, :test)
     function pagesWithoutTheirReference(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -487,7 +497,7 @@ module SpeedTest {
     }
 
     // On the approach (#90) and in the ferrata's first minute: en dashes in the flat stretch's grey.
-    (:test)
+    (:premium, :test)
     function dashesBeforeARate(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;
@@ -534,7 +544,7 @@ module SpeedTest {
     // Page 32P on the wall at 50 m: VERTICAL and the unit as on page 32, the values white where page
     // 32 colours them, the names dim, no reference's word and no box; at page 32's sizes, the stack
     // centred on the screen without the box, every text within 6 % of the bezel.
-    (:test)
+    (:premium, :test)
     function plainPageDrawsNoComparison(logger as Logger) as Boolean {
         Climb.use(wall(), :ferrata);
         Numbers.activeMin = 12.0;

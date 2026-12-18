@@ -10,8 +10,10 @@ class ResumeFeed extends Feed {
 
     var set as FixInput;
     var session as FakeSession? = null;
-    // Whether it records; false plays a feed that does not (the demo's, a replay build's).
+    // Whether it records, and whether it keeps the climb for a resume: rec false and keep true plays
+    // Lite's (#295), both false a feed that does neither (the demo's, a replay build's).
     var rec as Boolean = true;
+    var keep as Boolean = true;
 
     function initialize(r as Route) {
         set = new FixInput();
@@ -24,6 +26,8 @@ class ResumeFeed extends Feed {
 
     function records() as Boolean { return rec; }
 
+    function keeps() as Boolean { return keep; }
+
     function newSession(name as String) as FitSession {
         var s = new FakeSession();
         session = s;
@@ -33,7 +37,8 @@ class ResumeFeed extends Feed {
     function clock() as Number { return set.t; }
 }
 
-// The resume after a crash or a restart (#54): the climb kept (FlowMenus.kept) and restored by RESUME
+// The resume after a crash or a restart (#54), with the activity's counts: Ferrata Premium's tests
+// (premium/source/tests, with the Recorder; Lite's resume, which records nothing, is ResumeLiteTest's): the climb kept (FlowMenus.kept) and restored by RESUME
 // CLIMB? exactly, paused where it was, its prompts not made again, its activity's counts going on in a
 // new activity whose Start from head still adds the ferrata's lap; and a kept climb that is stale (12
 // hours, or another date), foreign (another route, another format) or corrupt dropped without a word.
@@ -540,13 +545,14 @@ module ResumeTest {
         return true;
     }
 
-    // A feed that does not record (the demo's, a replay build's) keeps nothing, and neither offers
-    // nor drops a climb kept (review of #185).
+    // A feed that keeps nothing (the demo's, a replay build's) neither offers nor drops a climb kept
+    // (review of #185).
     (:test)
     function notRecordingKeepsNothing(logger as Logger) as Boolean {
         var d = walked().kept() as Dictionary;
         var f = flow();
         feedOf(f).rec = false;
+        feedOf(f).keep = false;
         input(f).alt = 1000.0;
         f.feed.start(:approachPoint);
         f.tick(60000);
@@ -555,10 +561,40 @@ module ResumeTest {
         Test.assertMessage(f.feed.kept == null, "nothing kept");
         var g = flow();
         feedOf(g).rec = false;
+        feedOf(g).keep = false;
         g.feed.store(d);
         g.offerResume(d);
         Test.assertMessage(g.menu == null, "not offered");
         Test.assertMessage(g.feed.kept == d, "not dropped");
+        return true;
+    }
+
+    // Lite records nothing but keeps the climb for a resume all the same (#255, #295): the climb kept,
+    // without the activity's counts, offered at the next launch and restored paused where it was, with
+    // no session, then closed with nothing to save.
+    (:test)
+    function liteResumesWithoutRecording(logger as Logger) as Boolean {
+        var f = flow();
+        feedOf(f).rec = false;
+        input(f).alt = 1000.0;
+        f.feed.start(:approachPoint);
+        input(f).t += 600;
+        input(f).alt = 1040.0;
+        fixAt(f, 46.004);
+        Test.assertMessage(!(f.feed.recorder instanceof Recorder) && feedOf(f).session == null, "nothing recorded");
+        var d = f.feed.kept;
+        Test.assertMessage(d != null, "the climb kept");
+        var g = flow();
+        feedOf(g).rec = false;
+        input(g).t = input(f).t + 3600;
+        g.offerResume(d as Dictionary);
+        Test.assertMessage(menuIs(g, :resume), "RESUME CLIMB? asks");
+        g.press(:start);
+        Test.assertMessage(g.menu == null && g.feed.paused(), "resumed, paused");
+        Test.assertEqualMessage(g.feed.tracker.d, f.feed.tracker.d, "where it was");
+        Test.assertMessage(!(g.feed.recorder instanceof Recorder) && feedOf(g).session == null, "still nothing recorded");
+        g.closing();
+        Test.assertMessage(feedOf(g).session == null, "nothing to save");
         return true;
     }
 

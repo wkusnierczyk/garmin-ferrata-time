@@ -1,8 +1,8 @@
 <!-- The bundled routes, built by make routes from routes/<id>.src.json (tools/route.py). Ferrata's
-     route list (#141, source/Routes.mc) has daubenhorn and sulzfluh; Ferrata Demo climbs route, the demo
-     climb, alone, as most of the unit tests do. -->
+     route list (#141, source/Routes.mc) has daubenhorn, and in Ferrata Premium sulzfluh, which only the
+     builds with Premium's side declare (premium/resources-routes, #295); Ferrata Demo climbs route, the
+     demo climb, alone, as most of the unit tests do. -->
 <resources>
     <jsonData id="route" filename="demo.json"/>
     <jsonData id="daubenhorn" filename="daubenhorn.json"/>
-    <jsonData id="sulzfluh" filename="sulzfluh.json"/>
 </resources>

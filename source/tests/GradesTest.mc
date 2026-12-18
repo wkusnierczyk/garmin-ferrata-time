@@ -29,12 +29,18 @@ module GradesTest {
         return Route.fromJson(WatchUi.loadResource(Rez.JsonData.daubenhorn) as Dictionary) as Route;
     }
 
+    // The Sulzfluh is Premium's (#295): its route is declared on Premium's resource path and the unit
+    // tests' (test.jungle), not Lite's nor Ferrata Demo's, so this and the helpers that climb it are
+    // compiled into the unit tests' build alone: (:nophone), which every other build leaves out
+    // (phone.jungle), as App's (:nophone) twins.
+    (:nophone)
     function sulzfluh() as Route {
         return Route.fromJson(WatchUi.loadResource(Rez.JsonData.sulzfluh) as Dictionary) as Route;
     }
 
     // The parts checked, [route, part]: the demo's ferrata and approach (a walk alone), and the
     // Daubenhorn's and the Sulzfluh's ferratas (seven and five grades) and approaches.
+    (:nophone)
     function parts() as Array<Array> {
         return [[RouteTest.demo(), :ferrata], [RouteTest.demo(), :approach], [daubenhorn(), :ferrata],
             [daubenhorn(), :approach], [sulzfluh(), :ferrata], [sulzfluh(), :approach]] as Array<Array>;
@@ -42,6 +48,7 @@ module GradesTest {
 
     // The ferratas alone, for the layouts of pages 20 and 21: on the approach the pages draw the
     // ferrata (#90), so an approach's own layout is never drawn.
+    (:nophone)
     function ferratas() as Array<Array> {
         return [[RouteTest.demo(), :ferrata], [daubenhorn(), :ferrata], [sulzfluh(), :ferrata]] as Array<Array>;
     }
@@ -53,6 +60,7 @@ module GradesTest {
     // The time counted in each grade (Numbers.gradeS, the tracker's, #171) set as a climb at st's pace
     // would have it, the guidebook's minutes done in each grade at that pace (Numbers.spent), to the
     // second; st returned.
+    (:premium)
     function counted(st as Climb.State) as Climb.State {
         var m = Numbers.spent(st), s = new Array<Number>[13];
         for (var g = 0; g < 13; g++) { s[g] = Math.round(m[g] * 60).toNumber(); }
@@ -71,7 +79,14 @@ module GradesTest {
             out.add(at((b + e) / 2, 1.0));
             out.add(at(e - 0.5, 1.0));
         }
-        var top = at(Climb.totalD().toFloat(), 1.0), t = Numbers.spent(top), most = 1.0;
+        // The guidebook's minutes in each grade over the whole part (Numbers.spent at the top, which is
+        // Premium's, #295), at the guidebook's pace.
+        var top = at(Climb.totalD().toFloat(), 1.0), t = new Array<Float>[13], most = 1.0;
+        for (var g = 0; g < 13; g++) { t[g] = 0.0; }
+        for (var i = 0; i < Climb.count(); i++) {
+            var g = Climb.GRADE[i];
+            if (g >= 0 && g <= 12) { t[g] += Climb.MIN[i].toFloat(); }
+        }
         for (var g = 0; g < 13; g++) { if (t[g] > most) { most = t[g]; } }
         out.add(top);
         out.add(at(Climb.totalD().toFloat(), 700.0 / most));
@@ -94,6 +109,7 @@ module GradesTest {
     }
 
     // The rows as text: "{time} in {grade}" each, top to bottom.
+    (:premium)
     function rows(st as Climb.State) as String {
         var t = Numbers.timeIn(st), shown = Numbers.shownGrades(st), s = "";
         for (var k = 0; k < shown.size(); k++) {
@@ -103,7 +119,7 @@ module GradesTest {
     }
 
     // Page 20 follows page 19.
-    (:test)
+    (:premium, :test)
     function timePageFollowsPageNineteen(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.pageAt(Pages.GRADES_PAGE), 19, "page 20 at its place");
         Test.assertEqualMessage(Pages.pageAt(Pages.GRADES_PAGE - 1), Pages.LEFT + 3, "page 19L before it");
@@ -113,7 +129,7 @@ module GradesTest {
     // One row per grade the part has, hardest first; a walk is W, the last; a rest is no row (the
     // mock, owner 2026-11-22). The Daubenhorn has seven grades (on its approach page 20 shows them too,
     // ApproachTest.gradesNotStarted).
-    (:test)
+    (:premium, :test)
     function oneRowPerGradeHardestFirst(logger as Logger) as Boolean {
         Numbers.showZero = true;
         Climb.use(graded([[3, 10], [-1, 5], [0, 4], [5, 20], [3, 10], [12, 6]] as Array<Array<Number> >), :ferrata);
@@ -126,7 +142,7 @@ module GradesTest {
     // The time in a grade is the tracker's count (#171), not the guidebook's minutes at the pace: the
     // pace and the place change nothing of it (the estimate before it moved a grade done with the pace,
     // the review of PR #168); h:mm, past ten hours too.
-    (:test)
+    (:premium, :test)
     function timeSpentPerGrade(logger as Logger) as Boolean {
         Numbers.showZero = true;
         Climb.use(graded([[3, 10], [-1, 5], [5, 20], [3, 10]] as Array<Array<Number> >), :ferrata);
@@ -141,7 +157,7 @@ module GradesTest {
 
     // With the menu's Hide, only the grades with time and the current one: the page grows as the climb
     // goes on, the rows centred again.
-    (:test)
+    (:premium, :test)
     function hideLeavesOutTheGradesAtZero(logger as Logger) as Boolean {
         try {
             Climb.use(graded([[3, 10], [-1, 5], [5, 20], [3, 10]] as Array<Array<Number> >), :ferrata);
@@ -162,8 +178,8 @@ module GradesTest {
     }
 
     // The choice is the showZeroRows property, the phone's setting too: what the menu writes is what
-    // the app reads as it starts or the settings change.
-    (:test)
+    // the app reads as it starts or the settings change. Premium's (Lite has not pages 20 and 21).
+    (:test, :premium)
     function theChoiceIsAProperty(logger as Logger) as Boolean {
         try {
             Numbers.keepShowZero(false);
@@ -184,6 +200,7 @@ module GradesTest {
 
     // Each row's box at layout L, top to bottom, for n rows: from the widest the time can get to the
     // widest grade name, from the digits' top to the baseline.
+    (:premium)
     function rowBoxes(d as Draw, L as Array<Float>, n as Number) as Array<Array<Float> > {
         var fs = L[0], cols = Numbers.gradeColumns(d, fs, L[1], L[3] > 0.5, L[4] > 0.5), inW = d.width(d.semi(Numbers.F32), "in");
         var pitch = d.whole(fs * Numbers.GRADES_PITCH), y0 = 0.5 - (n - 1) * pitch / 2 + Numbers.CAP * fs / 2, out = [] as Array<Array<Float> >;
@@ -202,7 +219,7 @@ module GradesTest {
     // The left column is as wide as the widest time or page 21's ascent in the unit shown, both units
     // checked: on the Daubenhorn in metres the times at 44 (0.1058), as in the mock (the simulator may
     // show feet). Logged: the size per part.
-    (:test)
+    (:premium, :test)
     function pageTwentyFitsAndHoldsStill(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = ferratas();
         for (var p = 0; p < ps.size(); p++) {
@@ -249,7 +266,7 @@ module GradesTest {
     // Page 20 draws at every place, every row shown and the zeros hidden, on every part checked and the
     // route that dips below its head (a throw fails the test).
     // Ferrata's build only: Ferrata Demo's draws the pages with the same code (#217).
-    (:test, :noreplay, :nodemo)
+    (:premium, :test, :noreplay, :nodemo)
     function pageTwentyDrawsEverywhere(logger as Logger) as Boolean {
         var d = PagesTest.draw(), ps = parts();
         try {
@@ -273,7 +290,7 @@ module GradesTest {
     // The page's menu (hold Up on page 20): GRADES (#58), whose first row opens ROWS at 0:00, Show or
     // Hide, on the one in use; Start on the other changes it and closes the menu, Back returns to
     // GRADES, and Back there closes it as it was. Not on another page, nor while the flow has the screen.
-    (:test)
+    (:premium, :test)
     function pageMenuShowsOrHidesTheZeros(logger as Logger) as Boolean {
         try {
             Numbers.showZero = true;
@@ -321,7 +338,7 @@ module GradesTest {
     // The grade scale in the same menu (#58): Scale opens SCALE, A to F or K1 to K6, on the one in use;
     // Start on the other sets it for every page and closes the menu, Back changes nothing. Page 21's
     // menu is the same, its rows' label at 0 m.
-    (:test)
+    (:premium, :test)
     function pageMenuSwitchesTheScale(logger as Logger) as Boolean {
         try {
             Widgets.kScale = false;
@@ -362,7 +379,7 @@ module GradesTest {
 
     // Holding Up on page 20 (the delegate's menu behaviour, through the view) opens its menu; on
     // another page the view opens none (Ask is the delegate's then).
-    (:test)
+    (:premium, :test)
     function holdingUpOnPageTwentyOpensItsMenu(logger as Logger) as Boolean {
         var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), del = new Delegate(v);
         var fl = v.flow as FlowMenus;

@@ -532,16 +532,13 @@ class FlowMenus {
             resumeClimb();
         } else if (id == :dropClimb) {
             dropClimb();
-        } else if (id == :zeroChoice) {
-            open(zeroMenu(m.id == :gradesAscent), m);
+        } else if (selectGrades(m, id)) {
+            // Pages 20 and 21's own rows (Premium's).
         } else if (id == :scaleChoice) {
             open(scaleMenu(), m);
         } else if (id == :scaleAf || id == :scaleK) {
             menu = null;
             keepGradeScale(id == :scaleK);
-        } else if (id == :showZero || id == :hideZero) {
-            menu = null;
-            keepShowZero(id == :showZero);
         } else if (id == :autoChoice) {
             open(autoPauseMenu(), m);
         } else if (id == :autoOn || id == :autoOff) {
@@ -649,6 +646,7 @@ class FlowMenus {
     // was. On page 21 (#69) the same menu and choices, one for both pages, its rows' item at 0 m (or
     // ft). Not while the flow has the screen. False when none opens (pages 32 to 34's VALUES menu is
     // gone, #209: their values are always coloured).
+    (:premium)
     function openPageMenu(place as Number) as Boolean {
         var ascent = place == Pages.ASCENT_GRADES_PAGE;
         // Over the page, Auto Pause's toast closes and the hold goes on to the page (#218).
@@ -662,11 +660,34 @@ class FlowMenus {
         return true;
     }
 
+    // GRADES's rows' choices (#58, #68): ROWS at 0:00 opens, Show or Hide sets the rows at 0. True when
+    // the row was one of them. Premium's, as pages 20 and 21 are (#295).
+    (:premium)
+    function selectGrades(m as FlowMenu, id as Symbol) as Boolean {
+        if (id == :zeroChoice) {
+            open(zeroMenu(m.id == :gradesAscent), m);
+        } else if (id == :showZero || id == :hideZero) {
+            menu = null;
+            keepShowZero(id == :showZero);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    (:lite)
+    function selectGrades(m as FlowMenu, id as Symbol) as Boolean { return false; }
+
+    // Lite has not pages 20 and 21 (#295): holding Up on a page opens the Ask list, never GRADES.
+    (:lite)
+    function openPageMenu(place as Number) as Boolean { return false; }
+
     // Pages 20 and 21's menu (#58), what holding Up there opens: GRADES, two rows, Rows at 0:00 (on
     // page 21 at 0 m, or ft), whose choice is the ROWS menu above, and Scale; Start on one opens its
     // choice, Back there returns to GRADES. The grade scale is one
     // choice for every page that names a grade; the grade pages, 20 and 21, hold it as they hold the
     // rows', so it is never more than a hold of Up and four presses away during a climb.
+    (:premium)
     function gradesMenu(ascent as Boolean) as FlowMenu {
         return new FlowMenu(ascent ? :gradesAscent : :grades, [new FlowItem(:zeroChoice,
             ascent ? "Rows at 0 " + Flow.unit(feet()) : "Rows at 0:00", Flow.WHITE),
@@ -676,6 +697,7 @@ class FlowMenus {
     // Pages 20 and 21's Ask row (#232; owner, 2026-12-18): there holding Up opens GRADES, so Ask is
     // its last row, in the voice's orange; Start on it opens the Ask list. Tagged Premium in Lite (by
     // Edition.isPremium, so the development build's switch reaches it, #311).
+    (:premium)
     function askItem() as FlowItem {
         var it = new FlowItem(:askChoice, "Ask", Flow.VOICE);
         it.premium = !Edition.isPremium();
@@ -828,6 +850,7 @@ class FlowMenus {
     function showAbout() as Void { About.show(); }
 
     // Whether the phone is connected; a test's flow says.
+(:premium)
     function phoneConnected() as Boolean { return System.getDeviceSettings().phoneConnected; }
 
     // A message of voice mode to the phone app (Ask): a listen whose send fails shows NO PHONE. A
@@ -838,6 +861,7 @@ class FlowMenus {
     }
 
     // ROWS at 0:00 (or at 0 m): Show or Hide, on the one in use (#68, #69).
+    (:premium)
     function zeroMenu(ascent as Boolean) as FlowMenu {
         var m = new FlowMenu(ascent ? :zeroAscent : :zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
             new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
@@ -859,6 +883,7 @@ class FlowMenus {
 
     // Written to the showZeroRows property, the phone's setting too, for pages 20 and 21 (Numbers); a test's flow keeps it
     // itself.
+    (:premium)
     function keepShowZero(show as Boolean) as Void { Numbers.keepShowZero(show); }
 
     // Written to the autoPause property, the phone's setting too (#208); a test's flow keeps it itself.
@@ -897,16 +922,14 @@ class FlowMenus {
 
     // ---------------------------------------------------------------- the resume (#54)
 
-    // The climb as kept for a resume (Resume's format): the tracker, the activity's counts, the
-    // prompts' state, and when and on which route; null when the recorder keeps nothing (not
-    // recording).
+    // The climb as kept for a resume (Resume's format): the tracker, the activity's counts (none in
+    // Lite, which records nothing, #295: an empty "r"), the prompts' state, and when and on which route.
     function kept() as Dictionary? {
         var rec = feed.recorder.toDict();
-        if (rec == null) { return null; }
         var d = {
             "v" => Resume.VERSION, "route" => feed.route.id, "at" => Resume.now(), "day" => Resume.today(),
-            "t" => feed.tracker.toDict(), "r" => rec,
-            "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted, "spoken" => Spoken.done()}
+            "t" => feed.tracker.toDict(), "r" => rec != null ? rec : {} as Dictionary<String, Object>,
+            "f" => {"head" => headOffered, "prompted" => prompted, "quieted" => quieted, "spoken" => spokenDone()}
         } as Dictionary<String, Object>;
         var s = feed.settleFrom;
         if (s != null) { d["s"] = s; }
@@ -916,10 +939,10 @@ class FlowMenus {
     // Kept at each change of the climb (Feed.changed), and once KEEP_MS while it is going or
     // auto-paused (#208: its resting grows; paused by the climber, nothing moves that the restore does
     // not set again; the pause and Continue are changes);
-    // removed once it has ended, been saved or discarded. Only a climb that records (never the demo
-    // or a replay), and not while RESUME CLIMB? asks.
+    // removed once it has ended, been saved or discarded. Only a climb the feed keeps (in both
+    // editions, never the demo or a replay; Feed.keeps), and not while RESUME CLIMB? asks.
     function keep(ms as Number) as Void {
-        if (!feed.records() || resumable != null) { return; }
+        if (!feed.keeps() || resumable != null) { return; }
         keptMs += ms;
         if (!feed.changed && !((feed.running() || feed.autoPaused()) && keptMs >= KEEP_MS)) { return; }
         var why = feed.changed ? "change" : "tick";
@@ -933,9 +956,9 @@ class FlowMenus {
     // The app stops (App.onStop) with a climb not saved (owner, #54): one going or paused is kept, to
     // resume, and its activity so far saved, as it stands, as is an ended one's; the resume starts a
     // new one, so one climb may become two activities. A crash calls nothing: the climb as last kept
-    // resumes, its activity is lost.
+    // resumes, its activity is lost. Lite keeps the climb alike, and has no activity to save (#295).
     function closing() as Void {
-        if (!feed.records()) { return; }
+        if (!feed.keeps()) { return; }
         var p = phase();
         if (p == Tracker.IDLE) { return; }
         if (feed.climbing()) {
@@ -948,10 +971,10 @@ class FlowMenus {
 
     // At launch, a climb kept and not stale (Resume.check): RESUME CLIMB? when it is on this route,
     // in this format, and reads whole; else dropped, without a word. Over the route list, which
-    // Discard leaves open. A feed that does not record (the demo, a replay build) neither offers nor
+    // Discard leaves open. A feed that keeps nothing (the demo, a replay build) neither offers nor
     // drops it: it never touches the climb kept (review of #185).
     function offerResume(d as Dictionary) as Void {
-        if (!feed.records()) { return; }
+        if (!feed.keeps()) { return; }
         var k = new Kept(d);
         var why = k.num("v") != Resume.VERSION ? "format" : (!feed.route.id.equals(k.str("route")) ? "route"
             : (restored(k) == null ? "corrupt" : null));
@@ -965,8 +988,9 @@ class FlowMenus {
         open(resumeMenu(), null);
     }
 
-    // The tracker of the climb kept, with everything else in it checked: the activity's counts, the
-    // prompts' points and the waiting offset; null when anything is missing or wrong.
+    // The tracker of the climb kept, with everything else in it checked: the activity's counts (when
+    // the feed records: Lite has none to check, #295), the prompts' points and the waiting offset; null
+    // when anything is missing or wrong.
     function restored(k as Kept) as Tracker? {
         var t = Tracker.fromDict(feed.route, k.sub("t"));
         var f = k.sub("f"), n = feed.route.points.size();
@@ -975,8 +999,8 @@ class FlowMenus {
         f.nums("quieted", n);
         if (f.d.hasKey("spoken")) { f.nums("spoken", 0); }
         k.maybeFloat("s");
-        var probe = new Recorder(new FitSession());
-        if (!probe.restore(k.sub("r")) || !f.ok || !k.ok) { return null; }
+        var r = k.sub("r");
+        if ((feed.records() && !feed.countsKept(r)) || !f.ok || !k.ok) { return null; }
         return t;
     }
 
@@ -1009,7 +1033,7 @@ class FlowMenus {
         var spoken = f.d.hasKey("spoken") ? f.nums("spoken", 0) : [] as Array<Number>;
         feed.restore(t, k.sub("r"), k.maybeFloat("s"));
         // After the restore's Climb.use: the spoken cues said before are not said again (#231).
-        Spoken.restore(spoken);
+        spokenRestore(spoken);
     }
 
     // The clock and the local date Resume.check judges by; a test's flow sets its own.
@@ -1116,6 +1140,7 @@ class FlowMenus {
 
     // The spoken cue due with the moment m, if any: on the ferrata while the climb goes, or the end
     // confirmed at the top (Spoken.atTop), while the phone app listens and asked for them, under On.
+    (:premium)
     function aheadWith(m as Number) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? {
         if (!Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return null; }
         var t = feed.tracker;
@@ -1125,11 +1150,32 @@ class FlowMenus {
 
     // The spoken cues due at the place (#231, Spoken): on the ferrata while the climb goes, while the
     // phone app listens and asked for them, under Sounds On. A comparison a tick until one is due.
+    (:premium)
     function ahead() as Void {
         if (phase() != Tracker.ASCENT || !Spoken.wanted(Phone.listening, Phone.ahead, Sounds.setting)) { return; }
         var t = feed.tracker, c = Spoken.check(t.d, t.pace);
         if (c != null) { spoken(c); }
     }
+
+    // Say what's ahead (#231) is Premium's (#255, #295): none of Spoken is in Lite, which says nothing
+    // ahead and keeps no cue said for a resume.
+    (:lite)
+    function aheadWith(m as Number) as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>? { return null; }
+
+    (:lite)
+    function ahead() as Void {}
+
+    (:premium)
+    function spokenDone() as Array<Number> { return Spoken.done(); }
+
+    (:lite)
+    function spokenDone() as Array<Number> { return [] as Array<Number>; }
+
+    (:premium)
+    function spokenRestore(list as Array<Number>) as Void { Spoken.restore(list); }
+
+    (:lite)
+    function spokenRestore(list as Array<Number>) as Void {}
 
     // A spoken cue goes: a change of the climb, kept at once (keep, after it in the tick), so a crash
     // before the minute's checkpoint does not say it again at the resume (#54).
@@ -1143,10 +1189,15 @@ class FlowMenus {
 
     // ---------------------------------------------------------------- the menus
 
-    // F0 (#141): a row per route, its name alone, white; a row's place is its route's.
+    // F0 (#141): a row per route, its name alone, white; a row's place is its route's. In Lite a route
+    // only Premium bundles (the Sulzfluh) is tagged Premium and inert (#295, Routes.load).
     function routesMenu() as FlowMenu {
         var rows = [] as Array<FlowItem>;
-        for (var i = 0; i < routes.size(); i++) { rows.add(new FlowItem(:route, routes[i].name, Flow.WHITE)); }
+        for (var i = 0; i < routes.size(); i++) {
+            var it = new FlowItem(:route, routes[i].name, Flow.WHITE);
+            it.premium = routes[i].premium;
+            rows.add(it);
+        }
         return new FlowMenu(:routes, rows);
     }
 
@@ -1248,12 +1299,12 @@ class FlowMenus {
         return new FlowMenu(:head, [new FlowItem(:continue, "Continue approach", Flow.WHITE), startAscentItem()]);
     }
 
-    // Save, Resume or Discard, so Discard is last.
+    // Save, Resume or Discard, so Discard is last. Lite records nothing (#255, #295): its Save is tagged
+    // Premium and inert, by Edition.isPremium, so the development build's switch reaches it.
     function summaryMenu() as FlowMenu {
-        return new FlowMenu(:summary, [
-            new FlowItem(:save, "Save", Widgets.GREEN),
-            new FlowItem(:resume, "Resume", Flow.WHITE),
-            discardItem()]);
+        var save = new FlowItem(:save, "Save", Widgets.GREEN);
+        save.premium = !Edition.isPremium();
+        return new FlowMenu(:summary, [save, new FlowItem(:resume, "Resume", Flow.WHITE), discardItem()]);
     }
 
     // RESUME CLIMB? (#54), as DISCARD? asks: Resume first and selected, Discard its pill filled red.

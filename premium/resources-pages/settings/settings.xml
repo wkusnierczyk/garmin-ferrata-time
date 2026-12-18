@@ -1,8 +1,15 @@
-<!-- The pages' switches (#125): the phone's alone (owner, 2026-12-06, #125's 125.6). A folder of their own,
-     last in both apps' resource paths (ferrata.jungle, demo.jungle), so Garmin Connect shows them after
-     the other settings, Ferrata's Auto Pause (resources-ferrata/settings) included. Their properties are
-     resources/properties's, shared. -->
+<!-- The pages' switches (#125), every page's: Ferrata Premium's, the development build's and Ferrata
+     Demo's (premium.jungle, dev.jungle and demo.jungle add this folder). Lite's list its own pages alone
+     (lite/resources-pages/settings, #295). The phone's alone (owner, 2026-12-06, #125's 125.6), last in
+     the apps' resource paths, so Garmin Connect shows them after the other settings, Ferrata's Auto
+     Pause (resources-ferrata/settings) included. Their properties are resources/properties's and, for
+     the pages only Premium has, this folder's. -->
 <settings>
+    <!-- Pages 20 and 21's rows at 0 (#68, #69), Premium's as the pages are (#295): before the switches.
+         On the watch in either page's menu too (hold Up there). -->
+    <setting propertyKey="@Properties.showZeroRows" title="@Strings.ShowZeroRowsTitle">
+        <settingConfig type="boolean"/>
+    </setting>
     <!-- The pages Up and Down step through (#125), a switch each, in the site's groups, the app's order
          within each; their order is the phone app's (#235). Phone only (125.6). -->
     <group id="pagesBefore" title="@Strings.PagesGroupBefore" description="@Strings.PagesDescription">

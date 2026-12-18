@@ -80,6 +80,7 @@ module ApproachTest {
             var places = [Climb.totalD() / 2.0] as Array<Float>;
             for (var s = 0; s < places.size(); s++) {
                 for (var p = 0; p < PAGES.size(); p++) {
+                    if (!PagesTest.inBuild(PAGES[p])) { continue; }
                     d.reset();
                     Pages.drawPage(PAGES[p], d, PagesTest.at(places[s]));
                     checkPage(d, PAGES[p], first, len, n, "part " + r + ", page " + (PAGES[p] + 1));
@@ -132,8 +133,8 @@ module ApproachTest {
     }
 
     // The ascent not started (page 12's along the gauge's gap): 0 and the ferrata's whole ascent, not
-    // the approach's.
-    (:test)
+    // the approach's. Premium's, as page 12 is (#295).
+    (:test, :premium)
     function ascentNotStarted(logger as Logger) as Boolean {
         var r = GradesTest.daubenhorn(), d = NextTest.recorder();
         Climb.use(r, :ferrata);
@@ -178,7 +179,7 @@ module ApproachTest {
     }
 
     // Page 15 on the approach steps through the ferrata's sections, from its first.
-    (:test)
+    (:premium, :test)
     function sectionPreviewOnTheFerrata(logger as Logger) as Boolean {
         Climb.use(RouteTest.demo(), :ferrata);
         var n = Climb.count();
@@ -240,6 +241,7 @@ module ApproachTest {
         Numbers.toHead = null;
         Climb.use(RouteTest.demo(), :approach);
         for (var p = 0; p < pages.size(); p++) {
+            if (!PagesTest.inBuild(pages[p])) { continue; }
             d.reset();
             Pages.drawPage(pages[p], d, PagesTest.at(30.0));
             Test.assertEqualMessage(d.climber, 0, "page " + (pages[p] + 1));
@@ -306,7 +308,7 @@ module ApproachTest {
     // Page 15 on the approach: the first section's foot shows the distance and the time to the head,
     // not its altitude (below the box; above it when the section descends); the next section shows
     // both its altitudes, as on the ferrata.
-    (:test)
+    (:premium, :test)
     function sectionPreviewFoot(logger as Logger) as Boolean {
         var d = NextTest.recorder(), routes = [RouteTest.demo(), descentFirst()] as Array<Route>;
         Widgets.feetSet = false;
@@ -408,6 +410,7 @@ module ApproachTest {
                 var st = Climb.State.placed(Climb.totalD() / 2.0, 0.0, 50.0, 1.5, 480.0, 25);
                 var totals = [path, up, time] as Array<String>, done = ["0", "0", "0:00"] as Array<String>;
                 for (var page = 15; page <= 18; page++) {
+                    if (!PagesTest.inBuild(page)) { continue; }
                     d.reset();
                     Pages.drawPage(page, d, st);
                     var where = "page " + (page + 1) + " in " + unit;
@@ -425,6 +428,7 @@ module ApproachTest {
                 }
                 // Pages 16L to 19L (#202): nothing done, so the whole of each total left.
                 for (var page = Pages.LEFT; page <= Pages.LEFT + 3; page++) {
+                    if (!PagesTest.inBuild(page)) { continue; }
                     d.reset();
                     Pages.drawPage(page, d, st);
                     var where = "page " + (page - Pages.LEFT + 16) + "L in " + unit;
@@ -475,6 +479,7 @@ module ApproachTest {
                 Numbers.fromTracker(t, t.basePace);
                 var st = t.state(), rows = [] as Array<String>, sizes = [] as Array<Float>;
                 for (var page = 15; page <= 18; page++) {
+                    if (!PagesTest.inBuild(page)) { continue; }
                     d.reset();
                     Pages.drawPage(page, d, st);
                     d.reset();
@@ -482,7 +487,8 @@ module ApproachTest {
                 }
                 // The sizes the pages chose: the ferrata's, kept in its part on the approach.
                 var cache = f == 0 ? (Pages.ferrataPart as Pages.Part).numbers : Numbers.cache;
-                for (var k = 0; k < 4; k++) { sizes.add((cache[k] as Array<Float>)[0]); }
+                // Lite draws page 16's alone (#295).
+                for (var k = 0; k < (Edition.isPremium() ? 4 : 1); k++) { sizes.add((cache[k] as Array<Float>)[0]); }
                 // The rows as the pages draw them: on the approach on the state they draw, the
                 // ferrata's part in use (Pages.drawPage).
                 var shown = st, mine = null as Pages.Part?;
@@ -505,7 +511,7 @@ module ApproachTest {
             for (var i = 0; i < 9; i++) { Test.assertEqualMessage(b[i], a[i], "row value " + i + ": " + a + " then " + b); }
             for (var k = 0; k < 3; k++) { Test.assertEqualMessage(a[6 + k], a[2 * k + 1], "the whole " + a[2 * k + 1] + " left at the head"); }
             var sa = frames[0][1] as Array<Float>, sb = frames[1][1] as Array<Float>;
-            for (var k = 0; k < 4; k++) { Test.assertEqualMessage(sb[k], sa[k], "page " + (16 + k) + "'s size"); }
+            for (var k = 0; k < sa.size(); k++) { Test.assertEqualMessage(sb[k], sa[k], "page " + (16 + k) + "'s size"); }
         } catch (e) {
             Widgets.feetSet = null;
             Numbers.activeMin = 0.0;
@@ -525,7 +531,7 @@ module ApproachTest {
     // Pages 20 and 21 on the approach: the ferrata's grades, every one at 0:00 or 0 m, none current (all
     // at the zero tone), no row for the approach's walk or the head (owner, 2026-11-25); with Hide too,
     // as none is reached, every row. Page 21 in feet too: its unit, and the ferrata's layout for feet.
-    (:test)
+    (:premium, :test)
     function gradesNotStarted(logger as Logger) as Boolean {
         var r = GradesTest.daubenhorn(), d = NextTest.recorder();
         Widgets.feetSet = false;
@@ -578,7 +584,7 @@ module ApproachTest {
     // Drawing pages 16 to 21 on the approach keeps the approach's own sizes and rows apart: page 22's,
     // page 28's and page 37's layouts, laid out on the approach, are the same after, and so are the
     // approach's grades; none of the ferrata's lands in the approach's.
-    (:test)
+    (:premium, :test)
     function approachLayoutsKept(logger as Logger) as Boolean {
         var d = NextTest.recorder();
         Numbers.toHead = null;

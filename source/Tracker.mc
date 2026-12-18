@@ -111,9 +111,13 @@ class Tracker {
     // passed no boundary below its start in time: it takes none (bounds empty), so it is never kept
     // as a previous climb. Where the part started, metres along it: page 32P and 32 to 34's average counts
     // from there (Numbers.startD).
+    // Page 33's (#295: Premium's, as the page is; Lite neither counts nor keeps them).
+    (:premium)
     var onFerrata as Boolean = false;
+    (:premium)
     var bounds as Array<Number> = [] as Array<Number>;
     var startD as Float = 0.0;
+    (:premium)
     var endBounds as Number = 0;
     // The climb rate now (rate): the watch's own altitude, not the offset's (a calibration moves no
     // height climbed), against the ferrata's active seconds, a sample every RATE_STEP of them, the
@@ -124,7 +128,9 @@ class Tracker {
     var nowA as Float = 0.0;
     // The watch's battery through the climb (#72): every reading adds the charge, whatever screen is
     // shown, for pages 26 and 27's rate of fall; a new climb has a new tracker, counting from its first.
-    var drain as Drain;
+    // Premium's, as the pages are (#295): Lite reads no battery.
+    (:premium)
+    var drain as Drain = new Drain();
     // Standing still (#75, pages 35 and 36): the activity's resting time and its stops, from Start (the
     // approach too, as the activity's time) and pauses left out, as the activity's: samples of the
     // watch's altitude and the GPS fix every STILL_STEP of the activity's time (activeS), the oldest one
@@ -173,8 +179,9 @@ class Tracker {
     // too, as the activity's timer) to the grade of the section the place was in until it, so the rows
     // and the rests' time add up to the ferrata's active time (page 16's stopwatch). A rest's time and the
     // approach's count in none. Kept for a resume (#54) and written to the activity (Recorder,
-    // F_GRADE_TIME).
-    var gradeS as Array<Number>;
+    // F_GRADE_TIME). Premium's, as page 20 and the recording are (#295): Lite counts none.
+    (:premium)
+    var gradeS as Array<Number> = noGrades();
 
     // Guidebook minutes done before the pace is trusted; until then it is basePace (my call, the plan).
     static const PACE_AFTER = 10;
@@ -208,8 +215,6 @@ class Tracker {
 
     function initialize(r as Route) {
         route = r;
-        drain = new Drain();
-        gradeS = noGrades();
         headAt = r.headPosition();
         // A track that does not cover the whole approach is no track (Codex on #139): snapped to one that
         // stops short of the head, the distance could never fall below its last point's; to one that
@@ -243,7 +248,7 @@ class Tracker {
         d = Climb.distanceAtNet(known - Climb.START_ALT, 0.0);
         m0 = Climb.minuteAtDistance(d);
         startD = d;
-        if (d > 0) { bounds = [] as Array<Number>; }
+        if (d > 0) { clearBounds(); }
         var s = synced(rd);
         if (s != null) { u = s; }
     }
@@ -330,7 +335,7 @@ class Tracker {
         endD = d;
         endU = u;
         endDrifts = drifts.size();
-        endBounds = bounds.size();
+        markEndBounds();
         if (point >= 0) {
             var p = route.points[point];
             var known = p["alt"];
@@ -352,7 +357,7 @@ class Tracker {
         d = endD;
         u = endU;
         drifts = drifts.slice(0, endDrifts);
-        bounds = bounds.slice(0, endBounds);
+        unendBounds();
         if (endedFrom != PAUSED) { pausedFrom = endedFrom; }
         endedFrom = null;
         phase = PAUSED;
@@ -374,7 +379,7 @@ class Tracker {
     function update(rd as Reading) as Void {
         if (phase == IDLE || phase == ENDED) { return; }
         takeTime(rd);
-        drain.add(rd.t, Drain.charge());
+        addCharge(rd.t);
         alt = rd.alt;
         var la = rd.lat, lo = rd.lon;
         fix = la != null && lo != null ? [la, lo] as [Float, Float] : null;
@@ -457,6 +462,7 @@ class Tracker {
     // (movingS: the clock of the pace, rests left out, so climbs with Auto Pause on and off compare on
     // one clock; owner, Q82, #208; a jump over several, at a landmark, gives them all the same). Never
     // on the approach; a place moved back (a landmark behind) keeps the boundaries passed.
+    (:premium)
     function passBounds() as Void {
         if (!onFerrata || bounds.size() == 0) { return; }
         var n = Climb.count(), t = movingS();
@@ -787,22 +793,34 @@ class Tracker {
             "base" => basePace, "partT" => partT, "syncT" => syncT, "lastT" => lastT, "moveT" => moveT,
             "clock" => startClock, "guess" => pendingGuess, "known" => fromKnown, "cal" => calibratedAt,
             "active" => activeS, "active0" => partActiveS, "beyond" => beyond, "fixed" => fixed,
-            "bounds" => bounds, "d0" => startD,
+            "d0" => startD,
             "rest" => resting(), "stops" => stops, "still" => stillFrom != null,
-            "auto" => autoS, "auto0" => partAutoS, "rest0" => partRestS, "grades" => gradeS
+            "auto" => autoS, "auto0" => partAutoS, "rest0" => partRestS
         } as Dictionary<String, Object>;
         var from = pausedFrom, o = offset, p = pending;
         if (from != null) { k["from"] = from as Number; }
         if (o != null) { k["offset"] = o; }
         if (p != null) { k["pending"] = p; }
+        keepPremium(k);
+        return k;
+    }
+
+    // Premium's in what is kept (#295): the boundaries passed (page 33), the time in each grade (page 20
+    // and the activity) and the battery's first reading and lowest (pages 26 and 27). Lite keeps none.
+    (:premium)
+    function keepPremium(k as Dictionary<String, Object>) as Void {
+        k["bounds"] = bounds;
+        k["grades"] = gradeS;
         var bt = drain.t0;
         if (bt != null) {
             k["bt0"] = bt.toFloat();
             k["bc0"] = drain.c0;
             k["blo"] = drain.lo;
         }
-        return k;
     }
+
+    (:lite)
+    function keepPremium(k as Dictionary<String, Object>) as Void {}
 
     // The climb kept (toDict) on route r, paused where it was: one kept going is paused at the
     // restore, and its activity starts again at Continue. Null when anything is missing, of another
@@ -825,19 +843,6 @@ class Tracker {
         t.moveT = k.num("moveT");
         t.startClock = k.float("clock");
         t.pending = k.maybeFloat("pending");
-        // The battery's first reading counted and the lowest since (Drain), so a watch charged while the
-        // app was stopped starts the count again at the next reading (Codex on #204). Dropped, all
-        // three, when out of range (a charge outside 0 to 100, the lowest above the first, or a time
-        // after the last reading): the count then starts again at the next reading. A climb kept by an
-        // older build has no lowest: the first reading's.
-        var bt = k.maybeFloat("bt0"), bc = k.maybeFloat("bc0"), bl = k.maybeFloat("blo");
-        if (bl == null) { bl = bc; }
-        if (bt != null && bc != null && bl != null && bc >= 0.0 && bc <= 100.0 && bl >= 0.0 && bl <= bc
-                && bt.toNumber() <= t.lastT) {
-            t.drain.t0 = bt.toNumber();
-            t.drain.c0 = bc;
-            t.drain.lo = bl;
-        }
         t.pendingGuess = k.bool("guess");
         t.fromKnown = k.bool("known");
         t.calibratedAt = k.nums("cal", r.points.size());
@@ -845,10 +850,6 @@ class Tracker {
         t.partActiveS = k.num("active0");
         t.beyond = k.float("beyond");
         t.fixed = k.bool("fixed");
-        // The boundaries passed (#74), kept since pages 32 to 34: a climb kept before has none.
-        var kept = k.d.hasKey("bounds");
-        t.onFerrata = from == ASCENT && kept;
-        t.bounds = kept ? k.nums("bounds", 0) : [] as Array<Number>;
         t.startD = k.d.hasKey("d0") ? k.float("d0") : 0.0;
         // The resting time and the stops (#75); a resume keeps no samples, so a new stop is seen only
         // after STILL_WINDOW (one going on goes on, below). A climb kept before pages 35 and 36 has neither,
@@ -876,15 +877,42 @@ class Tracker {
                 t.partRestS = r0 >= 0 && r0 <= rs ? r0 : rs;
             }
         }
-        // The time in each grade (#171): a climb kept before has none, and one out of range (keptGrades)
-        // has it dropped, the climb kept: both count from the resume on.
-        t.gradeS = keptGrades(k.d["grades"] as Object?, t.activeS - t.partActiveS);
+        t.restorePremium(k, from);
         t.lastRest = t.restNow();
         if (!k.ok || (from != APPROACH && from != ASCENT)) { return null; }
         if (t.d < 0 || t.pace <= 0 || t.basePace <= 0 || t.partActiveS < 0 || t.partActiveS > t.activeS
                 || t.lastT >= DAY) { return null; }
         return t;
     }
+
+    // Premium's in what was kept (keepPremium), into this tracker: Lite reads none of it, and a climb kept
+    // by a build that kept it (the development build as Premium) resumes in Lite without it (#295).
+    (:premium)
+    function restorePremium(k as Kept, from as Number) as Void {
+        // The battery's first reading counted and the lowest since (Drain), so a watch charged while the
+        // app was stopped starts the count again at the next reading (Codex on #204). Dropped, all
+        // three, when out of range (a charge outside 0 to 100, the lowest above the first, or a time
+        // after the last reading): the count then starts again at the next reading. A climb kept by an
+        // older build has no lowest: the first reading's.
+        var bt = k.maybeFloat("bt0"), bc = k.maybeFloat("bc0"), bl = k.maybeFloat("blo");
+        if (bl == null) { bl = bc; }
+        if (bt != null && bc != null && bl != null && bc >= 0.0 && bc <= 100.0 && bl >= 0.0 && bl <= bc
+                && bt.toNumber() <= lastT) {
+            drain.t0 = bt.toNumber();
+            drain.c0 = bc;
+            drain.lo = bl;
+        }
+        // The boundaries passed (#74), kept since pages 32 to 34: a climb kept before has none.
+        var kept = k.d.hasKey("bounds");
+        onFerrata = from == ASCENT && kept;
+        bounds = kept ? k.nums("bounds", 0) : [] as Array<Number>;
+        // The time in each grade (#171): a climb kept before has none, and one out of range (keptGrades)
+        // has it dropped, the climb kept: both count from the resume on.
+        gradeS = keptGrades(k.d["grades"] as Object?, activeS - partActiveS);
+    }
+
+    (:lite)
+    function restorePremium(k as Kept, from as Number) as Void {}
 
     // ---------------------------------------------------------------- helpers
 
@@ -908,7 +936,7 @@ class Tracker {
         stillEnd = null;
         autoS = 0;
         autoPaused = false;
-        gradeS = noGrades();
+        resetGrades();
     }
 
     // The time of reading rd: the activity's time runs on while not paused, and the time auto-paused
@@ -922,9 +950,57 @@ class Tracker {
         lastT = rd.t;
     }
 
+    // Premium's producers (#295): pages 20, 26, 27 and 33 and the activity read them; Lite has none of
+    // them and does none of this.
+    (:premium)
+    function resetGrades() as Void { gradeS = noGrades(); }
+
+    (:lite)
+    function resetGrades() as Void {}
+
+    (:premium)
+    function addCharge(t as Number) as Void { drain.add(t, Drain.charge()); }
+
+    (:lite)
+    function addCharge(t as Number) as Void {}
+
+    (:premium)
+    function clearBounds() as Void { bounds = [] as Array<Number>; }
+
+    (:lite)
+    function clearBounds() as Void {}
+
+    (:premium)
+    function markEndBounds() as Void { endBounds = bounds.size(); }
+
+    (:lite)
+    function markEndBounds() as Void {}
+
+    (:premium)
+    function unendBounds() as Void { bounds = bounds.slice(0, endBounds); }
+
+    (:lite)
+    function unendBounds() as Void {}
+
+    (:premium)
+    function beginBounds(ferrata as Boolean) as Void {
+        onFerrata = ferrata;
+        bounds = ferrata ? [0] as Array<Number> : [] as Array<Number>;
+    }
+
+    (:lite)
+    function beginBounds(ferrata as Boolean) as Void {}
+
+    (:lite)
+    function countGrade(s as Number) as Void {}
+
+    (:lite)
+    function passBounds() as Void {}
+
     // Page 20's count (#171): s seconds of the ferrata's active time to the grade of the section the
     // place is in, the one the pages show as current (Climb.State.placed: at a boundary, the section it
     // starts); none on a rest.
+    (:premium)
     function countGrade(s as Number) as Void {
         var n = Climb.count();
         if (!Climb.FERRATA || n == 0) { return; }
@@ -935,6 +1011,7 @@ class Tracker {
     }
 
     // No time in any grade: 13 zeros.
+    (:premium)
     static function noGrades() as Array<Number> {
         var z = new Array<Number>[13];
         for (var g = 0; g < 13; g++) { z[g] = 0; }
@@ -945,6 +1022,7 @@ class Tracker {
     // at most the ferrata's active time (most); else none, the count starting again from the resume.
     // Each is checked against what is left of most before it is added, so a sum never wraps a 32-bit
     // Number past it (Codex on PR #300).
+    (:premium)
     static function keptGrades(x as Object?, most as Number) as Array<Number> {
         if (!(x instanceof Array) || x.size() != 13) { return noGrades(); }
         var out = noGrades(), sum = 0;
@@ -994,8 +1072,7 @@ class Tracker {
         fix = null;
         alt = rd.alt;
         startClock = rd.t / 60.0;
-        onFerrata = ferrata;
-        bounds = ferrata ? [0] as Array<Number> : [] as Array<Number>;
+        beginBounds(ferrata);
         startD = 0.0;
         rateT = [] as Array<Number>;
         rateA = [] as Array<Float>;

@@ -20,11 +20,21 @@ base.sourcePath = $(base.sourcePath);premium/source
 base.excludeAnnotations = $(base.excludeAnnotations);lite;dev
 
 # Premium's own resources: its name, Ferrata Premium, over Lite's AppName, so the two editions can be
-# told apart on the watch while both manifests keep name="@Strings.AppName"; and anything else that
+# told apart on the watch while both manifests keep name="@Strings.AppName"; the custom FIT fields its
+# recording writes and their labels (#53; Lite records nothing, #295); and anything else that
 # differs from Lite in every product. Later directories override earlier ones. Named resources-base,
 # as Matrix Time's is, so that premium/resources/ stays free for a font scaler's configuration, which
 # must stay off every resource path (playbook, reference/editions.md, Fonts).
 base.resourcePath = $(base.resourcePath);premium/resources-base
+
+# The routes only Premium bundles (#255, #295): the Sulzfluh, declared there, its file beside the others
+# in resources/routes. Lite lists it by name, tagged Premium (source/Routes.mc).
+base.resourcePath = $(base.resourcePath);premium/resources-routes
+
+# The pages' switches (#125), every page's, the switches of the pages only Premium has (#295) and their
+# titles; Lite's are lite/resources-pages. Last but the stamp, after ferrata.jungle's resources-pages,
+# so Garmin Connect shows them after every other setting.
+base.resourcePath = $(base.resourcePath);premium/resources-pages
 
 # The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
 # writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.

@@ -99,7 +99,7 @@ module AutoPauseTest {
     // walking: about 180 m on from where the standing began (less the seconds of walking the
     // detection counts as resting either side of the stop), not 300 (the 2 minutes before the stop
     // was seen kept as progress).
-    (:test)
+    (:premium, :test)
     function aStopSeenHoldsThePlace(logger as Logger) as Boolean {
         var t = new Tracker(RouteTest.made([[100, 100], [600, 0], [100, 100]]));
         t.start(:head, new Reading(1000.0, 46.0, 7.0, 0));
@@ -132,7 +132,7 @@ module AutoPauseTest {
     // A stop seen after a boundary, counting back before it, takes moving time below that boundary's:
     // a later boundary passed while it is open (an end at the top) never takes less than the last, so
     // the times kept stay a previous climb (Feed.checkPrevious; Codex on PR #212).
-    (:test)
+    (:premium, :test)
     function boundsNeverGoBack(logger as Logger) as Boolean {
         // Up the first wall to 1377.3 m, then a step onto the Ledge at 1379 m, past the wall's top
         // (90 m up) but within 2 m of the last sample: standing there from 300 s, the boundary at 310 s.
@@ -152,7 +152,7 @@ module AutoPauseTest {
 
     // A previous climb kept by a build before #208, on active time, is not read as one on moving time
     // (owner, Q82): the app keeps the times under another key.
-    (:test)
+    (:premium, :test)
     function thePreviousClimbOnMovingTime(logger as Logger) as Boolean {
         var key = AppFeed.PREVIOUS as String;
         Test.assertMessage(!key.equals("previous."), "another key than the older builds': " + key);
@@ -362,11 +362,12 @@ module AutoPauseTest {
         return true;
     }
 
-    // With the activity, in Ferrata only, where the climb records (as RecorderTest's): it follows (its
+    // With the activity, in Ferrata Premium only, where the climb records (as RecorderTest's; Lite
+    // records nothing, #295): it follows (its
     // timer stopped and started, no pause menu counted), no menu opens and the pages keep the screen
     // under the pause symbol once AUTO PAUSED has shown (#218); Start resumes; Back makes the pause the climber's, with the pause menu. The
     // setting, from the pause menu: AUTO PAUSE, On or Off.
-    (:test, :noreplay, :nodemo)
+    (:test, :premium, :noreplay, :nodemo)
     function theFlowAndTheActivity(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;
@@ -722,17 +723,20 @@ module AutoPauseTest {
             // The next page on (PageSet, #125): page 5 in the default set.
             Test.assertMessage(fl.toast == null && v.page == PageSet.places[1], "Down: closed, the next page, once: " + v.page);
 
-            viewUntil(v, 1300.0, false);
-            FlowTest.text(fl.toast, "RESUMED", "RESUMED shows");
-            v.page = Pages.GRADES_PAGE;
-            Test.assertMessage(del.onMenu() && fl.toast == null, "holding Up on page 20: closed");
-            Test.assertEqualMessage((fl.menu as FlowMenu).id, :grades, "page 20's menu");
-            fl.press(:back);
+            // Pages 20 and 15 are Premium's (#295).
+            if (Edition.isPremium()) {
+                viewUntil(v, 1300.0, false);
+                FlowTest.text(fl.toast, "RESUMED", "RESUMED shows");
+                v.page = Pages.GRADES_PAGE;
+                Test.assertMessage(del.onMenu() && fl.toast == null, "holding Up on page 20: closed");
+                Test.assertEqualMessage((fl.menu as FlowMenu).id, :grades, "page 20's menu");
+                fl.press(:back);
 
-            viewUntil(v, 1300.0, true);
-            v.page = Pages.SECTION_PAGE;
-            Test.assertMessage(fl.toast != null && !del.onSelect() && fl.toast == null, "a tap on page 15: closed, the page's");
-            Test.assertMessage(!v.flowOnScreen(), "the page has the screen");
+                viewUntil(v, 1300.0, true);
+                v.page = Pages.SECTION_PAGE;
+                Test.assertMessage(fl.toast != null && !del.onSelect() && fl.toast == null, "a tap on page 15: closed, the page's");
+                Test.assertMessage(!v.flowOnScreen(), "the page has the screen");
+            }
             f.stop();
         } finally {
             Flow.autoPause = was;
@@ -741,8 +745,8 @@ module AutoPauseTest {
     }
 
     // The toast over a page or the approach's screen is that screen's time in the activity (#53; the
-    // review of PR #220), as the screen without it.
-    (:test, :noreplay, :nodemo)
+    // review of PR #220), as the screen without it. Premium's: Lite records nothing (#295).
+    (:test, :premium, :noreplay, :nodemo)
     function theToastsTimeIsTheScreens(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;

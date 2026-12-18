@@ -23,7 +23,7 @@ module ActivityTest {
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.COUNT - 1, "page 37 the cycle's last");
         Test.assertEqualMessage(Pages.COUNT, 38, "38 pages in the cycle");
         Test.assertMessage(Pages.pageAt(Pages.ACTIVITY_PAGE + 1) + 1 < Pages.LEFT + 1, "slots 35 and 36 below 16L's");
-        Test.assertMessage(Pages.PLAIN + 1 < Recorder.SLOTS, "every slot within the activity's");
+        Test.assertMessage(Pages.PLAIN + 1 < NullRecorder.SLOTS, "every slot within the activity's");
         var keys = [0, 1, 2, 3, Numbers.GRADES_KEY, Numbers.AHEAD_KEY, Numbers.NEXT_KEY, Numbers.MARGIN_KEY,
             Numbers.MARGIN_KEY + 1, Numbers.DAYLIGHT_KEY, Numbers.DAYLIGHT_KEY + 1, Numbers.BATTERY_KEY,
             Numbers.BATTERY_KEY + 1, Numbers.SPEED_KEY, Numbers.SPEED_KEY + 1] as Array<Number>;
@@ -527,6 +527,8 @@ module ActivityTest {
         var want = [["1:45", "2:05", "0:20", "3", " stops"], ["0:59", "1:01", "0:02", "1", " stop"],
             ["9:59", "9:59", "0:00", "0", " stops"], ["0:00", "0:05", "0:05", "2", " stops"]] as Array<Array<String> >;
         for (var p = 0; p < 2; p++) {
+            // Page 35, side by side, is Premium's (#295).
+            if (p == 0 && !Edition.isPremium()) { continue; }
             var first = null as Array<Float>?;
             for (var i = 0; i < figures.size(); i++) {
                 var f = figures[i];
@@ -556,6 +558,8 @@ module ActivityTest {
         Climb.use(RouteTest.demo(), :approach);
         set(14.0, 3.0, 1);
         for (var p = 0; p < 2; p++) {
+            // Page 35, side by side, is Premium's (#295).
+            if (p == 0 && !Edition.isPremium()) { continue; }
             d.reset();
             Pages.draw(Pages.ACTIVITY_PAGE + p, d, new Climb.State(5.0));
             Test.assertMessage(find(d, "0:11", Widgets.CLIMBER) >= 0, "page " + (35 + p) + ": moving the walk's");
@@ -587,6 +591,8 @@ module ActivityTest {
         for (var f = 0; f < figures.size(); f++) {
             set(figures[f][0] as Float, figures[f][1] as Float, figures[f][2] as Number);
             for (var p = 0; p < 2; p++) {
+                // Page 35, side by side, is Premium's (#295).
+                if (p == 0 && !Edition.isPremium()) { continue; }
                 var where = "page " + (35 + p) + ", figures " + f;
                 d.reset();
                 Pages.draw(Pages.ACTIVITY_PAGE + p, d, new Climb.State(30.0));

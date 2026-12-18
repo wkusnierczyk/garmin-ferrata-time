@@ -1,3 +1,4 @@
+using Toybox.Application;
 using Toybox.System;
 
 import Toybox.Lang;
@@ -9,6 +10,51 @@ import Toybox.Test;
 // and a phone that has not said hello for 25 minutes (its bye lost) no longer counts as listening. The phone's battery (#81) for pages 26
 // and 27, from the phone app, until the phone disconnects or the value is an hour old.
 module PhoneTest {
+
+    // Lite talks to the phone one way (#255, #295): from the phone it takes the hello and the bye, and
+    // nothing that changes what it does: no spoken cues asked for, no battery, no list of pages, nothing
+    // for voice mode. Through the app's own handler (App.take), as the phone's messages come.
+    (:test, :lite)
+    function liteTakesOnlyTheHandshake(logger as Logger) as Boolean {
+        var app = Application.getApp() as App;
+        Phone.reset();
+        PageSet.reset();
+        try {
+            app.take({"t" => "hello", "v" => 1, "ahead" => true, "speak" => true});
+            Test.assertMessage(Phone.listening, "the hello taken");
+            Test.assertMessage(!Phone.ahead, "no spoken cues: Premium's");
+            // The phone's battery: Lite has none to keep (#295, EditionTest.liteHasNoPremiumCode).
+            app.take({"t" => "battery", "v" => 1, "charge" => 80, "rate" => 2.0});
+            app.take({"t" => "pages", "v" => 1, "list" => ["1", "2", "20"]});
+            Test.assertEqualMessage(PageSet.order(), "F4 1 5 14 28 31 32P", "the pages as they were");
+            app.take({"t" => "bye", "v" => 1});
+            Test.assertMessage(!Phone.listening, "the bye taken");
+        } finally {
+            Phone.reset();
+            PageSetTest.restore();
+        }
+        return true;
+    }
+
+    // Premium takes them (the store builds; the development build's switch may stand either way).
+    (:test, :premium, :store)
+    function premiumTakesThePhonesData(logger as Logger) as Boolean {
+        var app = Application.getApp() as App;
+        Phone.reset();
+        PageSet.reset();
+        try {
+            app.take({"t" => "hello", "v" => 1, "ahead" => true});
+            Test.assertMessage(Phone.listening && Phone.ahead, "the hello, the spoken cues asked for");
+            app.take({"t" => "battery", "v" => 1, "charge" => 80, "rate" => 2.0});
+            Test.assertMessage(Phone.battery != null, "the battery");
+            app.take({"t" => "pages", "v" => 1, "list" => ["1", "20"]});
+            Test.assertEqualMessage(PageSet.order(), "1 20", "the list of pages");
+        } finally {
+            Phone.reset();
+            PageSetTest.restore();
+        }
+        return true;
+    }
 
     (:test)
     function phoneHelloAndBye(logger as Logger) as Boolean {
@@ -88,7 +134,7 @@ module PhoneTest {
     // The phone's battery: {"t" => "battery", "v" => 1, "charge" => percent, "rate" => percent an
     // hour}, numbers of any kind; anything else ignored, the last value kept. It is neither a hello nor
     // a bye, and a bye keeps it.
-    (:test)
+    (:premium, :test)
     function phoneBatteryTaken(logger as Logger) as Boolean {
         Phone.reset();
         Test.assertMessage(Phone.battery == null && Phone.charge(1000, true) == null, "none at first");
@@ -138,7 +184,7 @@ module PhoneTest {
     // Its age in minutes; none once older than an hour (the phone app sends it at least every quarter
     // of an hour while it listens), and none from the moment the phone disconnects: when it is read
     // (charge, not waiting for the minute's Phone.due), and at Phone.due.
-    (:test)
+    (:premium, :test)
     function phoneBatteryAgesAndGoes(logger as Logger) as Boolean {
         Phone.reset();
         Test.assertEqualMessage(Phone.STALE_MS, 3600000, "stale after an hour");

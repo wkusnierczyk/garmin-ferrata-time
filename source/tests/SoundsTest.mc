@@ -156,9 +156,15 @@ module SoundsTest {
         FlowTest.choose(f, :endAt);
         f.press(:start);
         Test.assertEqualMessage(f.phase(), Tracker.ENDED, "ended");
-        FlowTest.choose(f, :save);
+        // Lite's Save is inert (#295): there the climb is discarded.
+        if (Edition.isPremium()) {
+            FlowTest.choose(f, :save);
+        } else {
+            FlowTest.choose(f, :discard);
+            FlowTest.choose(f, :yes);
+        }
         Test.assertMessage(FlowTest.same(cues(f), [Sounds.STARTED, Sounds.PAUSED, Sounds.CONTINUED, Sounds.PAUSED, Sounds.ENDED,
-            Sounds.SAVED] as Array<Number>), "ended, saved: " + cues(f));
+            Edition.isPremium() ? Sounds.SAVED : Sounds.DISCARDED] as Array<Number>), "ended, saved or discarded: " + cues(f));
         Test.assertEqualMessage((f as UnitsFlow).buzzes, 0, "no buzz for any of them");
         return true;
     }

@@ -1,0 +1,9 @@
+<!-- The routes only Ferrata Premium bundles (#255, #295): the Sulzfluh, its file built by make routes into
+     resources/routes/ beside the others (tools/route.py), declared here so that only the builds with this
+     folder on their resource path have it: Premium's and the development build's (premium.jungle,
+     dev.jungle), and every unit-test build's (test.jungle), whose tests climb it. Not Ferrata (Lite)'s,
+     which lists it by name, tagged Premium (source/Routes.mc), nor Ferrata Demo's, which climbs the demo
+     route alone. -->
+<resources>
+    <jsonData id="sulzfluh" filename="../../resources/routes/sulzfluh.json"/>
+</resources>

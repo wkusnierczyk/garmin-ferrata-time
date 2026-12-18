@@ -22,7 +22,8 @@ module PageSet {
         "25", "26", "27", "32", "33", "34", "35", "37"] as Array<String>;
     // The approach's own screen, first on the approach while on; no place in the cycle.
     const F4 = "F4";
-    // The default set (owner, 2026-12-06, 125.2), as properties.xml's defaults have it.
+    // The default set (owner, 2026-12-06, 125.2), as properties.xml's defaults have it: Premium's. Lite's
+    // is the same without page 37, which is Premium's (#295; defaults).
     const DEFAULT = ["F4", "1", "5", "14", "28", "31", "32P", "37"] as Array<String>;
     // The properties: a page's switch is PREFIX and its id; the order.
     const PREFIX = "page";
@@ -64,6 +65,23 @@ module PageSet {
         return t[place];
     }
 
+    // Whether the app has the page with this id (F4 too): Premium every page; Lite (#295) all but
+    // Premium's, which never come into its cycle, and whose switches it has not (Lite's properties.xml
+    // and Garmin Connect's settings list its own pages alone). By Edition.isPremium, so the development
+    // build's switch reaches it (#311).
+    function carries(id as String) as Boolean {
+        return Edition.isPremium() || !named(PREMIUM, id);
+    }
+
+    // The default set of the app: DEFAULT, those of its pages Lite has (carries): without page 37 in Lite.
+    function defaults() as Array<String> {
+        var out = [] as Array<String>;
+        for (var k = 0; k < DEFAULT.size(); k++) {
+            if (carries(DEFAULT[k])) { out.add(DEFAULT[k]); }
+        }
+        return out;
+    }
+
     // Where a place is among the pages on; -1 when off.
     function indexOf(place as Number) as Number {
         return places.indexOf(place);
@@ -74,14 +92,14 @@ module PageSet {
         return places[0];
     }
 
-    // The default set.
+    // The default set (defaults).
     function reset() as Void {
-        var list = [] as Array<Number>;
-        for (var k = 0; k < DEFAULT.size(); k++) {
-            var p = placeOf(DEFAULT[k]);
+        var ids = defaults(), list = [] as Array<Number>;
+        for (var k = 0; k < ids.size(); k++) {
+            var p = placeOf(ids[k]);
             if (p >= 0) { list.add(p); }
         }
-        use(named(DEFAULT, F4), list);
+        use(named(ids, F4), list);
     }
 
     // F4 on or off and the pages on, in order; with none, the default set's first page (page 1): one of
@@ -115,11 +133,13 @@ module PageSet {
         if (!s.equals(o)) { Application.Properties.setValue(ORDER, s); }
     }
 
-    // A page's switch; one never written (an app updated from before #125) is the default set's.
+    // A page's switch; one never written (an app updated from before #125) is the default set's. A page
+    // the app has not (has: Premium's, in Lite) is off, its switch never read: Lite has none.
     function switchOn(id as String) as Boolean {
+        if (!carries(id)) { return false; }
         var v = Application.Properties.getValue(PREFIX + id);
         if (v instanceof Boolean) { return v; }
-        return named(DEFAULT, id);
+        return named(defaults(), id);
     }
 
     // The pages on (on, by place) in the order kept (the ids, with spaces): those the order names, in its
@@ -166,9 +186,11 @@ module PageSet {
     }
 
     // The phone app's list (#80's messaging; the format is the phone app's too): {"t" => "pages",
-    // "v" => 1, "list" => ["F4", "1", "5", ...]}, the ids of the pages on, in order. Unknown ids and
-    // repeats are dropped, F4 anywhere is F4 on; a list with no page of 1 to 37, or any other message,
-    // is ignored (false). Taken, it is written to the properties, as Connect would, and used at once.
+    // "v" => 1, "list" => ["F4", "1", "5", ...]}, the ids of the pages on, in order. Unknown ids,
+    // pages the app has not (carries) and repeats are dropped, F4 anywhere is F4 on; a list with no page of
+    // 1 to 37, or any other message, is ignored (false). Taken, it is written to the properties, as
+    // Connect would, and used at once. Premium's: Lite takes no list from the phone (#295, App.take).
+    (:premium)
     function fromPhone(data as Object?) as Boolean {
         if (!(data instanceof Dictionary)) { return false; }
         var t = data.get("t"), v = data.get("v"), l = data.get("list");
@@ -181,7 +203,7 @@ module PageSet {
             if (!(id instanceof String)) { continue; }
             if (id.equals(F4)) { f4 = true; continue; }
             var p = placeOf(id);
-            if (p >= 0 && list.indexOf(p) < 0) { list.add(p); }
+            if (p >= 0 && carries(id) && list.indexOf(p) < 0) { list.add(p); }
         }
         if (list.size() == 0) { return false; }
         use(f4, list);
@@ -189,11 +211,12 @@ module PageSet {
         return true;
     }
 
-    // Every switch and the order, as the set is; only what differs is written (each write is a write
-    // of the app's settings).
+    // Every switch the app has (carries) and the order, as the set is; only what differs is written (each
+    // write is a write of the app's settings).
+    (:premium)
     function write() as Void {
         for (var p = 0; p < IDS.size(); p++) {
-            keep(PREFIX + IDS[p], places.indexOf(p) >= 0);
+            if (carries(IDS[p])) { keep(PREFIX + IDS[p], places.indexOf(p) >= 0); }
         }
         keep(PREFIX + F4, approach);
         keep(ORDER, order());

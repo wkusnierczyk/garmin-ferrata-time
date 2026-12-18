@@ -16,14 +16,20 @@ module Sun {
 
     // A time's daylight: the sun up (DAY), between civil dawn and sunrise or between sunset and the end
     // of civil twilight (DUSK), or lower (NIGHT).
+    (:premium)
     const DAY = 0;
+    (:premium)
     const DUSK = 1;
+    (:premium)
     const NIGHT = 2;
     // The sun's centre at sunrise and sunset, and at civil dawn and dusk, from the zenith in degrees.
+    (:premium)
     const RISE = 90.833;
+    (:premium)
     const CIVIL = 96.0;
 
     // The Julian day number of a date (at its noon): 2451545 for 2000-01-01.
+    (:premium)
     function jdn(y as Number, m as Number, d as Number) as Number {
         var a = (14 - m) / 12, yy = y + 4800 - a, mm = m + 12 * a - 3;
         return d + (153 * mm + 2) / 5 + 365 * yy + yy / 4 - yy / 100 + yy / 400 - 32045;
@@ -31,6 +37,7 @@ module Sun {
 
     // The sun's declination (radians) and the equation of time (minutes) at t minutes past 0:00 UTC of
     // the date day (NOAA's, from Meeus). Floats are enough: T is days from 2000 over 36525.
+    (:premium)
     function orbit(day as Number, t as Float) as [Float, Float] {
         var T = ((day - 2451545) - 0.5 + t / 1440.0) / 36525.0;
         var l0 = Math.toRadians(280.46646 + T * (36000.76983 + T * 0.0003032));
@@ -55,6 +62,7 @@ module Sun {
     // after 1440 where the clock is far from the sun's time); that solar day's whole window, 12 hours
     // either side of its noon, when it never sets (polar day), so the days around keep their own
     // nights; [0, 0], empty, when it never rises.
+    (:premium)
     function span(day as Number, lat as Float, lon as Float, off as Float, zen as Float) as [Float, Float] {
         // At the poles the hour angle has no meaning: a hair off them.
         var phi = Math.toRadians(lat > 89.99 ? 89.99 : (lat < -89.99 ? -89.99 : lat)), cz = Math.cos(Math.toRadians(zen));
@@ -78,11 +86,15 @@ module Sun {
     // The spans worked out, by day: [sunrise, sunset, civil dawn, civil dusk], at the place in place.
     // The place is taken to a hundredth of a degree (about a kilometre, a few seconds of the sun's
     // times), so a GPS fix that wanders by metres keeps the days worked out.
+    (:premium)
     var place as Array<Float>? = null;
+    (:premium)
     var spans as Dictionary<Number, Array<Float> > = {} as Dictionary<Number, Array<Float> >;
 
+    (:premium)
     function hundredth(v as Float) as Float { return (Math.round(v * 100) / 100.0).toFloat(); }
 
+    (:premium)
     function spansOf(day as Number, la as Float, lo as Float, off as Float) as Array<Float> {
         var lat = hundredth(la), lon = hundredth(lo), p = place;
         if (p == null || p[0] != lat || p[1] != lon || p[2] != off) {
@@ -101,6 +113,7 @@ module Sun {
     // The daylight (DAY, DUSK, NIGHT) at m minutes from the local midnight of the date day0, which may
     // run past midnight (above 1440) or before it: the sun up that day, the day before or the day after;
     // DUSK in the civil twilight of any of them (morning or evening); else NIGHT.
+    (:premium)
     function phase(m as Float, day0 as Number, lat as Float, lon as Float, off as Float) as Number {
         var k = Math.floor(m / 1440.0).toNumber(), out = NIGHT;
         for (var j = k - 1; j <= k + 1; j++) {
@@ -122,6 +135,7 @@ module Sun {
 
     // The local date of times' base (Numbers.times: minutes from the midnight of the day the climb's
     // clock started) whose clock now reads now: today, or a day before for each midnight passed.
+    (:premium)
     function baseDay(now as Float) as Number {
         var l = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
         return jdn(l.year, l.month as Number, l.day) - Math.floor(now / 1440.0).toNumber();

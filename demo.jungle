@@ -90,9 +90,12 @@ venu445mm.resourcePath = $(venu445mm.resourcePath);demo/resources-icon-65
 # Pause and before the pages' switches. Appended to the base path, as above.
 base.resourcePath = $(base.resourcePath);resources-sounds
 
-# The pages' switches (#125), Garmin Connect's last settings: their own folder, after every other one
-# (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above.
+# The pages' switches' titles (#125); the switches, every page's, are premium/resources-pages (below,
+# #295), Garmin Connect's last settings. Appended to the base path, as above.
 base.resourcePath = $(base.resourcePath);resources-pages
+
+# The pages' switches, every page's, as Ferrata Premium's (#295): Ferrata Demo shows every page.
+base.resourcePath = $(base.resourcePath);premium/resources-pages
 
 # The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
 # writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.

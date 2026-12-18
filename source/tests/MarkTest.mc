@@ -285,6 +285,8 @@ module MarkTest {
     }
 
     // The check, the demo started where given (:head or :approachPoint).
+    // Ferrata Demo's, as the test that calls it: page 15 is Premium's, not in Lite (#295).
+    (:premium)
     function clears(where as Symbol, part as String) as Void {
         var v = PageSetTest.view(), f = v.feed as Feed, fl = v.flow as FlowMenus, d = recorder();
         var near = nearMark(d);

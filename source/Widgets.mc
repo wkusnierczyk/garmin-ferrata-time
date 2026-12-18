@@ -857,6 +857,7 @@ module Widgets {
     function borderAltitude(b as Number, ft as Boolean) as Number { return altitudeValue(Climb.netAt(b).toFloat(), ft); }
 
     // Section i's altitudes at its foot and its top, to the metre or foot (page 15).
+    (:premium)
     function sectionAltitudes(i as Number, ft as Boolean) as [Number, Number] {
         var k = ft ? 3.28084 : 1.0;
         return [Math.round((Climb.START_ALT + Climb.netAt(i)) * k).toNumber(),
@@ -1537,25 +1538,34 @@ module Widgets {
     // climbed parts dimmed; rests, exits and dangers as rings, dimmed once passed; the climber as a
     // thicker orange line on the gauge's inner side over the stretch they could be on, rounded at its
     // ends, clear of the sections.
+    (:premium)
     const G_R = 0.461538;
+    (:premium)
     const G_FROM = 232;
+    (:premium)
     const G_SPAN = 284;
+    (:premium)
     const G_PEN = 0.028846;
     // The climber's line: its width, the sections' own (owner, 2026-11-28: twice the first 0.0144,
     // #156), and its radius 0.0072 of the width inside the sections.
+    (:premium)
     const G_INNER = 0.028846;
+    (:premium)
     const G_INNER_R = G_R - G_PEN / 2 - 0.007212 - G_INNER / 2;
     // The line's ends at least this many degrees inside the gauge's own ends, so its round caps (half
     // its width, about 2° at G_INNER_R) stay within the gauge and clear of the ascent numbers in the
     // gap below them (#156: at twice the width a cap at the very end touched them).
+    (:premium)
     const G_CAP = 2;
 
     // Each section gets at least G_MIN degrees of the sweep, the others sharing the rest in proportion
     // to their length (or, byUp, the metres they climb), so no section is too short to draw or see.
     // Within a section, angles follow the distance along it. Worked out once per kind.
+    (:premium)
     const G_MIN = 3.0;
     var gaugeStarts as Array<Array<Float>?> = [null, null];
 
+    (:premium)
     function gaugeLayout(byUp as Boolean) as Array<Float> {
         var kind = byUp ? 1 : 0, cached = gaugeStarts[kind];
         if (cached != null) { return cached; }
@@ -1585,6 +1595,7 @@ module Widgets {
         return starts;
     }
 
+    (:premium)
     function gaugeAngle(dist as Float, byUp as Boolean) as Float {
         var starts = gaugeLayout(byUp), n = Climb.count(), i = 0;
         while (i < n - 1 && dist > Climb.dAt(i + 1)) { i++; }
@@ -1595,12 +1606,14 @@ module Widgets {
     // Section i's arc on whole degrees, its two ends [from, to] with to < from: each boundary rounded
     // once, and the arc stopping 1° short of the next section's start, so every gap is one degree; the
     // last runs to the route's top, so the gauge ends where the ascent's top dot is.
+    (:premium)
     function sectionArc(i as Number, byUp as Boolean) as Array<Number> {
         var s0 = Math.round(gaugeAngle(Climb.dAt(i).toFloat(), byUp)).toNumber();
         var s1 = Math.round(gaugeAngle(Climb.dAt(i + 1).toFloat(), byUp)).toNumber() + (i == Climb.count() - 1 ? 0 : 1);
         return [s0, s1] as Array<Number>;
     }
 
+    (:premium)
     function gauge(d as Draw, st as Climb.State, byUp as Boolean) as Void {
         var around = st.stretch(), lo = around[0], hi = around[1];
         // On whole degrees, as the watch draws arcs, so the round ends sit on the line's ends.
@@ -1649,6 +1662,7 @@ module Widgets {
         for (var e = 0; e < Climb.DANGER_AT.size(); e++) { gaugePoint(d, Climb.DANGER_AT[e].toFloat(), WARNING, st, byUp); }
     }
 
+    (:premium)
     function gaugePoint(d as Draw, dist as Float, c as Number, st as Climb.State, byUp as Boolean) as Void {
         var p = d.onCircle(G_R, gaugeAngle(dist, byUp));
         d.dot(p[0], p[1], 0.019231, BLACK);
@@ -1672,6 +1686,7 @@ module Widgets {
 
 
     // Whether the point at distance dist is in section i or at its foot or top.
+    (:premium)
     function holds(i as Number, dist as Float) as Boolean {
         return dist >= Climb.dAt(i) && dist <= Climb.dAt(i + 1);
     }
@@ -1679,6 +1694,7 @@ module Widgets {
     // The gauge by ascent showing section sel, not the climber: sel at full colour, the others dimmed,
     // no climber line; the points as rings inside the gauge, lit where sel shows their symbol
     // (sectionPoints), dimmed elsewhere.
+    (:premium)
     function selectionGauge(d as Draw, sel as Number) as Void {
         for (var i = 0; i < Climb.count(); i++) {
             var arc = sectionArc(i, true);
@@ -1707,13 +1723,17 @@ module Widgets {
     // small and hard to read, and short arcs read as sections), SEL_DISK across, SEL_GAP clear of the
     // sections; a point that would come within SEL_GAP of one already placed moves one lane further
     // in, so each stays on its own angle.
+    (:premium)
     const SEL_DISK = 0.043269;
+    (:premium)
     const SEL_GAP = 0.009615;
 
+    (:premium)
     function selectionLane(k as Number) as Float {
         return G_R - G_PEN / 2 - SEL_GAP - SEL_DISK / 2 - k * (SEL_DISK + SEL_GAP);
     }
 
+    (:premium)
     function selectionMark(d as Draw, lanes as Array<Array<Float>>, dist as Float, c as Number, lit as Boolean) as Void {
         var a = gaugeAngle(dist, true), k = 0;
         while (k < lanes.size()) {
@@ -1733,6 +1753,7 @@ module Widgets {
     // The points section i includes or is next to, as poiNear's kinds: the ferrata's head for the first
     // section, then danger, exit, rest, and the route's top for the last section: a point in it or at
     // its foot or top; a rest that is the section itself or right before or after it.
+    (:premium)
     function sectionPoints(i as Number) as Array<Number> {
         var kinds = [] as Array<Number>, n = Climb.count();
         // The head and the top only on the ferrata (the approach ends at the head).
@@ -1749,6 +1770,7 @@ module Widgets {
 
     // A chevron centred on (x, y) pointing left (dir -1) or right (1), round-ended; dimmed when there
     // is nothing that way.
+    (:premium)
     function chevron(d as Draw, x as Float, y as Float, dir as Number, on as Boolean) as Void {
         var c = on ? WHITE : 0x444444, tip = x + dir * 0.016827, back = x - dir * 0.016827;
         d.brush(back, y - 0.03125, tip, y, 0.00601, c);
@@ -1795,6 +1817,7 @@ module Widgets {
     // the gauge's two ends, the ascent's two numbers beside them, facing inwards, and between the
     // numbers a line the climber's ring travels, reaching up to each number as drawn (it grows when a
     // number is short: the mocks give up the no-jitter rule here on purpose).
+    (:premium)
     function ascentGap(d as Draw, st as Climb.State) as Void {
         var p0 = d.onCircle(G_R, G_FROM), p1 = d.onCircle(G_R, G_FROM - G_SPAN), y = p0[1];
         var gap = 0.014423, nums = ascentNumbers(st, feet()), font = d.semi(NUMBER_SIZE);
@@ -2413,6 +2436,7 @@ module Widgets {
     // Page 15, the first section's foot: the distance to the head (SemiBold fs, its unit 24 px at 416
     // grey 3 px after it) and the time (fs, 0.3 of it after the unit), centred on x, on the baseline
     // base, as the altitude it stands for.
+    (:premium)
     function headFigures(d as Draw, st as Climb.State, x as Float, base as Float, fs as Float) as Void {
         var h = st.toHead as [Float, Float], dist = Flow.toHead(h[0], feet()), time = Numbers.hmm(h[1]);
         var font = d.semi(fs), small = d.semi(0.0577);

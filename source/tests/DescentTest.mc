@@ -116,7 +116,7 @@ module DescentTest {
         return true;
     }
 
-    (:test)
+    (:premium, :test)
     function gaugeByAscentGivesDescentTheLeast(logger as Logger) as Boolean {
         Climb.use(downRoute(), :ferrata);
         var starts = Widgets.gaugeLayout(true);
@@ -126,7 +126,7 @@ module DescentTest {
         return true;
     }
 
-    (:test)
+    (:premium, :test)
     function altitudesAreReal(logger as Logger) as Boolean {
         Climb.use(downRoute(), :ferrata);
         // At the descent's foot: 50 m above the head, though 100 m have been climbed. What the pages show
@@ -222,7 +222,7 @@ module DescentTest {
 
     // Page 15 (#100): a descent's start, the higher altitude, above its box and its end below; a climb's
     // end above and its start below, as before.
-    (:test)
+    (:premium, :test)
     function pageFifteenHigherAltitudeAbove(logger as Logger) as Boolean {
         Climb.use(downRoute(), :ferrata);
         Test.assertEqualMessage(Pages.sectionLines(0, false).toString(), [1100, 1000].toString(), "a climb");

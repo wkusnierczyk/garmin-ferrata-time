@@ -64,9 +64,12 @@ module Pages {
 
     // Page 15's words, letter-spaced, measured once: the points' words by their kind (Widgets.POI_WORD),
     // and the dot between them.
+    (:premium)
     const SEPARATOR = 5;
+    (:premium)
     var wordWidths as Array<Float?> = new Array<Float?>[6];
 
+    (:premium)
     function wordWidth(d as Draw, font as Graphics.FontType, kind as Number) as Float {
         var w = wordWidths[kind];
         if (w == null) {
@@ -195,18 +198,41 @@ module Pages {
             case 8: { stackPage(d, st, true, true); break; }
             case 9: { stackPage(d, st, false, false); break; }
             case 10: { stackPage(d, st, false, true); break; }
+            case 13: { centrePage(d, st); break; }
+            // Page 16: the distance, the ascent and the time, done of total (design/page-16.md); page
+            // 16L the same, what is left of total (#202).
+            case 15: { Numbers.progress(d, st, false); break; }
+            case LEFT: { Numbers.progress(d, st, true); break; }
+            // Pages 28 to 31: what is left to the next exit, rest and danger, and to the top
+            // (design/page-28.md).
+            case 27:
+            case 28:
+            case 29:
+            case 30: { Numbers.nextPoint(d, st, page - NEXT); break; }
+            // Page 32P: the vertical speed plain, white, with no reference (#209).
+            case PLAIN: { Numbers.speed(d, st, Numbers.REF_NONE, onApproach()); break; }
+            // Page 36: moving and resting time, large, the activity's from Start (design/page-35.md); on
+            // the approach as anywhere.
+            case ACTIVITY + 1: { Numbers.activityPage(d, st, true); break; }
+            default: { drawPremium(page, d, st); break; }
+        }
+    }
+
+    // The pages only Ferrata Premium has (#255, PageSet.PREMIUM): none of their drawing is in Lite
+    // (#295; owner, 2026-12-18: "remove from Lite anything that is Premium"), whose cycle never holds
+    // them; a test that draws one in Lite draws a blank page.
+    (:premium)
+    function drawPremium(page as Number, d as Draw, st as Climb.State) as Void {
+        switch (page) {
             // Pages 12 and 13: the gauge by length along the route, and by ascent.
             case 11: { gaugePage(d, st, false); break; }
             case 12: { gaugePage(d, st, true); break; }
-            case 13: { centrePage(d, st); break; }
             case 14: { sectionPage(d, st); break; }
-            // Page 16: the distance, the ascent and the time, done of total (design/page-16.md); pages 17
-            // to 19: each alone, large; pages 16L to 19L the same, what is left of total (#202).
-            case 15: { Numbers.progress(d, st, false); break; }
+            // Pages 17 to 19: each of page 16's figures alone, large; pages 17L to 19L the same, what is
+            // left of total (#202).
             case 16:
             case 17:
             case 18: { Numbers.progressOne(d, st, page - 16, false); break; }
-            case LEFT: { Numbers.progress(d, st, true); break; }
             case LEFT + 1:
             case LEFT + 2:
             case LEFT + 3: { Numbers.progressOne(d, st, page - LEFT - 1, true); break; }
@@ -226,29 +252,21 @@ module Pages {
             // durations from now (design/page-26.md).
             case 25:
             case 26: { Numbers.batteryPage(d, st, page == 26); break; }
-            // Pages 28 to 31: what is left to the next exit, rest and danger, and to the top
-            // (design/page-28.md).
-            case 27:
-            case 28:
-            case 29:
-            case 30: { Numbers.nextPoint(d, st, page - NEXT); break; }
             // Pages 32 to 34: the vertical speed against the guidebook, the previous climb and a
-            // partner (design/page-32.md), page 32P below without one; on the approach not started,
-            // from the state as it is.
+            // partner (design/page-32.md); on the approach not started, from the state as it is.
             case SPEED:
             case SPEED + 1:
             case SPEED + 2: { Numbers.speed(d, st, page - SPEED, onApproach()); break; }
-            // Page 32P: the vertical speed plain, white, with no reference (#209).
-            case PLAIN: { Numbers.speed(d, st, Numbers.REF_NONE, onApproach()); break; }
-            // Pages 35 and 36: moving and resting time, the activity's from Start (design/page-35.md);
-            // on the approach as anywhere.
-            case ACTIVITY:
-            case ACTIVITY + 1: { Numbers.activityPage(d, st, page == ACTIVITY + 1); break; }
+            // Page 35: moving and resting time side by side (design/page-35.md).
+            case ACTIVITY: { Numbers.activityPage(d, st, false); break; }
             // Page 37: the hard climbing ahead (design/page-37.md).
             case AHEAD: { Numbers.ahead(d, st); break; }
             default: { break; }
         }
     }
+
+    (:lite)
+    function drawPremium(page as Number, d as Draw, st as Climb.State) as Void {}
 
     // ---------------------------------------------------------------- on the approach (#90)
 
@@ -300,6 +318,7 @@ module Pages {
 
     // Page 15's sections: on the approach the ferrata's, the preview opening on its first (the
     // climber's section, View.stepSection).
+    (:premium)
     function sectionCount() as Number {
         if (!onApproach()) { return Climb.count(); }
         var mine = ferrataIn(), n = Climb.count();
@@ -307,6 +326,7 @@ module Pages {
         return n;
     }
 
+    (:premium)
     function climberSection(st as Climb.State) as Number { return onApproach() ? 0 : st.cur; }
 
     // One part's route variables: Climb's, and the widgets' measures and layouts worked out from them
@@ -511,6 +531,7 @@ module Pages {
     // interest as a word, all centred (#157; owner, 2026-11-28); on a descent and on the approach the
     // altitude above and what comes next below (Widgets.nextAbove); the ascent along the gauge's gap
     // at the bottom.
+    (:premium)
     function gaugePage(d as Draw, st as Climb.State, byUp as Boolean) as Void {
         var bw = SECTION_BW, bh = SECTION_BH, by = 0.5;
         Widgets.gauge(d, st, byUp);
@@ -542,6 +563,7 @@ module Pages {
 
     // An altitude in SemiBold 40 px at 416 and its unit (24), centred on the screen together (owner,
     // 2026-11-23: the number ended at the box's right edge), on the baseline base.
+    (:premium)
     function altitudeLine(d as Draw, base as Float, v as Number) as Void {
         Widgets.altitudeCentred(d, 0.5, base, v, d.semi(0.0962), d.semi(0.0577), 0.007212);
     }
@@ -581,6 +603,7 @@ module Pages {
     // Page 15's altitudes, [above the box, below it], to the metre or foot: a climb's end above and its
     // start below, up the stack; a descent, whose trapezium already says it goes down, its start (the
     // higher) above and its end below (#100; owner, 2026-11-23).
+    (:premium)
     function sectionLines(i as Number, ft as Boolean) as [Number, Number] {
         var a = Widgets.sectionAltitudes(i, ft);
         return Climb.descends(i) ? [a[0], a[1]] : [a[1], a[0]];
@@ -590,6 +613,7 @@ module Pages {
     // steps), its difficulty in the middle between chevrons (a trapezium for a descent), its altitudes
     // above and below (sectionLines), under them its points as words, a dim dot between; the ascent
     // along the gauge's gap shows the climber.
+    (:premium)
     function sectionPage(d as Draw, st as Climb.State) as Void {
         var i = selected >= 0 ? selected : st.cur, n = Climb.count();
         var bw = SECTION_BW, bh = SECTION_BH, by = SECTION_BY;

@@ -56,14 +56,31 @@ module Numbers {
     // Climb.use calls this, through Widgets.forgetRoute, on every change of route or part.
     function forget() as Void {
         cache = {} as Dictionary<Number, Array<Float>>;
+        nextDrawn = null;
+        forgetPremium();
+    }
+
+    // The Premium pages' own (#295: not in Lite).
+    (:premium)
+    function forgetPremium() as Void {
         grades = null;
         hard = null;
         aheadDrawn = [null, null] as Array<Array<Float>?>;
-        nextDrawn = null;
         marginDrawn = [null, null] as Array<Array<Float>?>;
         daylightDrawn = [null, null] as Array<Array<Float>?>;
         batteryDrawn = [null, null] as Array<Array<Float>?>;
     }
+
+    (:lite)
+    function forgetPremium() as Void {}
+
+    // Pages 20 and 21's setting, and pages 22 to 27's destination, are Premium's (#295); Lite reads and
+    // uses neither.
+    (:lite)
+    function loadShowZero() as Void {}
+
+    (:lite)
+    function useDestination(r as Route?) as Void {}
 
     // Whether the box [x0, y0, x1, y1] keeps clear of the edge: every corner within r of the centre.
     function fits(b as Array<Float>, r as Float) as Boolean {
@@ -127,9 +144,16 @@ module Numbers {
     // active time, and on the approach the rest of it (toHead); the whole activity's time, resting time
     // and stops (pages 35 and 36); the time counted in each grade (page 20, #171); and the ferrata's
     // starting pace.
+    // Page 20's count, the tracker's (Premium's, #295).
+    (:premium)
+    function gradesFrom(t as Tracker) as Void { gradeS = t.gradeS; }
+
+    (:lite)
+    function gradesFrom(t as Tracker) as Void {}
+
     function fromTracker(t as Tracker, pace as Float) as Void {
         activeMin = (t.activeS - t.partActiveS) / 60.0;
-        gradeS = t.gradeS;
+        gradesFrom(t);
         movingMin = t.movingS() / 60.0;
         totalMin = t.actS() / 60.0;
         restMin = t.resting() / 60.0;
@@ -311,6 +335,7 @@ module Numbers {
     // right edge is set by the widest the value done can get (the total, at f1), so it stays put as the
     // value grows and only the symbol moves; the group is centred on the screen, the lines by their
     // digits' height.
+    (:premium)
     function oneLayout(d as Draw, r as Array<String>, f1 as Float) as Array<Float> {
         var f2 = FontSizes.SEMI[Fonts.nearest(f1 * F84 / F104, FontSizes.SEMI)], k = f1 / F104;
         var big = d.semi(f1), mid = d.semi(f2), uf = d.semi(F32);
@@ -324,18 +349,21 @@ module Numbers {
     }
 
     // The extent of a layout L, [x0, y0, x1, y1]: the symbol stands no higher than the digits.
+    (:premium)
     function oneBox(L as Array<Float>) as Array<Float> {
         return [L[8], L[2] - CAP * L[6], L[0], L[3]] as Array<Float>;
     }
 
     // Pages 17 to 19's layout: at 104, the mock's size, or the largest below it at which the group fits
     // in metres and in feet, so the size is the same in either unit.
+    (:premium)
     function oneFitted(d as Draw, st as Climb.State, kind as Number) as Array<Float> {
         return oneLayout(d, row(st, kind), oneSize(d, st, kind));
     }
 
     // Pages 17 to 19's size, chosen once per part, and pages 17L to 19L's: what is left is never wider
     // than its total, which sets the layout.
+    (:premium)
     function oneSize(d as Draw, st as Climb.State, kind as Number) as Float {
         var f = cached(1 + kind, st);
         if (f == null) {
@@ -352,6 +380,7 @@ module Numbers {
     // Pages 17, 18 and 19: the distance, the ascent or the time alone, large: the symbol and the value
     // done (104) above, "of" (40) and the total (84) below, right-aligned together, the units after both;
     // titled DONE. Pages 17L to 19L (isLeft): the same with what is left (leftRow), titled LEFT.
+    (:premium)
     function progressOne(d as Draw, st as Climb.State, kind as Number, isLeft as Boolean) as Void {
         var r = isLeft ? leftRow(st, kind) : row(st, kind), L = oneLayout(d, r, oneSize(d, st, kind));
         var f2 = d.semi(L[7]), uf = d.semi(F32), xr = L[0], y1 = L[2], y2 = L[3], uw = L[5];
@@ -369,28 +398,37 @@ module Numbers {
     // ---------------------------------------------------------------- pages 20 and 21: per grade
 
     // Whether pages 20 and 21 show the grades still at 0:00 or 0 m: the showZeroRows property, a
-    // setting on the phone (resources/settings/settings.xml) and on the watch in either page's menu
-    // (FlowMenus.openPageMenu), one choice for both; Show by default, as the mocks.
+    // setting on the phone (premium/resources-pages/settings) and on the watch in either page's menu
+    // (FlowMenus.openPageMenu), one choice for both; Show by default, as the mocks. Premium's, as the
+    // pages are (#295): Lite has not the property, so it neither reads nor writes it (by
+    // Edition.isPremium, so the development build's switch reaches it).
+    (:premium)
     var showZero as Boolean = true;
+    (:premium)
     const SHOW_ZERO = "showZeroRows";
 
     // Read as the app starts and when the settings change; a value of another type leaves Show.
+    (:premium)
     function loadShowZero() as Void {
-        var v = Application.Properties.getValue(SHOW_ZERO);
+        var v = Edition.isPremium() ? Application.Properties.getValue(SHOW_ZERO) : null;
         showZero = v instanceof Boolean ? v : true;
     }
 
     // The menu's choice, written to the property, so the phone shows it too.
+    (:premium)
     function keepShowZero(show as Boolean) as Void {
         showZero = show;
-        Application.Properties.setValue(SHOW_ZERO, show);
+        if (Edition.isPremium()) { Application.Properties.setValue(SHOW_ZERO, show); }
     }
 
     // The rows 1.05 of the size apart (digits and capitals only, so a third of the size between them),
     // the gap either side of "in", page 21's between its ascent and "m" (pages 20 and 21 share one
     // size, the mock), and page 20's place in the cache.
+    (:premium)
     const GRADES_PITCH = 1.05;
+    (:premium)
     const IN_GAP = 0.024038;
+    (:premium)
     const UNIT_GAP = 0.004808;
     const GRADES_KEY = 4;
 
@@ -398,6 +436,7 @@ module Numbers {
     // 2026-11-22). Worked out once per part.
     var grades as Array<Number>? = null;
 
+    (:premium)
     function partGrades() as Array<Number> {
         var g = grades;
         if (g == null) {
@@ -411,12 +450,14 @@ module Numbers {
     }
 
     // The tracker's seconds in each grade (Tracker.gradeS, #171), set by fromTracker; null before.
+    (:premium)
     var gradeS as Array<Number>? = null;
 
     // Page 20: the minutes spent in each grade so far, by grade (0 the walk to 12 F/G), as the tracker
     // counted them (Tracker.gradeS, #171): the ferrata's active time, each reading's to the grade the
     // place was in, pauses left out; a rest's time counts in none. A grade done keeps its time whatever
     // the pace does after. On the approach (#90) none, the ferrata not started.
+    (:premium)
     function timeIn(st as Climb.State) as Array<Float> {
         var t = new Array<Float>[13], s = st.toHead == null ? gradeS : null;
         for (var g = 0; g < 13; g++) { t[g] = s != null ? s[g] / 60.0 : 0.0; }
@@ -427,6 +468,7 @@ module Numbers {
     // time left): of its sections done and of the current one up to the place; a rest counts in none.
     // Page 37 takes it off the ferrata's whole for the time still ahead (aheadIn): the forecast's
     // measure, where page 20 shows the time counted (timeIn).
+(:premium)
     function spent(st as Climb.State) as Array<Float> {
         var t = new Array<Float>[13];
         for (var g = 0; g < 13; g++) { t[g] = 0.0; }
@@ -446,6 +488,7 @@ module Numbers {
     // A descent gains none; a rest counts in none. Not the tracker's climbed height (st.u, pages 16
     // and 18), which the altimeter moves: with the rests' height, the rows add up to the profile's
     // height at the place.
+    (:premium)
     function gained(st as Climb.State, ft as Boolean) as Array<Float> {
         var t = new Array<Float>[13], k = ft ? FEET : 1.0;
         for (var g = 0; g < 13; g++) { t[g] = 0.0; }
@@ -461,6 +504,7 @@ module Numbers {
     // The current section's grade, -1 on a rest or on the approach (no row is current then: the
     // ferrata not started, its grades are drawn as at the head, and the approach's walk is none of them,
     // #90; owner, 2026-11-25).
+    (:premium)
     function currentGrade(st as Climb.State) as Number {
         if (st.toHead != null) { return -1; }
         var g = Climb.GRADE[st.cur];
@@ -473,6 +517,7 @@ module Numbers {
     // every grade when none is (on a rest before any grade has either, or on the approach, #90), so the
     // page is never blank. A walk with time and no height shows on page 21 too, at 0 m, dimmed as a
     // zero (gradeTone).
+    (:premium)
     function shownGrades(st as Climb.State) as Array<Number> {
         var all = partGrades();
         if (showZero) { return all; }
@@ -487,6 +532,7 @@ module Numbers {
 
     // The largest Bold size not above f: the grades never outgrow the times beside them (the mock's
     // atMost; the large Bold sizes hold the grades' letters, W and the slash).
+    (:premium)
     function boldAtMost(f as Float) as Float {
         var b = FontSizes.BOLD, best = b[0];
         for (var i = 1; i < b.size(); i++) { if (b[i] <= f + 0.0001) { best = b[i]; } }
@@ -498,6 +544,7 @@ module Numbers {
     // many digits as the most the part climbs in one grade, with its unit; the mock's, in metres), the
     // right, the widest grade name]. Digits are tabular, so one string stands for every value of its
     // length.
+    (:premium)
     function gradeColumns(d as Draw, f as Float, gf as Float, long as Boolean, ft as Boolean) as Array<Float> {
         var font = Fonts.semiOnce(Fonts.nearest(f, FontSizes.SEMI)), uf = d.semi(F32), gfont = d.bold(gf);
         var all = partGrades(), up = 1;
@@ -525,6 +572,7 @@ module Numbers {
 
     // Whether a grade has ten hours or more (h:mm a digit wider): the one change in width a time can
     // make within a part, so the layout is chosen again then.
+    (:premium)
     function longGrade(t as Array<Float>) as Boolean {
         for (var g = 0; g < 13; g++) { if (t[g] >= 599.5) { return true; } }
         return false;
@@ -541,10 +589,12 @@ module Numbers {
     // the middle by half the difference of the columns' widths. Hidden rows do not change it, so the
     // columns stay put as rows come in. In the unit the watch shows (Widgets.feet) and the grade scale
     // in use (Widgets.kScale, #58: the K names are wider), again should either change.
+    (:premium)
     function gradesLayout(d as Draw, st as Climb.State) as Array<Float> {
         return gradesLayoutIn(d, st, Widgets.feet());
     }
 
+    (:premium)
     function gradesLayoutIn(d as Draw, st as Climb.State, ft as Boolean) as Array<Float> {
         var L = cache[GRADES_KEY];
         if (L != null && ((L[4] > 0.5) != ft || L[5] != Widgets.scaleKey())) { L = null; }
@@ -583,6 +633,7 @@ module Numbers {
     // but W's name and the grey "in" are 555555 on both the others and the rows at 0:00, and only the
     // times tell those two apart (the owner judges it on the fenix 7X). With Hide, the rows still at
     // 0:00 are left out and the rest centred.
+    (:premium)
     function perGrade(d as Draw, st as Climb.State, ascent as Boolean) as Void {
         var L = gradesLayout(d, st), ft = L[4] > 0.5, t = ascent ? gained(st, ft) : timeIn(st);
         var rows = shownGrades(st), n = rows.size();
@@ -602,6 +653,7 @@ module Numbers {
 
     // A row's value as [the figure, its unit]: page 20's time (h:mm, no unit); page 21's height to
     // the metre or foot (ft), "m" or "ft".
+    (:premium)
     function gradeText(v as Float, ascent as Boolean, ft as Boolean) as Array<String> {
         return (ascent ? [int(v), ft ? "ft" : "m"] : [hmm(v), ""]) as Array<String>;
     }
@@ -609,8 +661,10 @@ module Numbers {
     // Pages 20 and 21's row brightness by tone: the current grade, another, one still at 0:00 or 0 m
     // (under the half a figure rounds up from). The tone is also
     // the number of levels down on MIP (Draw.dimmed).
+    (:premium)
     const GRADE_TONE = [1.0, 0.85, 0.4] as Array<Float>;
 
+    (:premium)
     function gradeTone(current as Boolean, v as Float) as Number {
         return current ? 0 : (v < 0.5 ? 2 : 1);
     }
@@ -626,14 +680,19 @@ module Numbers {
     // null without one]; null when the route has none, when what needs it is drawn dim (owner,
     // 2026-11-22). With it, the ride (:cable a cable car, :bus, :car the climber's own) and the
     // emergency number to call once the last departure is missed (null: none). The tests set them.
+    (:premium)
     var destination as [Float, Float?]? = null;
+    (:premium)
     var ride as Symbol = :cable;
+    (:premium)
     var sos as String? = null;
 
     // The route's last departures by date range (Route.destination: [from, to, the minute of the day],
     // from and to month * 100 + day), null without them; and the date (a Julian day number) the
     // destination's last departure was picked for, -1 before one was (destinationFor).
+    (:premium)
     var lasts as Array<Array<Number> >? = null;
+    (:premium)
     var lastsDay as Number = -1;
 
     // The destination of the route r (null: none) in use, as the feed puts the route in use (Feed): its
@@ -644,6 +703,7 @@ module Numbers {
     // the head, Climb.PACE): as the demo's climber tires (Climb.TIRING, #196) the arrival moves later and
     // the margin falls through green, yellow with a walker and red with a runner, to missed with the
     // call sign near the top (from the head at about 87 % of the climb, from the approach at 77 %).
+    (:premium)
     function useDestination(r as Route?) as Void {
         var d = r != null ? r.destination : null;
         lastsDay = -1;
@@ -663,6 +723,7 @@ module Numbers {
     // The destination with its last departure picked for the date day (a Julian day number): the entry
     // of the route's lasts whose range holds the date (lastOn), none outside every range. Picked once a
     // date and kept in destination; without lasts the destination as it is (the tests' own).
+    (:premium)
     function destinationFor(day as Number) as [Float, Float?]? {
         var dst = destination, l = lasts;
         if (dst == null || l == null || day == lastsDay) { return dst; }
@@ -675,6 +736,7 @@ module Numbers {
     // The last departure (minutes of the day) on the date md (month * 100 + day) from the ranges l
     // ([from, to, minutes], from and to as md, both included): the first whose range holds it, a range
     // whose to comes before its from wrapping the year end; null outside every range (owner, #83).
+    (:premium)
     function lastOn(l as Array<Array<Number> >, md as Number) as Float? {
         for (var i = 0; i < l.size(); i++) {
             var f = l[i][0], t = l[i][1];
@@ -687,12 +749,14 @@ module Numbers {
     // base (Sun.baseDay). That base is the midnight of the climb's first part: a ferrata started after
     // midnight following its approach has a start clock past 1440, and its own date is a day on (Codex
     // on PR #302), so its last departure is that day's.
+    (:premium)
     function partDay(base as Number, st as Climb.State) as Number {
         return base + Math.floor(st.startClock / 1440.0).toNumber();
     }
 
     // The date of the Julian day number j as month * 100 + day, Sun.jdn's inverse (Fliegel and Van
     // Flandern's).
+    (:premium)
     function monthDay(j as Number) as Number {
         var l = j + 68569, n = 4 * l / 146097;
         l = l - (146097 * n + 3) / 4;
@@ -712,11 +776,16 @@ module Numbers {
     // (approachLeft) and the ferrata's whole, so now reads before the head and every forecast adds the
     // rest of the approach (#90). The destination is the top and the walk to the ride; its last
     // departure the one of the date the part started (destinationFor, partDay).
+    (:premium)
     const T_NOW = 0;
+    (:premium)
     const T_TOP = 1;
+    (:premium)
     const T_DEST = 2;
+    (:premium)
     const T_REST = 3;
 
+    (:premium)
     function times(st as Climb.State) as Array<Float?> {
         var now = st.clock(), top = now + nextIn(st, NEXT_TOP, false)[3];
         var dst = lasts != null ? destinationFor(partDay(Sun.baseDay(now), st)) : destination;
@@ -726,18 +795,21 @@ module Numbers {
     // A departure dep given as a time of day (minutes, 0 to 1440) on times' base: the day's occurrence
     // nearest the arrival at arrival (on that base), so a 0:30 departure after a 23:50 arrival is 40
     // minutes later, not 23 hours 20 earlier, and one missed by minutes reads as missed.
+    (:premium)
     function departureNear(dep as Float, arrival as Float) as Float {
         return dep + 1440 * Math.round((arrival - dep) / 1440.0).toNumber();
     }
 
     // A time on times' base cut to the whole minute, as a clock shows it: the minutes shown, so a
     // duration or margin from them agrees with the times beside it.
+    (:premium)
     function minute(m as Float) as Float { return Math.floor(m).toFloat(); }
 
     // The margin at times t for the last departure dep (a time of day; null: none known): the departure
     // (departureNear) less the arrival at the destination as shown (minute), in whole minutes, so its
     // sign, colour and figure agree with the times shown; negative once missed; null without a
     // destination.
+    (:premium)
     function margin(t as Array<Float?>, dep as Float?) as Float? {
         var dest = t[T_DEST];
         if (dep == null || dest == null) { return null; }
@@ -747,18 +819,21 @@ module Numbers {
 
     // The margin's colour: green an hour or more, yellow 30 to 60 minutes, red under 30 and once missed
     // (owner).
+    (:premium)
     function marginColour(m as Float) as Number {
         return m >= 60 ? Widgets.GREEN : (m >= 30 ? Widgets.WARNING : Widgets.RED);
     }
 
     // The figure beside the margin: a walker at 30 to 60 minutes, a runner under 30, none with an hour or
     // more or once missed.
+    (:premium)
     function marginFigure(m as Float) as Symbol? {
         return m < 0 || m >= 60 ? null : (m < 30 ? :runner : :walker);
     }
 
     // A time on times' base as a time of day, h:mm, cut to the minute as a clock (8:00:40 is 8:00), past
     // midnight from 0:00 again, before it from 23:59 back.
+    (:premium)
     function clk(m as Float) as String {
         var t = ((minute(m).toNumber() % 1440) + 1440) % 1440;
         return (t / 60).format("%d") + ":" + (t % 60).format("%02d");
@@ -766,6 +841,7 @@ module Numbers {
 
     // A time m shown: a time of day, or (intervals) the duration from now, between the minutes shown,
     // never below 0:00.
+    (:premium)
     function timeAt(m as Float, now as Float, intervals as Boolean) as String {
         return intervals ? hmm(minute(m) - minute(now)) : clk(m);
     }
@@ -774,8 +850,10 @@ module Numbers {
     // the times right-aligned at xr above and below it, each dash centred in a digit's width: two under
     // the minutes, one under the hours' last digit. The digits are tabular. dW and cW are a digit's and
     // the colon's widths in f, measured once with the layout.
+    (:premium)
     const DASHES = "–:––";
 
+    (:premium)
     function dashTime(d as Draw, xr as Float, y as Float, f as Graphics.FontType, c as Number, dW as Float, cW as Float) as Void {
         var cx = xr - 2 * dW;
         d.textBase(xr - dW / 2, y, f, "–", c, Graphics.TEXT_JUSTIFY_CENTER);
@@ -790,22 +868,34 @@ module Numbers {
     // columns, the rows 1.4 apart (owner, 2026-11-22), the dim line 2 px at 416 thick. Without a
     // destination the hint reads "---" (the mock's, with no emergency number).
     const MARGIN_KEY = 7;
+    (:premium)
     const SOS = 0xff8c1a;
+    (:premium)
     const RULE = 0x444444;
+    (:premium)
     const MARGIN_SYM = 0.55;
+    (:premium)
     const MARGIN_MID = 0.36;
+    (:premium)
     const MARGIN_GAP = 0.15;
+    (:premium)
     const MARGIN_COLS = 0.35;
+    (:premium)
     const MARGIN_PITCH = 1.4;
+    (:premium)
     const RULE_W = 0.004808;
     // The digits' height the mock places the line by: 0.72 of the size.
+    (:premium)
     const RULE_AT = 0.72;
+    (:premium)
     const NO_SOS = "---";
     // The "?" glyph is in the text sizes, 46 px at 416 at most (NEXT_SIZES[QUESTION]): larger, it is
     // drawn at 46.
+    (:premium)
     const QUESTION = 1;
 
     // The tables drawn (marginGeometry), by page, worked out once per part and again when a column widens.
+    (:premium)
     var marginDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
 
     // The cells of page 22 (page 23, intervals: durations from now), row by row, left then right: [the
@@ -819,6 +909,7 @@ module Numbers {
     // the hint's) and dim dashes for their values (#7f8a8a, Pages.DIM); on MIP both 555555
     // (Draw.dimmed). With a destination but no last departure (#83: the climber's own car, or a cable car
     // out of season) the arrival is shown and the rest dim, the hint with the route's number.
+    (:premium)
     function marginCells(d as Draw, t as Array<Float?>, intervals as Boolean) as Array<Array> {
         var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
         var dimText = d.dimmed(Pages.DIM, 1.0, 0), dst = destination, dest = t[T_DEST], m = margin(t, dst != null ? dst[1] : null);
@@ -843,6 +934,7 @@ module Numbers {
 
     // The digits of the hours page 23's durations need (h:mm 1, hh:mm 2): the longest of the top, the
     // destination and the last departure from now. Page 22's times of day are laid out as hh:mm.
+    (:premium)
     function marginHours(t as Array<Float?>, intervals as Boolean) as Number {
         if (!intervals) { return 2; }
         var now = minute(t[T_NOW] as Float), most = minute(t[T_TOP] as Float) - now, dst = destination, dest = t[T_DEST];
@@ -856,6 +948,7 @@ module Numbers {
 
     // The digits the hint's column is laid out for: the emergency number's, at least three ("---" and
     // "?" are narrower).
+    (:premium)
     function hintDigits() as Number {
         var s = sos, n = s != null ? s.length() : 0;
         return n > 3 ? n : 3;
@@ -865,12 +958,14 @@ module Numbers {
     // page 23 and the pages' value size (owner, 2026-12-01: the two pages at different sizes looked
     // bad). With hh:mm, page 22 always and page 23 past ten hours, the table comes within about 4.5 %
     // of the width of the edge rather than 6 %, which the owner accepts, as on pages 28 to 31.
+    (:premium)
     const MARGIN_SIZE = F52;
 
     // Page 22's or 23's layout (intervals), chosen once per part (from the page's first frame in the
     // part) and kept: [the size, MARGIN_SIZE; the hours' digits, the hint's]. Should a duration later
     // need another hours digit (page 23, a long pause), the columns widen by it for the rest of the
     // part, the size kept: the columns never narrow.
+    (:premium)
     function marginLayout(t as Array<Float?>, intervals as Boolean) as Array<Float> {
         var key = MARGIN_KEY + (intervals ? 1 : 0), L = cache[key], hd = marginHours(t, intervals);
         if (L == null) {
@@ -890,6 +985,7 @@ module Numbers {
     // columns each as wide as a sign, the gap and the widest time (hours of L's digits and ":00"), the
     // left one at least the hint's digits; the table centred across the screen, its rows on it by their
     // digits.
+    (:premium)
     function marginGeometry(d as Draw, L as Array<Float>, intervals as Boolean) as Array<Float> {
         var G = marginDrawn[intervals ? 1 : 0];
         if (G != null) { return G; }
@@ -907,6 +1003,7 @@ module Numbers {
     // a sign at its column's left and a value right-aligned at its right, the values SemiBold; a dim
     // line between rows 2 and 3, midway between row 2's baseline and the top of row 3's digits, across
     // the table. Page 23 (intervals) the same with durations from now.
+    (:premium)
     function marginPage(d as Draw, st as Climb.State, intervals as Boolean) as Void {
         var t = times(st), L = marginLayout(t, intervals), G = marginGeometry(d, L, intervals), cells = marginCells(d, t, intervals);
         var fs = G[0], font = d.semi(fs), sym = G[1], p = G[3];
@@ -941,14 +1038,22 @@ module Numbers {
     // its time, 1.5 of that from the time to the daylight sign, the daylight sign 0.91 across, the rows
     // 1.45 apart; the signs' centres MARGIN_MID above the baseline, as on pages 22 and 23.
     const DAYLIGHT_KEY = 9;
+    (:premium)
     const DAYLIGHT_SIZE = F52;
+    (:premium)
     const DAY_SYM = 0.82;
+    (:premium)
     const DAY_GAP = 0.27;
+    (:premium)
     const DAY_SIGN_GAP = 1.5;
+    (:premium)
     const DAY_SIGN = 0.91;
+    (:premium)
     const DAY_PITCH = 1.45;
     // The daylight signs and their colours by Sun's phase (DAY, DUSK, NIGHT).
+    (:premium)
     const DAY_SIGNS = [:sun, :dusk, :moon] as Array<Symbol>;
+    (:premium)
     const DAY_COLOURS = [Widgets.WARNING, SOS, Widgets.REST] as Array<Number>;
 
     // The climb's last GPS fix, [lat, lon] (Tracker.lastFix, kept by every reading through the GPS's
@@ -963,12 +1068,13 @@ module Numbers {
 
     // The rows drawn (daylightGeometry), by page, worked out once per part and again when page 25's
     // column widens.
+    (:premium)
     var daylightDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
 
     // Where the sun is worked out for (owner, 2026-11-30): the route's head, else the last GPS fix; null
     // with neither, when the daylight signs are drawn dim. day and off are the date of times' base and
     // the clock's offset from UTC (Sun.baseDay, Sun.offset); the app needs neither.
-    (:nodemo)
+    (:premium, :nodemo)
     function sunPlace(st as Climb.State, day as Number, off as Float) as [Float, Float]? {
         var r = Climb.route, h = r != null ? r.headPosition() : null;
         return h != null ? h : fix;
@@ -982,10 +1088,10 @@ module Numbers {
     // works it out as the app does (Sun), at a place on the Daubenhorn's latitude, so dusk lasts about
     // as long as in the Alps (34 to 39 minutes over the year), its longitude chosen for the date and
     // the watch's time zone (demoSunPlace).
-    (:demo)
+    (:premium, :demo)
     var demoPlace as Array<Float>? = null;
 
-    (:demo)
+    (:premium, :demo)
     function sunPlace(st as Climb.State, day as Number, off as Float) as [Float, Float]? {
         var set = demoSunset(st), k = demoPlace;
         if (k == null || k[0] != set || k[1] != day.toFloat() || k[2] != off) {
@@ -996,12 +1102,14 @@ module Numbers {
         return [k[3], k[4]];
     }
 
+    (:premium)
     const DEMO_LAT = 46.39;
+    (:premium)
     const DEMO_SUNSET_AFTER = 60.0;
 
     // The demo's sunset, on times' base: the part's start, the guidebook's minutes from it to the top
     // (on the approach the approach's and the ferrata's), the walk to the destination, and an hour.
-    (:demo)
+    (:premium, :demo)
     function demoSunset(st as Climb.State) as Float {
         var r = Climb.route, dst = destination, ferrata = r != null ? r.guideMinutes() : Climb.totalM();
         return st.startClock + (Climb.FERRATA ? 0 : Climb.totalM()) + ferrata + (dst != null ? dst[0] : 0.0) + DEMO_SUNSET_AFTER;
@@ -1012,7 +1120,7 @@ module Numbers {
     // degrees, taken within 12 hours so it stays between -180 and 180 (the day before's or after's
     // sunset then falls there: Sun.phase looks at all three). Once more from there, as that day's
     // sunset is a minute or two from this one's.
-    (:demo)
+    (:premium, :demo)
     function demoSunPlace(sunset as Float, day as Number, off as Float) as [Float, Float] {
         var d = Sun.span(day, DEMO_LAT, 0.0, off, Sun.RISE)[1] - sunset;
         var lon = ((d - 1440 * Math.round(d / 1440.0)) / 4).toFloat();
@@ -1026,6 +1134,7 @@ module Numbers {
     // The daylight of each row's time t (times: now, the top, the destination), Sun's phase, at the
     // place on the date day0 with the clock off minutes from UTC; -1 where it is not known: the
     // destination without one (#83), every row without a place.
+    (:premium)
     function daylightPhases(t as Array<Float?>, place as [Float, Float]?, day0 as Number, off as Float) as Array<Number> {
         var out = [-1, -1, -1] as Array<Number>;
         if (place == null) { return out; }
@@ -1043,6 +1152,7 @@ module Numbers {
     // destination (#83) its row dim, as on pages 22 and 23: the ride's sign and an outlined sun #4a5050,
     // dashes #7f8a8a (on MIP both 555555, Draw.dimmed); a daylight not known (no place) the dim
     // outlined sun too.
+    (:premium)
     function daylightCells(d as Draw, t as Array<Float?>, ph as Array<Number>, intervals as Boolean) as Array<Array> {
         var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
         var dest = t[T_DEST], rows = new Array<Array>[3];
@@ -1059,6 +1169,7 @@ module Numbers {
 
     // The digits of the hours pages 25's and 27's durations need (h:mm 1, hh:mm 2): the longer of the
     // top and the destination from now. Pages 24's and 26's times of day are laid out as hh:mm.
+    (:premium)
     function rowsHours(t as Array<Float?>, intervals as Boolean) as Number {
         if (!intervals) { return 2; }
         var now = minute(t[T_NOW] as Float), most = minute(t[T_TOP] as Float) - now, dest = t[T_DEST];
@@ -1067,6 +1178,7 @@ module Numbers {
     }
 
     // Page 24's or 25's layout (intervals), chosen once per part and kept (rowsLayout).
+    (:premium)
     function daylightLayout(t as Array<Float?>, intervals as Boolean) as Array<Float> {
         return rowsLayout(DAYLIGHT_KEY, daylightDrawn, DAYLIGHT_SIZE, t, intervals);
     }
@@ -1076,6 +1188,7 @@ module Numbers {
     // for pages that pair up, from #194), the hours' digits]. A duration that later needs another hours
     // digit (page 25 or 27, a long pause) widens the time's column by it for the rest of the part, the
     // rows as drawn (drawn, by page) worked out again; it never narrows.
+    (:premium)
     function rowsLayout(key as Number, drawn as Array<Array<Float>?>, fs as Float, t as Array<Float?>, intervals as Boolean) as Array<Float> {
         var k = key + (intervals ? 1 : 0), L = cache[k], hd = rowsHours(t, intervals);
         if (L == null) {
@@ -1094,6 +1207,7 @@ module Numbers {
     // baseline, a digit's width and the colon's]. The time's column as wide as the widest time (L's
     // hours digits and ":00"); the rows centred across the screen, the middle row's digits on its
     // centre.
+    (:premium)
     function daylightGeometry(d as Draw, L as Array<Float>, intervals as Boolean) as Array<Float> {
         var G = daylightDrawn[intervals ? 1 : 0];
         if (G != null) { return G; }
@@ -1110,6 +1224,7 @@ module Numbers {
     // the time right-aligned at the time's column, SemiBold, and the daylight sign centred after it.
     // Page 25 (intervals) the same with durations from now. On the approach as pages 22 and 23 (#90):
     // now before the head, every forecast after the rest of the approach.
+    (:premium)
     function daylightPage(d as Draw, st as Climb.State, intervals as Boolean) as Void {
         var day = Sun.baseDay(st.clock()), off = climbOffset();
         daylightPageAt(d, st, intervals, sunPlace(st, day, off), day, off);
@@ -1118,6 +1233,7 @@ module Numbers {
     // The offset the sun is worked out on: the input's, taken as its clock was anchored and kept
     // through the parts (the climb's clock counts on from then and does not jump when daylight saving
     // starts or ends, so neither does the sun on its count; Codex on #200); the clock's now without one.
+    (:premium)
     function climbOffset() as Float {
         var o = clockOffset;
         return o != null ? o : Sun.offset();
@@ -1125,6 +1241,7 @@ module Numbers {
 
     // Page 24 or 25 with the sun at place on the date day, the clock off minutes from UTC (the tests
     // draw a fixed evening with it).
+    (:premium)
     function daylightPageAt(d as Draw, st as Climb.State, intervals as Boolean, place as [Float, Float]?, day as Number,
             off as Float) as Void {
         var t = times(st), ph = daylightPhases(t, place, day, off);
@@ -1140,6 +1257,7 @@ module Numbers {
     // in its own colours) sym across, centred at x, its centre MARGIN_MID of fs above the baseline;
     // its time (row[2], in row[3]) SemiBold, right-aligned at xr, or the dashes (dashTime, a digit's
     // width dW and the colon's cW).
+    (:premium)
     function timeRow(d as Draw, row as Array, x as Float, sym as Float, xr as Float, y as Float, fs as Float, dW as Float,
             cW as Float) as Void {
         var font = d.semi(fs), mid = y - MARGIN_MID * fs, kind = row[0] as Symbol, s = row[2] as String;
@@ -1164,20 +1282,27 @@ module Numbers {
     // 25's, and in proportion to it the mock's (34 at 44): the device signs 0.77 of it across, DAY_GAP
     // apart, the first DAY_SIGN_GAP of DAY_GAP after the time.
     const BATTERY_KEY = 11;
+    (:premium)
     const BATTERY_SIZE = F52;
+    (:premium)
     const DEVICE = 0.77;
+    (:premium)
     const LOW = 25.0;
+    (:premium)
     const EMPTY = 10.0;
 
     // The tracker's battery readings (Tracker.drain), set by the view before each frame; null where
     // there are none (the tests), when the watch's charge now and the starting rate are taken.
+    (:premium)
     var drain as Drain? = null;
 
     // The rows drawn (batteryGeometry), by page, worked out once per part and again when page 27's
     // column widens.
+    (:premium)
     var batteryDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
 
     // The colour of a charge c, in percent.
+    (:premium)
     function chargeColour(c as Float) as Number {
         return c > LOW ? Widgets.GREEN : (c >= EMPTY ? SOS : Widgets.RED);
     }
@@ -1185,6 +1310,7 @@ module Numbers {
     // The charges expected at times t (times: now, the top, the destination) from charge c at time m0
     // (on times' base), falling rate percent an hour; null where the time is not known (the destination
     // without one, #83). Before m0, the charge reads higher.
+    (:premium)
     function project(t as Array<Float?>, c as Float, m0 as Float, rate as Float) as Array<Float?> {
         var out = [null, null, null] as Array<Float?>;
         for (var i = 0; i < 3; i++) {
@@ -1196,6 +1322,7 @@ module Numbers {
 
     // Whether the phone is connected, for the phone's battery (charges); null, as in the app: the
     // watch's own (System.getDeviceSettings). A test sets it.
+    (:premium)
     var phoneConnected as Boolean? = null;
 
     // The charges expected at times t, [the watch's, the phone's], each by row (project). Ferrata: the
@@ -1203,7 +1330,7 @@ module Numbers {
     // the phone's as the phone app last sent it (#81, Phone.charge), from the time it came, at the
     // rate the app sent; none (its signs dim) without the app, before its first, from the frame the
     // phone disconnects, or once it is stale.
-    (:nodemo)
+    (:premium, :nodemo)
     function charges(st as Climb.State, t as Array<Float?>) as Array<Array<Float?> > {
         var dr = drain, c = dr != null ? dr.now() : null, rate = dr != null ? dr.rate() : Drain.START;
         if (c == null) { c = Drain.charge(); }
@@ -1225,11 +1352,14 @@ module Numbers {
     // there at the climber's pace (now and the rest of the approach), so before it the charges read
     // higher. As the demo's climber tires (#196) the top and the destination move later and their
     // signs turn orange, then red.
+    (:premium)
     const DEMO_WATCH = 80.0;
+    (:premium)
     const DEMO_PHONE = 60.0;
+    (:premium)
     const DEMO_DRAIN = 7.0;
 
-    (:demo)
+    (:premium, :demo)
     function charges(st as Climb.State, t as Array<Float?>) as Array<Array<Float?> > {
         var head = Climb.FERRATA ? st.startClock : (t[T_NOW] as Float) + (t[T_REST] as Float);
         return [project(t, DEMO_WATCH, head, DEMO_DRAIN), project(t, DEMO_PHONE, head, DEMO_DRAIN)] as Array<Array<Float?> >;
@@ -1241,6 +1371,7 @@ module Numbers {
     // its charge (chargeColour), dim (#4a5050; on MIP 555555, Draw.dimmed) where it is not known: the
     // phone's in the app without the phone app's battery (charges), and both on the destination's row
     // without a destination (#83), which is dim as on pages 22 to 25.
+    (:premium)
     function batteryCells(d as Draw, t as Array<Float?>, ch as Array<Array<Float?> >, intervals as Boolean) as Array<Array> {
         var now = t[T_NOW] as Float, white = d.dimmed(WHITE, 1.0, 0), dimSign = d.dimmed(Pages.DIM, NONE_DIM, 1);
         var dest = t[T_DEST], rows = new Array<Array>[3];
@@ -1258,6 +1389,7 @@ module Numbers {
     }
 
     // Page 26's or 27's layout (intervals), chosen once per part and kept (rowsLayout).
+    (:premium)
     function batteryLayout(t as Array<Float?>, intervals as Boolean) as Array<Float> {
         return rowsLayout(BATTERY_KEY, batteryDrawn, BATTERY_SIZE, t, intervals);
     }
@@ -1267,6 +1399,7 @@ module Numbers {
     // size, the first baseline, a digit's width and the colon's]. The time's column as wide as the
     // widest time (L's hours digits and ":00"); the rows centred across the screen, the middle row's
     // digits on its centre, as on pages 24 and 25.
+    (:premium)
     function batteryGeometry(d as Draw, L as Array<Float>, intervals as Boolean) as Array<Float> {
         var G = batteryDrawn[intervals ? 1 : 0];
         if (G != null) { return G; }
@@ -1283,6 +1416,7 @@ module Numbers {
     // the time right-aligned at the time's column, SemiBold, then the watch and the phone. Page 27
     // (intervals) the same with durations from now. On the approach as pages 22 to 25 (#90): now
     // before the head, every forecast after the rest of the approach.
+    (:premium)
     function batteryPage(d as Draw, st as Climb.State, intervals as Boolean) as Void {
         var t = times(st), L = batteryLayout(t, intervals), G = batteryGeometry(d, L, intervals);
         var rows = batteryCells(d, t, charges(st, t), intervals);
@@ -1711,16 +1845,25 @@ module Numbers {
     // the pages' dim grey (Pages.DIM, the mock's #7f8a8a).
     const AHEAD_KEY = 5;
     const AHEAD_TITLE = F40;
+    (:premium)
     const AHEAD_TITLE_GAP = 0.067308;
+    (:premium)
     const AHEAD_PITCH = 1.3;
+    (:premium)
     const AHEAD_UNIT_GAP = 0.009615;
+    (:premium)
     const AHEAD_DIM = 0.35;
+    (:premium)
     const AHEAD_DIM_STEPS = 2;
     // The columns' gaps: 14 px at 416, narrowed 2 at a time down to 6 (#109; owner, 2026-11-25).
+    (:premium)
     const AHEAD_GAP = 0.033654;
+    (:premium)
     const AHEAD_GAP_MIN = 0.014423;
+    (:premium)
     const AHEAD_GAP_STEP = 0.004808;
     // The two sizes, 52 and 40 px at 416 (the mock's ml and s).
+    (:premium)
     const AHEAD_SIZES = [F52, F40] as Array<Float>;
     // The size is chosen in Barlow Condensed (owner, 2026-11-25, #109: page 37 keeps the size it has
     // there), which the watch does not carry: its widths are Semi Condensed's times the ratio of the
@@ -1728,11 +1871,17 @@ module Numbers {
     // browser at 52 and 40 px), "m" 0.890, "ft" 0.867, "AHEAD" 0.844 (the SemiBold fonts' advance
     // widths, which give the browser's "m", colon and "AHEAD" to the third place), the Bold grades
     // 0.88; "in" is Semi Condensed in the mock either way.
+    (:premium)
     const C_DIGIT = 0.937;
+    (:premium)
     const C_COLON = 0.829;
+    (:premium)
     const C_M = 0.890;
+    (:premium)
     const C_FT = 0.867;
+    (:premium)
     const C_TITLE = 0.844;
+    (:premium)
     const C_BOLD = 0.88;
     // The size and the gaps are chosen from the glyphs' widths at 416 px, as shares of the width (the
     // advances of the 416 fonts, resources/fonts, which AheadTest checks against the fonts on a 416
@@ -1741,18 +1890,26 @@ module Numbers {
     // its own size. By the size (52, 40): a tabular digit and the colon in SemiBold; "m", "ft" and
     // "in" in SemiBold 32; "AHEAD" in SemiBold 40; the grades' names, W to F/G, in Bold 52 and 36 (the
     // largest Bold not above 40).
+    (:premium)
     const REF_DIGIT = [0.0625, 0.048077] as Array<Float>;
+    (:premium)
     const REF_COLON = [0.038462, 0.028846] as Array<Float>;
+    (:premium)
     const REF_M = 0.057692;
+    (:premium)
     const REF_FT = 0.050481;
+    (:premium)
     const REF_IN = 0.057692;
+    (:premium)
     const REF_TITLE = 0.262019;
+    (:premium)
     const REF_GRADE = [
         [0.098558, 0.072115, 0.194712, 0.067308, 0.189904, 0.067308, 0.189904, 0.067308, 0.1875, 0.064904,
             0.180288, 0.060096, 0.182692] as Array<Float>,
         [0.067308, 0.050481, 0.137019, 0.048077, 0.132212, 0.045673, 0.132212, 0.048077, 0.129808, 0.043269,
             0.125, 0.043269, 0.127404] as Array<Float>] as Array<Array<Float> >;
     // The same on the K scale (#58), W to K6+, in the same fonts.
+    (:premium)
     const REF_GRADE_K = [
         [0.098558, 0.134615, 0.254808, 0.134615, 0.254808, 0.134615, 0.254808, 0.134615, 0.254808, 0.134615,
             0.254808, 0.134615, 0.192308] as Array<Float>,
@@ -1763,10 +1920,13 @@ module Numbers {
     // (owner, 2026-11-22: no fixed cutoff, the third hardest is the cutoff), fewer on a ferrata with
     // fewer; a walk and a rest never. The ferrata's whichever part is in use, so the approach shows the
     // rows of the head.
+    (:premium)
     var hard as Array<Number>? = null;
     // The table drawn, by whether its times have hh:mm (aheadGeometry), worked out once per part.
+    (:premium)
     var aheadDrawn as Array<Array<Float>?> = [null, null] as Array<Array<Float>?>;
 
+    (:premium)
     function hardest() as Array<Number> {
         var out = hard;
         if (out == null) {
@@ -1782,6 +1942,7 @@ module Numbers {
     // ferrata's whole, less what is done (gained, and spent, the guidebook's minutes done at that pace,
     // not page 20's time counted: the sections done and the current one up to the place); on the
     // approach (#90) the whole ferrata, as at the head.
+    (:premium)
     function aheadIn(st as Climb.State, ft as Boolean) as Array<Array<Float> > {
         var k = ft ? FEET : 1.0, up = new Array<Float>[13], min = new Array<Float>[13];
         var doneUp = Climb.FERRATA ? gained(st, ft) : null, doneMin = Climb.FERRATA ? spent(st) : null;
@@ -1799,12 +1960,14 @@ module Numbers {
 
     // Whether a row has nothing left ahead: no height and no time that would show (under the half a
     // figure rounds up from); it is dimmed, and kept, so the table does not jump.
+    (:premium)
     function aheadDone(up as Float, min as Float) as Boolean {
         return up < 0.5 && min < 0.5;
     }
 
     // Whether a row's time ahead, of the minutes by grade min, is ten hours or more (hh:mm, a digit
     // wider).
+    (:premium)
     function longAhead(min as Array<Float>) as Boolean {
         var rows = hardest();
         for (var k = 0; k < rows.size(); k++) { if (min[rows[k]] >= 599.5) { return true; } }
@@ -1813,6 +1976,7 @@ module Numbers {
 
     // The most height the ferrata gains in one of the rows' grades, in feet (ft) or metres, at least
     // 1: the ascent column is as many digits wide (ahead never exceeds it).
+    (:premium)
     function aheadMostUp(ft as Boolean) as Float {
         var rows = hardest(), up = 1.0;
         for (var k = 0; k < rows.size(); k++) {
@@ -1826,6 +1990,7 @@ module Numbers {
     // clear of the edge: the rows in the mock's three slots, centred on the screen by their digits'
     // height as three rows, the first n of them drawn (fewer rows keep the top slots, as the mock lays
     // them out), the title above.
+    (:premium)
     function aheadFits(w as Float, f as Float, p as Float, n as Number, tw as Float) as Boolean {
         var yr = 0.5 - p + CAP * f / 2, yt = yr - CAP * f - AHEAD_TITLE_GAP;
         var rows = n == 0 || fits([0.5 - w / 2, yr - CAP * f, 0.5 + w / 2, yr + (n - 1) * p] as Array<Float>, FIT_R);
@@ -1835,6 +2000,7 @@ module Numbers {
     // Whether the table fits at the size AHEAD_SIZES[i] with gaps gap, in the unit shown (ft) and with
     // times past ten hours (long), in the 416 px widths (REF_), in Semi Condensed or (condensed)
     // Condensed's widths. The same on every screen.
+    (:premium)
     function aheadRefFits(i as Number, gap as Float, ft as Boolean, long as Boolean, condensed as Boolean) as Boolean {
         var rows = hardest(), f = AHEAD_SIZES[i];
         var kd = condensed ? C_DIGIT : 1.0, kc = condensed ? C_COLON : 1.0, kt = condensed ? C_TITLE : 1.0;
@@ -1854,6 +2020,7 @@ module Numbers {
     // 2026-11-25, #109); drawn in Semi Condensed, the gaps narrowing from 14 px at 416 to 6, 2 at a
     // time, until it fits, and at 6 if it never does (no bundled route's case). All in the 416 widths,
     // so every screen chooses the same.
+    (:premium)
     function aheadChoice(ft as Boolean, long as Boolean) as Array<Float> {
         var i = aheadRefFits(0, AHEAD_GAP, ft, long, true) ? 0 : 1, gap = AHEAD_GAP;
         while (!aheadRefFits(i, gap, ft, long, false) && gap > AHEAD_GAP_MIN + 0.0001) { gap -= AHEAD_GAP_STEP; }
@@ -1866,6 +2033,7 @@ module Numbers {
     // if the times had hh:mm then, 1 in feet, 1 on the K scale]. A pace
     // that later puts a row past ten hours widens the time column by a digit (aheadGeometry), the size
     // and the gaps kept.
+    (:premium)
     function aheadLayout(ft as Boolean, long as Boolean) as Array<Float> {
         var L = cache[AHEAD_KEY];
         if (L != null && (L[3] > 0.5) == ft && L[4] == Widgets.scaleKey()) { return L; }
@@ -1880,6 +2048,7 @@ module Numbers {
     // columns from the widest values: [the size, the gaps, the left edge, the ascent column's right
     // edge (the unit's), the time's, "in"'s centre, the grades' left edge, the width, the pitch, the
     // title's baseline, the first row's]. Worked out once per part and kind of time.
+    (:premium)
     function aheadGeometry(d as Draw, L as Array<Float>, long as Boolean) as Array<Float> {
         var G = aheadDrawn[long ? 1 : 0];
         if (G != null) { return G; }
@@ -1905,6 +2074,7 @@ module Numbers {
     // Bold in its colour, left-aligned. A grade with nothing left ahead is dimmed, its row kept. On the
     // approach the whole ferrata is ahead, as at the head: no approach row and no head line (#90;
     // owner, 2026-11-25). The sums once a frame.
+    (:premium)
     function ahead(d as Draw, st as Climb.State) as Void {
         var ft = Widgets.feet(), v = aheadIn(st, ft), long = longAhead(v[1]), L = aheadLayout(ft, long);
         var G = aheadGeometry(d, L, long || L[2] > 0.5), rows = hardest();
@@ -1935,8 +2105,11 @@ module Numbers {
     // last saved climb passed (Feed.previous), null without one; in Ferrata Demo, which never saves,
     // demo data instead (previousDemo): a steady 1.15 of the guidebook's time, as the mock. Set by the
     // view before each frame.
+    (:premium)
     var previous as Array<Number>? = null;
+    (:premium)
     var previousDemo as Boolean = false;
+    (:premium)
     const PREVIOUS_DEMO = 1.15;
 
     // The references, what the box under the table names: the guidebook (page 32), the previous climb
@@ -1946,6 +2119,7 @@ module Numbers {
     const REF_PREVIOUS = 1;
     const REF_PARTNER = 2;
     const REF_NONE = 3;
+    (:premium)
     const REF_NAME = ["guidebook", "previous", "partner"] as Array<String>;
     // Green faster than the reference by more than 5 %, blue within 5 %, yellow up to a quarter
     // slower, red slower still, grey on a flat stretch (the reference under 1 m/h), as the mock and
@@ -1981,6 +2155,14 @@ module Numbers {
         var mins = st.toHead != null ? 0.0 : movingMin, up = st.u - Climb.heightAtDistance(startD);
         if (up < 0) { up = 0.0; }
         var avg = mins >= 1 ? up / mins * 60 : null;
+        var r = references(st, ref, up);
+        return [climbRate, avg, r[0], r[1]] as Array<Float?>;
+    }
+
+    // The current's and the average's references (speedIn), for pages 32 to 34: Premium's (#295; Lite
+    // has page 32P alone, REF_NONE, which has none).
+    (:premium)
+    function references(st as Climb.State, ref as Number, up as Float) as [Float?, Float?] {
         var rc = null, ra = null;
         if (ref == REF_PARTNER) {
             var p = partnerRef(st);
@@ -1998,14 +2180,18 @@ module Numbers {
             // none, at the start or over a stretch it passed in no time, is nothing to compare with.
             if (p0 != null && p1 != null && p1 > p0) { ra = up * 60 / (p1 - p0); }
         }
-        return [climbRate, avg, rc, ra] as Array<Float?>;
+        return [rc, ra];
     }
+
+    (:lite)
+    function references(st as Climb.State, ref as Number, up as Float) as [Float?, Float?] { return [null, null]; }
 
     // Where the part started, metres along it (Tracker.startD), set by fromTracker.
     var startD as Float = 0.0;
 
     // The reference's minutes from the head to the place d, between its section's boundaries in
     // proportion; null where they are not known.
+    (:premium)
     function refAtPlace(ref as Number, d as Float) as Float? {
         var i = Climb.sectionAt(d), a = refAt(ref, i), b = refAt(ref, i + 1);
         if (a == null || b == null) { return null; }
@@ -2018,6 +2204,7 @@ module Numbers {
     // Whether the page has its reference: the route's guidebook times (Route.hasTimes), a previous
     // climb saved on the route (or the demo's); a partner's is partnerRef's, which needs the place.
     // Without, the box under the table is dim and the values white.
+    (:premium)
     function hasReference(ref as Number) as Boolean {
         if (ref == REF_GUIDE) {
             var r = Climb.route;
@@ -2041,14 +2228,13 @@ module Numbers {
         return Edition.isPremium() ? Partner.rates(System.getTimer()) : null;
     }
 
-    (:lite)
-    function partnerRef(st as Climb.State) as Array<Float?>? { return null; }
-
     // The demo's partner, a steady 1.2 of the guidebook's time.
+    (:premium)
     const PARTNER_DEMO = 1.2;
 
     // The reference's minutes from the head to boundary i: the guidebook's, or the previous climb's
     // (null past where it ended).
+    (:premium)
     function refAt(ref as Number, i as Number) as Float? {
         if (ref == REF_GUIDE) { return Climb.mAt(i).toFloat(); }
         if (previousDemo) { return Climb.mAt(i) * PREVIOUS_DEMO; }
@@ -2057,6 +2243,7 @@ module Numbers {
     }
 
     // A value's colour against its reference g: white when there is none.
+    (:premium)
     function speedColour(v as Float, g as Float?) as Number {
         if (g == null) { return WHITE; }
         if (g < 1) { return FLAT; }
@@ -2066,6 +2253,10 @@ module Numbers {
         if (v * 100 >= g * 75) { return Widgets.WARNING; }
         return Widgets.RED;
     }
+
+    // Lite's values are never against a reference (page 32P): white.
+    (:lite)
+    function speedColour(v as Float, g as Float?) as Number { return WHITE; }
 
     // A value as drawn, in the watch's unit, never past SPEED_MAX (the widest laid out).
     function speedText(v as Float, ft as Boolean) as String {
@@ -2133,10 +2324,18 @@ module Numbers {
         var small = d.semi(F32);
         right(d, xl, L[2], small, "Current", Pages.DIM);
         left(d, xr, L[2], small, "Average", Pages.DIM);
-        if (!box) { return; }
+        if (box) { referenceBox(d, ref, L[3], tf, st); }
+    }
+
+    // Pages 32 to 34's box naming the reference, at top: Premium's (#295).
+    (:premium)
+    function referenceBox(d as Draw, ref as Number, top as Float, tf as Graphics.FontType, st as Climb.State) as Void {
         var bw = d.width(tf, REF_NAME[ref]) + 2 * SPEED_BOX_PAD;
         var lit = ref == REF_PARTNER ? partnerRef(st) != null : hasReference(ref);
-        d.roundRect(0.5 - d.half(bw), L[3], bw, SPEED_BOX_H, SPEED_BOX_R, lit ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
-        d.textCapCentre(0.5, L[3] + SPEED_BOX_H / 2, tf, REF_NAME[ref], Graphics.COLOR_BLACK);
+        d.roundRect(0.5 - d.half(bw), top, bw, SPEED_BOX_H, SPEED_BOX_R, lit ? WHITE : d.dimmed(Pages.DIM, NONE_DIM, 1));
+        d.textCapCentre(0.5, top + SPEED_BOX_H / 2, tf, REF_NAME[ref], Graphics.COLOR_BLACK);
     }
+
+    (:lite)
+    function referenceBox(d as Draw, ref as Number, top as Float, tf as Graphics.FontType, st as Climb.State) as Void {}
 }

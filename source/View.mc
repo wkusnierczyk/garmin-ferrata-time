@@ -95,6 +95,22 @@ class View extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // The activity's time per screen is Premium's (#295): Lite records nothing.
+    (:lite)
+    function timeScreen(f as Feed, fl as FlowMenus) as Void {}
+
+    // What only Premium's pages read, set before each frame: the previous climb (page 33) and the
+    // battery's rate (pages 26 and 27). None in Lite (#295).
+    (:premium)
+    function premiumFigures(f as Feed) as Void {
+        Numbers.previous = f.previous;
+        Numbers.previousDemo = f.demo;
+        Numbers.drain = f.tracker.drain;
+    }
+
+    (:lite)
+    function premiumFigures(f as Feed) as Void {}
+
     // Page 34's partner (#82, Premium's): while the phone links one and listens, the climber's own
     // vertical speed goes to it every half minute (Partner.due), page 34's two values, while the climb
     // is started. Not from Ferrata Demo, whose climb is made up. Lite sends none.
@@ -113,13 +129,14 @@ class View extends WatchUi.View {
     // while the climb is started and no menu is over them; not the ready screen, the menus, the
     // CALIBRATED confirmation or the summary. Auto Pause's toast over the pages or the approach's
     // screen (#218) is that screen's time (the review of PR #220).
+    (:premium)
     function timeScreen(f as Feed, fl as FlowMenus) as Void {
         if (!f.climbing()) { return; }
         var over = fl.toastOverPages();
         if (!fl.onScreen() || over && !fl.screenUnder()) {
             f.recorder.onScreen(Pages.pageAt(page) + 1, tickMs());
         } else if (fl.onApproach() && fl.approachShown && !fl.isOpen() && fl.calibrated == null && (fl.toast == null || over)) {
-            f.recorder.onScreen(Recorder.SLOT_APPROACH, tickMs());
+            f.recorder.onScreen(NullRecorder.SLOT_APPROACH, tickMs());
         }
     }
 
@@ -160,11 +177,9 @@ class View extends WatchUi.View {
         followPart();
         Pages.selected = sel;
         Numbers.fromTracker(f.tracker, f.startPace());
-        Numbers.previous = f.previous;
-        Numbers.previousDemo = f.demo;
         Numbers.fix = f.tracker.lastFix;
         Numbers.clockOffset = f.input.offset;
-        Numbers.drain = f.tracker.drain;
+        premiumFigures(f);
         Pages.draw(page, d, f.tracker.state());
         Pages.premiumMark(d, page);
         if (dotsMs > 0) { pageDots(d); }
@@ -226,6 +241,8 @@ class View extends WatchUi.View {
     }
 
     // Page 15: step the selected section back or on, from the climber's at first, within the route.
+    // Premium's, as the page is (#295).
+    (:premium)
     function stepSection(dir as Number) as Void {
         var f = feed;
         if (f == null) { return; }

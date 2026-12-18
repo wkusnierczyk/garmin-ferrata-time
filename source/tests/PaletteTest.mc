@@ -161,7 +161,7 @@ module PaletteTest {
     // goes to black, so W's name (AAAAAA) and the grey "in" have one level below them: 555555 on the
     // others and on the rows at 0:00 alike, the times alone telling those apart. Every other grade's
     // name reads three apart.
-    (:test)
+    (:premium, :test)
     function mipPage20Tones(logger as Logger) as Boolean {
         var d = PagesTest.draw();
         Palette.use(mip());
@@ -190,7 +190,7 @@ module PaletteTest {
     }
 
     // On AMOLED (the palette resource empty) page 20 keeps the mock's brightness.
-    (:test)
+    (:premium, :test)
     function page20TonesOffMipAreTheMocks(logger as Logger) as Boolean {
         var d = PagesTest.draw();
         Palette.use({} as Dictionary);
