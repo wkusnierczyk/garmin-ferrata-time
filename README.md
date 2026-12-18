@@ -125,6 +125,6 @@ The key, the variants, CI, releases, the store and its graphics (`make store-gra
 * [Devices](docs/devices.md): the supported watches, their palettes and launcher icons.
 * [Fonts](docs/fonts.md): the typeface, its sizes per resolution, and how the bitmaps are made.
 * [Development](docs/development.md): building, testing, CI, releases, the store, the launcher icons, the replay and the site.
-* [The phone app](companion/android/README.md): the Android companion app, which plays the watch's sound cues on the phone, sets the watch's pages and sends the phone's battery to the watch, and how to build it.
+* [The phone app](companion/android/README.md): the Android companion app, which plays the watch's sound cues on the phone, with Ferrata and Ferrata Premium alike; with Ferrata Premium (or Ferrata Demo) it also says what is ahead, sets the watch's pages and sends the phone's battery to the watch. How to build it.
 * [Privacy](https://wkusnierczyk.github.io/garmin-ferrata-time/privacy.html): what the watch app and the phone app read, keep and send.
 * [Design notes](docs/design.md): the design record in `design/`, the repository's layout, and the browser demo.
