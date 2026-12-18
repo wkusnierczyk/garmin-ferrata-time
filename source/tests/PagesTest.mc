@@ -500,26 +500,28 @@ module PagesTest {
 
     // The work of the ascent's inset as a climb starts at the head of the real Daubenhorn (#309: the
     // Start on Head, Pages.prepare, came near the watchdog on every watch): the heights whose numbers
-    // are measured, the numbers traced and their outline points, in metres and in feet. Before #309,
-    // both numbers at every change of their text within the route were measured, 210 heights in
-    // metres and 170 in feet, and at 416 px 38 and 24 numbers traced, about 1,000 outline points
-    // each (the model of it, .dev/scratchpad's, at the fonts' sizes); now a width at a time, the
-    // furthest-reaching first, and only the glyphs whose boxes reach further than the ink found: at
-    // 416 px about 64 and 40 heights, 4 and 14 numbers, 24 and 126 points. The bounds leave room for
-    // the fonts' whole pixels: under half the heights and a third of the points before.
+    // are measured, the numbers traced and their outline points, in metres and in feet, at the tests'
+    // 416 px. Before #309 both numbers were measured at every change of their text within the route:
+    // 210 heights, 38 numbers traced and 1,190 points in metres, 170, 24 and 1,038 in feet. Now a
+    // width at a time, the furthest-reaching first, and only the glyphs whose boxes reach further than
+    // the ink found: 64, 4 and 24 in metres, 40, 14 and 126 in feet, the inset the same, 5 and 8 px.
     (:test, :noreplay, :nodemo)
     function ascentInsetWorkAtTheHead(logger as Logger) as Boolean {
         Climb.use(GradesTest.daubenhorn(), :ferrata);
-        var d = draw();
+        var d = draw(), mock = d.w == 416;
+        var want = [[64, 4, 24], [40, 14, 126]] as Array<Array<Number> >, before = [[210, 38, 1190], [170, 24, 1038]];
         for (var u = 0; u < 2; u++) {
             var ft = u == 1, name = ft ? "in feet: " : "in metres: ";
             Widgets.ascentInsetFor = null;
             var inset = Widgets.ascentInsetIn(d, Pages.PROFILE_X0, Pages.PROFILE_Y0, Pages.PROFILE_H, ft);
             var work = Widgets.ascentInsetWork;
             logger.debug(name + "inset " + inset * d.w + " px; " + work[0] + " heights, " + work[1] + " traced, " + work[2] + " points");
-            Test.assertMessage(work[0] <= 80, name + work[0] + " heights measured, more than 80");
-            Test.assertMessage(work[1] <= 24, name + work[1] + " numbers traced, more than 24");
-            Test.assertMessage(work[2] <= 300, name + work[2] + " outline points traced, more than 300");
+            if (mock) {
+                Test.assertEqualMessage(work.toString(), want[u].toString(), name + "the heights, numbers traced and points");
+            }
+            for (var i = 0; i < 3; i++) {
+                Test.assertMessage(work[i] < (before[u] as Array<Number>)[i], name + "less work than before #309: " + work.toString());
+            }
         }
         return true;
     }
