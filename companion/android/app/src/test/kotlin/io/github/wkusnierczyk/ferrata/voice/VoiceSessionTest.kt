@@ -39,7 +39,7 @@ class VoiceSessionTest {
         listener.events!!.heard("how far to the exit")
         assertEquals(listOf(Messages.listening(true, ID), Messages.heard("how far to the exit", ID), Messages.ask("exit", ID)), sent)
         assertTrue(said.isEmpty())
-        session.answer(mapOf("q" to "exit", "in" to 120, "min" to 9, "name" to "Obere Freiheit"))
+        session.answer(mapOf("q" to "exit", "in" to 120, "min" to 9, "name" to "Obere Freiheit", "id" to ID))
         assertEquals(listOf("The exit at Obere Freiheit: 120 metres, about 9 minutes."), said)
         assertEquals(listOf("“How far to the exit”" to "The exit at Obere Freiheit: 120 metres, about 9 minutes."), records)
     }

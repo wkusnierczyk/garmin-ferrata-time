@@ -373,12 +373,12 @@ object WatchLink {
                 greet(device, app)
                 val session = voice
                 if (mutable.value.listening && session != null && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) {
-                    session.listen(message.id ?: 0) { send(device, app, it) }
+                    session.listen(message.id) { send(device, app, it) }
                 } else {
-                    send(device, app, Messages.notHeard(Why.OFF.id))
+                    send(device, app, Messages.notHeard(Why.OFF.id, message.id))
                 }
             }
-            is Message.Cancel -> voice?.cancel()
+            is Message.Cancel -> voice?.cancel(message.id)
             is Message.Answer -> {
                 greet(device, app)
                 if (mutable.value.listening && Edition.of(app.applicationId).offers(PhoneFeature.VOICE)) voice?.answer(message.figures)

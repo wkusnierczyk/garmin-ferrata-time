@@ -17,14 +17,17 @@ import Toybox.Lang;
 //
 // The messages (README, *The messages*):
 //
-//   watch to phone  {"t" => "listen", "v" => 1}                     Speak: the phone listens LISTEN_MS
-//   watch to phone  {"t" => "cancel", "v" => 1}                     Back while it listens
+//   watch to phone  {"t" => "listen", "v" => 1, "id" => <request>}  Speak: the phone listens LISTEN_MS
+//   watch to phone  {"t" => "cancel", "v" => 1, "id" => <request>}  Back while it listens
 //   phone to watch  {"t" => "listening", "v" => 1, "mic" => "headset" | "phone"}
 //   phone to watch  {"t" => "heard", "v" => 1, "ok" => true, "text" => <the words>}
 //   phone to watch  {"t" => "heard", "v" => 1, "ok" => false, "why" => "nothing" | "nomatch" | "pack" | "off"}
 //   phone to watch  {"t" => "ask", "v" => 1, "q" => <a question, or aheadOn | aheadOff>}
 //
-// and the watch's answer to an ask, {"t" => "answer", ...} (Answers). Pure but for the phone's link
+// each reply with the listen's "id" too; and the watch's answer to an ask, {"t" => "answer", ...,
+// "id" => <request>} (Answers). Every listen and every row's question is a new request (request): a
+// reply whose id is not the active one is dropped, so a late ask or heard from a question cancelled
+// never lands in the next (Codex on PR #306). Pure but for the phone's link
 // (FlowMenus sends what speak and cancel return), so the tests drive it by its functions.
 module Ask {
 
@@ -46,6 +49,8 @@ module Ask {
     // The phone app offers Speak: its last hello said "ask" => true (232.7 A); false after its bye.
     var offered as Boolean = false;
     var state as Number = IDLE;
+    // The active request: the last listen's, or the last row question's, which supersedes it.
+    var request as Number = 0;
     // The milliseconds the screen has shown, counted by the flow's tick.
     var ms as Number = 0;
     // The microphone the phone listens with ("HEADSET" or "PHONE"), once it says; null before.
@@ -96,7 +101,14 @@ module Ask {
         }
         close();
         state = LISTENING;
-        return {"t" => "listen", "v" => 1} as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>;
+        request++;
+        return {"t" => "listen", "v" => 1, "id" => request} as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>;
+    }
+
+    // A row's question: a new request, which any reply to a listen before it no longer matches.
+    function row() as Number {
+        request++;
+        return request;
     }
 
     // The listen could not be sent: NO PHONE, while still waiting for the phone.
@@ -123,7 +135,7 @@ module Ask {
     }
 
     function cancel() as Dictionary<Communications.TransmitKeyType, Communications.TransmitType> {
-        return {"t" => "cancel", "v" => 1} as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>;
+        return {"t" => "cancel", "v" => 1, "id" => request} as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>;
     }
 
     // Each tick: the time on the screen; NOTHING HEARD when the phone has said nothing LISTEN_MS and
@@ -148,12 +160,14 @@ module Ask {
     }
 
     // A message from the phone app about voice: null when it is none; "" when taken; the question to
-    // answer for an ask that comes while the watch waits for one (any other is stale, and dropped).
+    // answer for an ask that comes while the watch waits for one. One that does not echo the active
+    // request's id, or comes while nothing waits, is stale, and dropped.
     function take(data as Object?) as String? {
         if (!(data instanceof Dictionary) || data.get("v") != 1) { return null; }
         var t = data.get("t") as Object?;
         if (!("listening".equals(t) || "heard".equals(t) || "ask".equals(t))) { return null; }
-        if (!waiting()) { return ""; }
+        var id = data.get("id") as Object?;
+        if (!waiting() || !(id instanceof Number) || id != request) { return ""; }
         if ("listening".equals(t)) {
             mic = "headset".equals(data.get("mic") as Object?) ? "HEADSET" : "PHONE";
             return "";

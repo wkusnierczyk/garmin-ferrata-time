@@ -29,12 +29,14 @@ package io.github.wkusnierczyk.ferrata.protocol
  *   the app's Pages screen (#235; the watch's side is #125's `PageSet.fromPhone`), to the watches
  *   whose Ferrata said hello, listening or not; a list the watch has not taken goes at the next hello.
  * - voice mode (#232, Premium's; [io.github.wkusnierczyk.ferrata.voice.VoiceSession]): watch to phone,
- *   listen `{"t": "listen", "v": 1}` (Speak on the watch: the phone listens), cancel `{"t": "cancel",
- *   "v": 1}` (Back while it listens), and answer `{"t": "answer", "v": 1, "q": <question>, <figures>}`
+ *   listen `{"t": "listen", "v": 1, "id": <request>}` (Speak on the watch: the phone listens), cancel
+ *   `{"t": "cancel", "v": 1, "id": <request>}` (Back while it listens), and answer `{"t": "answer", "v": 1, "q": <question>, <figures>}`
  *   (the watch's figures, [Answer]; `"row": true` when asked by a row of its Ask list); phone to watch,
  *   listening `{"t": "listening", "v": 1, "mic": "headset" | "phone"}`, heard `{"t": "heard", "v": 1,
  *   "ok": true, "text": <the words>}` or `{"t": "heard", "v": 1, "ok": false, "why": <why>}`, and ask
- *   `{"t": "ask", "v": 1, "q": <question or command>}`. The phone's hello says `"ask": true` while Ask
+ *   `{"t": "ask", "v": 1, "q": <question or command>}`. Every reply echoes the listen's `"id"`, and the
+ *   watch's answer carries its request's, so a late reply never lands in another question (Codex on
+ *   PR #306). The phone's hello says `"ask": true` while Ask
  *   by voice is on and ready ([hello]).
  * - phone to watch, battery: `{"t": "battery", "v": 1, "charge": <percent>, "rate": <percent an
  *   hour>}`, the phone's charge (a whole percent) and the rate it falls at (a tenth of a percent;
@@ -59,7 +61,7 @@ sealed interface Message {
     data class Ahead(val items: List<io.github.wkusnierczyk.ferrata.protocol.Ahead>) : Message
 
     /** Speak on the watch (#232): the phone listens for a question; [id] the watch's request. */
-    data class Listen(val id: Int?) : Message
+    data class Listen(val id: Int) : Message
 
     /** Back on the watch while the phone listens (#232): it stops; [id] the request cancelled. */
     data class Cancel(val id: Int?) : Message
@@ -83,8 +85,8 @@ object Messages {
         return when (val type = map["t"]) {
             "hello" -> Message.Hello
             "bye" -> Message.Bye
-            "listen" -> Message.Listen(null)
-            "cancel" -> Message.Cancel(null)
+            "listen" -> (map["id"] as? Number)?.let { Message.Listen(it.toInt()) } ?: Message.Unknown("a listen with no id: $raw")
+            "cancel" -> Message.Cancel((map["id"] as? Number)?.toInt())
             "answer" -> if (map["q"] is String) {
                 Message.Answer(map.entries.associate { (k, v) -> k.toString() to v })
             } else {
@@ -122,17 +124,18 @@ object Messages {
     }
 
     /** The phone listens (#232), with a headset's microphone or its own. */
-    fun listening(headset: Boolean, id: Int = 0): Map<String, Any> =
-        mapOf("t" to "listening", "v" to VERSION, "mic" to if (headset) "headset" else "phone")
+    fun listening(headset: Boolean, id: Int): Map<String, Any> =
+        mapOf("t" to "listening", "v" to VERSION, "mic" to (if (headset) "headset" else "phone"), "id" to id)
 
     /** The words the phone heard (#232), in the watch's characters ([forWatch]). */
-    fun heard(text: String, id: Int = 0): Map<String, Any> = mapOf("t" to "heard", "v" to VERSION, "ok" to true, "text" to forWatch(text))
+    fun heard(text: String, id: Int): Map<String, Any> =
+        mapOf("t" to "heard", "v" to VERSION, "ok" to true, "text" to forWatch(text), "id" to id)
 
     /** Why the phone has no question (#232). */
-    fun notHeard(why: String, id: Int = 0): Map<String, Any> = mapOf("t" to "heard", "v" to VERSION, "ok" to false, "why" to why)
+    fun notHeard(why: String, id: Int): Map<String, Any> = mapOf("t" to "heard", "v" to VERSION, "ok" to false, "why" to why, "id" to id)
 
     /** The question the phone heard, or its command, for the watch to answer or show (#232). */
-    fun ask(question: String, id: Int = 0): Map<String, Any> = mapOf("t" to "ask", "v" to VERSION, "q" to question)
+    fun ask(question: String, id: Int): Map<String, Any> = mapOf("t" to "ask", "v" to VERSION, "q" to question, "id" to id)
 
     /** The longest text the watch shows as heard: some four lines. */
     const val HEARD_MAX = 60

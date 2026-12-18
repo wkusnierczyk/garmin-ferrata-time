@@ -65,7 +65,11 @@ class ListenService : Service() {
             }
         }
         foreground()
-        if (intent?.action == ACTION_REFRESH) return START_NOT_STICKY
+        if (intent?.action == ACTION_REFRESH) {
+            // Ask by voice turned off while the phone listens for a question: it stops (Codex on #306).
+            voice.recheck()
+            return START_NOT_STICKY
+        }
         VoiceCheck.refresh(this)
         WatchLink.start(this)
         WatchLink.voice = voice

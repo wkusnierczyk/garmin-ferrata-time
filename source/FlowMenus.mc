@@ -772,7 +772,11 @@ class FlowMenus {
         Numbers.fromTracker(t, feed.startPace());
         Numbers.drain = t.drain;
         var a = Answers.figures(q, t.state(), feed.route, row);
-        if (a != null && said) { sendVoice(Answers.message(a)); }
+        if (a != null) {
+            // The request it answers: a row's is a new one (Codex on PR #306).
+            a["id"] = row ? Ask.row() : Ask.request;
+            if (said) { sendVoice(Answers.message(a)); }
+        }
         Ask.show(Answers.words(a != null ? a : {"q" => q} as Dictionary<String, Object>), said);
     }
 

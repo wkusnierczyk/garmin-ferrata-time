@@ -95,85 +95,116 @@ class VoiceSession(
     private val record: (said: String, words: String) -> Unit,
     private val understand: (String) -> Question? = Question::match,
 ) {
-    /** What was heard, until the watch's answer comes. */
+    /** What was heard, and its request's id, until the watch's answer comes. */
     private var asked: String? = null
+    private var askedId: Int? = null
 
-    /** The listen under way: its way back to the watch, until it ends or is cancelled. */
-    private var current: Any? = null
+    /** The listen under way: its request's id and its way back to the watch, until it ends or is cancelled. */
+    private var current: Pending? = null
 
-    /** Speak on the watch: listen, then ask it, through [reply] (to the watch that sent the listen). */
-    fun recheck() {}
+    private class Pending(val id: Int, val reply: (Map<String, Any>) -> Unit)
 
+    /**
+     * Speak on the watch, request [id]: listen, then ask it, through [reply] (to the watch that sent
+     * the listen). Every reply echoes [id], so the watch drops one that comes after it asked again.
+     */
     fun listen(id: Int, reply: (Map<String, Any>) -> Unit) {
         ready().why?.let { why ->
-            reply(Messages.notHeard(why.id))
+            reply(Messages.notHeard(why.id, id))
             why.words?.let(say)
             return
         }
-        val token = Any()
-        current = token
+        val pending = Pending(id, reply)
+        current = pending
         asked = null
+        askedId = null
         listener.start(object : ListenEvents {
             override fun started(headset: Boolean) {
-                if (current === token) reply(Messages.listening(headset))
+                if (current === pending) reply(Messages.listening(headset, id))
             }
 
             override fun heard(text: String) {
-                if (current !== token) return
+                if (current !== pending) return
                 current = null
-                reply(Messages.heard(text))
-                understood(text, understand(text), reply)
+                // Ask by voice may have gone off while it listened (Codex on #306): not acted on.
+                ready().why?.let { why ->
+                    reply(Messages.notHeard(why.id, id))
+                    return
+                }
+                reply(Messages.heard(text, id))
+                understood(text, understand(text), id, reply)
             }
 
             override fun failed(why: Why) {
-                if (current !== token) return
+                if (current !== pending) return
                 current = null
-                reply(Messages.notHeard(why.id))
+                reply(Messages.notHeard(why.id, id))
                 why.words?.let(say)
             }
         })
     }
 
-    private fun understood(text: String, question: Question?, reply: (Map<String, Any>) -> Unit) {
+    /**
+     * Ask by voice changed (its switch, the microphone): a listening it no longer allows stops, and
+     * the watch is told why (Codex on PR #306).
+     */
+    fun recheck() {
+        val pending = current ?: return
+        val why = ready().why ?: return
+        current = null
+        listener.cancel()
+        pending.reply(Messages.notHeard(why.id, pending.id))
+    }
+
+    private fun understood(text: String, question: Question?, id: Int, reply: (Map<String, Any>) -> Unit) {
         when {
             question == null -> {
-                reply(Messages.notHeard(Why.NOMATCH.id))
+                reply(Messages.notHeard(Why.NOMATCH.id, id))
                 Why.NOMATCH.words?.let(say)
                 record(said(text), Why.NOMATCH.words.orEmpty())
             }
             question.command -> {
                 val on = question == Question.AHEAD_ON
                 setAhead(on)
-                reply(Messages.ask(question.id))
+                reply(Messages.ask(question.id, id))
                 val words = Answer.aheadSet(on)
                 say(words)
                 record(said(text), words)
             }
             else -> {
                 asked = text
-                reply(Messages.ask(question.id))
+                askedId = id
+                reply(Messages.ask(question.id, id))
             }
         }
     }
 
-    /** Back on the watch while the phone listens: it stops, and says nothing. */
-    fun cancel() {
+    /**
+     * Back on the watch while the phone listens for request [id] (null: whichever): it stops, and says
+     * nothing. A cancel of another request than the one listening is dropped.
+     */
+    fun cancel(id: Int? = null) {
+        val pending = current
+        if (id != null && pending != null && pending.id != id) return
         current = null
         asked = null
+        askedId = null
         listener.cancel()
     }
 
     /**
-     * The watch's answer: said, and shown on the last-ask card with what asked it, the words heard or
-     * the watch's row. One this version cannot word is dropped.
+     * The watch's answer: said, and shown on the last-ask card with what asked it: the words heard when
+     * it answers the question heard (its request's id), else the watch's row. One this version cannot
+     * word is dropped.
      */
     fun answer(figures: Map<String, Any?>) {
         val words = Answer.words(figures) ?: return
         say(words)
-        val row = figures["row"] as? Boolean ?: false
-        val text = asked
+        val id = (figures["id"] as? Number)?.toInt()
+        val text = asked.takeIf { id != null && id == askedId && figures["row"] != true }
         asked = null
-        val by = if (row || text == null) "${Question.ofId(figures["q"] as? String ?: "")?.row ?: "Ask"} row" else said(text)
+        askedId = null
+        val by = text?.let(::said) ?: "${Question.ofId(figures["q"] as? String ?: "")?.row ?: "Ask"} row"
         record(by, words)
     }
 
