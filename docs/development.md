@@ -2,7 +2,7 @@
 
 [Ferrata Time](https://github.com/wkusnierczyk/garmin-ferrata-time#readme) · [Documentation](https://github.com/wkusnierczyk/garmin-ferrata-time#documentation)
 
-Building, testing and publishing Ferrata and Ferrata Demo, the replay build, and the site.
+Building, testing and publishing Ferrata and Ferrata Demo, the device gate, the replay build, and the site.
 
 ## Git LFS
 
@@ -93,6 +93,23 @@ gh secret list                 # stays empty
 ```
 
 Who can push a `v*` tag can sign a release. The workflow's own check that the tag is on `main` guards against a mistake, not against intent: it lives in the tagged commit's workflow file, which whoever pushes the tag also writes. With one account able to push, that is enough. Before adding a collaborator, add a **required reviewer** on the `release` environment, a **tag ruleset** restricting who may create `v*` tags (*Settings*, *Rules*, *Rulesets*), or both.
+
+## The device gate
+
+A watch stops an app whose single call runs more instructions than its limit, the product's `watchdogCount`, and nothing in the build shows an app over it: it compiles, exports and passes its unit tests, as the simulator does not enforce the limit on them. Page 1's first draw on the ferrata at the head is Ferrata's costliest frame, the climber's uncertain stretch over the Daubenhorn's flat 600 m traverse (#116, #132), so that is the scene the gate runs (#280):
+
+```sh
+make gate                                   # Ferrata, Ferrata Premium and Ferrata Demo, the working tree
+make gate GATE_APPS=demo                    # one app (lite, premium, demo)
+make gate GATE_REF=origin/dev-0.6.0         # a branch as committed: the release's preflight
+make gate GATE_DEVICES="fenix7x venu2s"     # these products instead of the survey's
+```
+
+`tools/device-gate.sh` runs the family's `check-devices.py` (`~/dev/garmin/playbook/tools/check-devices.py`; the playbook's `reference/devices.md`, *The device gate*) once per app, in the tester image that `.github/workflows/build.yml` pins at the ref gated, under Docker. The tool groups the manifest's products by their limits (watchdog, memory, graphics pool, Connect IQ version, display, screen), runs one of each group, and lowers the product's watchdog in the container step by step to find the tenth of it the app needs. A product passes at 75 % or less; more is `OVER`, a watchdog stop `STOPPED`, and an error, no answer or the wrong screen fail too. The screen each run ended on is saved in `.dev/scratchpad/check-devices/`. About half an hour an app.
+
+Each run starts the app as a fresh install and presses its buttons as a climber would: Start on the route list (the Daubenhorn, the first; Ferrata Demo, with one route, opens on the ready screen and skips this), Start on the ready screen, Start on *Head*, which starts the climb there, on page 1. Every call on the way is under the watchdog, the route list and the menus included. From the approach, *Start from head* lands on the same frame, synced at the head as *Head* is. The whole climb flow is drawn by the one view, so the steps cannot be told apart by the view they end on: the container's copy prints a line on each draw of page 1 on the ferrata, with the route's id, and the tool fails a run that never printed it (`ELSEWHERE`, its `--expect`). A change of the routes an app carries changes its steps (`STEPS` in the script). The container's build leaves out the phone app's hello, as the unit tests' build does (`test.jungle` in `phone.jungle`'s place): its transmit opens the simulator's modal *no data connection* dialog, which stops the app before its first frame.
+
+Not covered: the uncertain band at its widest (50 m, after four hours without a calibration), which the gate cannot wait for; and the count is the simulator's, of a debug build.
 
 ## Launcher icons
 

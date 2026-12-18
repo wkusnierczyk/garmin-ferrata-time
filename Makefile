@@ -118,7 +118,7 @@ CONNECTIQ = "$(SDK_BIN)/connectiq"
 .PHONY: all build sim run sideload export check-manifests check-lite clean routes replay fonts check-fonts font-sources check-ttf2bmp \
   install-ttf2bmp check-garmin-font-scaler install-garmin-font-scaler icons check-icons \
   check-garmin-graphics-generator install-garmin-graphics-generator mip check-mip site-gifs store-graphics \
-  play-graphics check-release
+  play-graphics check-release gate
 
 all: build
 
@@ -597,6 +597,24 @@ check-manifests:
 check-lite:
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make check-lite DEV_KEY=/path/to/developer_key"; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" tools/check-lite-invariant.sh $(DEVICES)
+
+# The device gate (#280; playbook reference/devices.md, tools/device-gate.sh): page 1's first draw on
+# the ferrata at the head, the app's costliest frame, on one product of each group of limits the
+# manifest lists, within 75 % of its watchdog, with the family's check-devices.py in the tester image
+# build.yml pins (Docker), in each app: Ferrata, Ferrata Premium and Ferrata Demo, or those GATE_APPS
+# names. GATE_REF gates a commit or branch instead of the working tree (the release's preflight:
+# GATE_REF=origin/dev-<version>); GATE_DEVICES runs those products instead of the survey's. About half
+# an hour an app.
+## The apps make gate runs: lite, premium, demo
+GATE_APPS ?= lite premium demo
+## A commit or branch for make gate instead of the working tree
+GATE_REF ?=
+## Products for make gate instead of one of each group of limits
+GATE_DEVICES ?=
+## Run page 1's first draw on the ferrata on the listed watches, within 75 % of their limits (Docker) [GATE_APPS GATE_REF GATE_DEVICES]
+gate:
+	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make gate DEV_KEY=/path/to/developer_key"; exit 1; }
+	@DEV_KEY="$(KEY)" REF="$(GATE_REF)" DEVICES="$(GATE_DEVICES)" tools/device-gate.sh $(GATE_APPS)
 
 # What release.yml checks before it builds anything (#233), run here before the tag exists: the
 # released apps' manifests (Ferrata's, Ferrata Premium's and Ferrata Demo's, tools/release-notes.py)
