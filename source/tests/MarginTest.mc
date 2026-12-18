@@ -465,6 +465,27 @@ module MarginTest {
         return true;
     }
 
+    // The date the last departure is picked for is the part's own start's (Codex on PR #302): the
+    // times' base is the midnight of the climb's first part, so a ferrata started at 0:30 after an
+    // approach the evening before counts from the approach's midnight (its start clock 1470), and its
+    // date is the next day: 26 June, the Gemmi's 18:00, not 25 June's 17:00.
+    (:test)
+    function theLastDepartureOfThePartsDate(logger as Logger) as Boolean {
+        none();
+        Climb.use(DescentTest.dipRoute(), :ferrata);
+        var base = Sun.jdn(2027, 6, 25);
+        var st = Climb.State.placed(0.0, 0.0, 30.0, 1.0, 1470.0, 25);
+        Test.assertEqualMessage(Numbers.partDay(base, st), Sun.jdn(2027, 6, 26), "the ferrata's own date");
+        st = Climb.State.placed(0.0, 0.0, 30.0, 1.0, 1300.0, 25);
+        Test.assertEqualMessage(Numbers.partDay(base, st), base, "a part started before midnight: its day");
+        Numbers.useDestination(GradesTest.daubenhorn());
+        st = Climb.State.placed(0.0, 0.0, 30.0, 1.0, 1470.0, 25);
+        var d = Numbers.destinationFor(Numbers.partDay(base, st)) as Array<Float?>;
+        Test.assertMessage(d[1] == 1080.0, "26 June's 18:00, not " + d[1]);
+        none();
+        return true;
+    }
+
     // The arrival without a last departure (#83): the Sulzfluh by the climber's own car, or a cable car
     // out of season. The arrival shown, its ride blue, the value white; the last departure, the hint and
     // the margin dim, as without a destination, the hint the route's number. Pages 24 and 25 show the

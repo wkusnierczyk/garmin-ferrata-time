@@ -683,6 +683,14 @@ module Numbers {
         return null;
     }
 
+    // The date (a Julian day number) the part of state st started, from base, the date of the times'
+    // base (Sun.baseDay). That base is the midnight of the climb's first part: a ferrata started after
+    // midnight following its approach has a start clock past 1440, and its own date is a day on (Codex
+    // on PR #302), so its last departure is that day's.
+    function partDay(base as Number, st as Climb.State) as Number {
+        return base + Math.floor(st.startClock / 1440.0).toNumber();
+    }
+
     // The date of the Julian day number j as month * 100 + day, Sun.jdn's inverse (Fliegel and Van
     // Flandern's).
     function monthDay(j as Number) as Number {
@@ -703,7 +711,7 @@ module Numbers {
     // at the climber's pace, as page 31 counts it (nextIn): on the approach the rest of the approach
     // (approachLeft) and the ferrata's whole, so now reads before the head and every forecast adds the
     // rest of the approach (#90). The destination is the top and the walk to the ride; its last
-    // departure the one of the date of times' base (destinationFor, Sun.baseDay).
+    // departure the one of the date the part started (destinationFor, partDay).
     const T_NOW = 0;
     const T_TOP = 1;
     const T_DEST = 2;
@@ -711,7 +719,7 @@ module Numbers {
 
     function times(st as Climb.State) as Array<Float?> {
         var now = st.clock(), top = now + nextIn(st, NEXT_TOP, false)[3];
-        var dst = lasts != null ? destinationFor(Sun.baseDay(now)) : destination;
+        var dst = lasts != null ? destinationFor(partDay(Sun.baseDay(now), st)) : destination;
         return [now, top, dst != null ? top + dst[0] : null, Climb.FERRATA ? 0.0 : approachLeft(st)[1]] as Array<Float?>;
     }
 
