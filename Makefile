@@ -756,9 +756,12 @@ check-manifests:
 # DEVICES, here and in a copy of the tree without those files, and compares the release PRGs, both
 # stamped with this tree's APP_COMMIT (the copy has no .git). It cannot see a (:premium) or (:dev)
 # member leaking out of a shared file (the copy has the same file): source/tests/EditionTest.mc and
-# make check-dev-leak do. About 15 s a product.
+# make check-dev-leak do. About 15 s a product. First, tools/lite-reach.py: nothing compiled into Lite
+# that Lite never calls, a Premium helper left shared by mistake among them (#295).
 ## Check that Premium's and the development build's files leave Lite's release build alone [DEVICES]
 check-lite:
+	@echo "Checking that Lite calls everything it compiles (tools/lite-reach.py)..."
+	@$(PYTHON) tools/lite-reach.py > /dev/null
 	@test -f "$(KEY)" || { echo "No developer key at $(KEY). Pass its path: make check-lite DEV_KEY=/path/to/developer_key"; exit 1; }
 	@SDK_BIN="$(SDK_BIN)" DEV_KEY="$(KEY)" tools/check-lite-invariant.sh $(DEVICES)
 
