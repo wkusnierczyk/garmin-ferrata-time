@@ -9,6 +9,19 @@ import Toybox.Test;
 // Pages 1 to 15 as the mocks draw them (#95): what the widgets work out, apart from the drawing itself.
 module PagesTest {
 
+    // Whether this build draws the page (drawPage's number, the parked ones included): Lite leaves
+    // Premium's out (#295, Pages.drawPremium), drawing them blank, so a test that looks for what a page
+    // draws skips them there.
+    function inBuild(page as Number) as Boolean {
+        if (Edition.isPremium()) { return true; }
+        for (var p = 0; p < Pages.COUNT; p++) { if (Pages.pageAt(p) == page) { return !PageSet.premium(p); } }
+        return true;
+    }
+
+    // The same by its place in the cycle.
+    function placeInBuild(place as Number) as Boolean { return Edition.isPremium() || !PageSet.premium(place); }
+
+
     function draw() as Draw {
         var w = System.getDeviceSettings().screenWidth;
         var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
@@ -820,6 +833,7 @@ module PagesTest {
         var pages = [2, 3, 11, 12, 13] as Array<Number>;
         for (var q = 0; q < pages.size(); q++) {
             var p = pages[q];
+            if (!inBuild(p)) { continue; }
             Widgets.linesDrawn = null;
             Pages.drawPage(p, d, st);
             var l = Widgets.linesDrawn as [Float, Float, Float];

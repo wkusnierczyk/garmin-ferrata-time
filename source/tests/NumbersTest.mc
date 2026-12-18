@@ -259,6 +259,7 @@ module NumbersTest {
             var st = shown(states()[0]);
             for (var i = 0; i < 8; i++) {
                 var left = i >= 4, page = left ? Pages.LEFT + i - 4 : 15 + i, word = left ? "LEFT" : "DONE";
+                if (!PagesTest.inBuild(page)) { continue; }
                 var where = "part " + p + ", page " + (16 + i % 4) + (left ? "L" : "");
                 d.reset();
                 Pages.drawPage(page, d, st);

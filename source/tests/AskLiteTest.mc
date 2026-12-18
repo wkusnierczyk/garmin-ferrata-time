@@ -3,8 +3,8 @@ import Toybox.Test;
 
 // Voice mode in Lite (#232; #255's picks, #295; the playbook's reference/editions.md): holding Up opens
 // the same Ask list as Premium's, Speak and the questions, every row tagged Premium and inert: Start
-// on one does nothing. Pages 20 and 21's Ask row the same. None of voice mode's code is in Lite (its
-// files are under premium/source). Functions of the file's own, as EditionTest's.
+// on one does nothing. None of voice mode's code is in Lite (its files are under premium/source), nor
+// pages 20 and 21 with their GRADES menu and its Ask row (#295). Functions of the file's own, as EditionTest's.
 (:test, :lite)
 function liteAskListIsTaggedAndInert(logger as Logger) as Boolean {
     var f = FlowTest.flow();
@@ -24,22 +24,6 @@ function liteAskListIsTaggedAndInert(logger as Logger) as Boolean {
     Test.assertMessage(!f.feed.paused(), "the climb goes on");
     f.press(:back);
     Test.assertMessage(f.menu == null, "Back closes it");
-    f.feed.discard();
-    return true;
-}
-
-(:test, :lite)
-function liteGradesAskRowIsTaggedAndInert(logger as Logger) as Boolean {
-    var f = FlowTest.flow();
-    f.feed.start(:head);
-    Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "GRADES");
-    var g = f.menu as FlowMenu;
-    Test.assertEqualMessage(g.items[2].label, "Ask", "the Ask row");
-    Test.assertMessage(g.items[2].premium, "tagged Premium");
-    g.sel = 2;
-    f.press(:start);
-    Test.assertMessage(f.menu == g, "inert");
-    f.press(:back);
     f.feed.discard();
     return true;
 }

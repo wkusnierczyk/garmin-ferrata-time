@@ -723,17 +723,20 @@ module AutoPauseTest {
             // The next page on (PageSet, #125): page 5 in the default set.
             Test.assertMessage(fl.toast == null && v.page == PageSet.places[1], "Down: closed, the next page, once: " + v.page);
 
-            viewUntil(v, 1300.0, false);
-            FlowTest.text(fl.toast, "RESUMED", "RESUMED shows");
-            v.page = Pages.GRADES_PAGE;
-            Test.assertMessage(del.onMenu() && fl.toast == null, "holding Up on page 20: closed");
-            Test.assertEqualMessage((fl.menu as FlowMenu).id, :grades, "page 20's menu");
-            fl.press(:back);
+            // Pages 20 and 15 are Premium's (#295).
+            if (Edition.isPremium()) {
+                viewUntil(v, 1300.0, false);
+                FlowTest.text(fl.toast, "RESUMED", "RESUMED shows");
+                v.page = Pages.GRADES_PAGE;
+                Test.assertMessage(del.onMenu() && fl.toast == null, "holding Up on page 20: closed");
+                Test.assertEqualMessage((fl.menu as FlowMenu).id, :grades, "page 20's menu");
+                fl.press(:back);
 
-            viewUntil(v, 1300.0, true);
-            v.page = Pages.SECTION_PAGE;
-            Test.assertMessage(fl.toast != null && !del.onSelect() && fl.toast == null, "a tap on page 15: closed, the page's");
-            Test.assertMessage(!v.flowOnScreen(), "the page has the screen");
+                viewUntil(v, 1300.0, true);
+                v.page = Pages.SECTION_PAGE;
+                Test.assertMessage(fl.toast != null && !del.onSelect() && fl.toast == null, "a tap on page 15: closed, the page's");
+                Test.assertMessage(!v.flowOnScreen(), "the page has the screen");
+            }
             f.stop();
         } finally {
             Flow.autoPause = was;

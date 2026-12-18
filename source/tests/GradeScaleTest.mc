@@ -307,6 +307,7 @@ module GradeScaleTest {
                         for (var i = 0; i < n; i = (r == 0 || i == n - 1 ? i + 1 : (i + 2 < n ? i + 2 : n - 1))) {
                             var st = GradesTest.at((Climb.dAt(i) + Climb.dAt(i + 1)) / 2.0, 1.0);
                             for (var p = 0; p < places.size(); p++) {
+                                if (!PagesTest.placeInBuild(places[p])) { continue; }
                                 var place = places[p], rad = place == 2 || place == 3 ? group : (place < 7 || place == 10 ? 0.0 : Numbers.FIT_R);
                                 var rows = place == Pages.GRADES_PAGE || place == Pages.ASCENT_GRADES_PAGE || place == Pages.AHEAD_PAGE;
                                 if (rows && i > 0 && i < n - 1 || place == 1) { continue; }
@@ -347,6 +348,7 @@ module GradeScaleTest {
             var keys = [Numbers.GRADES_KEY, Numbers.AHEAD_KEY, -1] as Array<Number>;
             var slots = [5, 4, -1] as Array<Number>;
             for (var p = 0; p < places.size(); p++) {
+                if (!PagesTest.placeInBuild(places[p])) { continue; }
                 Widgets.kScale = false;
                 d.reset();
                 Pages.draw(places[p], d, st);
@@ -396,6 +398,7 @@ module GradeScaleTest {
             for (var s = 0; s < 2; s++) {
                 Widgets.kScale = s == 1;
                 for (var place = 0; place <= 10; place++) {
+                    if (!PagesTest.placeInBuild(place)) { continue; }
                     d.reset();
                     Pages.draw(place, d, on);
                     var where = (s == 1 ? "K" : "A to F") + ", on the rest, place " + place, found = false;
@@ -407,14 +410,17 @@ module GradeScaleTest {
                     Test.assertMessage(found, where + ": R in a rest's blue box");
                     check(d, where, 0.0);
                 }
-                d.reset();
-                Pages.draw(7, d, before);
-                var named = false;
-                for (var i = 0; i < d.strs.size(); i++) {
-                    var t = d.texts[i];
-                    if (d.strs[i].equals("R") && boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 1.0, null) == null) { named = true; }
+                // Page 12, Premium's (#295).
+                if (PagesTest.placeInBuild(7)) {
+                    d.reset();
+                    Pages.draw(7, d, before);
+                    var named = false;
+                    for (var i = 0; i < d.strs.size(); i++) {
+                        var t = d.texts[i];
+                        if (d.strs[i].equals("R") && boxAt(d, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 1.0, null) == null) { named = true; }
+                    }
+                    Test.assertMessage(named, (s == 1 ? "K" : "A to F") + ": page 12's next line names the rest R");
                 }
-                Test.assertMessage(named, (s == 1 ? "K" : "A to F") + ": page 12's next line names the rest R");
                 var n = Widgets.nextSection(before, false);
                 Test.assertEqualMessage(n[0], rest, "next: the rest after C/D");
                 n = Widgets.nextSection(on, false);
