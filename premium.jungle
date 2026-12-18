@@ -1,0 +1,27 @@
+# Ferrata Premium, the paid edition (#294; #255 decided what it carries), sold in the Connect IQ
+# store as an app of its own, with its own application id (manifest-premium.xml). Layered over
+# monkey.jungle and ferrata.jungle, and always last (playbook, reference/editions.md):
+#
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;premium.jungle" ...    (make build EDITION=premium)
+#
+# Premium is Lite plus what lives under premium/ and behind (:premium). Nothing here may change what
+# the Lite build compiles: make check-lite (tools/check-lite-invariant.sh) builds Lite with and
+# without the Premium files and requires the release PRGs to be identical.
+
+project.manifest = manifest-premium.xml
+
+# Premium-only code. A file on Lite's sourcePath costs Lite bytes even when every declaration in it
+# is excluded, so whole Premium-only files go here rather than into source/ under a (:premium)
+# annotation; (:premium) in a shared file is for the member-sized differences. Ferrata Demo, which
+# shows Premium's pages too (#255), takes this directory as well (demo.jungle).
+base.sourcePath = $(base.sourcePath);premium/source
+
+# Appended, and this jungle last, for the reason lite.jungle gives.
+base.excludeAnnotations = $(base.excludeAnnotations);lite
+
+# Premium's own resources: its name, Ferrata Premium, over Lite's AppName, so the two editions can be
+# told apart on the watch while both manifests keep name="@Strings.AppName"; and anything else that
+# differs from Lite in every product. Later directories override earlier ones. Named resources-base,
+# as Matrix Time's is, so that premium/resources/ stays free for a font scaler's configuration, which
+# must stay off every resource path (playbook, reference/editions.md, Fonts).
+base.resourcePath = $(base.resourcePath);premium/resources-base

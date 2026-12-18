@@ -1,0 +1,17 @@
+# Ferrata Lite, the free edition (#294; #255 decided what it carries). Layered over monkey.jungle and
+# ferrata.jungle, and always last (playbook, reference/editions.md):
+#
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...    (make build)
+#
+# Its name on the watch and in the store is Ferrata (resources/strings/strings.xml, AppName).
+
+project.manifest = manifest.xml
+
+# APPEND the edition's exclusion, never replace the list. A replacing jungle layered after this one
+# would drop it without a word -- replay.jungle replaces the list, which is why it comes first and an
+# edition jungle always last. With a lone (:premium) member in a shared file, a dropped exclusion
+# compiles Premium code into Lite and nothing fails to say so (source/tests/EditionTest.mc does).
+#
+# premium/source is not on Lite's sourcePath at all, so this line only has to cover (:premium)
+# declarations in shared files.
+base.excludeAnnotations = $(base.excludeAnnotations);premium

@@ -1,29 +1,86 @@
 #!/usr/bin/env python3
-"""Check that Ferrata Demo's manifest is Ferrata's but for the app id and name (#140).
+"""Check the three apps' manifests against their pinned ids and each other, and the jungles that
+choose between them (#140, #294).
 
-The two apps build from one source and share monkey.jungle, whose launcher icon mapping covers
-manifest.xml's products, so manifest-demo.xml must list the same products and carry the same
-version, type, entry, icon, API level, languages and barrels. The application id and name tell them
-apart, and those must differ. So do the permissions, in one known way: the demo reads no sensors
-(SensorInput is (:nodemo)) and records nothing (GarminSession is (:nodemo), #53), so it asks for
-the app's permissions less APP_ONLY; every other permission the app asks for, the demo's code needs
-too. Checked rather than generated, as Matrix Time's edition manifests are: the duplicate is
-small, and a check in CI cannot be forgotten. Pure Python, no SDK.
+One source builds three apps, each a separate app in the Connect IQ store under its own manifest:
+Ferrata Lite (manifest.xml, lite.jungle), Ferrata Premium (manifest-premium.xml, premium.jungle) and
+Ferrata Demo (manifest-demo.xml, demo.jungle). Each jungle names one, because monkeyc will not set
+project.manifest twice in one build, so the product list and the rest exist three times, and
+monkey.jungle's launcher icon mapping covers manifest.xml's products. This holds them together:
 
-    python3 tools/check-manifests.py [APP_MANIFEST DEMO_MANIFEST]   (both, or neither)
+  - each manifest carries the application id PINNED here. The store and the watch know an app by
+    that id alone: an id swapped between Lite and Premium would publish the paid edition under the
+    free listing, and a check that read the expected ids from the manifests themselves could not see
+    it (playbook, reference/editions.md; wkusnierczyk/garmin-heartrate-time#127). With --beta, the
+    copy of the tree tools/export-beta.sh exports a store beta from (make export VERSION=beta), a
+    manifest may carry its own app's store beta id instead, pinned beside it, and never another's;
+  - each asks for exactly the permissions in PERMISSIONS: the demo reads no sensors (SensorInput is
+    (:nodemo)) and records nothing (GarminSession is (:nodemo), #53), so it asks for the
+    communications alone. Pinned per app, so Lite's may change on its own (#295);
+  - Premium's version may differ from Lite's: each edition gets a new version on its own terms.
+    The demo's may not: it follows Ferrata's releases. The demo's name differs (DemoAppName);
+    Premium's does not, as its name comes from premium/resources-base (AppName);
+  - nothing else may differ: the type, entry, icon, API level, products (in the same order),
+    languages and barrels are Lite's;
+  - the jungles: every jungle that sets project.manifest names the manifest JUNGLES gives it and no
+    other, and each app's jungle appends exactly the exclusions EXCLUDES gives it, never replacing
+    the list. A jungle that excluded the wrong edition (lite.jungle excluding lite) builds the other
+    edition's code into it and every other check passes (playbook, reference/editions.md, as
+    garmin-sauna-app found). premium/ is on the paths of premium.jungle and demo.jungle alone.
 
-Exits 1 and lists every difference, or 0.
+Checked rather than generated, as Matrix Time's edition manifests are: the duplicate is small, and a
+check in CI cannot be forgotten. Pure Python, no SDK.
+
+    python3 tools/check-manifests.py [--beta]
+
+Exits 1 and lists every problem, or 0.
 """
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 NS = {"iq": "http://www.garmin.com/xml/connectiq"}
-# The attributes that tell the two apps apart; every other one must match.
-OWN = ("id", "name")
-# The permissions only the sensors' and the recording's code needs, which the demo leaves out.
-APP_ONLY = {"Fit", "FitContributor", "Positioning", "Sensor"}
+
+LITE, PREMIUM, DEMO = "manifest.xml", "manifest-premium.xml", "manifest-demo.xml"
+NAMES = {LITE: "Ferrata Lite", PREMIUM: "Ferrata Premium", DEMO: "Ferrata Demo"}
+# Each app's application id, and its store beta's (BETA_ID in the Makefile), or None for no beta.
+# Premium's was made for it (#294, uuidgen); it has no beta.
+PINNED = {
+    LITE: ("d05650dc-a1c7-46a5-9055-4e98ac0e00d1", "b4137550-01a1-442d-8aa7-aa071a4b4517"),
+    PREMIUM: ("ea5a762a-838b-4802-b6fc-31595110d76f", None),
+    DEMO: ("63bb9612-97e7-4341-bce5-d32228087caa", "11675b84-e77b-4984-9d82-9222aa076932"),
+}
+# The permissions each app asks for, exactly.
+PERMISSIONS = {
+    LITE: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
+    PREMIUM: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
+    DEMO: ["Communications"],
+}
+# The attributes of <iq:application> that may differ from Lite's, beside the id.
+OWN = {PREMIUM: ("version",), DEMO: ("name",)}
+# The attributes that must differ from Lite's.
+MUST_DIFFER = {PREMIUM: ("id",), DEMO: ("id", "name")}
+# The jungle that names each manifest; no other jungle names one.
+JUNGLES = {"lite.jungle": LITE, "premium.jungle": PREMIUM, "demo.jungle": DEMO}
+# The annotations each app's jungle appends to the exclusions, exactly. replay.jungle, which replaces
+# the list, and the append-only phone.jungle and test.jungle are not an app's.
+EXCLUDES = {
+    "ferrata.jungle": ["demo"],
+    "lite.jungle": ["premium"],
+    "premium.jungle": ["lite"],
+    "demo.jungle": ["nodemo", "lite"],
+}
+# The jungles that may put premium/ on a path.
+PREMIUM_PATHS = ("premium.jungle", "demo.jungle")
+
+APPEND = re.compile(r"^\$\(base\.excludeAnnotations\);(.+)$")
+
+
+def normal(uuid):
+    """An id as monkeyc writes it into a bundle, and as make export compares it."""
+    return uuid.replace("-", "").lower() if uuid else uuid
 
 
 def read(path):
@@ -40,43 +97,104 @@ def read(path):
     }
 
 
-def differences(app_path, demo_path):
-    """Every way the demo's manifest is not the app's but for its id and name."""
-    a, d = read(app_path), read(demo_path)
+def assignments(path):
+    """Each `key = value` line of a jungle, comments left out, in order."""
     found = []
-    for key in OWN:
-        if a["attributes"].get(key) == d["attributes"].get(key):
-            found.append(f"the same {key} in both, {a['attributes'].get(key)!r}: the demo needs its own")
-    for key in sorted(set(a["attributes"]) | set(d["attributes"])):
-        if key not in OWN and a["attributes"].get(key) != d["attributes"].get(key):
-            found.append(f"{key}: {a['attributes'].get(key)!r} in the app, {d['attributes'].get(key)!r} in the demo")
-    if a["products"] != d["products"]:
-        only_a = [p for p in a["products"] if p not in d["products"]]
-        only_d = [p for p in d["products"] if p not in a["products"]]
-        if only_a or only_d:
-            found.append(f"products only in the app: {only_a}; only in the demo: {only_d}")
-        else:
-            found.append("the products are the same but in another order")
-    want = sorted(set(a["permissions"]) - APP_ONLY)
-    if d["permissions"] != want:
-        found.append(f"permissions: {d['permissions']} in the demo, {want} wanted (the app's, less {sorted(APP_ONLY)})")
-    for key in ("languages", "barrels"):
-        if a[key] != d[key]:
-            found.append(f"{key}: {a[key]} in the app, {d[key]} in the demo")
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if "=" in line:
+            key, value = (part.strip() for part in line.split("=", 1))
+            found.append((key, value))
     return found
 
 
+def manifest_problems(root, beta):
+    found = []
+    apps = {path: read(root / path) for path in PINNED}
+    lite = apps[LITE]
+    for path, app in apps.items():
+        name = NAMES[path]
+        got = app["attributes"].get("id")
+        public, beta_id = PINNED[path]
+        allowed = [public] + ([beta_id] if beta and beta_id else [])
+        if normal(got) not in [normal(i) for i in allowed]:
+            found.append(f"{path}: the application id {got!r} is not {name}'s pinned {public!r}"
+                         + (f" or its store beta's {beta_id!r}" if beta and beta_id else ""))
+        if app["permissions"] != PERMISSIONS[path]:
+            found.append(f"{path}: permissions {app['permissions']}, {PERMISSIONS[path]} wanted")
+        if path == LITE:
+            continue
+        for key in MUST_DIFFER[path]:
+            if app["attributes"].get(key) == lite["attributes"].get(key):
+                found.append(f"{path}: the same {key} as {LITE}, {lite['attributes'].get(key)!r}: "
+                             f"{name} needs its own")
+        for key in sorted(set(lite["attributes"]) | set(app["attributes"])):
+            if key in MUST_DIFFER[path] or key in OWN[path] or key == "id":
+                continue
+            if app["attributes"].get(key) != lite["attributes"].get(key):
+                found.append(f"{path}: {key} {app['attributes'].get(key)!r}, "
+                             f"{lite['attributes'].get(key)!r} in {LITE}")
+        if app["products"] != lite["products"]:
+            only_lite = [p for p in lite["products"] if p not in app["products"]]
+            only_this = [p for p in app["products"] if p not in lite["products"]]
+            if only_lite or only_this:
+                found.append(f"{path}: products only in {LITE}: {only_lite}; only in {path}: {only_this}")
+            else:
+                found.append(f"{path}: the products are {LITE}'s but in another order")
+        for key in ("languages", "barrels"):
+            if app[key] != lite[key]:
+                found.append(f"{path}: {key} {app[key]}, {lite[key]} in {LITE}")
+    return found
+
+
+def jungle_problems(root):
+    found = []
+    for jungle in sorted(root.glob("*.jungle")):
+        lines = assignments(jungle)
+        named = [value for key, value in lines if key == "project.manifest"]
+        want = JUNGLES.get(jungle.name)
+        if named != ([want] if want else []):
+            found.append(f"{jungle.name}: names the manifest {named or 'nowhere'}, "
+                         + (f"{want} wanted" if want else "and only the apps' jungles may name one"))
+        if jungle.name not in PREMIUM_PATHS and any("premium/" in value for _, value in lines):
+            found.append(f"{jungle.name}: puts premium/ on a path, which only "
+                         f"{' and '.join(PREMIUM_PATHS)} may")
+        if jungle.name not in EXCLUDES:
+            continue
+        appended = []
+        for key, value in lines:
+            if key != "base.excludeAnnotations":
+                continue
+            match = APPEND.match(value)
+            if not match:
+                found.append(f"{jungle.name}: base.excludeAnnotations = {value} replaces the list; "
+                             f"append, as $(base.excludeAnnotations);<annotation>")
+                continue
+            appended += match.group(1).split(";")
+        if appended != EXCLUDES[jungle.name]:
+            found.append(f"{jungle.name}: appends the exclusions {appended}, {EXCLUDES[jungle.name]} wanted")
+    for jungle in sorted(set(JUNGLES) | set(EXCLUDES)):
+        if not (root / jungle).is_file():
+            found.append(f"{jungle}: missing")
+    return found
+
+
+def problems(root=REPO, beta=False):
+    """Every problem with the manifests and the jungles under root."""
+    return manifest_problems(Path(root), beta) + jungle_problems(Path(root))
+
+
 def main(argv):
-    if len(argv) not in (1, 3):
-        print(f"usage: {argv[0]} [APP_MANIFEST DEMO_MANIFEST]", file=sys.stderr)
+    if argv[1:] not in ([], ["--beta"]):
+        print(f"usage: {argv[0]} [--beta]", file=sys.stderr)
         return 2
-    app_path, demo_path = (argv[1], argv[2]) if len(argv) == 3 else (REPO / "manifest.xml", REPO / "manifest-demo.xml")
-    found = differences(app_path, demo_path)
+    found = problems(beta=argv[1:] == ["--beta"])
     for f in found:
-        print(f"{Path(demo_path).name}: {f}", file=sys.stderr)
+        print(f, file=sys.stderr)
     if found:
         return 1
-    print(f"{Path(demo_path).name} is {Path(app_path).name} but for the app id, name and the sensors' and the recording's permissions.")
+    print(f"{', '.join(PINNED)}: each carries its pinned id and is {LITE} but for what is its own; "
+          f"the jungles name them and append their exclusions.")
     return 0
 
 

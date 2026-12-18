@@ -21,7 +21,9 @@ class FerrataAppTest {
 
     @Test
     fun `the betas are the Makefile's BETA_ID`() {
-        val betas = Regex("""BETA_ID\s*:=\s*(\S+)""").findAll(File(root, "Makefile").readText())
+        // On one line: Ferrata Premium's BETA_ID := is empty (no beta), and \s* would run on into the
+        // next line's word.
+        val betas = Regex("""(?m)^BETA_ID[ \t]*:=[ \t]*(\S+)[ \t]*$""").findAll(File(root, "Makefile").readText())
             .map { it.groupValues[1] }.toSet()
         assertEquals(betas, setOf(FerrataApp.FERRATA_BETA.id, FerrataApp.DEMO_BETA.id))
     }
