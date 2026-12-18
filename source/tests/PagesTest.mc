@@ -244,6 +244,83 @@ module PagesTest {
         return DescentTest.drawsEverywhere(r, 3, 3);
     }
 
+    // Counts the round brush's strokes and circles (Draw.brush), and keeps the climber's outline's
+    // strokes, [x1, y1, x2, y2] (#132).
+    class BrushCount extends Draw {
+        var strokes as Number = 0;
+        var circles as Number = 0;
+        var outline as Array<Array<Float> > = [] as Array<Array<Float> >;
+
+        function initialize(target as Graphics.Dc) { Draw.initialize(target); }
+
+        function brush(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric, r as Numeric, c as Number) as Void {
+            strokes++;
+            circles += brushSteps(x2 - x1, y2 - y1) + 1;
+            if (c == Widgets.CLIMBER) { outline.add([x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat()] as Array<Float>); }
+            Draw.brush(x1, y1, x2, y2, r, c);
+        }
+    }
+
+    function brushCount() as BrushCount {
+        var w = System.getDeviceSettings().screenWidth;
+        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
+        return new BrushCount(bitmap.getDc());
+    }
+
+    // Page 1's first draw on the ferrata was the app's costliest (#132): at the Daubenhorn's head the
+    // climber's outline covers its first 637 m, and brushed a stroke every 8 m, in two passes, it took
+    // 160 of the frame's 173 strokes and 320 of its 537 circles. The route is straight between section
+    // ends, so the outline is a stroke to each, as the sections are: 2 strokes a pass here, about 58
+    // circles each, and the frame about 333 circles.
+    (:test)
+    function pageOneFirstDrawCost(logger as Logger) as Boolean {
+        Climb.use(GradesTest.daubenhorn(), :ferrata);
+        var d = brushCount();
+        Pages.draw(0, d, at(0.0));
+        Test.assertEqualMessage(d.outline.size(), 2, "the outline's strokes, orange");
+        Test.assertMessage(d.strokes <= 13 + 2 * 2, d.strokes + " strokes: the 13 sections' and the outline's");
+        Test.assertMessage(d.circles <= 340, d.circles + " circles");
+        return true;
+    }
+
+    // The outline still covers the climber's stretch, along the route: from its start to its end, each
+    // stroke where the last ended, the strokes joined at section ends and none of no length; at the
+    // head, in the climb, on a section end and at the top.
+    (:test)
+    function profileOutlineFollowsTheRoute(logger as Logger) as Boolean {
+        Climb.use(GradesTest.daubenhorn(), :ferrata);
+        var x0 = 0.1, w = 0.8, y0 = 0.9, h = 0.6, td = Climb.totalD().toFloat();
+        var places = [0.0, 650.0, 700.0, Climb.dAt(8).toFloat(), 1000.0, td] as Array<Float>;
+        for (var p = 0; p < places.size(); p++) {
+            var st = at(places[p]), around = st.stretch(), lo = around[0], hi = around[1], where = "at " + places[p] + ": ";
+            var d = brushCount();
+            Widgets.stretch(d, lo, hi, x0, w, y0, h, Widgets.CLIMBER, 0.033654);
+            var s = d.outline, n = s.size();
+            // One stroke for each section the stretch runs over.
+            var want = 0;
+            for (var i = 0; i < Climb.count(); i++) { if (Climb.dAt(i) < hi && Climb.dAt(i + 1) > lo) { want++; } }
+            Test.assertEqualMessage(n, want, where + "strokes");
+            Test.assertMessage(RouteTest.near(s[0][0], x0 + lo / td * w) && RouteTest.near(s[0][1], Widgets.profileY(lo, y0, h)), where + "from the stretch's start");
+            Test.assertMessage(RouteTest.near(s[n - 1][2], x0 + hi / td * w) && RouteTest.near(s[n - 1][3], Widgets.profileY(hi, y0, h)), where + "to its end");
+            for (var j = 0; j < n; j++) {
+                Test.assertMessage(s[j][2] > s[j][0], where + "stroke " + j + " has a length");
+                if (j == 0) { continue; }
+                Test.assertMessage(s[j][0] == s[j - 1][2] && s[j][1] == s[j - 1][3], where + "stroke " + j + " from the last one's end");
+                var jd = (s[j][0] - x0) / w * td, k = -1;
+                for (var i = 1; i < Climb.count(); i++) { if ((jd - Climb.dAt(i)).abs() < 0.01) { k = i; } }
+                Test.assertMessage(k > 0, where + "a joint at " + jd + " m, a section's end");
+                Test.assertMessage(k > 0 && RouteTest.near(s[j][1], Widgets.profileNetY(Climb.netAt(k).toFloat(), y0, h)), where + "the joint on the route");
+            }
+        }
+        // A stretch starting on a section end: the section ending there (Climb.sectionAt's, the 600 m
+        // traverse) adds no stroke, so one stroke, with a length.
+        var d = brushCount();
+        Widgets.stretch(d, 600.0, 650.0, x0, w, y0, h, Widgets.CLIMBER, 0.033654);
+        Test.assertEqualMessage(d.outline.size(), 1, "from a section end: strokes");
+        Test.assertMessage(d.outline[0][2] > d.outline[0][0], "from a section end: the stroke has a length");
+        return true;
+    }
+
     // Page 15's words, measured once, are as wide as measured each time.
     (:test)
     function pageFifteenWordsMeasuredOnce(logger as Logger) as Boolean {
