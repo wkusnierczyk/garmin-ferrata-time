@@ -362,11 +362,12 @@ module AutoPauseTest {
         return true;
     }
 
-    // With the activity, in Ferrata only, where the climb records (as RecorderTest's): it follows (its
+    // With the activity, in Ferrata Premium only, where the climb records (as RecorderTest's; Lite
+    // records nothing, #295): it follows (its
     // timer stopped and started, no pause menu counted), no menu opens and the pages keep the screen
     // under the pause symbol once AUTO PAUSED has shown (#218); Start resumes; Back makes the pause the climber's, with the pause menu. The
     // setting, from the pause menu: AUTO PAUSE, On or Off.
-    (:test, :noreplay, :nodemo)
+    (:test, :premium, :noreplay, :nodemo)
     function theFlowAndTheActivity(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;
@@ -741,8 +742,8 @@ module AutoPauseTest {
     }
 
     // The toast over a page or the approach's screen is that screen's time in the activity (#53; the
-    // review of PR #220), as the screen without it.
-    (:test, :noreplay, :nodemo)
+    // review of PR #220), as the screen without it. Premium's: Lite records nothing (#295).
+    (:test, :premium, :noreplay, :nodemo)
     function theToastsTimeIsTheScreens(logger as Logger) as Boolean {
         var was = Flow.autoPause;
         Flow.autoPause = true;

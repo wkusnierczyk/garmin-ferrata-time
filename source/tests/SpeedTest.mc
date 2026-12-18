@@ -183,8 +183,9 @@ module SpeedTest {
     // Save keeps the climb's times for its route (here in the feed; the app's AppFeed in the watch's
     // storage), the next climb
     // reads them; Discard keeps the last saved, as does a save that never passed a boundary past the
-    // head. Not in the replay build, which records nothing (Feed.records).
-    (:test, :noreplay)
+    // head. Not in the replay build, which records nothing (Feed.records), nor in Lite, which records
+    // nothing and has not page 33 (#295).
+    (:test, :premium, :noreplay)
     function saveKeepsThePreviousClimb(logger as Logger) as Boolean {
         var f = started();
         Test.assertMessage(f.feed.previous == null, "none before the first save");

@@ -536,8 +536,8 @@ module RecorderTest {
     }
 
     // A save that fails keeps the climb and the summary under NOT SAVED; Save again saves it, or
-    // Discard drops it (review of #177).
-    (:test)
+    // Discard drops it (review of #177). Premium's: Lite's Save is tagged and inert (#295).
+    (:test, :premium)
     function aFailedSaveKeepsTheClimb(logger as Logger) as Boolean {
         var f = feed();
         var fl = new UnitsFlow(f, false);
