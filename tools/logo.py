@@ -17,6 +17,7 @@ owner's picks, 2026-12-17, on #264):
     phone-mono.svg       the phone's notification and themed icon: the mountain, the route cut out
     store-ferrata.svg    Ferrata's Connect IQ store icon: black ground, white mountain, rust route
                          (Ferrata Demo's is phone-play.svg)
+    store-premium.svg    Ferrata Premium's store icon: store-ferrata.svg with the gold star, no disc
     watch-premium.svg    Ferrata Premium's launcher icon: watch-ferrata.svg with the gold star
     site-mark-light.svg  the product page's mark, rust, cropped to the mountain; on the page it is
     site-mark-dark.svg   inline (site_mark()) and takes the site's --accent, these are its two colours
@@ -26,9 +27,11 @@ owner's picks, 2026-12-17, on #264):
 Ferrata Premium's launcher icon is Ferrata's with the family's Premium mark (#298; playbook,
 reference/graphics.md, #189): a five-point gold star in the top-right corner on a black disc, the
 star 0.19 of the edge, as Matrix Time, Heartrate Time and Rockits have it. Drawn here, in the SVG, so
-rsvg-convert draws the icons in one pass, as it draws the others. Its store cover has no star: it is
-Ferrata's, store-ferrata.svg, as the owner decided on #255 (2026-12-17), unlike the faces' Premium
-covers.
+rsvg-convert draws the icons in one pass, as it draws the others. Its store cover is Ferrata's with
+the same star, as Rockits Premium's is beside Rockits' (owner, 2026-12-18, on #298, over #255's "no
+star"): on the cover the star stands on the black ground with no disc, and 0.02 of the edge from the
+top and the right rather than 0.04, so that it clears the second summit's slope, the summit and the
+route's last dot (a disc there, or the icon's inset, cut into the summit).
 
 A vector drawable cannot mask, so the phone's one-colour icons take the cut-out as an outline:
 outline() is the mountain and the route's outline, a stroke with round joins and a disc at each end,
@@ -68,6 +71,8 @@ MARK_BOX = "6 17 36 21"
 # radius.
 GOLD = "#FFC42E"
 STAR_RADIUS, STAR_INSET, STAR_INNER, STAR_DISC = 0.19, 0.04, 0.45, 1.12
+# On the store cover: the star nearer the corner, with no disc, clear of the mountain (#298).
+COVER_STAR_INSET = 0.02
 
 
 def num(v):
@@ -144,31 +149,33 @@ def cut_out(fill, box, transform, style=""):
     return svg(style + masked(fill, transform), box)
 
 
-def star(edge=48):
-    """Ferrata Premium's mark in a box of the given edge: the black disc and the gold star on it, in
-    the top-right corner."""
+def star(edge=48, inset=STAR_INSET, disc=True):
+    """Ferrata Premium's mark in a box of the given edge: the gold star in the top-right corner, inset
+    from the top and right edges by that fraction of the edge, on a black disc unless told not to."""
     r = edge * STAR_RADIUS
-    cx, cy = edge - r - edge * STAR_INSET, r + edge * STAR_INSET
+    cx, cy = edge - r - edge * inset, r + edge * inset
     points = []
     for i in range(10):
         radius = r if i % 2 == 0 else r * STAR_INNER
         angle = -math.pi / 2 + i * math.pi / 5
         points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
-    return (f'<circle cx="{num(cx)}" cy="{num(cy)}" r="{num(r * STAR_DISC)}" fill="#000000"/>'
-            f'<polygon points="{poly(points)}" fill="{GOLD}"/>')
+    back = f'<circle cx="{num(cx)}" cy="{num(cy)}" r="{num(r * STAR_DISC)}" fill="#000000"/>' if disc else ""
+    return back + f'<polygon points="{poly(points)}" fill="{GOLD}"/>'
 
 
 def designs():
     """Every design, file name to SVG."""
     dark = f"<style>@media (prefers-color-scheme: dark) {{ .m {{ fill: {SITE_DARK}; }} }}</style>"
     watch = drawing(THICKER, 1.2, BRIGHT, "#000")
+    store = f'<rect width="48" height="48" fill="#000000"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'
     return {
         "watch-ferrata.svg": svg(watch),
         "watch-premium.svg": svg(watch + star()),
         "watch-demo.svg": svg(f'<circle cx="24" cy="24" r="24" fill="{BRIGHT}"/>{drawing(THICKER, 0.95, "#000", BRIGHT)}'),
         "phone-play.svg": svg(f'<rect width="48" height="48" fill="{RUST}"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
         "phone-mono.svg": cut_out("#000000", "0 0 48 48", CENTRE),
-        "store-ferrata.svg": svg(f'<rect width="48" height="48" fill="#000000"/>{drawing(DESIGNED, 1, "#ffffff", RUST)}'),
+        "store-ferrata.svg": svg(store),
+        "store-premium.svg": svg(store + star(inset=COVER_STAR_INSET, disc=False)),
         "site-mark-light.svg": cut_out(RUST, MARK_BOX, ""),
         "site-mark-dark.svg": cut_out(SITE_DARK, MARK_BOX, ""),
         "favicon.svg": cut_out(RUST, "0 0 48 48", CENTRE, dark),

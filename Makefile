@@ -477,7 +477,7 @@ site-gifs:
 # logo's store icon (design/logo/, #264), and the gallery and the raw capture from the page mocks,
 # into store/lite/graphics/; the heroes are the hero generator's (ghg, pinned in the script and run
 # with uvx, #270), its layout 4b-white filled with those pages. With EDITION=premium Ferrata
-# Premium's, its cover Ferrata's (no star: owner, #255), into store/premium/graphics/ (#298); with
+# Premium's, its cover Ferrata's with the gold star, into store/premium/graphics/ (#298); with
 # DEMO=1 Ferrata Demo's, its cover from the phone app's icon, into store/demo/graphics/ (#256).
 # Without MOCKS it takes the mocks from design/demo/, whose copies of the gallery's mocks are the
 # working copies'; a mock missing from MOCKS is taken from there too.
