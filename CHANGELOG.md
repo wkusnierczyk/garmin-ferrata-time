@@ -12,6 +12,30 @@ Issue numbers in parentheses point at
 [the tracker](https://github.com/wkusnierczyk/garmin-ferrata-time/issues), where the reasoning behind
 each change is recorded in full.
 
+## 0.5.0 -- 2026-12-18
+
+The phone app says what is ahead on the ferrata, Ferrata's pages 26 and 27 show the phone's battery,
+and Ferrata Demo plays at half speed.
+
+### Added
+
+* The phone app says what is ahead on the ferrata: where the grade changes, exits, rests, dangers, the
+  top and the end, 30 m before a point and 20 m before a new grade ("Next: 100 metres of grade D",
+  "Danger in 30 metres"). Off by default: *Say what's ahead* in the phone app's Sounds card. (#231)
+* Pages 26 and 27 show the phone's expected charge beside the watch's, from the phone app, coloured
+  as the watch's; dim while the phone is not connected. (#81)
+* Issue templates for bug reports and feature requests. (#3)
+
+### Changed
+
+* Ferrata Demo plays each part of its climb in about four minutes instead of two, so its spoken cues
+  can be followed. (#231)
+
+### Fixed
+
+* Page 32P's picture, on the product site and in the phone app's Pages screen, shows the page as it
+  is: the vertical speed alone, with no guidebook box. (#236)
+
 ## 0.4.0 -- 2026-12-17
 
 Ferrata, Ferrata Demo and the phone app share a new logo, Ferrata Demo goes public in the Connect IQ

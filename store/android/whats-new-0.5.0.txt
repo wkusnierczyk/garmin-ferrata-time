@@ -1,0 +1,1 @@
+Says what is ahead on the ferrata: the next grade, exits, rests, dangers, the top and the end (Sounds, Say what's ahead; off by default). Sends the phone's battery to Ferrata, for its pages 26 and 27.

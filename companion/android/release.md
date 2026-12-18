@@ -50,7 +50,7 @@ The tag gives both versions, so a release needs no commit to bump them (`tools/a
 
 Play takes a bundle only with a `versionCode` higher than any before it. This one rises with the version and needs no counter, so releases go out in version order only (when two tags' upload jobs both wait for approval, approve the lower version first: Play would refuse it after the higher one), and minor and patch stay below 100 (the script refuses a tag that breaks this). A tag is never reused: when a bundle is refused, the next attempt is a new patch version. Every release carries a phone app bundle at the release's version, whether or not the phone app changed.
 
-A build other than the release's, local or CI's, has `app/build.gradle.kts`'s defaults: `versionCode` 1, and as `versionName` the watch app's version, which it reads from `manifest.xml` (a debug build adds `-debug`: `0.4.0-debug`). It follows the releases with nothing to bump; after a release that changes only the tooling, which leaves the manifest as it was, it is the version before it (#269).
+A build other than the release's, local or CI's, has `app/build.gradle.kts`'s defaults: `versionCode` 1, and as `versionName` the watch app's version, which it reads from `manifest.xml` (a debug build adds `-debug`: `<manifest version>-debug`, `0.5.0-debug` from 0.5.0). It follows the releases with nothing to bump; after a release that changes only the tooling, which leaves the manifest as it was, it is the version before it (#269).
 
 ## Release notes
 
