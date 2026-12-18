@@ -498,6 +498,26 @@ module PagesTest {
         return true;
     }
 
+    // The work of the ascent's inset as a climb starts at the head of the real Daubenhorn (#309: the
+    // Start on Head, Pages.prepare, came near the watchdog on every watch): the heights whose numbers
+    // are measured, the numbers traced and their outline points, in metres and in feet. Before #309:
+    // both numbers at every change of their text within the route, 210 heights in metres and 170 in
+    // feet, each measured.
+    (:test, :noreplay, :nodemo)
+    function ascentInsetWorkAtTheHead(logger as Logger) as Boolean {
+        Climb.use(GradesTest.daubenhorn(), :ferrata);
+        var d = draw(), heights = [210, 170] as Array<Number>;
+        for (var u = 0; u < 2; u++) {
+            var ft = u == 1, name = ft ? "in feet: " : "in metres: ";
+            Widgets.ascentInsetFor = null;
+            var inset = Widgets.ascentInsetIn(d, Pages.PROFILE_X0, Pages.PROFILE_Y0, Pages.PROFILE_H, ft);
+            var work = Widgets.ascentInsetWork;
+            logger.debug(name + "inset " + inset * d.w + " px; " + work[0] + " heights, " + work[1] + " traced, " + work[2] + " points");
+            Test.assertEqualMessage(work[0], heights[u], name + "the heights measured");
+        }
+        return true;
+    }
+
     // A route of sections [len, up, grade], from a head at 1000 m, with the points given.
     function route(steps as Array<Array<Number> >, points as Array<Dictionary>) as Route {
         var sections = [] as Array<Dictionary>, len = 0;

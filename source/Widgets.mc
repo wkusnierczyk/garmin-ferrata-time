@@ -458,6 +458,10 @@ module Widgets {
     // Semi Condensed's numbers are wider than Condensed's, and on the Daubenhorn a 100 near the line's
     // top end reached past the edge. In whole pixels, worked out once per part.
     var ascentInsetFor as Array<Float>? = null;
+    // The work the last inset worked out took (#309), for the tests: the heights whose numbers were
+    // measured, the numbers traced, and the outline points traced (inkTrace counts those).
+    var ascentInsetWork as Array<Number> = [0, 0, 0] as Array<Number>;
+    var inkPoints as Number = 0;
 
     function ascentInset(d as Draw, x as Float, y0 as Float, h as Float) as Float {
         return ascentInsetIn(d, x, y0, h, feet());
@@ -515,17 +519,23 @@ module Widgets {
         // far is traced.
         var em = Graphics.getFontAscent(font) / 1000.0, r = d.w / 2, right = d.s(nx);
         var lift = Graphics.getFontAscent(font) - Graphics.getFontHeight(font) / 2;
+        var work = [0, 0, 0] as Array<Number>;
+        inkPoints = 0;
         for (var e = 0; e < 2; e++) {
             var hs = heights[e];
             for (var q = 0; q < hs.size(); q++) {
                 var n = hs[q];
                 var num = numbersAt(n, ft)[e], base = d.s(numberYs(y0 - shareAt(n) * h, y0, h)[e]) + lift;
                 var pen = right - numberWidth(num, digit, minus);
+                work[0] += 1;
                 if (inkBox(r, em, pen, base) <= need) { continue; }
+                work[1] += 1;
                 var over = inkTrace(num.format("%d").toCharArray(), em, r, pen, base, digit, minus, -d.w);
                 if (over > need) { need = over; }
             }
         }
+        work[2] = inkPoints;
+        ascentInsetWork = work;
         var inset = (Math.ceil(need - 0.0001) / d.w).toFloat();
         ascentInsetFor = [x, y0, h, inset, f] as Array<Float>;
         return inset;
@@ -587,6 +597,7 @@ module Widgets {
             var k = DigitInk.CHARS.find(cs[i].toString());
             if (k != null) {
                 var p = DigitInk.LEFT[k];
+                inkPoints += p.size() / 2;
                 for (var j = 0; j < p.size(); j += 2) {
                     var dy = base - p[j + 1] * em - r, q = r * r - dy * dy;
                     var over = (r - Math.sqrt(q > 0 ? q : 0.0) - (pen + p[j] * em)).toFloat();
