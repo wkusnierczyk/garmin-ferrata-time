@@ -87,6 +87,15 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // LiteRT-LM's own library is for 64-bit phones only (#308), so LiteRT's 32-bit ARM libraries
+            // would be dead weight there (the owner, 2026-12-18): left out, and the app still installs on
+            // a 32-bit phone, where the import says the model can't load.
+            excludes += listOf("lib/armeabi-v7a/libLiteRt*.so", "lib/armeabi-v7a/liblitert*.so")
+        }
+    }
+
     testOptions {
         // android.util.Log and the like return defaults in the JVM tests rather than throw.
         unitTests.isReturnDefaultValues = true
@@ -102,7 +111,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.connectiq)
-    implementation(libs.litertlm)
+    // The CPU only (#308; the owner, 2026-12-18): LiteRT's GPU accelerator, 4 MB a phone, is left out.
+    implementation(libs.litertlm) {
+        exclude(group = "com.google.ai.edge.litert", module = "litert-gpu")
+    }
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit4)
