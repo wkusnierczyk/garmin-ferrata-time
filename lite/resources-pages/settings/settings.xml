@@ -1,0 +1,74 @@
+<!-- The pages' switches (#125) in Ferrata (Lite): its own pages alone (#255, #295), so Garmin Connect lists
+     no page Lite has not; lite.jungle adds this folder. Premium's, every page's, are
+     premium/resources-pages/settings. The phone's alone (owner, 2026-12-06, #125's 125.6), last in the
+     app's resource path, so Garmin Connect shows them after the other settings, Auto Pause
+     (resources-ferrata/settings) included. Their properties are resources/properties's, shared. -->
+<settings>
+    <!-- The pages Up and Down step through (#125), a switch each, in the site's groups, the app's order
+         within each; their order is the phone app's (#235). Phone only (125.6). -->
+    <group id="pagesBefore" title="@Strings.PagesGroupBefore" description="@Strings.PagesDescription">
+        <setting propertyKey="@Properties.pageF4" title="@Strings.PageF4Title">
+            <settingConfig type="boolean"/>
+        </setting>
+    </group>
+    <group id="pagesRoute" title="@Strings.PagesGroupRoute">
+        <setting propertyKey="@Properties.page1" title="@Strings.Page1Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page2" title="@Strings.Page2Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page3" title="@Strings.Page3Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page4" title="@Strings.Page4Title">
+            <settingConfig type="boolean"/>
+        </setting>
+    </group>
+    <group id="pagesGradesAhead" title="@Strings.PagesGroupGradesAhead">
+        <setting propertyKey="@Properties.page5" title="@Strings.Page5Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page6" title="@Strings.Page6Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page7" title="@Strings.Page7Title">
+            <settingConfig type="boolean"/>
+        </setting>
+    </group>
+    <group id="pagesEdge" title="@Strings.PagesGroupEdge">
+        <setting propertyKey="@Properties.page14" title="@Strings.Page14Title">
+            <settingConfig type="boolean"/>
+        </setting>
+    </group>
+    <group id="pagesDoneLeft" title="@Strings.PagesGroupDoneLeft">
+        <setting propertyKey="@Properties.page16" title="@Strings.Page16Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page16L" title="@Strings.Page16LTitle">
+            <settingConfig type="boolean"/>
+        </setting>
+    </group>
+    <group id="pagesAhead" title="@Strings.PagesGroupAhead">
+        <setting propertyKey="@Properties.page28" title="@Strings.Page28Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page29" title="@Strings.Page29Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page30" title="@Strings.Page30Title">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page31" title="@Strings.Page31Title">
+            <settingConfig type="boolean"/>
+        </setting>
+    </group>
+    <group id="pagesPace" title="@Strings.PagesGroupPace">
+        <setting propertyKey="@Properties.page32P" title="@Strings.Page32PTitle">
+            <settingConfig type="boolean"/>
+        </setting>
+        <setting propertyKey="@Properties.page36" title="@Strings.Page36Title">
+            <settingConfig type="boolean"/>
+        </setting>
+    </group>
+</settings>

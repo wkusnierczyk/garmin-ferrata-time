@@ -1,0 +1,28 @@
+<!-- The switches of the pages only Ferrata Premium has (#255, #295; PageSet.PREMIUM), page 37 on by
+     default (the default set, owner, 2026-12-06): Premium's, the development build's and Ferrata Demo's
+     (premium.jungle, dev.jungle, demo.jungle add this folder), never Lite's. The other pages' switches
+     and pageOrder are resources/properties's, shared. -->
+<properties>
+    <property id="page12" type="boolean">false</property>
+    <property id="page13" type="boolean">false</property>
+    <property id="page15" type="boolean">false</property>
+    <property id="page17" type="boolean">false</property>
+    <property id="page18" type="boolean">false</property>
+    <property id="page19" type="boolean">false</property>
+    <property id="page17L" type="boolean">false</property>
+    <property id="page18L" type="boolean">false</property>
+    <property id="page19L" type="boolean">false</property>
+    <property id="page20" type="boolean">false</property>
+    <property id="page21" type="boolean">false</property>
+    <property id="page22" type="boolean">false</property>
+    <property id="page23" type="boolean">false</property>
+    <property id="page24" type="boolean">false</property>
+    <property id="page25" type="boolean">false</property>
+    <property id="page26" type="boolean">false</property>
+    <property id="page27" type="boolean">false</property>
+    <property id="page32" type="boolean">false</property>
+    <property id="page33" type="boolean">false</property>
+    <property id="page34" type="boolean">false</property>
+    <property id="page35" type="boolean">false</property>
+    <property id="page37" type="boolean">true</property>
+</properties>

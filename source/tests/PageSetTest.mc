@@ -55,9 +55,28 @@ module PageSetTest {
         return true;
     }
 
-    // The default set (owner, 2026-12-06, 125.2): F4 and pages 1, 5, 14, 28, 31, 32P and 37, in the
-    // app's order; every other page off.
+    // The pages only Ferrata Premium has (#255, the owner's picks): 22 of the cycle's 38, each a page
+    // of the cycle, named once; F4, pages 1 to 7, 14, 16, 16L, 28 to 31, 32P and 36 in both editions.
     (:test)
+    function premiumPagesAreTheOwnersPicks(logger as Logger) as Boolean {
+        Test.assertEqualMessage(PageSet.PREMIUM.size(), 22, "22 pages");
+        var n = 0;
+        for (var p = 0; p < PageSet.IDS.size(); p++) {
+            if (PageSet.premium(p)) { n++; }
+        }
+        Test.assertEqualMessage(n, 22, "each a page of the cycle, named once");
+        var both = ["1", "2", "3", "4", "5", "6", "7", "14", "16", "16L", "28", "29", "30", "31", "32P", "36"] as Array<String>;
+        for (var k = 0; k < both.size(); k++) {
+            Test.assertMessage(!PageSet.premium(PageSet.placeOf(both[k])), "page " + both[k] + " in both editions");
+        }
+        Test.assertMessage(!PageSet.named(PageSet.PREMIUM, PageSet.F4), "F4 in both editions");
+        Test.assertMessage(!PageSet.premium(-1) && !PageSet.premium(PageSet.IDS.size()), "no place off the cycle");
+        return true;
+    }
+
+    // The default set (owner, 2026-12-06, 125.2): F4 and pages 1, 5, 14, 28, 31, 32P and 37, in the
+    // app's order; every other page off. Premium's (Lite's: liteDefaultSet).
+    (:test, :premium)
     function theDefaultSet(logger as Logger) as Boolean {
         PageSet.reset();
         Test.assertMessage(PageSet.approach, "F4 on");
@@ -65,6 +84,83 @@ module PageSetTest {
             "pages 1, 5, 14, 28, 31, 32P and 37: " + PageSet.places);
         Test.assertEqualMessage(PageSet.order(), "F4 1 5 14 28 31 32P 37", "the order property's value");
         Test.assertEqualMessage(PageSet.first(), 0, "page 1 first");
+        return true;
+    }
+
+    // Lite has every page but Premium's (#295), F4 included; Premium every page.
+    (:test, :lite)
+    function liteHasItsOwnPages(logger as Logger) as Boolean {
+        Test.assertMessage(PageSet.carries(PageSet.F4) && PageSet.carries("1") && PageSet.carries("32P") && PageSet.carries("36"), "Lite's own");
+        for (var k = 0; k < PageSet.PREMIUM.size(); k++) {
+            Test.assertMessage(!PageSet.carries(PageSet.PREMIUM[k]), "not page " + PageSet.PREMIUM[k]);
+            Test.assertMessage(!PageSet.switchOn(PageSet.PREMIUM[k]), "page " + PageSet.PREMIUM[k] + " off, its switch not read");
+        }
+        return true;
+    }
+
+    (:test, :premium)
+    function premiumHasEveryPage(logger as Logger) as Boolean {
+        for (var p = 0; p < PageSet.IDS.size(); p++) { Test.assertMessage(PageSet.carries(PageSet.IDS[p]), "page " + PageSet.IDS[p]); }
+        Test.assertMessage(PageSet.carries(PageSet.F4), "F4");
+        return true;
+    }
+
+    // Lite's default set (#295): Premium's without page 37, F4 and pages 1, 5, 14, 28, 31 and 32P.
+    (:test, :lite)
+    function liteDefaultSet(logger as Logger) as Boolean {
+        PageSet.reset();
+        Test.assertMessage(PageSet.approach, "F4 on");
+        Test.assertMessage(same(PageSet.places, places(["1", "5", "14", "28", "31", "32P"] as Array<String>)),
+            "pages 1, 5, 14, 28, 31 and 32P: " + PageSet.places);
+        Test.assertEqualMessage(PageSet.order(), "F4 1 5 14 28 31 32P", "the order property's value");
+        try {
+            // Loaded with an order kept from a build that had page 37 (as the development build's
+            // Premium): Lite's set alone.
+            Application.Properties.setValue(PageSet.ORDER, "F4 37 1 5 14 28 31 32P");
+            PageSet.load();
+            Test.assertEqualMessage(PageSet.order(), "F4 1 5 14 28 31 32P", "page 37 dropped");
+            Test.assertEqualMessage(Application.Properties.getValue(PageSet.ORDER), "F4 1 5 14 28 31 32P", "and written");
+        } finally {
+            restore();
+        }
+        return true;
+    }
+
+    // Lite's cycle never holds a Premium page (#295), whatever list comes: the phone app sends Lite none
+    // (App.take refuses it, PhoneTest), and its pages would be dropped.
+    (:test, :lite)
+    function litePhoneListKeepsLitesPages(logger as Logger) as Boolean {
+        try {
+            PageSet.reset();
+            Test.assertMessage(!PageSet.fromPhone({"t" => "pages", "v" => 1, "list" => ["20", "37"]}), "Premium's pages alone: ignored");
+            Test.assertMessage(PageSet.fromPhone({"t" => "pages", "v" => 1, "list" => ["20", "1", "37", "16L"]}), "taken");
+            Test.assertMessage(same(PageSet.places, places(["1", "16L"] as Array<String>)), "Lite's pages alone: " + PageSet.places);
+            Test.assertEqualMessage(Application.Properties.getValue(PageSet.ORDER), "1 16L", "the order written");
+        } finally {
+            restore();
+        }
+        return true;
+    }
+
+    // Lite steps through its own default set, wrapping round: six pages, six dots.
+    (:test, :lite)
+    function liteSteppingWrapsItsSet(logger as Logger) as Boolean {
+        PageSet.reset();
+        var v = view(), fl = v.flow as FlowMenus;
+        try {
+            fl.feed.start(:head);
+            var want = places(["5", "14", "28", "31", "32P", "1"] as Array<String>);
+            for (var k = 0; k < want.size(); k++) {
+                v.nextPage(1);
+                Test.assertEqualMessage(v.page, want[k], "Down " + (k + 1) + ": " + PageSet.IDS[want[k]]);
+            }
+            v.nextPage(-1);
+            Test.assertEqualMessage(v.page, Pages.PLAIN_PAGE, "Up from page 1: page 32P, wrapping round");
+            Test.assertEqualMessage(v.dotCount(), 6, "six dots");
+        } finally {
+            (v.feed as Feed).stop();
+            PageSet.reset();
+        }
         return true;
     }
 
@@ -106,12 +202,13 @@ module PageSetTest {
     }
 
     // Loading the settings: the switches and the order, reconciled and written back; with every page
-    // off, page 1 (the default set's first page) stays on (125.3).
+    // off, page 1 (the default set's first page) stays on (125.3). The switches the app has (Lite has
+    // not Premium's, #295).
     (:test)
     function loadKeepsOnePage(logger as Logger) as Boolean {
         try {
             for (var p = 0; p < PageSet.IDS.size(); p++) {
-                PageSet.keep(PageSet.PREFIX + PageSet.IDS[p], false);
+                if (PageSet.carries(PageSet.IDS[p])) { PageSet.keep(PageSet.PREFIX + PageSet.IDS[p], false); }
             }
             PageSet.keep(PageSet.PREFIX + PageSet.F4, false);
             PageSet.load();
@@ -119,11 +216,11 @@ module PageSetTest {
             Test.assertMessage(same(PageSet.places, [0] as Array<Number>), "page 1 kept on");
             Test.assertEqualMessage(Application.Properties.getValue(PageSet.PREFIX + "1"), true, "its switch on again");
             Test.assertEqualMessage(Application.Properties.getValue(PageSet.ORDER), "1", "the order written");
-            Application.Properties.setValue(PageSet.PREFIX + "20", true);
+            Application.Properties.setValue(PageSet.PREFIX + "16", true);
             Application.Properties.setValue(PageSet.PREFIX + "F4", true);
             PageSet.load();
-            Test.assertMessage(PageSet.approach && same(PageSet.places, [0, Pages.GRADES_PAGE] as Array<Number>), "page 20 after page 1");
-            Test.assertEqualMessage(Application.Properties.getValue(PageSet.ORDER), "F4 1 20", "and written");
+            Test.assertMessage(PageSet.approach && same(PageSet.places, places(["1", "16"] as Array<String>)), "page 16 after page 1");
+            Test.assertEqualMessage(Application.Properties.getValue(PageSet.ORDER), "F4 1 16", "and written");
         } finally {
             restore();
         }
@@ -132,8 +229,8 @@ module PageSetTest {
 
     // The phone app's list (125.5): {"t" => "pages", "v" => 1, "list" => [...]}, the ids of the pages
     // on, in order. Unknown ids and repeats are dropped; a list with no page of 1 to 37 is ignored, as
-    // is any other message.
-    (:test)
+    // is any other message. Premium's (Lite takes no list from the phone, #295).
+    (:test, :premium)
     function phoneListValidated(logger as Logger) as Boolean {
         try {
             PageSet.reset();
@@ -178,8 +275,8 @@ module PageSetTest {
     }
 
     // On the ferrata Up and Down step through the pages on only, in their order, wrapping round; the
-    // dots count only them.
-    (:test)
+    // dots count only them. With Premium's default set (Lite's: liteSteppingWrapsItsSet).
+    (:test, :premium)
     function steppingSkipsPagesOff(logger as Logger) as Boolean {
         PageSet.reset();
         var v = view(), fl = v.flow as FlowMenus;
@@ -290,8 +387,9 @@ module PageSetTest {
 
     // Every page shows its place as a dot, F4 too (#244): on the approach F4, while on, is one of the
     // dots, the first, and draws them with its own lit; the pages after it are one further on. On the
-    // ferrata, where F4 is not in the cycle, and on the approach with F4 off, it is not counted.
-    (:test)
+    // ferrata, where F4 is not in the cycle, and on the approach with F4 off, it is not counted. With
+    // Premium's default set.
+    (:test, :premium)
     function f4HasItsDot(logger as Logger) as Boolean {
         PageSet.reset();
         var v = view(), fl = v.flow as FlowMenus;

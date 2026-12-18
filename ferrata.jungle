@@ -22,8 +22,8 @@ base.resourcePath = $(base.resourcePath);resources-ferrata
 # Pause and before the pages' switches. Appended to the base path, as above.
 base.resourcePath = $(base.resourcePath);resources-sounds
 
-# The pages' switches (#125), Garmin Connect's last settings: their own folder, after every other one
-# (in Ferrata after resources-ferrata's Auto Pause). Appended to the base path, as above. Premium's
-# own folder, premium/resources-base, comes after this one (premium.jungle); today it holds Premium's
-# name alone, no setting.
+# The pages' switches' titles (#125), the pages both editions have; the switches themselves are each
+# edition's, Garmin Connect's last settings (#295: lite/resources-pages, premium/resources-pages, which
+# the edition's jungle adds after this one and after every other folder with a setting). Appended to the
+# base path, as above.
 base.resourcePath = $(base.resourcePath);resources-pages

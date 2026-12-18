@@ -23,8 +23,10 @@
          default (owner, 2026-12-07). Also the pause menu's Sounds row (source/Sounds.mc). -->
     <property id="sounds" type="number">0</property>
     <!-- The pages Up and Down step through (#125): a switch per page, the default set on (F4 and pages 1,
-         5, 14, 28, 31, 32P and 37; owner, 2026-12-06), set in Garmin Connect's settings or by the phone
-         app's list (source/PageSet.mc). Not on the watch (125.6). -->
+         5, 14, 28, 31 and 32P here; owner, 2026-12-06), set in Garmin Connect's settings or, in Ferrata
+         Premium, by the phone app's list (source/PageSet.mc). Not on the watch (125.6). Here the pages
+         both editions have; the pages only Premium has (#255, #295; PageSet.PREMIUM, page 37 of the
+         default set among them) have theirs in premium/resources-pages/properties, which Lite has not. -->
     <property id="pageF4" type="boolean">true</property>
     <property id="page1" type="boolean">true</property>
     <property id="page2" type="boolean">false</property>
@@ -33,37 +35,15 @@
     <property id="page5" type="boolean">true</property>
     <property id="page6" type="boolean">false</property>
     <property id="page7" type="boolean">false</property>
-    <property id="page12" type="boolean">false</property>
-    <property id="page13" type="boolean">false</property>
     <property id="page14" type="boolean">true</property>
-    <property id="page15" type="boolean">false</property>
     <property id="page16" type="boolean">false</property>
-    <property id="page17" type="boolean">false</property>
-    <property id="page18" type="boolean">false</property>
-    <property id="page19" type="boolean">false</property>
     <property id="page16L" type="boolean">false</property>
-    <property id="page17L" type="boolean">false</property>
-    <property id="page18L" type="boolean">false</property>
-    <property id="page19L" type="boolean">false</property>
-    <property id="page20" type="boolean">false</property>
-    <property id="page21" type="boolean">false</property>
-    <property id="page22" type="boolean">false</property>
-    <property id="page23" type="boolean">false</property>
-    <property id="page24" type="boolean">false</property>
-    <property id="page25" type="boolean">false</property>
-    <property id="page26" type="boolean">false</property>
-    <property id="page27" type="boolean">false</property>
     <property id="page28" type="boolean">true</property>
     <property id="page29" type="boolean">false</property>
     <property id="page30" type="boolean">false</property>
     <property id="page31" type="boolean">true</property>
     <property id="page32P" type="boolean">true</property>
-    <property id="page32" type="boolean">false</property>
-    <property id="page33" type="boolean">false</property>
-    <property id="page34" type="boolean">false</property>
-    <property id="page35" type="boolean">false</property>
     <property id="page36" type="boolean">false</property>
-    <property id="page37" type="boolean">true</property>
     <!-- The pages on, in order: their ids with spaces, F4 first while on. Not a setting, so Connect does
          not show it; the watch writes it (PageSet.load, PageSet.fromPhone), and a page switched on in
          Connect takes its place in the app's order among the pages on. Empty: the app's order. -->

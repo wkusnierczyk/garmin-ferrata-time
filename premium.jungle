@@ -31,6 +31,11 @@ base.resourcePath = $(base.resourcePath);premium/resources-base
 # in resources/routes. Lite lists it by name, tagged Premium (source/Routes.mc).
 base.resourcePath = $(base.resourcePath);premium/resources-routes
 
+# The pages' switches (#125), every page's, the switches of the pages only Premium has (#295) and their
+# titles; Lite's are lite/resources-pages. Last but the stamp, after ferrata.jungle's resources-pages,
+# so Garmin Connect shows them after every other setting.
+base.resourcePath = $(base.resourcePath);premium/resources-pages
+
 # The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
 # writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.
 # Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does

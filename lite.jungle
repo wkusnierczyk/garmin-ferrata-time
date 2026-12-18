@@ -17,6 +17,11 @@ project.manifest = manifest.xml
 # (#311, dev.jungle).
 base.excludeAnnotations = $(base.excludeAnnotations);premium;dev
 
+# Lite's pages' switches in Garmin Connect (#125): its own pages alone (#295), Premium's are
+# premium/resources-pages. Last but the stamp, after ferrata.jungle's resources-pages (their titles), so
+# Garmin Connect shows them after every other setting.
+base.resourcePath = $(base.resourcePath);lite/resources-pages
+
 # The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
 # writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.
 # Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does
