@@ -199,11 +199,13 @@ def check_binaries(paths, controls, require):
         controls = [CONTROL] if (REPO / CONTROL).is_file() else []
         for jungle, prg in PRODUCTION.items():
             if not (REPO / prg).is_file():
-                check(not require, f"{prg} must be there to be checked (make build "
-                      + ("DEMO=1" if jungle == "demo.jungle" else f"EDITION={jungle.split('.')[0]}") + ")")
+                missing = f"{prg} must be there to be checked (make build " + (
+                    "DEMO=1" if jungle == "demo.jungle" else f"EDITION={jungle.split('.')[0]}") + ")"
+                check(False, missing) if require else print(f"  --    not here: {missing}")
     production, control = binaries(paths, controls)
     if not control:
-        check(not require, f"a control must be there: {CONTROL} (make build EDITION=dev)")
+        missing = f"a control must be there: {CONTROL} (make build EDITION=dev), or a bundle under its id"
+        check(False, missing) if require else print(f"  --    no control: {missing}")
     for label, binary in control:
         missing = sorted(set(strings) - set(present(binary, strings)))
         check(not missing, f"{label}, the control, must hold every one of them"
