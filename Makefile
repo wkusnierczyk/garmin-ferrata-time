@@ -469,13 +469,14 @@ site-gifs:
 # Ferrata's store listing's images (#183): tools/store-graphics.py renders the cover from the
 # logo's store icon (design/logo/, #264), and the gallery and the raw capture from the page mocks,
 # into store/lite/graphics/; the heroes are the hero generator's (ghg, pinned in the script and run
-# with uvx, #270), its layout 4b-white filled with those pages. With DEMO=1 Ferrata Demo's, its cover
-# from the phone app's icon, into store/demo/graphics/ (#256). Without MOCKS it takes the mocks from
-# design/demo/, whose copies of the gallery's mocks are the working copies'; a mock missing from MOCKS
-# is taken from there too.
-## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [DEMO=1: Ferrata Demo's, store/demo/graphics/; MOCKS SITE_PYTHON]
+# with uvx, #270), its layout 4b-white filled with those pages. With EDITION=premium Ferrata
+# Premium's, its cover Ferrata's with the gold star, into store/premium/graphics/ (#298); with
+# DEMO=1 Ferrata Demo's, its cover from the phone app's icon, into store/demo/graphics/ (#256).
+# Without MOCKS it takes the mocks from design/demo/, whose copies of the gallery's mocks are the
+# working copies'; a mock missing from MOCKS is taken from there too.
+## Render Ferrata's store cover, gallery and hero into store/lite/graphics/ [EDITION=premium: Ferrata Premium's, store/premium/graphics/; DEMO=1: Ferrata Demo's, store/demo/graphics/; MOCKS SITE_PYTHON]
 store-graphics:
-	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(filter 1,$(DEMO)),--demo) $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
+	"$(SITE_PYTHON)" tools/store-graphics.py $(if $(filter 1,$(DEMO)),--demo,$(if $(filter premium,$(EDITION)),--premium)) $(if $(MOCKS),"$(patsubst ~/%,$(HOME)/%,$(MOCKS))")
 
 # The phone app's Google Play listing images (#258): tools/play-graphics.py renders the 512 x 512
 # icon and the 1024 x 500 feature graphic from the logo's design/logo/phone-play.svg (#264) into
