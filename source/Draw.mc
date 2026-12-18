@@ -482,10 +482,15 @@ class Draw {
     // A round brush along a line: filled circles every BRUSH_STEP, so ends and bends come out round.
     const BRUSH_STEP = 0.004807692;
 
+    // The brush's steps along a line dx across and dy down: it draws one circle more.
+    function brushSteps(dx as Numeric, dy as Numeric) as Number {
+        return (Math.sqrt(dx * dx + dy * dy) / BRUSH_STEP).toNumber() + 1;
+    }
+
     function brush(x1 as Numeric, y1 as Numeric, x2 as Numeric, y2 as Numeric, r as Numeric, c as Number) as Void {
         ink(c);
         var dx = x2 - x1, dy = y2 - y1;
-        var n = (Math.sqrt(dx * dx + dy * dy) / BRUSH_STEP).toNumber() + 1;
+        var n = brushSteps(dx, dy);
         for (var i = 0; i <= n; i++) {
             var f = i.toFloat() / n;
             dc.fillCircle(s(x1 + dx * f), s(y1 + dy * f), s(r));
