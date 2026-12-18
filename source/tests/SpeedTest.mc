@@ -59,18 +59,18 @@ module SpeedTest {
     }
 
     // Page 32P follows page 31 (pages 28 to 31, #73; #209), pages 32 to 34 after it, page 37 after
-    // them, the cycle's last; each page once, and each its own screen-time slot (Recorder.SLOTS: page
+    // them, the cycle's last; each page once, and each its own screen-time slot (NullRecorder.SLOTS: page
     // n in slot n, page 32P in slot 42, after pages 16L to 19L's).
     (:test)
     function pagesFollowPageThirtyOne(logger as Logger) as Boolean {
         Test.assertEqualMessage(Pages.PLAIN_PAGE, Pages.NEXT_PAGE + 4, "page 32P after page 31");
         Test.assertEqualMessage(Pages.pageAt(Pages.PLAIN_PAGE), Pages.PLAIN, "page 32P at its place");
         Test.assertEqualMessage(Pages.PLAIN, Pages.LEFT + 4, "drawn after pages 16L to 19L");
-        Test.assertEqualMessage(Pages.PLAIN + 1, Recorder.SLOTS - 1, "its slot, the last");
+        Test.assertEqualMessage(Pages.PLAIN + 1, NullRecorder.SLOTS - 1, "its slot, the last");
         Test.assertEqualMessage(Pages.SPEED_PAGE, Pages.PLAIN_PAGE + 1, "page 32 after page 32P");
         for (var k = 0; k < 3; k++) {
             Test.assertEqualMessage(Pages.pageAt(Pages.SPEED_PAGE + k), 31 + k, "page " + (32 + k) + " at its place");
-            Test.assertMessage(Pages.pageAt(Pages.SPEED_PAGE + k) + 1 < Recorder.SLOTS, "its slot");
+            Test.assertMessage(Pages.pageAt(Pages.SPEED_PAGE + k) + 1 < NullRecorder.SLOTS, "its slot");
         }
         Test.assertEqualMessage(Pages.ACTIVITY_PAGE, Pages.SPEED_PAGE + 3, "page 35 after page 34 (#75)");
         Test.assertEqualMessage(Pages.AHEAD_PAGE, Pages.ACTIVITY_PAGE + 2, "page 37 after page 36");

@@ -108,12 +108,28 @@ class Feed {
 
     // The climb's recorder, made at its start: a Recorder only when records() says so.
     function newRecorder() as NullRecorder {
-        return records() ? new Recorder(newSession(route.short)) as NullRecorder : new NullRecorder();
+        return records() ? recording() : new NullRecorder();
     }
+
+    // A Recorder on a new session: Premium's (premium/source/Recorder.mc; none of it in Lite, #295).
+    (:premium)
+    function recording() as NullRecorder { return new Recorder(newSession(route.short)); }
+
+    (:lite)
+    function recording() as NullRecorder { return new NullRecorder(); }
+
+    // Whether a climb kept for a resume carries the activity's counts whole (Recorder.restore), for a
+    // feed that records; Lite has no counts to check.
+    (:premium)
+    function countsKept(k as Kept) as Boolean { return (new Recorder(new FitSession())).restore(k); }
+
+    (:lite)
+    function countsKept(k as Kept) as Boolean { return true; }
 
     // The activity a Recorder writes. This one records nothing, so a test's feed, or a test's view's,
     // never starts one in the simulator; the app's (AppFeed, which only App.getInitialView makes) is
     // the watch's.
+    (:premium)
     function newSession(name as String) as FitSession { return new FitSession(); }
 
     function tickMs() as Number { return demo ? DEMO_TICK_MS : SENSOR_TICK_MS; }

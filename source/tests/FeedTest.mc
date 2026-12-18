@@ -185,6 +185,20 @@ module FeedTest {
         return true;
     }
 
+    // Lite's feed records nothing (#255, #295): from the start to the end its recorder is one that
+    // records nothing, with no activity's counts to keep. (Lite has no Recorder at all.)
+    (:test, :lite, :noreplay)
+    function liteNeverRecords(logger as Logger) as Boolean {
+        var f = new FlowFeed(RouteTest.demo());
+        Test.assertMessage(!f.records() && f.keeps(), "Lite records nothing, and keeps the climb");
+        f.start(:head);
+        for (var k = 0; k < 5; k++) { f.tick(); }
+        Test.assertMessage(!f.recorder.timing() && f.recorder.toDict() == null, "no activity");
+        f.end(-1);
+        f.discard();
+        return true;
+    }
+
     // Ferrata reads the sensors (#140): no setting, fixed when the app is built; Ferrata Premium
     // records, Lite never (#255, #295). Not in a replay build, where the replay takes the sensors' place
     // (ReplayTest.replayBuildPlaysTheRecording).

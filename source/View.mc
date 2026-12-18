@@ -102,7 +102,7 @@ class View extends WatchUi.View {
         if (!fl.onScreen() || over && !fl.screenUnder()) {
             f.recorder.onScreen(Pages.pageAt(page) + 1, tickMs());
         } else if (fl.onApproach() && fl.approachShown && !fl.isOpen() && fl.calibrated == null && (fl.toast == null || over)) {
-            f.recorder.onScreen(Recorder.SLOT_APPROACH, tickMs());
+            f.recorder.onScreen(NullRecorder.SLOT_APPROACH, tickMs());
         }
     }
 

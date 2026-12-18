@@ -86,7 +86,8 @@ class RecFeed extends Feed {
     }
 }
 
-// The climb recorded as a Garmin activity (#53): the session's timer follows the climb, a lap at the
+// The climb recorded as a Garmin activity (#53), Ferrata Premium's alone (premium/source/tests, with the
+// Recorder; Lite records nothing, #295, FeedTest.liteNeverRecords): the session's timer follows the climb, a lap at the
 // head, Save and Discard reach it, never in the demo or a replay build; and the custom fields: the
 // section and the place each tick, the calibrations' error, and the usage. On the demo route, as
 // FlowTest: the approach from the Car park (1270 m, 120 m before the head), the head at 1290 m, the
@@ -221,24 +222,6 @@ module RecorderTest {
         f.start(:head);
         Test.assertMessage(f.recorder instanceof Recorder, "a recorder");
         Test.assertEqualMessage(f.sessions, 1, "one session");
-        return true;
-    }
-
-    // Lite's feed on the sensors records nothing (#255, #295): no Recorder, no session, from the start
-    // to the end; the summary's Save is tagged Premium and inert (FlowTest), so nothing is ever saved.
-    (:test, :lite, :noreplay)
-    function liteNeverRecords(logger as Logger) as Boolean {
-        var f = new RecFeed(RouteTest.demo(), false);
-        f.forced = false;
-        Test.assertMessage(!f.records(), "Lite does not record");
-        f.start(:head);
-        Test.assertMessage(!(f.recorder instanceof Recorder), "no recorder");
-        for (var k = 0; k < 5; k++) { f.tick(); }
-        f.pause();
-        f.resume();
-        f.end(-1);
-        f.discard();
-        Test.assertEqualMessage(f.sessions, 0, "no session");
         return true;
     }
 

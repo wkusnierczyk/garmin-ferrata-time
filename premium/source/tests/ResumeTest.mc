@@ -37,7 +37,8 @@ class ResumeFeed extends Feed {
     function clock() as Number { return set.t; }
 }
 
-// The resume after a crash or a restart (#54): the climb kept (FlowMenus.kept) and restored by RESUME
+// The resume after a crash or a restart (#54), with the activity's counts: Ferrata Premium's tests
+// (premium/source/tests, with the Recorder; Lite's resume, which records nothing, is ResumeLiteTest's): the climb kept (FlowMenus.kept) and restored by RESUME
 // CLIMB? exactly, paused where it was, its prompts not made again, its activity's counts going on in a
 // new activity whose Start from head still adds the ferrata's lap; and a kept climb that is stale (12
 // hours, or another date), foreign (another route, another format) or corrupt dropped without a word.
@@ -594,20 +595,6 @@ module ResumeTest {
         Test.assertMessage(!(g.feed.recorder instanceof Recorder) && feedOf(g).session == null, "still nothing recorded");
         g.closing();
         Test.assertMessage(feedOf(g).session == null, "nothing to save");
-        return true;
-    }
-
-    // A climb kept on a route Lite only lists by name, tagged Premium (the development build's switch
-    // turned to Lite after a climb on the Sulzfluh, #295), is not on the watch for Lite: dropped, as
-    // one on a route gone.
-    (:test, :lite)
-    function liteDropsAClimbOnAPremiumRoute(logger as Logger) as Boolean {
-        var d = walked().kept() as Dictionary, list = Routes.load();
-        Test.assertEqualMessage(Resume.offered(d, list, Resume.now(), Resume.today()), -1, "its route is not on the watch");
-        d["route"] = "daubenhorn";
-        Test.assertEqualMessage(Resume.offered(d, list, Resume.now(), Resume.today()), 0, "the Daubenhorn's is offered");
-        d["route"] = "sulzfluh";
-        Test.assertEqualMessage(Resume.offered(d, list, Resume.now(), Resume.today()), -1, "the Sulzfluh's is not");
         return true;
     }
 

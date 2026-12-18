@@ -163,7 +163,8 @@ module GradeTimeTest {
 
     // Written to the activity (#53): the session's grade_time, an array of 13, each grade's seconds,
     // as the tracker counted them at the save; a whole number of seconds a slot, at most a UINT16's.
-    (:test)
+    // Premium's (Lite records nothing, #295).
+    (:test, :premium)
     function writtenToTheActivity(logger as Logger) as Boolean {
         var f = RecorderTest.feed();
         f.start(:head);
@@ -191,7 +192,7 @@ module GradeTimeTest {
     // active time; only the grades of the sections reached have time, the first section's among them;
     // and the grades together have at least the guidebook's minutes done in them, the climber being
     // slower than the guidebook (#196), to a minute (the readings at the boundaries).
-    (:test)
+    (:test, :premium)
     function theDemoCountsItsClimber(logger as Logger) as Boolean {
         var f = new RecFeed(RouteTest.demo(), true);
         f.start(:head);

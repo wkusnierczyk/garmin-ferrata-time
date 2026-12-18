@@ -977,7 +977,7 @@ class FlowMenus {
         if (f.d.hasKey("spoken")) { f.nums("spoken", 0); }
         k.maybeFloat("s");
         var r = k.sub("r");
-        if ((feed.records() && !(new Recorder(new FitSession())).restore(r)) || !f.ok || !k.ok) { return null; }
+        if ((feed.records() && !feed.countsKept(r)) || !f.ok || !k.ok) { return null; }
         return t;
     }
 

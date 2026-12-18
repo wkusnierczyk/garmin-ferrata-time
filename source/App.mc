@@ -217,7 +217,7 @@ class App extends Application.AppBase {
             var f = v.feed;
             if (f != null) {
                 var r = f.recorder;
-                Log.say("app", "stop phase " + f.tracker.phase + " running " + (r instanceof Recorder ? r.running : false));
+                Log.say("app", "stop phase " + f.tracker.phase + " running " + r.timing());
             }
             v.stop();
         } else {

@@ -327,13 +327,16 @@ ok(not spilt, "no glyph's next three columns in the atlas hold ink (the Makefile
    + (f" (in {spilt})" if spilt else ""))
 
 # Every literal the code measures must be in a text font: a missing glyph is measured at a fallback
-# width without a word (playbook, fonts.md).
-source = ''.join(read(f'source/{f}') for f in sorted(os.listdir('source')) if f.endswith('.mc'))
+# width without a word (playbook, fonts.md). The app's code is source/ and Premium's premium/source
+# (#294, #295: Premium's pages, voice mode and the recording are there), not their tests.
+CODE = [f'{d}/{f}' for d in ('source', 'premium/source') for f in sorted(os.listdir(d)) if f.endswith('.mc')]
+source = ''.join(read(f) for f in CODE)
 def literals(text):
     """The string literals in Monkey C text, without comments and format patterns."""
     text = re.sub(r'//[^\n]*', '', text)
     text = re.sub(r'\.format\("[^"]*"\)', '', text)
-    return re.findall(r'"([^"]*)"', text)
+    # A format pattern chosen by a condition, .format(a ? "%03d" : "%d") (premium/source/Answers.mc).
+    return [t for t in re.findall(r'"([^"]*)"', text) if not re.fullmatch(r'%[0-9.]*[dfsx]', t)]
 
 
 measured = set(''.join(''.join(literals(line.split('d.width(', 1)[1]))
@@ -346,10 +349,10 @@ ok(measured <= set(TEXT), f"every literal the pages measure is a text glyph ({''
 # Literals never drawn need no glyph (#230): each is a pattern in its file and the reason. One that
 # matches nothing is stale, and fails, so an exemption does not outlive its literals.
 NOT_DRAWN = [
-    ('Recorder.mc', r'\badd\(F_\w+, "\w+"', "the FIT fields' names, written to the activity file (#177)"),
-    ('Sounds.mc', r'\bconst IDS = \[[^\]]*\]', "the moments' ids on the wire to the phone app (#239)"),
+    ('premium/source/Recorder.mc', r'\badd\(F_\w+, "\w+"', "the FIT fields' names, written to the activity file (#177)"),
+    ('source/Sounds.mc', r'\bconst IDS = \[[^\]]*\]', "the moments' ids on the wire to the phone app (#239)"),
 ]
-kept = {f: read(f'source/{f}') for f in sorted(os.listdir('source')) if f.endswith('.mc')}
+kept = {f: read(f) for f in CODE}
 stale = []
 for f, pattern, _ in NOT_DRAWN:
     kept[f], n = re.subn(pattern, '', kept.get(f, ''))
@@ -358,7 +361,7 @@ for f, pattern, _ in NOT_DRAWN:
 ok(not stale, "every literal exempted as never drawn is still in its file"
    + (f" (stale: {stale})" if stale else ""))
 drawn = set(''.join(literals(''.join(kept.values()))))
-ok(drawn <= set(TEXT), "every string literal in source/ is in the text fonts, but those never drawn: "
+ok(drawn <= set(TEXT), "every string literal in source/ and premium/source is in the text fonts, but those never drawn: "
    + '; '.join(f"{why} ({f})" for f, _, why in NOT_DRAWN)
    + (f" (not {''.join(sorted(drawn - set(TEXT)))!r})" if drawn - set(TEXT) else ""))
 

@@ -1,4 +1,4 @@
-<!-- The climb's custom FIT fields (#53, source/Recorder.mc, which creates them with these ids), in Ferrata
+<!-- The climb's custom FIT fields (#53, premium/source/Recorder.mc, which creates them with these ids), in Ferrata
      Premium only (premium.jungle and dev.jungle add this folder; Ferrata (Lite) and Ferrata Demo record
      nothing, #295, #140): how
      Garmin Connect shows them. The record fields chart the section and the place; the calibrations'
