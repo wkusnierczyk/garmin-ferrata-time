@@ -180,6 +180,7 @@ module AscentGradesTest {
         return true;
     }
 
+    (:nophone)
     function parts() as Array<Array> { return GradesTest.parts(); }
 
     // Page 21 draws at every place, every row shown and the zeros hidden, on every part checked and the

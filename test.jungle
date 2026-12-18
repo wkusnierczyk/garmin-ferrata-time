@@ -4,3 +4,9 @@
 # (:nophone) twins do nothing. Registering for the phone's messages stays, and PageSetTest and
 # PhoneTest cover what the messages do. APPEND, never replace.
 base.excludeAnnotations = $(base.excludeAnnotations);phone
+
+# The tests climb the Sulzfluh, which only Premium bundles (#295, premium/resources-routes), in every
+# build's tests, Lite's and Ferrata Demo's too, whose apps have not its file (Lite lists it by name,
+# RoutesTest). The builds that have the folder already (premium.jungle, dev.jungle) name it again,
+# which monkeyc takes.
+base.resourcePath = $(base.resourcePath);premium/resources-routes

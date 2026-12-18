@@ -30,7 +30,8 @@ holds them together:
     the list. A jungle that excluded the wrong edition (lite.jungle excluding lite) builds the other
     edition's code into it and every other check passes (playbook, reference/editions.md, as
     garmin-sauna-app found). premium/ is on the paths of premium.jungle, demo.jungle and dev.jungle
-    alone, and dev/ on dev.jungle's alone (make check-dev-leak checks the builds);
+    alone, but for PREMIUM_FOLDERS (the unit tests' Sulzfluh, #295), and dev/ on dev.jungle's alone
+    (make check-dev-leak checks the builds);
   - the names on the watch (owner, 2026-12-18: up to four Ferratas on one watch, each saying what it
     is), in the resources the manifests' name="@Strings..." reach: Ferrata, Ferrata Premium and Ferrata
     Demo, which never say Dev or Beta, and the development build's Ferrata Dev, which never is the
@@ -90,6 +91,10 @@ EXCLUDES = {
 }
 # The jungles that may put premium/, and dev/, on a path.
 PREMIUM_PATHS = ("premium.jungle", "demo.jungle", "dev.jungle")
+# The folders of premium/ a jungle not in PREMIUM_PATHS may put on its path, and nothing else of it:
+# test.jungle, the unit tests' alone, the routes only Premium bundles, which every build's tests climb
+# (#295; Lite's app has not their files).
+PREMIUM_FOLDERS = {"test.jungle": ("premium/resources-routes",)}
 DEV_PATHS = ("dev.jungle",)
 
 # Each app's name on the watch: the string resource, the file it is in, and its text, pinned.
@@ -184,7 +189,11 @@ def jungle_problems(root):
         if named != ([want] if want else []):
             found.append(f"{jungle.name}: names the manifest {named or 'nowhere'}, "
                          + (f"{want} wanted" if want else "and only the apps' jungles may name one"))
-        if jungle.name not in PREMIUM_PATHS and any("premium/" in value for _, value in lines):
+        allowed = PREMIUM_FOLDERS.get(jungle.name, ())
+        if jungle.name not in PREMIUM_PATHS and any(
+                part.strip().startswith("premium/") and part.strip() not in allowed
+                or "premium/" in part and not part.strip().startswith("premium/")
+                for _, value in lines for part in value.split(";")):
             found.append(f"{jungle.name}: puts premium/ on a path, which only "
                          f"{', '.join(PREMIUM_PATHS)} may")
         if jungle.name not in DEV_PATHS and any(re.search(r"(^|[;=\s])dev/", value) for _, value in lines):

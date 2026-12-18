@@ -26,6 +26,10 @@ base.excludeAnnotations = $(base.excludeAnnotations);lite;dev
 # must stay off every resource path (playbook, reference/editions.md, Fonts).
 base.resourcePath = $(base.resourcePath);premium/resources-base
 
+# The routes only Premium bundles (#255, #295): the Sulzfluh, declared there, its file beside the others
+# in resources/routes. Lite lists it by name, tagged Premium (source/Routes.mc).
+base.resourcePath = $(base.resourcePath);premium/resources-routes
+
 # The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
 # writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.
 # Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does

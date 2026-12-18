@@ -215,6 +215,21 @@ def test_premium_s_directory_on_no_other_path(tree, jungle):
     assert any(f.startswith(f"{jungle}: puts premium/ on a path") for f in found(tree)), found(tree)
 
 
+# The unit tests climb the Sulzfluh, Premium's alone (#295): test.jungle may put its folder on the
+# path, and nothing else of premium/.
+def test_the_unit_tests_may_have_premium_s_routes(tree):
+    assert not [f for f in found(tree) if "premium/" in f], found(tree)
+    path = tree / "test.jungle"
+    path.write_text(path.read_text() + "base.sourcePath = $(base.sourcePath);premium/source\n")
+    assert any(f.startswith("test.jungle: puts premium/ on a path") for f in found(tree)), found(tree)
+
+
+def test_premium_s_routes_on_no_app_s_path(tree):
+    path = tree / "lite.jungle"
+    path.write_text(path.read_text() + "base.resourcePath = $(base.resourcePath);premium/resources-routes\n")
+    assert any(f.startswith("lite.jungle: puts premium/ on a path") for f in found(tree)), found(tree)
+
+
 @pytest.mark.parametrize("jungle", ["lite.jungle", "premium.jungle", "demo.jungle", "ferrata.jungle", "monkey.jungle"])
 def test_the_development_build_s_directory_on_no_other_path(tree, jungle):
     path = tree / jungle

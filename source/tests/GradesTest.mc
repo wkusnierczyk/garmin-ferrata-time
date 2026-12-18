@@ -29,12 +29,18 @@ module GradesTest {
         return Route.fromJson(WatchUi.loadResource(Rez.JsonData.daubenhorn) as Dictionary) as Route;
     }
 
+    // The Sulzfluh is Premium's (#295): its route is declared on Premium's resource path and the unit
+    // tests' (test.jungle), not Lite's nor Ferrata Demo's, so this and the helpers that climb it are
+    // compiled into the unit tests' build alone: (:nophone), which every other build leaves out
+    // (phone.jungle), as App's (:nophone) twins.
+    (:nophone)
     function sulzfluh() as Route {
         return Route.fromJson(WatchUi.loadResource(Rez.JsonData.sulzfluh) as Dictionary) as Route;
     }
 
     // The parts checked, [route, part]: the demo's ferrata and approach (a walk alone), and the
     // Daubenhorn's and the Sulzfluh's ferratas (seven and five grades) and approaches.
+    (:nophone)
     function parts() as Array<Array> {
         return [[RouteTest.demo(), :ferrata], [RouteTest.demo(), :approach], [daubenhorn(), :ferrata],
             [daubenhorn(), :approach], [sulzfluh(), :ferrata], [sulzfluh(), :approach]] as Array<Array>;
@@ -42,6 +48,7 @@ module GradesTest {
 
     // The ferratas alone, for the layouts of pages 20 and 21: on the approach the pages draw the
     // ferrata (#90), so an approach's own layout is never drawn.
+    (:nophone)
     function ferratas() as Array<Array> {
         return [[RouteTest.demo(), :ferrata], [daubenhorn(), :ferrata], [sulzfluh(), :ferrata]] as Array<Array>;
     }

@@ -25,10 +25,12 @@ class PickerFlow extends UnitsFlow {
 module RoutesTest {
 
     // The Daubenhorn and the Sulzfluh, in F0's order: as the list has them, and read.
+    (:nophone)
     function entries() as Array<RouteEntry> {
         return Routes.entriesOf([Rez.JsonData.daubenhorn, Rez.JsonData.sulzfluh] as Array<ResourceId>);
     }
 
+    (:nophone)
     function real() as Array<Route> {
         var list = entries();
         return [Routes.open(list[0]) as Route, Routes.open(list[1]) as Route] as Array<Route>;
@@ -45,10 +47,10 @@ module RoutesTest {
 
     // ---------------------------------------------------------------- the list
 
-    // Ferrata bundles the real routes, the Daubenhorn first (#55), each by its resource: the entries
-    // keep its id and name, and open the route itself.
-    (:test, :nodemo)
-    function ferrataBundlesTheRealRoutes(logger as Logger) as Boolean {
+    // Ferrata Premium bundles the real routes, the Daubenhorn first (#55), each by its resource: the
+    // entries keep its id and name, and open the route itself; none tagged Premium.
+    (:test, :premium, :nodemo)
+    function premiumBundlesTheRealRoutes(logger as Logger) as Boolean {
         var list = Routes.load();
         Test.assertEqualMessage(list.size(), 2, "two routes");
         Test.assertMessage(list[0].id.equals("daubenhorn") && list[0].name.equals("Daubenhorn"), "the Daubenhorn first");
@@ -56,7 +58,49 @@ module RoutesTest {
         for (var i = 0; i < 2; i++) {
             var r = Routes.open(list[i]);
             Test.assertMessage(r != null && (r as Route).id.equals(list[i].id), list[i].name + " opens");
+            Test.assertMessage(!list[i].premium, list[i].name + " not tagged");
         }
+        return true;
+    }
+
+    // Ferrata (Lite) bundles the Daubenhorn alone (#255, #295): the Sulzfluh is Premium's, on the list
+    // by its name, tagged Premium, with nothing to open (its route is not in Lite).
+    (:test, :lite)
+    function liteBundlesTheDaubenhornAlone(logger as Logger) as Boolean {
+        var list = Routes.load();
+        Test.assertEqualMessage(list.size(), 2, "the Daubenhorn and the Sulzfluh's row");
+        Test.assertMessage(list[0].id.equals("daubenhorn") && list[0].name.equals("Daubenhorn"), "the Daubenhorn first");
+        Test.assertMessage(!list[0].premium && Routes.open(list[0]) != null, "the Daubenhorn, climbed");
+        Test.assertMessage(list[1].id.equals("sulzfluh") && list[1].name.equals("Sulzfluh"), "the Sulzfluh second");
+        Test.assertMessage(list[1].premium, "tagged Premium");
+        Test.assertMessage(Routes.open(list[1]) == null, "nothing to open");
+        return true;
+    }
+
+    // Lite's route list (#295): the Sulzfluh's row tagged Premium and inert, Start on it doing nothing;
+    // the Sulzfluh stored as the last route used (the development build's switch turned to Lite) is
+    // not opened on: the first route.
+    (:test, :lite)
+    function liteSulzfluhRowIsTaggedAndInert(logger as Logger) as Boolean {
+        var list = Routes.load(), was = Application.Storage.getValue(Routes.LAST);
+        try {
+            Application.Storage.setValue(Routes.LAST, "sulzfluh");
+            Test.assertEqualMessage(Routes.last(list), 0, "the Daubenhorn, not the Sulzfluh");
+        } finally {
+            if (was != null) { Application.Storage.setValue(Routes.LAST, was); } else { Application.Storage.deleteValue(Routes.LAST); }
+        }
+        var f = opened(list, 0), m = f.menu as FlowMenu;
+        Test.assertEqualMessage(m.id, :routes, "F0");
+        Test.assertEqualMessage(labels(m), "Daubenhorn, Sulzfluh", "both rows");
+        Test.assertMessage(!m.items[0].premium && m.items[1].premium, "the Sulzfluh's tagged");
+        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "F0 draws");
+        f.press(:down);
+        f.press(:start);
+        Test.assertMessage(f.menu == m && m.sel == 1, "inert: the list stays");
+        Test.assertMessage(f.feed.route.id.equals("daubenhorn") && f.remembered == null, "on the Daubenhorn, nothing remembered");
+        f.press(:up);
+        f.press(:start);
+        Test.assertMessage(f.menu == null && f.feed.route.id.equals("daubenhorn"), "the Daubenhorn's F1");
         return true;
     }
 

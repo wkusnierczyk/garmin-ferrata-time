@@ -1143,10 +1143,15 @@ class FlowMenus {
 
     // ---------------------------------------------------------------- the menus
 
-    // F0 (#141): a row per route, its name alone, white; a row's place is its route's.
+    // F0 (#141): a row per route, its name alone, white; a row's place is its route's. In Lite a route
+    // only Premium bundles (the Sulzfluh) is tagged Premium and inert (#295, Routes.load).
     function routesMenu() as FlowMenu {
         var rows = [] as Array<FlowItem>;
-        for (var i = 0; i < routes.size(); i++) { rows.add(new FlowItem(:route, routes[i].name, Flow.WHITE)); }
+        for (var i = 0; i < routes.size(); i++) {
+            var it = new FlowItem(:route, routes[i].name, Flow.WHITE);
+            it.premium = routes[i].premium;
+            rows.add(it);
+        }
         return new FlowMenu(:routes, rows);
     }
 

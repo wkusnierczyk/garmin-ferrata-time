@@ -388,6 +388,7 @@ module PromptTest {
     const SULZ_BRIDGE = 6;
 
     // On the Sulzfluh's ferrata from its head, the estimate at d.
+    (:nophone)
     function sulzfluhAt(d as Float) as FlowMenus {
         var r = Route.fromJson(WatchUi.loadResource(Rez.JsonData.sulzfluh) as Dictionary) as Route;
         var f = new UnitsFlow(new FixFeed(r), false);

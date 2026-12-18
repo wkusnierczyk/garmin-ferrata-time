@@ -24,6 +24,9 @@ base.excludeAnnotations = $(base.excludeAnnotations);lite;store
 # the store beta alike. The later directory wins.
 base.resourcePath = $(base.resourcePath);premium/resources-base;dev/resources-base
 
+# The routes only Premium bundles (#255, #295), as premium.jungle has them.
+base.resourcePath = $(base.resourcePath);premium/resources-routes
+
 # The build stamp the About page shows (#311, FlowDraw.about): the version, commit and edition make
 # writes before every build, last, so that they replace the "not stamped" fallbacks in resources/strings.
 # Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does
