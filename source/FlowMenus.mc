@@ -26,11 +26,13 @@ class FlowItem {
 
 // A menu: which one (:routes, :start, :paused, :autoPause, :sounds, :calibrate, :landmarks, :end, :head, :summary,
 // :confirm, or pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and
-// :gradeScale), which also says its title (FlowDraw), its rows, the one selected, and the menu Back
-// returns to.
+// :gradeScale; :about, the About page, a menu of no rows, #311), which also says its title (FlowDraw),
+// its rows, the one selected, and the menu Back returns to.
 class FlowMenu {
 
     var id as Symbol;
+    // Its title, for a menu FlowDraw has none of its own for (the development build's EDITION, #311).
+    var name as String? = null;
     var items as Array<FlowItem>;
     var sel as Number = 0;
     var parent as FlowMenu? = null;
@@ -541,6 +543,8 @@ class FlowMenus {
             // Back to the pause menu, the climb still paused.
             menu = m.parent;
             keepSounds(id == :soundsOn ? Sounds.ON : (id == :soundsPrompts ? Sounds.PROMPTS : Sounds.OFF));
+        } else {
+            selectLast(m, id);
         }
     }
 
@@ -970,8 +974,8 @@ class FlowMenus {
     // On the approach: go on, onto the ferrata, or end here. On the ferrata: go on, calibrate, or end.
     // Then Auto Pause (#208), whose choice is the AUTO PAUSE menu (not in Ferrata Demo, which has no
     // sensors to see a stop by), and Sounds (#122), whose choice is the SOUNDS menu (in Ferrata Demo
-    // too, which makes the head's offer). Either way Discard last, red as End (#158): it asks DISCARD? at once,
-    // as the summary's does.
+    // too, which makes the head's offer). Either way Discard, red as End (#158): it asks DISCARD? at once,
+    // as the summary's does. Then lastRows': About, and the development build's switch (#311).
     function pauseMenu() as FlowMenu {
         var rows = !Climb.FERRATA
             ? [new FlowItem(:continue, "Continue approach", Flow.WHITE), startAscentItem(),
@@ -981,6 +985,7 @@ class FlowMenus {
         if (!feed.demo) { rows.add(new FlowItem(:autoChoice, "Auto Pause", Flow.WHITE)); }
         rows.add(new FlowItem(:soundsChoice, "Sounds", Flow.WHITE));
         rows.add(discardItem());
+        lastRows(rows);
         return new FlowMenu(:paused, rows);
     }
 
@@ -1079,4 +1084,47 @@ class FlowMenus {
 
     function pointName(i as Number) as String { return feed.route.points[i]["name"] as String; }
 
+    // ---------------------------------------------------------------- after Discard (#311)
+
+    // The pause menu's last rows, after Discard: the development build's Lite/Premium switch, then
+    // About, in every app. A device app's About is a row of its own menu, not a setting (playbook,
+    // reference/settings.md, An About entry); the pause menu is the menu the climber has.
+    function lastRows(rows as Array<FlowItem>) as Void {
+        switchRow(rows);
+        rows.add(new FlowItem(:about, "About", Flow.WHITE));
+    }
+
+    // What lastRows' rows do: About opens the About page (FlowDraw.about: the app, its version and the
+    // commit it was built from), a menu of no rows, so that Back returns to the pause menu and nothing
+    // else is taken; the switch's rows are the development build's.
+    function selectLast(m as FlowMenu, id as Symbol) as Void {
+        if (id == :about) {
+            open(new FlowMenu(:about, [] as Array<FlowItem>), m);
+        } else {
+            switchSelect(m, id);
+        }
+    }
+
+    // The production apps have no switch (their edition is a fact of the build, Edition.isPremium);
+    // the development build's (dev.jungle) is DevEdition's: EDITION, Premium or Lite, which returns to
+    // the pause menu.
+    (:store)
+    function switchRow(rows as Array<FlowItem>) as Void {}
+
+    (:store)
+    function switchSelect(m as FlowMenu, id as Symbol) as Void {}
+
+    (:dev)
+    function switchRow(rows as Array<FlowItem>) as Void {
+        rows.add(DevEdition.row());
+    }
+
+    (:dev)
+    function switchSelect(m as FlowMenu, id as Symbol) as Void {
+        if (id == DevEdition.ROW) {
+            open(DevEdition.menu(), m);
+        } else if (DevEdition.pick(id)) {
+            menu = m.parent;
+        }
+    }
 }

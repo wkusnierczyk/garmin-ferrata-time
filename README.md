@@ -105,20 +105,20 @@ The font sizes, per screen resolution, and how the bitmaps are made: [Fonts](doc
 You need the [Garmin Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/), a developer key, and [Git LFS](https://git-lfs.com) before cloning, as images and fonts are stored with it. The included `Makefile` drives everything from the command line:
 
 ```sh
-make build       # FerrataTime.prg for the epix Pro (Gen 2) 47 mm; another watch: make build DEVICE=fenix7x
-make sideload    # build for the watch on USB and copy it over (brew install libmtp)
-make run         # build, start the simulator, load it
-make test        # the unit tests, in the simulator, which it starts
-make export      # export/FerrataTime.iq, the store bundle for every product
+make build              # FerrataTime-dev.prg, the development build, for the epix Pro (Gen 2) 47 mm; another watch: make build DEVICE=fenix7x
+make sideload           # build for the watch on USB and copy it over (brew install libmtp)
+make run                # build, start the simulator, load it
+make test               # the unit tests, in the simulator, which it starts
+make export EDITION=lite  # export/FerrataTime.iq, Ferrata's store bundle for every product
 ```
 
-Each builds Ferrata's free edition, Lite, unless told otherwise: `EDITION=premium` builds Ferrata Premium, the paid edition, an app of its own (`FerrataTime-premium.prg`; #294), and `DEMO=1` Ferrata Demo: `make sideload DEMO=1` puts it on the watch beside Ferrata. `REPLAY=1` builds the replay build, which plays a recorded climb in the simulator in place of the sensors (`make replay FIT=/path/to/track.fit`, then `make run REPLAY=1`). No build runs every unit test: a full check is `make test`, `make test EDITION=premium`, `make test REPLAY=1` and `make test DEMO=1`, as CI runs them. The store's bundles are named for where they go: `make export VERSION=beta` for Ferrata's store beta and `make export` for the public app; `make export EDITION=premium` for Ferrata Premium's listing; `make export DEMO=1 VERSION=beta` for Ferrata Demo's store beta, and `make export DEMO=1` for the public demo. Every release's tag builds and signs the three public bundles.
+Each builds the development build unless told otherwise (#311): Ferrata Premium's code with a switch between Lite and Premium in the pause menu, an app of its own named Ferrata Beta ([The development build](docs/apps.md#the-development-build)). `EDITION=lite` builds Ferrata, the free edition (`FerrataTime.prg`), `EDITION=premium` Ferrata Premium, the paid edition (`FerrataTime-premium.prg`; #294), and `DEMO=1` Ferrata Demo: `make sideload DEMO=1` puts it on the watch beside the others. `REPLAY=1` builds the replay build, which plays a recorded climb in the simulator in place of the sensors (`make replay FIT=/path/to/track.fit`, then `make run REPLAY=1`). No build runs every unit test: a full check is `make test`, `make test EDITION=lite`, `make test EDITION=premium`, `make test REPLAY=1` and `make test DEMO=1`, as CI runs them. The store's bundles are named for where they go: `make export EDITION=lite` for Ferrata's listing and `make export EDITION=premium` for Ferrata Premium's; `make export VERSION=beta` for Ferrata Beta, the store beta, which is the development build; `make export DEMO=1 VERSION=beta` for Ferrata Demo's store beta, and `make export DEMO=1` for the public demo. A bare `make export` is refused: the development build has no listing. Every release's tag builds and signs the three public bundles. Every app's pause menu ends with About: its version and the commit it was built from.
 
 The key, the variants, CI, releases, the store and its graphics (`make store-graphics`), and the replay in full: [Development](docs/development.md).
 
 ## Documentation
 
-* [The two apps](docs/apps.md): Ferrata and Ferrata Demo, their settings and controls, and the demo climb.
+* [The two apps](docs/apps.md): Ferrata and Ferrata Demo, their settings and controls, the development build (Ferrata Beta), and the demo climb.
 * [The climb flow](docs/climb-flow.md): the screens and menus from the route list to the summary, the GPS prompts, Auto Pause and resuming after a crash.
 * [Pages](docs/pages.md): every page, in order, and how the grades are shown.
 * [Recording](docs/recording.md): the activity saved to Garmin Connect, and its fields.

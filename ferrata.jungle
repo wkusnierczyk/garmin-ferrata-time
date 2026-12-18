@@ -1,10 +1,12 @@
 # Ferrata, the app (#140): the watch's sensors, never the demo. What its two editions share, Lite and
-# Premium (#294), and nothing that tells them apart, so it names no manifest: the edition's jungle,
-# which does, always follows it, and is always the LAST file in the list --
+# Premium (#294), and the development build (#311) with them, and nothing that tells them apart, so it
+# names no manifest: the edition's jungle, which does, always follows it, and is always the LAST file
+# in the list --
 #
-#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...                  (make build)
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...                  (make build EDITION=lite)
 #   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;premium.jungle" ...               (make build EDITION=premium)
-#   monkeyc -f "monkey.jungle;replay.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...    (make build REPLAY=1)
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;dev.jungle" ...                   (make build)
+#   monkeyc -f "monkey.jungle;replay.jungle;phone.jungle;ferrata.jungle;dev.jungle" ...     (make build REPLAY=1)
 
 # APPEND, never replace: replay.jungle replaces the list, which is why this file comes after it.
 # (:demo) is the demo app's side of Feed's choice of input (source/Feed.mc); the app keeps (:nodemo).

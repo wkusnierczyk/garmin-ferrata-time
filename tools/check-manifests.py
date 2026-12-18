@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Check the three apps' manifests against their pinned ids and each other, and the jungles that
-choose between them (#140, #294).
+"""Check the four apps' manifests against their pinned ids and each other, and the jungles that
+choose between them (#140, #294, #311).
 
-One source builds three apps, each a separate app in the Connect IQ store under its own manifest:
-Ferrata Lite (manifest.xml, lite.jungle), Ferrata Premium (manifest-premium.xml, premium.jungle) and
-Ferrata Demo (manifest-demo.xml, demo.jungle). Each jungle names one, because monkeyc will not set
-project.manifest twice in one build, so the product list and the rest exist three times, and
-monkey.jungle's launcher icon mapping covers manifest.xml's products. This holds them together:
+One source builds four apps, each a separate app under its own manifest: Ferrata Lite (manifest.xml,
+lite.jungle), Ferrata Premium (manifest-premium.xml, premium.jungle) and Ferrata Demo
+(manifest-demo.xml, demo.jungle) in the Connect IQ store, and the development build (manifest-dev.xml,
+dev.jungle), sideloaded or in the store as Ferrata Beta, its store beta. Each jungle names one,
+because monkeyc will not set project.manifest twice in one build, so the product list and the rest
+exist four times, and monkey.jungle's launcher icon mapping covers manifest.xml's products. This
+holds them together:
 
   - each manifest carries the application id PINNED here. The store and the watch know an app by
     that id alone: an id swapped between Lite and Premium would publish the paid edition under the
@@ -17,16 +19,18 @@ monkey.jungle's launcher icon mapping covers manifest.xml's products. This holds
   - each asks for exactly the permissions in PERMISSIONS: the demo reads no sensors (SensorInput is
     (:nodemo)) and records nothing (GarminSession is (:nodemo), #53), so it asks for the
     communications alone. Pinned per app, so Lite's may change on its own (#295);
-  - Premium's version may differ from Lite's: each edition gets a new version on its own terms.
-    The demo's may not: it follows Ferrata's releases. The demo's name differs (DemoAppName);
-    Premium's does not, as its name comes from premium/resources-base (AppName);
+  - Premium's version may differ from Lite's: each edition gets a new version on its own terms; and
+    the development build's, raised before each beta upload. The demo's may not: it follows Ferrata's
+    releases. The demo's name differs (DemoAppName); Premium's and the development build's do not,
+    as theirs come from premium/resources-base and dev/resources-base (AppName);
   - nothing else may differ: the type, entry, icon, API level, products (in the same order),
     languages and barrels are Lite's;
   - the jungles: every jungle that sets project.manifest names the manifest JUNGLES gives it and no
     other, and each app's jungle appends exactly the exclusions EXCLUDES gives it, never replacing
     the list. A jungle that excluded the wrong edition (lite.jungle excluding lite) builds the other
     edition's code into it and every other check passes (playbook, reference/editions.md, as
-    garmin-sauna-app found). premium/ is on the paths of premium.jungle and demo.jungle alone.
+    garmin-sauna-app found). premium/ is on the paths of premium.jungle, demo.jungle and dev.jungle
+    alone, and dev/ on dev.jungle's alone (make check-dev-leak checks the builds).
 
 Checked rather than generated, as Matrix Time's edition manifests are: the duplicate is small, and a
 check in CI cannot be forgotten. Pure Python, no SDK.
@@ -43,37 +47,43 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 NS = {"iq": "http://www.garmin.com/xml/connectiq"}
 
-LITE, PREMIUM, DEMO = "manifest.xml", "manifest-premium.xml", "manifest-demo.xml"
-NAMES = {LITE: "Ferrata Lite", PREMIUM: "Ferrata Premium", DEMO: "Ferrata Demo"}
+LITE, PREMIUM, DEMO, DEV = "manifest.xml", "manifest-premium.xml", "manifest-demo.xml", "manifest-dev.xml"
+NAMES = {LITE: "Ferrata Lite", PREMIUM: "Ferrata Premium", DEMO: "Ferrata Demo", DEV: "the development build"}
 # Each app's application id, and its store beta's (BETA_ID in the Makefile), or None for no beta.
-# Premium's was made for it (#294, uuidgen); it has no beta.
+# Premium's was made for it (#294, uuidgen), and the development build's (#311); neither edition has
+# a beta. Ferrata Beta's id, Lite's beta's until #311, is the development build's beta's.
 PINNED = {
-    LITE: ("d05650dc-a1c7-46a5-9055-4e98ac0e00d1", "b4137550-01a1-442d-8aa7-aa071a4b4517"),
+    LITE: ("d05650dc-a1c7-46a5-9055-4e98ac0e00d1", None),
     PREMIUM: ("ea5a762a-838b-4802-b6fc-31595110d76f", None),
     DEMO: ("63bb9612-97e7-4341-bce5-d32228087caa", "11675b84-e77b-4984-9d82-9222aa076932"),
+    DEV: ("8bd006b5-9e2f-4e6a-8962-f8daaadc7ad3", "b4137550-01a1-442d-8aa7-aa071a4b4517"),
 }
-# The permissions each app asks for, exactly.
+# The permissions each app asks for, exactly. The development build's are Premium's, whose code it is.
 PERMISSIONS = {
     LITE: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
     PREMIUM: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
     DEMO: ["Communications"],
+    DEV: ["Communications", "Fit", "FitContributor", "Positioning", "Sensor"],
 }
 # The attributes of <iq:application> that may differ from Lite's, beside the id.
-OWN = {PREMIUM: ("version",), DEMO: ("name",)}
+OWN = {PREMIUM: ("version",), DEMO: ("name",), DEV: ("version",)}
 # The attributes that must differ from Lite's.
-MUST_DIFFER = {PREMIUM: ("id",), DEMO: ("id", "name")}
+MUST_DIFFER = {PREMIUM: ("id",), DEMO: ("id", "name"), DEV: ("id",)}
 # The jungle that names each manifest; no other jungle names one.
-JUNGLES = {"lite.jungle": LITE, "premium.jungle": PREMIUM, "demo.jungle": DEMO}
+JUNGLES = {"lite.jungle": LITE, "premium.jungle": PREMIUM, "demo.jungle": DEMO, "dev.jungle": DEV}
 # The annotations each app's jungle appends to the exclusions, exactly. replay.jungle, which replaces
-# the list, and the append-only phone.jungle and test.jungle are not an app's.
+# the list, and the append-only phone.jungle and test.jungle are not an app's. (:dev) is the
+# development build's alone, and (:store) the other three's (#311).
 EXCLUDES = {
     "ferrata.jungle": ["demo"],
-    "lite.jungle": ["premium"],
-    "premium.jungle": ["lite"],
-    "demo.jungle": ["nodemo", "lite"],
+    "lite.jungle": ["premium", "dev"],
+    "premium.jungle": ["lite", "dev"],
+    "demo.jungle": ["nodemo", "lite", "dev"],
+    "dev.jungle": ["lite", "store"],
 }
-# The jungles that may put premium/ on a path.
-PREMIUM_PATHS = ("premium.jungle", "demo.jungle")
+# The jungles that may put premium/, and dev/, on a path.
+PREMIUM_PATHS = ("premium.jungle", "demo.jungle", "dev.jungle")
+DEV_PATHS = ("dev.jungle",)
 
 APPEND = re.compile(r"^\$\(base\.excludeAnnotations\);(.+)$")
 
@@ -158,7 +168,9 @@ def jungle_problems(root):
                          + (f"{want} wanted" if want else "and only the apps' jungles may name one"))
         if jungle.name not in PREMIUM_PATHS and any("premium/" in value for _, value in lines):
             found.append(f"{jungle.name}: puts premium/ on a path, which only "
-                         f"{' and '.join(PREMIUM_PATHS)} may")
+                         f"{', '.join(PREMIUM_PATHS)} may")
+        if jungle.name not in DEV_PATHS and any(re.search(r"(^|[;=\s])dev/", value) for _, value in lines):
+            found.append(f"{jungle.name}: puts dev/ on a path, which only {', '.join(DEV_PATHS)} may")
         if jungle.name not in EXCLUDES:
             continue
         appended = []

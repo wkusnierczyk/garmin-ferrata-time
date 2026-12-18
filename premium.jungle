@@ -16,8 +16,8 @@ project.manifest = manifest-premium.xml
 # shows Premium's pages too (#255), takes this directory as well (demo.jungle).
 base.sourcePath = $(base.sourcePath);premium/source
 
-# Appended, and this jungle last, for the reason lite.jungle gives.
-base.excludeAnnotations = $(base.excludeAnnotations);lite
+# Appended, and this jungle last, for the reason lite.jungle gives; (:dev) as there.
+base.excludeAnnotations = $(base.excludeAnnotations);lite;dev
 
 # Premium's own resources: its name, Ferrata Premium, over Lite's AppName, so the two editions can be
 # told apart on the watch while both manifests keep name="@Strings.AppName"; and anything else that
@@ -25,3 +25,10 @@ base.excludeAnnotations = $(base.excludeAnnotations);lite
 # as Matrix Time's is, so that premium/resources/ stays free for a font scaler's configuration, which
 # must stay off every resource path (playbook, reference/editions.md, Fonts).
 base.resourcePath = $(base.resourcePath);premium/resources-base
+
+# The build stamp the About page shows (#311, FlowDraw.about): the version and the commit make writes
+# before every build, last, so that they replace the Unknown fallbacks in resources/strings.
+# Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does
+# not exist, so a build that does not go through make shows the fallbacks, or the stamp the last make
+# build left. See STAMP in the Makefile.
+base.resourcePath = $(base.resourcePath);premium/resources-stamp

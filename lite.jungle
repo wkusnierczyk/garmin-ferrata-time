@@ -1,7 +1,7 @@
 # Ferrata Lite, the free edition (#294; #255 decided what it carries). Layered over monkey.jungle and
 # ferrata.jungle, and always last (playbook, reference/editions.md):
 #
-#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...    (make build)
+#   monkeyc -f "monkey.jungle;phone.jungle;ferrata.jungle;lite.jungle" ...    (make build EDITION=lite)
 #
 # Its name on the watch and in the store is Ferrata (resources/strings/strings.xml, AppName).
 
@@ -13,5 +13,13 @@ project.manifest = manifest.xml
 # compiles Premium code into Lite and nothing fails to say so (source/tests/EditionTest.mc does).
 #
 # premium/source is not on Lite's sourcePath at all, so this line only has to cover (:premium)
-# declarations in shared files.
-base.excludeAnnotations = $(base.excludeAnnotations);premium
+# declarations in shared files; and (:dev), the development build's twins of (:store) declarations
+# (#311, dev.jungle).
+base.excludeAnnotations = $(base.excludeAnnotations);premium;dev
+
+# The build stamp the About page shows (#311, FlowDraw.about): the version and the commit make writes
+# before every build, last, so that they replace the Unknown fallbacks in resources/strings.
+# Gitignored, and absent until make first builds this app; monkeyc skips a resource path that does
+# not exist, so a build that does not go through make shows the fallbacks, or the stamp the last make
+# build left. See STAMP in the Makefile.
+base.resourcePath = $(base.resourcePath);lite/resources-stamp

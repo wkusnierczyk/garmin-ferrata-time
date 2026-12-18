@@ -1,0 +1,6 @@
+<resources>
+    <!-- Overrides resources/strings/strings.xml's AppName (and premium/resources-base's, before this
+         directory on dev.jungle's path) in the development build only (#311): its name on the watch,
+         manifest-dev.xml's name="@Strings.AppName", the same sideloaded and as the store beta. -->
+    <string id="AppName">Ferrata Beta</string>
+</resources>

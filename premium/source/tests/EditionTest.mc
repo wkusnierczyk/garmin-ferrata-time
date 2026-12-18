@@ -9,8 +9,10 @@ import Toybox.Test;
 // was written before any Premium feature put code there (#295 and after).
 //
 // It asserts that premium/resources-base/strings/strings.xml overrides Lite's AppName, which gives
-// the Premium build a name of its own on the watch. (:nodemo): the demo's name is its own, not AppName.
-(:test, :nodemo)
+// the Premium build a name of its own on the watch. (:nodemo): the demo's name is its own, not AppName;
+// (:store): the development build, which has premium/source too (#311, dev.jungle), overrides it
+// again (dev/source/tests/DevEditionTest.mc).
+(:test, :store, :nodemo)
 function premiumSourceStaysOutOfLite(logger as Logger) as Boolean {
     Test.assertEqualMessage(WatchUi.loadResource(Rez.Strings.AppName), "Ferrata Premium",
         "premium/source is compiled only into Premium, which is named Ferrata Premium");

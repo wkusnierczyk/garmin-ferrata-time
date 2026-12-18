@@ -1,0 +1,125 @@
+"""Tests for tools/check-dev-leak.py (#311): the jungles keep the development build's code out of the
+production builds, its strings are read from dev/, and a binary is searched for them as the .prg
+stores a string. No SDK: the binaries here are made up."""
+import importlib.util
+import shutil
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("check_dev_leak", REPO / "tools" / "check-dev-leak.py")
+leak = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(leak)
+
+
+@pytest.fixture(autouse=True)
+def no_failures():
+    leak.fail.clear()
+    yield
+    leak.fail.clear()
+
+
+@pytest.fixture
+def tree(tmp_path):
+    """A copy of the repository's jungles and dev/, to change."""
+    for f in REPO.glob("*.jungle"):
+        shutil.copy(f, tmp_path / f.name)
+    shutil.copytree(REPO / "dev", tmp_path / "dev", ignore=shutil.ignore_patterns("resources-stamp"))
+    return tmp_path
+
+
+def change(root, name, old, new):
+    path = root / name
+    text = path.read_text()
+    assert old in text, f"{old!r} not in {name}"
+    path.write_text(text.replace(old, new))
+
+
+def test_the_repository_s_jungles_pass():
+    leak.check_jungles()
+    assert leak.fail == []
+
+
+@pytest.mark.parametrize("jungle, old, new, expect", [
+    ("lite.jungle", "$(base.excludeAnnotations);premium;dev", "$(base.excludeAnnotations);premium",
+     "lite.jungle must exclude the dev annotation"),
+    ("demo.jungle", "$(base.excludeAnnotations);lite;dev", "$(base.excludeAnnotations);lite;dev;store",
+     "demo.jungle must not exclude the store annotation"),
+    ("dev.jungle", "$(base.excludeAnnotations);lite;store", "$(base.excludeAnnotations);lite",
+     "dev.jungle must exclude the store annotation"),
+    ("dev.jungle", "premium/source;dev/source", "premium/source", "dev.jungle must have dev/source on its sourcePath"),
+    ("premium.jungle", "premium/resources-base", "premium/resources-base;dev/resources-base",
+     "premium.jungle must name nothing under dev/"),
+    ("ferrata.jungle", "resources-ferrata", "resources-ferrata;dev/resources-base",
+     "ferrata.jungle must name nothing under dev/"),
+])
+def test_a_jungle_that_lets_the_development_build_in_fails(tree, jungle, old, new, expect):
+    change(tree, jungle, old, new)
+    leak.check_jungles(tree)
+    assert expect in leak.fail, leak.fail
+
+
+def test_a_comment_naming_dev_is_no_path(tree):
+    path = tree / "lite.jungle"
+    path.write_text("# not dev/source, nor dev.jungle\n" + path.read_text())
+    leak.check_jungles(tree)
+    assert leak.fail == []
+
+
+def test_the_strings_are_read_from_dev():
+    strings = leak.markers()
+    # The storage key (a constant), the switch's title (six characters or more) and the build's name
+    # (a string resource); not what ALLOWED lets a production build hold, nor what dev's tests hold.
+    assert {"devLite", "EDITION", "Ferrata Beta"} <= set(strings)
+    assert not set(leak.ALLOWED) & set(strings)
+    assert len(strings) >= leak.MIN_MARKERS
+
+
+def test_a_string_in_a_test_or_the_stamp_is_not_one(tree, monkeypatch):
+    (tree / "dev" / "source" / "tests" / "Extra.mc").write_text('const X = "onlyInATest";\n')
+    (tree / "dev" / "resources-stamp" / "strings").mkdir(parents=True)
+    (tree / "dev" / "resources-stamp" / "strings" / "stamp.xml").write_text(
+        '<resources><string id="AppCommit">0123abc</string></resources>')
+    strings = leak.markers(tree)
+    assert "onlyInATest" not in strings and "0123abc" not in strings
+
+
+def test_a_string_is_found_as_the_prg_stores_it():
+    blob = b"junk" + leak.record("devLite") + b"more"
+    assert leak.present(blob, ["devLite", "EDITION"]) == ["devLite"]
+    # Inside a longer string, or without its record, it is not there.
+    assert leak.present(leak.record("devLiteMore") + b"devLite", ["devLite"]) == []
+
+
+def test_a_production_binary_with_a_string_fails_and_a_control_without_one(tmp_path):
+    clean, dirty, control = tmp_path / "a.prg", tmp_path / "b.prg", tmp_path / "c.prg"
+    clean.write_bytes(leak.record("Ferrata"))
+    dirty.write_bytes(leak.record("Ferrata") + leak.record("Ferrata Beta"))
+    control.write_bytes(b"".join(leak.record(s) for s in leak.markers() if s != "devLite"))
+    leak.check_binaries([str(clean), str(dirty)], [str(control)], require=False)
+    assert not any(f.startswith(f"{clean} ") for f in leak.fail), leak.fail
+    assert any(f.startswith(f"{dirty} must hold none") and "Ferrata Beta" in f for f in leak.fail), leak.fail
+    assert any(f.startswith(f"{control}, the control") and "devLite" in f for f in leak.fail), leak.fail
+
+
+def test_with_require_a_control_must_be_given(tmp_path):
+    clean = tmp_path / "a.prg"
+    clean.write_bytes(b"")
+    leak.check_binaries([str(clean)], [], require=True)
+    assert any("a control must be there" in f for f in leak.fail), leak.fail
+
+
+def test_a_bundle_is_a_control_by_its_id_alone():
+    # The development build's id and Ferrata Beta's, compared as a bundle writes them.
+    assert leak._manifests.normal("B4137550-01A1-442D-8AA7-AA071A4B4517") in leak.DEV_IDS
+    assert leak._manifests.normal("8bd006b5-9e2f-4e6a-8962-f8daaadc7ad3") in leak.DEV_IDS
+    for manifest in ("manifest.xml", "manifest-premium.xml", "manifest-demo.xml"):
+        public, beta = leak._manifests.PINNED[manifest]
+        assert leak._manifests.normal(public) not in leak.DEV_IDS
+        assert beta is None or leak._manifests.normal(beta) not in leak.DEV_IDS
+
+
+def test_main_refuses_an_unknown_option(capsys):
+    assert leak.main(["check-dev-leak.py", "--nope"]) == 2
+    assert "usage" in capsys.readouterr().err

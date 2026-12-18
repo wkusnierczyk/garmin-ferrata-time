@@ -2,6 +2,11 @@
     <!-- The two apps' names (#140): Ferrata's (manifest.xml) and Ferrata Demo's (manifest-demo.xml). -->
     <string id="AppName">Ferrata</string>
     <string id="DemoAppName">Ferrata Demo</string>
+    <!-- The About page's version and build (#311, FlowDraw.about): fallbacks for a build that did not go
+         through make, which stamps every build's own after these (STAMP in the Makefile; each app's
+         <app>/resources-stamp, gitignored, last on its jungle's resource path). -->
+    <string id="AppVersion">Unknown</string>
+    <string id="AppCommit">Unknown</string>
     <!-- The phone's setting for the grade scale (#58), also in pages 20 and 21's menu. -->
     <string id="GradeScaleTitle">Grade scale</string>
     <string id="GradeScaleAf">A to F</string>
