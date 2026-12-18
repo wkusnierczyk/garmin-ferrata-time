@@ -66,18 +66,19 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     </ul>
     <p>The phone app's settings and page list never leave the phone, but for the page list, and the phone's battery level, going to your watch: the app is not backed up, and not copied to a new phone.</p>
     <p>The details are below.</p>
-    <p class="muted">Updated 17 December 2026.</p>
+    <p class="muted">Updated 18 December 2026.</p>
     <nav aria-label="On this page"><a href="#phone">The phone app</a><a href="#watch">The watch app</a><a href="#contact">Contact</a><a href="./">Ferrata</a></nav>
   </header>
 
   <section id="phone" aria-labelledby="phone-h">
     <h2 id="phone-h">The phone app</h2>
     <p>Ferrata for Android plays the watch's sound cues out loud on the phone during a climb, chooses and orders the pages the watch shows, and tells the watch how much charge the phone has. It talks to the watch only through Garmin Connect, Garmin's app on the same phone, which carries the messages over Bluetooth.</p>
+    <p>What it does depends on the edition of the watch app: with Ferrata, the free one, it plays the cues; choosing the pages, the battery and what is ahead need Ferrata Premium, bought in Garmin's Connect IQ store (or Ferrata Demo). The phone app sells nothing and checks no licence: it knows which Ferrata is on the watch from that app's identifier, which Garmin Connect gives with each message.</p>
 
     <h3>What it reads</h3>
     <ul>
       <li><b>The watch's messages</b>, through Garmin Connect: Ferrata's hello when it opens on the watch, its goodbye when it closes, and each cue, which says only which moment of the climb it is (a climb started, a landmark offered, the climb saved and the like); with <i>Say what's ahead</i> on, also what is ahead on the route (the next grade and its length, or how many metres to the next exit, rest, danger or the top), to be said out loud.</li>
-      <li><b>From Garmin Connect</b>: the watches paired in it, their names, whether each is connected, and whether Ferrata is on it, to show on the climb screen.</li>
+      <li><b>From Garmin Connect</b>: the watches paired in it, their names, whether each is connected, and which Ferrata is on it (Ferrata, Ferrata Premium or Ferrata Demo), to show on the climb screen and to know what the watch app offers.</li>
       <li><b>From the phone</b>: whether Garmin Connect is installed and notifications are allowed, for the setup checklist; the phone's silent mode, Do Not Disturb and where its sound goes (such as headphones), for the notes on the Sounds card; its text-to-speech voices, to pick an offline English one; and its battery level and whether it is plugged in, for the watch's battery pages.</li>
     </ul>
     <p>All of it is used on the phone, while the app runs, and none of it is kept, except as below.</p>
@@ -90,7 +91,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
     <p>Both are in the app's private storage on the phone, and nowhere else: the app turns off Android's backup and the copy to a new phone for all its files, so a new phone starts from the defaults. Uninstalling the app, or clearing its storage, deletes them.</p>
 
     <h3>What it sends</h3>
-    <p>Only to your watch, through Garmin Connect: its answer to the watch's hello (which says whether to send what is ahead), a goodbye when it stops listening, the page list, and the phone's battery level with how fast it is falling, which the watch shows on its battery pages and does not keep. The app sends nothing anywhere else: it has no permission to use the internet, and has no analytics or crash reporting of its own, no ads and no account. Cues are spoken by the phone's own text-to-speech engine, only with an installed English voice that needs no network; with none installed, the cue plays its tone instead. The words are fixed ones, the same for everyone, with the route's grades and distances filled in.</p>
+    <p>Only to your watch, through Garmin Connect: its answer to the watch's hello (which says whether to send what is ahead), a goodbye when it stops listening, the page list, and the phone's battery level with how fast it is falling, which the watch shows on its battery pages and does not keep. To Ferrata, the free edition, it sends only the answer to the hello, never asking for what is ahead, and the goodbye; the page list and the battery go only to Ferrata Premium and Ferrata Demo. The app sends nothing anywhere else: it has no permission to use the internet, and has no analytics or crash reporting of its own, no ads and no account. Cues are spoken by the phone's own text-to-speech engine, only with an installed English voice that needs no network; with none installed, the cue plays its tone instead. The words are fixed ones, the same for everyone, with the route's grades and distances filled in.</p>
 
     <h3>Permissions</h3>
     <div class="table"><table>
@@ -113,7 +114,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
       <li><b>Each climb</b> you save becomes a Garmin activity (Mountaineering), with what the watch records for any activity, such as the track and the altitude, and figures of Ferrata's own, such as the section and your place on the route, the altitude calibrations and the corrections they made, the drift, the GPS prompts you followed or passed, how often menus were opened, and the time on each page. Garmin Connect syncs it to your Garmin account like any other activity, under Garmin's privacy policy. The developer receives none of it.</li>
       <li><b>A climb cut short:</b> if the watch closes Ferrata in the middle of a climb, the activity so far is saved then, and the climb you resume becomes a new activity. Discarding the resumed climb later does not delete the one already saved; delete that one in Garmin Connect.</li>
       <li><b>Its settings</b> are kept by the watch and by Garmin Connect, as for every Connect IQ app.</li>
-      <li><b>To the phone app</b> it sends its hello, the cues (with the phone app's <i>Say what's ahead</i> on, also what is ahead on the route: the next grade and its length, the metres to the next exit, rest, danger or the top) and a goodbye when it closes, and nothing else; it takes the page list from it, and the phone's battery level, which it shows and does not keep.</li>
+      <li><b>To the phone app</b> it sends its hello, the cues (with the phone app's <i>Say what's ahead</i> on, also what is ahead on the route: the next grade and its length, the metres to the next exit, rest, danger or the top) and a goodbye when it closes, and nothing else; Ferrata Premium and Ferrata Demo take the page list from it, and the phone's battery level, which they show and do not keep, while the phone app sends Ferrata, the free edition, neither.</li>
     </ul>
     <p>Ferrata Demo, which plays a made-up climb, reads no sensors and records nothing.</p>
   </section>
