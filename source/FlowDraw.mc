@@ -82,11 +82,13 @@ module FlowDraw {
         d.textCapCentre(0.5, 0.5, font(d, true, size(true, 0.1)), t, f.toastColour);
     }
 
-    // Whether the screen has the pause symbol at the top: every paused screen but the pause menu, whose
-    // title it is (the view draws it over the pages), and voice mode's, which draw their own mark there
-    // and now always show over a pause (#320: Ask is the pause menu's).
+    // Whether the screen has the pause symbol at the top: every paused screen (the view draws it over
+    // the pages) but the pause menu on its first row, whose title it is there (#320: further down the
+    // title has scrolled away), and voice mode's, which draw their own mark there.
     function banded(f as FlowMenus) as Boolean {
-        return f.feed.paused() && !onPauseMenu(f) && !f.voiceUp();
+        if (!f.feed.paused() || f.voiceUp()) { return false; }
+        var m = f.menu;
+        return !onPauseMenu(f) || (m != null && m.sel > 0);
     }
 
     // Whether the pause menu itself is on the screen. (One test a line: the type checker, as in
@@ -213,15 +215,20 @@ module FlowDraw {
             // Every row's label from the same left edge, as Menu2's (#320), the round screen cutting a
             // low row's first letter as it does there.
             var y = fy + r * ROW_H, ly = tag != null ? y - SUB_UP : y, x = ROW_X;
+            // The selected row's bar, at BAR_X, or off the bezel where the row is low (the summary's),
+            // the label then after it.
+            var bx = edge(y + BAR_H / 2) + 0.01;
+            if (r == 0 && bx > BAR_X) { x = bx + BAR_W + 0.015; }
             // Voice mode's rows (#232): the microphone after the selected label, in the row's colour.
             var mic = r == 0 && (it.id == :speak || it.id == :askChoice);
             var str = label(d, it, r, 1 - edge(ly) - 0.07 - x - (mic ? 0.07 : 0.0));
-            if (r == 0) {
-                var bx = edge(y + BAR_H / 2) + 0.01;
-                d.roundRect(bx > BAR_X ? bx : BAR_X, y - BAR_H / 2, BAR_W, BAR_H, BAR_W / 2, Flow.WHITE);
-            }
+            if (r == 0) { d.roundRect(bx > BAR_X ? bx : BAR_X, y - BAR_H / 2, BAR_W, BAR_H, BAR_W / 2, Flow.WHITE); }
             d.textCapMiddle(x, ly, lf, str, r == 0 ? it.colour : Flow.WHITE, LEFT);
-            if (mic) { Symbols.mic(d, x + d.width(lf, str) + 0.045, ly + 0.005, 0.042, it.colour); }
+            // The microphone as tall as the label's capitals.
+            if (mic) {
+                var k = d.capHeight(lf) / 1.15;
+                Symbols.mic(d, x + d.width(lf, str) + k, ly + 0.12 * k, k, it.colour);
+            }
             if (tag != null) { d.textCapMiddle(x, y + SUB_DOWN, sf, tag, Flow.GREY, LEFT); }
         }
         scroll(d, m.sel, m.items.size());
@@ -311,7 +318,7 @@ module FlowDraw {
 
     // F14: the route's name, as a menu's title (#320); one line of three figures, each after its symbol
     // (the height climbed, the activity's time, the drift), in feet or metres, units grey on the
-    // baseline; a rule; then Save, Resume and Discard, the menu's rows lower.
+    // baseline; a rule; then the selected one of Save, Resume and Discard (SUMMARY_Y).
     function summary(d as Draw, f as FlowMenus, m as FlowMenu) as Void {
         var t = f.feed.tracker, ft = f.feet();
         menuTitle(d, [[f.feed.route.name.toUpper(), Flow.WHITE]], SUMMARY_TITLE_Y);
@@ -440,14 +447,19 @@ module FlowDraw {
     function menuTitle(d as Draw, parts as Array<Array>, y as Float) as Void {
         var f = SUB_FONT, total = 0.0;
         for (var i = 0; i < parts.size(); i++) { total += d.width(f, parts[i][0] as String); }
-        var max = chord(y) * 0.85;
-        if (total > max && parts.size() == 1) {
-            d.textCapCentre(0.5, y, f, cut(d, f, parts[0][0] as String, max), parts[0][1] as Number);
-            return;
+        var max = chord(y) * 0.85, shown = [] as Array<String>;
+        for (var i = 0; i < parts.size(); i++) { shown.add(parts[i][0] as String); }
+        // Too wide: the longest part cut with an ellipsis to the room the others leave.
+        if (total > max) {
+            var k = 0;
+            for (var i = 1; i < shown.size(); i++) { if (shown[i].length() > shown[k].length()) { k = i; } }
+            var rest = total - d.width(f, shown[k]);
+            shown[k] = cut(d, f, shown[k], max - rest);
+            total = rest + d.width(f, shown[k]);
         }
         var x = 0.5 - total / 2;
         for (var i = 0; i < parts.size(); i++) {
-            var str = parts[i][0] as String;
+            var str = shown[i];
             d.textCapMiddle(x, y, f, str, parts[i][1] as Number, LEFT);
             x += d.width(f, str);
         }

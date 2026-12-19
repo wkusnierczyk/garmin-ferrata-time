@@ -991,6 +991,9 @@ module FlowTest {
         Test.assertMessage(FlowDraw.draw(d, f) && f.onScreen(), "F4, the approach");
         f.press(:start);
         Test.assertMessage(FlowDraw.draw(d, f) && !FlowDraw.banded(f), "F5, the approach paused, the symbol its title");
+        pick(f, 1);
+        Test.assertMessage(FlowDraw.banded(f), "further down, the title scrolled away: the pause symbol at the top (#320)");
+        pick(f, 0);
         pick(f, 4);
         Test.assertMessage(FlowDraw.draw(d, f), "F5d, the approach's pause menu, Discard selected");
         pick(f, 0);
@@ -1098,7 +1101,8 @@ module FlowTest {
         var room = 1 - FlowDraw.edge(0.5) - 0.07 - FlowDraw.ROW_X;
         Test.assertMessage(d.width(FlowDraw.LABEL_FONT, cut) <= room, "within its room");
         var below = m.items[1].shown[3] as String, y = 0.5 + FlowDraw.ROW_H;
-        Test.assertMessage(d.width(FlowDraw.LABEL_FONT, below) <= FlowDraw.chord(y), "the row below within the screen");
+        Test.assertMessage(FlowDraw.ROW_X + d.width(FlowDraw.LABEL_FONT, below) <= 1 - FlowDraw.edge(y) - 0.07,
+            "the row below within its room");
         var pill = m.items[0].shown;
         pill[2] = "KEPT";
         FlowDraw.draw(d, f);

@@ -634,9 +634,9 @@ function menuRows(m, yc, beside = true) {
     const i = m.sel + r; if (i < 0 || i >= m.items.length) continue;
     const it = m.items[i], colour = r === 0 ? (it.kind ? KIND[it.kind] : it.colour) : C.white;
     const y = yc + r * P(ROW_H), ly = it.sub ? y - P(.064) : y, fs = P(.075);
-    const x = P(.085), mic = r === 0 && it.id === "ask";
+    const bx = Math.max(P(.06), edge(y + P(.1075)) + P(.01));
+    const x = r === 0 && bx > P(.06) ? bx + P(.025) : P(.085), mic = r === 0 && it.id === "ask";
     if (r === 0) {
-      const bx = Math.max(P(.06), edge(y + P(.1075)) + P(.01));
       s += `<rect x="${bx.toFixed(1)}" y="${(y - P(.1075)).toFixed(1)}" width="${P(.01).toFixed(1)}" height="${P(.215).toFixed(1)}" rx="${P(.005).toFixed(1)}" fill="${C.white}"/>`;
     }
     const shown = cutTo(it.label, fs, W - edge(ly) - P(.07) - x - (mic ? P(.07) : 0));
