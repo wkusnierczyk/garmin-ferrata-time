@@ -682,7 +682,7 @@ module AutoPauseTest {
 
     // Over the pages the view draws the page, the pause symbol, then the toast over them all shaded
     // (#218). Down, as the delegate takes the button, closes it and changes the page once;
-    // holding Up on page 20 closes it and opens the page's menu; a tap on page 15 closes it, for the
+    // holding Up on page 20 closes it and opens the settings (#320); a tap on page 15 closes it, for the
     // page to take it.
     (:test)
     function theToastThroughTheView(logger as Logger) as Boolean {

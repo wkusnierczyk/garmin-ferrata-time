@@ -44,7 +44,7 @@ module Ask {
     const WHY = ["phone", "off", "pack", "nothing", "nomatch"] as Array<String>;
     const ERR_TITLE = ["NO PHONE", "ASK BY VOICE OFF", "NO OFFLINE SPEECH", "NOTHING HEARD", "NOT UNDERSTOOD"] as Array<String>;
     const ERR_LINES = [["Open Ferrata", "on the phone"], ["Turn it on in the", "phone app, Sounds"],
-        ["Install English in", "the phone app"], ["Hold Up to", "try again"], ["Say: what's next,", "exit, time left"]] as Array<Array<String> >;
+        ["Install English in", "the phone app"], ["Start, Ask, Speak", "to try again"], ["Say: what's next,", "exit, time left"]] as Array<Array<String> >;
 
     // The phone app offers Speak: its last hello said "ask" => true (232.7 A); false after its bye.
     var offered as Boolean = false;
