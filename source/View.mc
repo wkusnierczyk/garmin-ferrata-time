@@ -48,18 +48,27 @@ class View extends WatchUi.View {
     }
 
     function onShow() as Void {
+        var fl = flow;
+        if (fl != null) { fl.uncover(); }
         dotsMs = DOTS_MS;
         startTimer();
     }
 
+    // Another view over this one stops the timer, but the settings menu (#320), or About over it: the
+    // climb goes on under them, the feed reading and the flow ticking (FlowMenus.covered).
     function onHide() as Void {
+        var fl = flow;
+        if (fl == null || !fl.covered) { stopTimer(); }
+    }
+
+    function stopTimer() as Void {
         var t = timer;
         if (t != null) { t.stop(); }
         timer = null;
     }
 
     function startTimer() as Void {
-        onHide();
+        stopTimer();
         var t = new Timer.Timer();
         t.start(method(:tick), tickMs(), true);
         timer = t;
@@ -87,7 +96,8 @@ class View extends WatchUi.View {
             partnerRates(f);
         }
         var fl = flow;
-        if (f != null && fl != null) { timeScreen(f, fl); }
+        // Under the settings, no screen of the app's is shown (#320).
+        if (f != null && fl != null && !fl.covered) { timeScreen(f, fl); }
         if (fl != null) {
             fl.tick(tickMs());
             leaveIfClosed(fl);
@@ -289,20 +299,12 @@ class View extends WatchUi.View {
         return fl != null && fl.onScreen();
     }
 
-    // Holding Up: the page's menu where the page has one (pages 20 and 21, #68, #69); false where none
-    // opens.
-    function openPageMenu() as Boolean {
-        var fl = flow;
-        if (fl == null || !fl.openPageMenu(page)) { return false; }
-        WatchUi.requestUpdate();
-        return true;
-    }
-
-    // Holding Up off pages 20 and 21: the Ask list (#232, FlowMenus.openAsk); false where none opens.
-    function openAsk() as Boolean {
-        var fl = flow;
-        if (fl == null || !fl.openAsk()) { return false; }
-        WatchUi.requestUpdate();
+    // Holding Up: the settings menu (#320) over the view, where the flow lets it open
+    // (FlowMenus.settingsOpen); false where none opens.
+    function openSettings() as Boolean {
+        var fl = flow, f = feed;
+        if (fl == null || f == null || !fl.settingsOpen()) { return false; }
+        SettingsMenu.show(new Settings(f.demo));
         return true;
     }
 

@@ -1,29 +1,32 @@
 import Toybox.Lang;
 import Toybox.Test;
 
-// Voice mode in Lite (#232; #255's picks, #295; the playbook's reference/editions.md): holding Up opens
-// the same Ask list as Premium's, Speak and the questions, every row tagged Premium and inert: Start
-// on one does nothing. None of voice mode's code is in Lite (its files are under premium/source), nor
-// pages 20 and 21 with their GRADES menu and its Ask row (#295). Functions of the file's own, as EditionTest's.
+// Voice mode in Lite (#232; #255's picks, #295; the playbook's reference/editions.md): the pause menu's
+// Ask row (#320) is there, as Premium's, tagged Premium and inert: Start on it does nothing, and the
+// Ask list never opens. None of voice mode's code is in Lite (its files are under premium/source, and
+// the Ask list's FlowMenus.askMenu is Premium's). Functions of the file's own, as EditionTest's.
 (:test, :lite)
-function liteAskListIsTaggedAndInert(logger as Logger) as Boolean {
+function liteAskRowIsTaggedAndInert(logger as Logger) as Boolean {
     var f = FlowTest.flow();
     f.feed.start(:head);
-    Test.assertMessage(f.openAsk(), "during the climb");
+    f.press(:start);
     var m = f.menu as FlowMenu;
-    Test.assertEqualMessage(m.id, :ask, "the Ask list");
-    Test.assertEqualMessage(FlowTest.ids(m), "Speak, Next, Exit, Time left, Grade, Where, Last ride, Battery, About", "Premium's rows, then About");
-    Test.assertMessage(!m.items[m.items.size() - 1].premium, "About not tagged");
-    for (var i = 0; i < m.items.size() - 1; i++) {
-        Test.assertMessage(m.items[i].premium, m.items[i].label + " tagged Premium");
-        m.sel = i;
-        f.press(:start);
-        Test.assertMessage(f.menu == m && m.sel == i, m.items[i].label + " inert");
-        Test.assertMessage(!f.voiceUp(), "no voice screen");
+    Test.assertMessage(FlowTest.rows(m, [:continue, :calibrate, :end, :askChoice, :discard] as Array<Symbol>),
+        "Ask before Discard, as Premium's: " + FlowTest.ids(m));
+    var ask = m.items[3];
+    Test.assertMessage(ask.premium, "Ask tagged Premium");
+    Test.assertEqualMessage(ask.colour, Flow.VOICE, "in the voice's orange, not dimmed");
+    for (var i = 0; i < m.items.size(); i++) {
+        Test.assertMessage(i == 3 || !m.items[i].premium, m.items[i].label + " not tagged");
     }
-    Test.assertMessage(!f.feed.paused(), "the climb goes on");
+    m.sel = 3;
+    f.press(:start);
+    Test.assertMessage(f.menu == m && m.sel == 3, "inert");
+    Test.assertMessage(f.feed.paused(), "the climb not resumed");
+    Test.assertMessage(!f.voiceUp(), "no voice screen");
+    Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn, tagged");
     f.press(:back);
-    Test.assertMessage(f.menu == null, "Back closes it");
+    Test.assertMessage(f.menu == null, "Back closes the pause menu");
     f.feed.discard();
     return true;
 }

@@ -239,7 +239,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
         <p>Most ferratas start with a walk towards the head. The approach's own screen comes first, with the distance and time to the head, measured along the path by GPS. Other screens show the ferrata not started yet and the head as the next point. Within 50 m of the head the watch buzzes and offers to start the ferrata. Nothing happens until you confirm.</p>
         <div class="thumbs" data-thumbs="6,7"></div></div>
       <div class="idea"><h3>Pausing is safe</h3>
-        <p>You can pause the climb and open a menu to choose Continue, Calibrate, End, Auto Pause, Sounds or Discard. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, turned off by default, pauses the activity by itself after 2 minutes standing still and resumes when you move off. Sounds, on by default, plays a rising tone when the watch asks you something and a short falling one when it confirms; Prompts only keeps the first, Off silences both, and the vibrations stay.</p>
+        <p>You can pause the climb and open a menu to choose Continue, Calibrate, End, Ask (which resumes the climb and lists the questions) or Discard; hold Up, from the first screen on, for the settings: Scale, Sounds, Auto Pause, Rows at 0 (Ferrata Premium) and About. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu but voice mode's. Back closes the menu but the climb stays paused. Only Continue resumes it, and Ask. Auto Pause, turned off by default, pauses the activity by itself after 2 minutes standing still and resumes when you move off. Sounds, on by default, plays a rising tone when the watch asks you something and a short falling one when it confirms; Prompts only keeps the first, Off silences both, and the vibrations stay.</p>
         <div class="thumbs" data-thumbs="20"></div></div>
       <div class="idea"><h3>Landmarks call you</h3>
         <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Three more presses of Start confirm that you are there: the landmark, its details, then Start to calibrate.</p>
@@ -297,7 +297,7 @@ const altUp = v => Math.min(ALT_MAX, Math.floor(v / STEP) * STEP + STEP);
 const altDown = v => Math.max(ALT_MIN, Math.ceil(v / STEP) * STEP - STEP);
 
 const C = { white: "#ffffff", grey: "#9aa0a3", dim: "#4a5050", exit: "#3fd77f", end: "#ff4b4b", climber: "#ff6f3c",
-  sync: "#8ecae6", paused: "#ffd166", A: "#8ecae6", rest: "#3a86ff" };
+  sync: "#8ecae6", paused: "#ffd166", A: "#8ecae6", rest: "#3a86ff", voice: "#ff8a50" };
 const KIND = { HEAD: C.exit, REST: C.rest, EXIT: C.exit, TOP: C.end, BRIDGE: C.grey, SIGN: C.grey };
 const MARKS = [
   { name: "Ferrata head", kind: "HEAD", at: 0, alt: HEAD_ALT },
@@ -355,8 +355,7 @@ function pauseMenu() {
     { id: "continue", label: "Continue approach", colour: C.white },
     { id: "ascent", label: "Start from head", colour: C.exit },
     { id: "endHere", label: "End here", colour: C.end },
-    { id: "auto", label: "Auto Pause", colour: C.white },
-    { id: "sounds", label: "Sounds", colour: C.white },
+    { id: "ask", label: "Ask", colour: C.voice },
     { id: "discardNow", label: "Discard", colour: C.end },
   ] };
   const ends = [{ id: "endTop", label: "Top", colour: C.end }];
@@ -366,8 +365,7 @@ function pauseMenu() {
     { id: "continue", label: "Continue", colour: C.white },
     { id: "calibration", label: "Calibrate", colour: C.sync, submenu: syncMenu },
     { id: "ends", label: "End", colour: C.end, submenu: () => ({ title: "END", items: ends }) },
-    { id: "auto", label: "Auto Pause", colour: C.white },
-    { id: "sounds", label: "Sounds", colour: C.white },
+    { id: "ask", label: "Ask", colour: C.voice },
     { id: "discardNow", label: "Discard", colour: C.end },
   ] };
 }
@@ -396,7 +394,7 @@ function summaryMenu() {
   ], summary: true };
 }
 function confirmMenu() {
-  return { title: "DISCARD?", items: [{ id: "no", label: "No", colour: C.white }, { id: "yes", label: "Discard", colour: C.end, fill: true }], confirm: true };
+  return { title: "DISCARD?", items: [{ id: "no", label: "No", colour: C.white }, { id: "yes", label: "Discard", colour: C.end }], confirm: true };
 }
 function open(menu, parent) { S.menu = { ...menu, sel: 0, parent: parent || null }; }
 function openEntry(parent) {
@@ -445,6 +443,9 @@ function select(item) {
     return;
   }
   if (id === "continue") { S.phase = S.from; S.menu = null; return; }
+  // Ask (#320) resumes the climb, as Continue does, and opens voice mode's list on the watch; this
+  // walk-through has no list.
+  if (id === "ask") { S.phase = S.from; S.menu = null; return; }
   if (id === "ascent") { toAscent(); return; }
   if (id === "enter") { openEntry(m); return; }
   if (id.startsWith("syncAt:")) {
@@ -586,12 +587,12 @@ function symbolRows(rows, y0) {
   });
   return s;
 }
-function titleParts(parts) {
-  let fs = P(.087), ws = parts.map(([t, , w]) => measure(t, w, DISPLAY) * fs / 100);
-  const total = ws.reduce((a, b) => a + b, 0), max = chord(P(.19)) * .85;
+function titleParts(parts, y = P(.19), size = P(.087)) {
+  let fs = size, ws = parts.map(([t, , w]) => measure(t, w, DISPLAY) * fs / 100);
+  const total = ws.reduce((a, b) => a + b, 0), max = chord(y) * .85;
   if (total > max) { fs *= max / total; ws = ws.map(w => w * max / total); }
   let x = P(.5) - ws.reduce((a, b) => a + b, 0) / 2, s = "";
-  parts.forEach(([t, c, w], i) => { s += text(x, P(.19), t, fs, c, { weight: w, anchor: "start" }); x += ws[i]; });
+  parts.forEach(([t, c, w], i) => { s += text(x, y, t, fs, c, { weight: w, anchor: "start" }); x += ws[i]; });
   return s;
 }
 function readyScreen() {
@@ -613,39 +614,70 @@ function pauseMark(cx, cy, r) {
   return `<rect x="${(cx - g - bw).toFixed(1)}" y="${(cy - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${(bw * .25).toFixed(1)}" fill="${PAUSE_BLUE}"/>` +
     `<rect x="${(cx + g).toFixed(1)}" y="${(cy - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${(bw * .25).toFixed(1)}" fill="${PAUSE_BLUE}"/>`;
 }
-function menuRows(m, yc, above, below) {
+// The menus in the look and sizes of the watch's own (#320; source/FlowDraw.mc rows): the watch's menu
+// font for every row, a row a third of the screen tall, the selected one centred with a white bar at
+// its left and its label in its colour, the others white, no rules; the title as the row above the
+// first, in the smaller font; a scroll arc on the right.
+const SYS = "Roboto, Helvetica Neue, Arial, sans-serif", ROW_H = .315;
+// A label cut with an ellipsis to max at size fs, as the watch cuts it (FlowDraw.cut), not shrunk.
+function cutTo(label, fs, max) {
+  if (measure(label, 700, SYS) * fs / 100 <= max) return label;
+  let n = label.length;
+  while (n > 1 && measure(label.slice(0, n).trimEnd() + "…", 700, SYS) * fs / 100 > max) n--;
+  return label.slice(0, n).trimEnd() + "…";
+}
+function menuRows(m, yc, beside = true) {
+  const edge = y => P(.5) - chord(y) / 2;
   let s = "";
-  for (let r = -above; r <= below; r++) {
+  for (let r = -1; r <= 1; r++) {
+    if (r !== 0 && !beside) continue;
     const i = m.sel + r; if (i < 0 || i >= m.items.length) continue;
-    const it = m.items[i], y = yc + r * P(.18), outline = it.kind ? KIND[it.kind] : it.colour;
+    const it = m.items[i], colour = r === 0 ? (it.kind ? KIND[it.kind] : it.colour) : C.white;
+    const y = yc + r * P(ROW_H), ly = it.sub ? y - P(.064) : y, fs = P(.075);
+    const bx = Math.max(P(.06), edge(y + P(.1075)) + P(.01));
+    const x = r === 0 && bx > P(.06) ? bx + P(.025) : P(.085), mic = r === 0 && it.id === "ask";
     if (r === 0) {
-      const h = it.sub ? P(.24) : P(.2);
-      s += `<rect x="${P(.08)}" y="${y - h / 2}" width="${P(.84)}" height="${h}" rx="${h / 2}" fill="${it.fill ? outline : "none"}" stroke="${outline}" stroke-width="${P(.009)}"/>`;
-      s += text(P(.5), it.sub ? y - P(.045) : y, it.label.toUpperCase(), P(.085), it.fill ? "#000" : C.white, { weight: 700, max: P(.72) });
-      if (it.sub) s += text(P(.5), y + P(.05), it.sub, P(.075), C.grey, { weight: 600, max: P(.72) });
-    } else {
-      const k = Math.abs(r) === 1 ? 1 : .8, ty = y + (r > 0 ? P(.02) : -P(.02));
-      s += text(P(.5), ty, it.label.toUpperCase(), P(.055) * k, Math.abs(r) === 1 ? C.white : C.dim, { weight: 700, max: chord(ty) * .8 });
+      s += `<rect x="${bx.toFixed(1)}" y="${(y - P(.1075)).toFixed(1)}" width="${P(.01).toFixed(1)}" height="${P(.215).toFixed(1)}" rx="${P(.005).toFixed(1)}" fill="${C.white}"/>`;
     }
+    const shown = cutTo(it.label, fs, W - edge(ly) - P(.07) - x - (mic ? P(.07) : 0));
+    s += text(x, ly, shown, fs, colour, { weight: 700, anchor: "start", font: SYS });
+    if (mic) {
+      // Voice mode's microphone after the label (Symbols.mic): a capsule, its cradle and stem.
+      const k = P(.042), cx = x + measure(shown, 700, SYS) * fs / 100 + P(.045), cy = ly + P(.005);
+      s += `<rect x="${(cx - k * .28).toFixed(1)}" y="${(cy - k * .9).toFixed(1)}" width="${(k * .56).toFixed(1)}" height="${(k * 1.15).toFixed(1)}" rx="${(k * .28).toFixed(1)}" fill="${colour}"/>`;
+      s += `<path d="M${(cx - k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} A${(k * .55).toFixed(1)},${(k * .55).toFixed(1)} 0 0 0 ${(cx + k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} M${cx.toFixed(1)},${(cy + k * .45).toFixed(1)} V${(cy + k * .75).toFixed(1)}" fill="none" stroke="${colour}" stroke-width="${(k * .13).toFixed(1)}" stroke-linecap="round"/>`;
+    }
+    if (it.sub) s += text(x, y + P(.065), it.sub, P(.064), C.grey, { weight: 700, anchor: "start", font: SYS });
   }
+  const n = m.items.length, seg = 50 / n, a0 = 25 - seg * (m.sel + 1), r = P(.472);
+  const arc = (from, to, c) => {
+    const pt = a => [(P(.5) + r * Math.cos(a * Math.PI / 180)).toFixed(1), (P(.5) - r * Math.sin(a * Math.PI / 180)).toFixed(1)];
+    const [x0, y0] = pt(to), [x1, y1] = pt(from);
+    return `<path d="M${x0},${y0} A${r.toFixed(1)},${r.toFixed(1)} 0 0 0 ${x1},${y1}" fill="none" stroke="${c}" stroke-width="${P(.012).toFixed(1)}"/>`;
+  };
+  s += arc(25, -25, C.dim) + arc(a0 + seg - .8, a0 + .8, C.white);
+  return s;
+}
+// A menu's title in the menu's smaller font, in parts [text, colour], centred at y.
+function menuTitle(parts, y) {
+  const fs = P(.064), ws = parts.map(([t]) => measure(t, 700, SYS) * fs / 100);
+  let x = P(.5) - ws.reduce((a, b) => a + b, 0) / 2, s = "";
+  parts.forEach(([t, c], i) => { s += text(x, y, t, fs, c, { weight: 700, anchor: "start", font: SYS }); x += ws[i]; });
   return s;
 }
 function menuApp(m) {
   let s = `<rect width="${W}" height="${W}" fill="#000"/>`;
-  if (m.title === "HEAD") s += titleParts([["HEAD", C.exit, 700], ["?", C.grey, 700]]);
-  else if (m.title === "START") s += titleParts([["START", C.white, 700], [" at", C.grey, 600]]);
-  else if (m.title === "DISCARD?") s += titleParts([["DISCARD", C.white, 700], ["?", C.grey, 700]]);
-  else if (m.title === "END") s += titleParts([["END", C.white, 700], [" at", C.grey, 600]]);
-  else if (m.title === "CALIBRATE") s += titleParts([["CALIBRATE", C.white, 700], [" at", C.grey, 600]]);
-  else if (m.title === "LANDMARKS") s += titleParts([["at ", C.grey, 600], ["LANDMARK", C.white, 700]]);
-  else s += m.title === "PAUSED" ? pauseMark(P(.5), P(.19), P(.06)) : title(m.title, C.white);
-  s += menuRows(m, P(.53), 1, 2);
-  const n = m.items.length;
-  for (let i = 0; i < n; i++) {
-    const a = (i - (n - 1) / 2) * 6 * Math.PI / 180;
-    s += `<circle cx="${P(.5) + P(.455) * Math.cos(a)}" cy="${P(.5) + P(.455) * Math.sin(a)}" r="${P(.009)}" fill="${i === m.sel ? C.white : C.dim}"/>`;
+  const ty = P(.5 - (m.sel + 1) * ROW_H);
+  if (ty > 0) {
+    if (m.title === "HEAD") s += menuTitle([["HEAD", C.exit], ["?", C.grey]], ty);
+    else if (m.title === "START") s += menuTitle([["START", C.white], [" at", C.grey]], ty);
+    else if (m.title === "DISCARD?") s += menuTitle([["DISCARD", C.white], ["?", C.grey]], ty);
+    else if (m.title === "END") s += menuTitle([["END", C.white], [" at", C.grey]], ty);
+    else if (m.title === "CALIBRATE") s += menuTitle([["CALIBRATE", C.white], [" at", C.grey]], ty);
+    else if (m.title === "LANDMARKS") s += menuTitle([["at ", C.grey], ["LANDMARK", C.white]], ty);
+    else s += m.title === "PAUSED" ? pauseMark(P(.5), ty, P(.055)) : menuTitle([[m.title, C.white]], ty);
   }
-  return s;
+  return s + menuRows(m, P(.5));
 }
 const MARK_R = .435, MARK_BOX = .085;
 const markAt = up => [P(.5 + MARK_R * Math.cos(Math.PI / 6)), P(.5 + (up ? -1 : 1) * MARK_R * Math.sin(Math.PI / 6))];
@@ -703,7 +735,7 @@ function summaryScreen(m) {
   const p = place();
   const climbed = S.from === "APPROACH" ? 0 : Math.round(p.u);
   let s = `<rect width="${W}" height="${W}" fill="#000"/>`;
-  s += title("DAUBENHORN", C.white);
+  s += menuTitle([["DAUBENHORN", C.white]], P(.17));
   const items = [["ascent", climbed, "m"], ["watch", clock(S.timer), ""], ["drift", `${S.drift >= 0 ? "+" : ""}${S.drift}`, "m"]];
   let fs = P(.085), sym, ufs, sg, ig, ug;
   const size = f => { fs = f; sym = fs * .87; ufs = fs * .616; sg = fs * .153; ig = fs * .53; ug = fs * .082; };
@@ -722,7 +754,7 @@ function summaryScreen(m) {
     x += w(it) + ig;
   }
   s += `<line x1="${P(.18)}" x2="${P(.82)}" y1="${P(.45)}" y2="${P(.45)}" stroke="#333" stroke-width="1.5"/>`;
-  s += menuRows(m, P(.67), 1, 1);
+  s += menuRows(m, P(.69), false);
   return s;
 }
 // The screen's name; a page is "Page N", its number in the app.
@@ -814,7 +846,7 @@ const STEPS = [
   { ch: 3, btn: "back", before: () => { S.still = "w-28b"; }, say: "Backing off brings you to the screen you left." },
   { ch: 4, btn: "down", before: () => { onFerrata(TD - 40); for (const l of LANDMARKS) S.prompted.add(l.name); S.still = "w-14"; },
     say: "This screen tells you the current segment has difficulty B, and the next one, in 30 meters, is C. You are above 2710m, near the top" },
-  { ch: 4, btn: "start", say: "Press Start to pause the climb. You can select Continue, Calibrate, End, Auto Pause, Sounds or Discard." },
+  { ch: 4, btn: "start", say: "Press Start to pause the climb. You can select Continue, Calibrate, End, Ask or Discard." },
   // Down twice, from Continue to End: the first press made before the step, the second shown.
   { ch: 4, btn: "down", before: () => press("down"), say: "Select END." },
   { ch: 4, btn: "start", say: "Select the end point: ferrata top, or the current altitude." },
@@ -969,7 +1001,7 @@ const GROUPS = [
     ["18L", "Ascent left", "The metres still to climb, large, of the total."],
     ["19L", "Time left", "The time still to go at your pace, large, of the estimated total."],
   ]],
-  ["Per grade", "Where the time and the climb went, one row per grade, the hardest at the top. Hold Up on either for their menu: hide the grades still at 0, or switch the grades K1 to K6.", [
+  ["Per grade", "Where the time and the climb went, one row per grade, the hardest at the top. Hide the grades still at 0, or switch the grades to K1 to K6, in the watch's settings: hold Up.", [
     ["20", "Time per grade", "How long you have spent in each grade."],
     ["21", "Ascent per grade", "How many metres you have climbed in each grade."],
   ]],

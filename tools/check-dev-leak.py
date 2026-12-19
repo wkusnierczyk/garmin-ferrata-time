@@ -14,7 +14,7 @@ to Ferrata's development build. Two checks:
   2. The binaries: each production binary is searched for the development build's strings. They are
      read from every file under dev/ but the tests, so a string added there is looked for here: in
      each .mc file, every string constant (the storage key) and every other string of six characters
-     or more (the switch row's value lines); in each .xml file, every string resource and property
+     or more; in each .xml file, every string resource and property
      id. The build stamp, dev/resources-stamp, is left out: its version and commit are every app's.
      A .prg holds a string as 0x01, its length in two bytes, the text and a zero byte, and that
      whole record is what is searched for, so that a word cannot match inside a longer string. Some
@@ -70,9 +70,10 @@ DEV_IDS = {_manifests.normal(i) for i in _manifests.PINNED[_manifests.DEV] if i}
 # A string that is not a named constant is looked for from this length on: shorter ones are fragments
 # a production build may well hold for reasons of its own.
 MIN_LENGTH = 6
-# The fewest strings dev/ must yield, or the reading is taken to be broken: the storage key and the
-# switch row's two value lines at #311, less one as slack. The build's name is checked on its own (NAME).
-MIN_MARKERS = 2
+# The fewest strings dev/ must yield, or the reading is taken to be broken: the storage key. The switch
+# row's value lines were two more until #320 made them the editions' names, Lite and Premium, which every
+# build has (ALLOWED, or under six characters). The build's name is checked on its own (NAME).
+MIN_MARKERS = 1
 # The development build's names, as a string record: 0x01, the length in two bytes, the text, a zero.
 NAME = re.compile(rb"\x01([\x00-\xff]{2})(Ferrata (?:Dev|Beta)[A-Za-z0-9 ]*)\x00")
 # The name a bundle under each id must carry: a store beta's BETA_NAME; None for a listing's, which

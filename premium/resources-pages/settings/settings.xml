@@ -6,7 +6,7 @@
      the pages only Premium has, this folder's. -->
 <settings>
     <!-- Pages 20 and 21's rows at 0 (#68, #69), Premium's as the pages are (#295): before the switches.
-         On the watch in either page's menu too (hold Up there). -->
+         On the watch in the settings menu too (hold Up, #320). -->
     <setting propertyKey="@Properties.showZeroRows" title="@Strings.ShowZeroRowsTitle">
         <settingConfig type="boolean"/>
     </setting>

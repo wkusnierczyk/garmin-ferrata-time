@@ -33,7 +33,7 @@ module Pages {
     // page 37's too).
     const LEFT_PAGE = 15;
     const LEFT = 37;
-    // Pages 20 and 21's places in the cycle: holding Up on either opens their menu (FlowMenus.openPageMenu).
+    // Pages 20 and 21's places in the cycle; their setting, the rows at 0, is in the settings menu (#320).
     const GRADES_PAGE = 19;
     const ASCENT_GRADES_PAGE = 20;
     // Page 22's place in the cycle, page 23 after it (pageAt's shift draws them there).

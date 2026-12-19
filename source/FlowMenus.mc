@@ -5,24 +5,22 @@ using Toybox.System;
 import Toybox.Lang;
 
 // One row of a menu: what it does (its id, and the point it calibrates at or ends at, -1 for none),
-// its label, one line (#121), and its colour, the selected pill's outline; a destructive row (fill)
-// has its pill filled in it. The label as drawn, cut to its room, and its size, at each place it is
-// drawn (a row from the selected one, -2 to 2), worked out once (FlowDraw).
+// its label, one line (#121), and its colour, its label's while selected (#320: no row filled). The
+// label as drawn, cut to its room in the menu font, at each place it is drawn (a row from the selected
+// one, -2 to 2), worked out once (FlowDraw). The settings menu's rows are these too (Settings, #320).
 class FlowItem {
 
     var id as Symbol;
     var label as String;
     var colour as Number;
     var point as Number = -1;
-    var fill as Boolean = false;
     // Lite's Premium row (#255, #295; the playbook's reference/editions.md): tagged Premium on its
     // second line, inert (Start on it does nothing), not dimmed.
     var premium as Boolean = false;
-    // A second line of its own, drawn as Lite's Premium tag is: the development build's Edition row's
-    // way (#311).
+    // A second line of its own, drawn as Lite's Premium tag is: a setting's value in the settings menu
+    // (#320).
     var sub as String? = null;
     var shown as Array<String?> = new Array<String?>[5];
-    var fonts as Array<Number> = [0, 0, 0, 0, 0] as Array<Number>;
 
     function initialize(i as Symbol, l as String, c as Number) {
         id = i;
@@ -31,10 +29,9 @@ class FlowItem {
     }
 }
 
-// A menu: which one (:routes, :start, :paused, :autoPause, :sounds, :calibrate, :landmarks, :end, :head, :summary,
-// :confirm, pages 20 and 21's :grades and :gradesAscent and their :zeroRows, :zeroAscent and
-// :gradeScale, or the Ask list, :ask, #232), which also says its title (FlowDraw), its rows, the one selected, and the menu Back
-// returns to.
+// A menu: which one (:routes, :start, :paused, :calibrate, :landmarks, :end, :head, :summary, :confirm,
+// :resume, or the Ask list, :ask, #232), which also says its title (FlowDraw), its rows, the one
+// selected, and the menu Back returns to.
 class FlowMenu {
 
     var id as Symbol;
@@ -166,6 +163,10 @@ class FlowMenus {
     // milliseconds since the climb was last kept.
     var resumable as Dictionary? = null;
     var keptMs as Number = 0;
+    // Whether the settings menu (#320, the watch's own views over the app's) covers the flow: the climb
+    // goes on under it, but a GPS prompt waits until it closes (uncover), as under a menu of the flow's,
+    // and no screen's time counts for the activity (View.timeScreen).
+    var covered as Boolean = false;
 
     // The feed's route alone, until offer() gives the routes on the watch.
     function initialize(f as Feed) {
@@ -532,33 +533,10 @@ class FlowMenus {
             resumeClimb();
         } else if (id == :dropClimb) {
             dropClimb();
-        } else if (selectGrades(m, id)) {
-            // Pages 20 and 21's own rows (Premium's).
-        } else if (id == :scaleChoice) {
-            open(scaleMenu(), m);
-        } else if (id == :scaleAf || id == :scaleK) {
-            menu = null;
-            keepGradeScale(id == :scaleK);
-        } else if (id == :autoChoice) {
-            open(autoPauseMenu(), m);
-        } else if (id == :autoOn || id == :autoOff) {
-            // Back to the pause menu, the climb still paused.
-            menu = m.parent;
-            keepAutoPause(id == :autoOn);
-        } else if (id == :soundsChoice) {
-            open(soundsMenu(), m);
-        } else if (id == :soundsOn || id == :soundsPrompts || id == :soundsOff) {
-            // Back to the pause menu, the climb still paused.
-            menu = m.parent;
-            keepSounds(id == :soundsOn ? Sounds.ON : (id == :soundsPrompts ? Sounds.PROMPTS : Sounds.OFF));
-        } else if (id == :about) {
-            // About's page over the list (#311); Back there returns to it.
-            showAbout();
-        } else if (id == :devEdition) {
-            flipEdition(m, it);
         } else if (id == :askChoice) {
-            // Pages 20 and 21's Ask row (#232): the Ask list, Back returning to GRADES.
-            open(askMenu(), m);
+            // The pause menu's Ask row (#320): Ask never stops the clock, so the climb resumes, as
+            // Continue resumes it, and the Ask list opens over it.
+            openAsk(m);
         } else if (id == :speak) {
             menu = null;
             speak();
@@ -640,133 +618,70 @@ class FlowMenus {
         }
     }
 
-    // A page's menu (#68): holding Up on page 20 (its place in the cycle, Pages.GRADES_PAGE) opens
-    // GRADES (#58, gradesMenu) while the climb goes on, whose rows open ROWS at 0:00, Show or Hide, and
-    // SCALE, A to F or K1 to K6, each on the one in use; Start on a row sets it, Back leaves it as it
-    // was. On page 21 (#69) the same menu and choices, one for both pages, its rows' item at 0 m (or
-    // ft). Not while the flow has the screen. False when none opens (pages 32 to 34's VALUES menu is
-    // gone, #209: their values are always coloured).
-    (:premium)
-    function openPageMenu(place as Number) as Boolean {
-        var ascent = place == Pages.ASCENT_GRADES_PAGE;
-        // Over the page, Auto Pause's toast closes and the hold goes on to the page (#218).
-        if (toastOverPages() && !screenUnder()) { closeToast(); }
-        if (place != Pages.GRADES_PAGE && !ascent) { return false; }
-        // Over voice mode's answer or error there, GRADES as without it (the review of PR #306).
-        if (voiceUp() && !voiceWaiting()) { voiceClose(); }
-        if (onScreen()) { return false; }
-        open(gradesMenu(ascent), null);
+    // Holding Up (#320, Delegate.onMenu): whether the settings menu opens (Settings, the view pushes
+    // it), from every screen, the first ones too (#311): over the pages, the approach's screen, the
+    // ready screen or the route list; not over another of the flow's menus, the altitude entry or a
+    // point's details, CALIBRATED or a toast, nor while the phone listens. Over voice mode's answer or
+    // error, which it closes. Auto Pause's toast over the page closes first (#218). Counted among the
+    // other menus (Recorder's other_menus). The flow is covered from then on, until the view shows
+    // again (uncover).
+    function settingsOpen() as Boolean {
+        if (toastOverPages()) { closeToast(); }
+        var m = menu, routes = m != null && m.id == :routes;
+        if ((isOpen() && !routes) || calibrated != null || toast != null || voiceWaiting()) { return false; }
+        voiceClose();
         feed.recorder.menuOpened(false);
+        covered = true;
         return true;
     }
 
-    // GRADES's rows' choices (#58, #68): ROWS at 0:00 opens, Show or Hide sets the rows at 0. True when
-    // the row was one of them. Premium's, as pages 20 and 21 are (#295).
-    (:premium)
-    function selectGrades(m as FlowMenu, id as Symbol) as Boolean {
-        if (id == :zeroChoice) {
-            open(zeroMenu(m.id == :gradesAscent), m);
-        } else if (id == :showZero || id == :hideZero) {
-            menu = null;
-            keepShowZero(id == :showZero);
-        } else {
-            return false;
-        }
-        return true;
-    }
+    // The settings menu closed: the view shows again (View.onShow).
+    function uncover() as Void { covered = false; }
 
-    (:lite)
-    function selectGrades(m as FlowMenu, id as Symbol) as Boolean { return false; }
+    // ---------------------------------------------------------------- Ask (#232)
 
-    // Lite has not pages 20 and 21 (#295): holding Up on a page opens the Ask list, never GRADES.
-    (:lite)
-    function openPageMenu(place as Number) as Boolean { return false; }
-
-    // Pages 20 and 21's menu (#58), what holding Up there opens: GRADES, two rows, Rows at 0:00 (on
-    // page 21 at 0 m, or ft), whose choice is the ROWS menu above, and Scale; Start on one opens its
-    // choice, Back there returns to GRADES. The grade scale is one
-    // choice for every page that names a grade; the grade pages, 20 and 21, hold it as they hold the
-    // rows', so it is never more than a hold of Up and four presses away during a climb.
-    (:premium)
-    function gradesMenu(ascent as Boolean) as FlowMenu {
-        return new FlowMenu(ascent ? :gradesAscent : :grades, [new FlowItem(:zeroChoice,
-            ascent ? "Rows at 0 " + Flow.unit(feet()) : "Rows at 0:00", Flow.WHITE),
-            new FlowItem(:scaleChoice, "Scale", Flow.WHITE), askItem()] as Array<FlowItem>);
-    }
-
-    // Pages 20 and 21's Ask row (#232; owner, 2026-12-18): there holding Up opens GRADES, so Ask is
-    // its last row, in the voice's orange; Start on it opens the Ask list. Tagged Premium in Lite (by
-    // Edition.isPremium, so the development build's switch reaches it, #311).
-    (:premium)
+    // The pause menu's Ask row (#320, in the voice's orange): Start on it resumes the climb and opens
+    // the Ask list, Speak and the questions. Tagged Premium and inert in Lite (#255, #295), none of voice mode's code in
+    // it; by Edition.isPremium, so the development build's switch reaches it (#311).
     function askItem() as FlowItem {
         var it = new FlowItem(:askChoice, "Ask", Flow.VOICE);
         it.premium = !Edition.isPremium();
         return it;
     }
 
-    // ---------------------------------------------------------------- Ask (#232)
-
-    // Holding Up elsewhere than pages 20 and 21 (Delegate.onMenu): the Ask list (232.1 A), from every
-    // screen, the first ones too (#311): over the pages, the approach's screen, the ready screen or the
-    // route list (which Back returns to); not over another menu, the altitude entry or a point's
-    // details, CALIBRATED or a toast, nor while the phone listens. Over an answer or an error, the list
-    // again. Auto Pause's toast over the page closes first (#218). False when none opens.
-    function openAsk() as Boolean {
-        if (toastOverPages()) { closeToast(); }
-        var m = menu, routes = m != null && m.id == :routes;
-        if ((isOpen() && !routes) || calibrated != null || toast != null || voiceWaiting()) { return false; }
-        voiceClose();
-        open(askMenu(), routes ? m : null);
+    // The pause menu's Ask (#320): the climb resumes, as the pause menu's Continue resumes it (with its
+    // cue), so asking never stops the clock; then the Ask list over the running climb, which Back
+    // closes. Counted among the other menus.
+    (:premium)
+    function openAsk(m as FlowMenu) as Void {
+        if (m.id == :paused && feed.paused()) {
+            feed.resume();
+            cue(Sounds.CONTINUED);
+        }
+        open(askMenu(), null);
         feed.recorder.menuOpened(false);
-        return true;
     }
 
-    // ASK (232.1 A): during the climb, Speak first while the phone app offers it (Ask.offered: its Ask by
-    // voice switch on, 232.7 A), in the voice's orange, then the questions (Answers.QUESTIONS); in Lite
-    // (#255, #295) Speak and the questions all tagged Premium and inert, none of voice mode's code in
-    // it. Lite or Premium by Edition.isPremium, so the development build's switch reaches it (#311).
-    // Before the climb starts, and after it, the questions have nothing to answer: none. Last, in every
-    // app, the development build's Edition, then About (#311), so both are reached from the first screen.
+    // Lite's Ask row is inert: no list.
+    (:lite)
+    function openAsk(m as FlowMenu) as Void {}
+
+    // ASK (232.1 A): Speak first while the phone app offers it (Ask.offered: its Ask by voice switch
+    // on, 232.7 A), in the voice's orange, then the questions (Answers.QUESTIONS). Start on one closes
+    // the list and shows its answer (or LISTENING) over the running climb.
+    (:premium)
     function askMenu() as FlowMenu {
         var rows = [] as Array<FlowItem>;
-        if (feed.climbing()) {
-            var lite = !Edition.isPremium();
-            if (lite || speakOffered()) { rows.add(new FlowItem(:speak, "Speak", Flow.VOICE)); }
-            for (var i = 0; i < Flow.ASK_ROWS.size(); i++) {
-                var it = new FlowItem(:askRow, Flow.ASK_ROWS[i], Flow.WHITE);
-                it.point = i;
-                rows.add(it);
-            }
-            for (var i = 0; i < rows.size(); i++) { rows[i].premium = lite; }
+        if (speakOffered()) { rows.add(new FlowItem(:speak, "Speak", Flow.VOICE)); }
+        for (var i = 0; i < Flow.ASK_ROWS.size(); i++) {
+            var it = new FlowItem(:askRow, Flow.ASK_ROWS[i], Flow.WHITE);
+            it.point = i;
+            rows.add(it);
         }
-        var last = switchRows();
-        for (var i = 0; i < last.size(); i++) { rows.add(last[i]); }
-        rows.add(new FlowItem(:about, "About", Flow.WHITE));
         return new FlowMenu(:ask, rows);
     }
 
-    // The production apps have no switch: their edition is a fact of the build (Edition.isPremium).
-    (:store)
-    function switchRows() as Array<FlowItem> { return [] as Array<FlowItem>; }
-
-    (:dev)
-    function switchRows() as Array<FlowItem> { return [DevEdition.row()] as Array<FlowItem>; }
-
-    // The development build's Edition row: the switch flipped (DevEdition.flip), and the list made
-    // again, so its questions are tagged or not as the edition now is, the row still selected.
-    (:store)
-    function flipEdition(m as FlowMenu, it as FlowItem) as Void {}
-
-    (:dev)
-    function flipEdition(m as FlowMenu, it as FlowItem) as Void {
-        DevEdition.flip(it);
-        var again = askMenu(), sel = again.indexOf(DevEdition.ROW);
-        open(again, m.parent);
-        again.sel = sel;
-    }
-
-    // Whether the phone app offers Speak (Ask.offered): Premium's; Lite shows it tagged anyway.
-    (:lite) function speakOffered() as Boolean { return false; }
+    // Whether the phone app offers Speak (Ask.offered).
     (:premium) function speakOffered() as Boolean { return Ask.offered && Phone.listening; }
 
     (:lite) function voiceUp() as Boolean { return false; }
@@ -846,9 +761,6 @@ class FlowMenus {
         return true;
     }
 
-    // About's page (#311); a test's flow counts it instead.
-    function showAbout() as Void { About.show(); }
-
     // Whether the phone is connected; a test's flow says.
 (:premium)
     function phoneConnected() as Boolean { return System.getDeviceSettings().phoneConnected; }
@@ -859,38 +771,6 @@ class FlowMenus {
     function sendVoice(c as Dictionary<Communications.TransmitKeyType, Communications.TransmitType>) as Void {
         AskSend.send(c);
     }
-
-    // ROWS at 0:00 (or at 0 m): Show or Hide, on the one in use (#68, #69).
-    (:premium)
-    function zeroMenu(ascent as Boolean) as FlowMenu {
-        var m = new FlowMenu(ascent ? :zeroAscent : :zeroRows, [new FlowItem(:showZero, "Show", Flow.WHITE),
-            new FlowItem(:hideZero, "Hide", Flow.WHITE)] as Array<FlowItem>);
-        m.sel = Numbers.showZero ? 0 : 1;
-        return m;
-    }
-
-    // SCALE (#58): A to F or K1 to K6, on the one in use; Start on a row sets it for every page.
-    function scaleMenu() as FlowMenu {
-        var m = new FlowMenu(:gradeScale, [new FlowItem(:scaleAf, "A to F", Flow.WHITE),
-            new FlowItem(:scaleK, "K1 to K6", Flow.WHITE)] as Array<FlowItem>);
-        m.sel = Widgets.kScale ? 1 : 0;
-        return m;
-    }
-
-    // Written to the gradeScale property, the phone's setting too, for every page (Widgets); a test's
-    // flow keeps it itself.
-    function keepGradeScale(k as Boolean) as Void { Widgets.keepGradeScale(k); }
-
-    // Written to the showZeroRows property, the phone's setting too, for pages 20 and 21 (Numbers); a test's flow keeps it
-    // itself.
-    (:premium)
-    function keepShowZero(show as Boolean) as Void { Numbers.keepShowZero(show); }
-
-    // Written to the autoPause property, the phone's setting too (#208); a test's flow keeps it itself.
-    function keepAutoPause(on as Boolean) as Void { Flow.keepAutoPause(on); }
-
-    // Written to the sounds property, the phone's setting too (#122); a test's flow keeps it itself.
-    function keepSounds(v as Number) as Void { Sounds.keep(v); }
 
     function open(m as FlowMenu, parent as FlowMenu?) as Void {
         m.parent = parent;
@@ -1083,10 +963,10 @@ class FlowMenus {
     }
 
     // The approach's GPS near the head (#113): a cue (#122) and the offer of the head, without pausing, once
-    // a climb. Not while a menu is open (the trigger asks again). True when offered.
+    // a climb. Not while a menu is open, the settings included (the trigger asks again). True when offered.
     function offerHead() as Boolean {
         if (phase() != Tracker.APPROACH || headOffered) { return false; }
-        if (isOpen()) { return false; }
+        if (isOpen() || covered) { return false; }
         if (announced != null) { closeToast(); }
         headOffered = true;
         feed.changed = true;
@@ -1097,11 +977,11 @@ class FlowMenus {
     }
 
     // The GPS near a known point (#52: a landmark, an exit or the top): a cue (#122), the climb paused and the
-    // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open. True
-    // when prompted.
+    // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open,
+    // the settings included (#320). True when prompted.
     function nearLandmark(point as Number) as Boolean {
         if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0 || quieted.indexOf(point) >= 0) { return false; }
-        if (isOpen()) { return false; }
+        if (isOpen() || covered) { return false; }
         if (announced != null) { closeToast(); }
         prompted.add(point);
         pausedAt = point;
@@ -1211,40 +1091,19 @@ class FlowMenus {
         return new FlowMenu(:start, rows);
     }
 
-    // On the approach: go on, onto the ferrata, or end here. On the ferrata: go on, calibrate, or end.
-    // Then Auto Pause (#208), whose choice is the AUTO PAUSE menu (not in Ferrata Demo, which has no
-    // sensors to see a stop by), and Sounds (#122), whose choice is the SOUNDS menu (in Ferrata Demo
-    // too, which makes the head's offer). Either way Discard last, red as End (#158): it asks DISCARD? at once,
-    // as the summary's does.
+    // The climb's operations (#320: Start's menu; the settings are holding Up's, Settings). On the
+    // approach: go on, onto the ferrata, or end here. On the ferrata: go on, calibrate, or end. Then Ask
+    // (#232), whose Start opens the Ask list, and Discard last, red as End (#158): it asks DISCARD? at
+    // once, as the summary's does. The same in Ferrata Demo.
     function pauseMenu() as FlowMenu {
         var rows = !Climb.FERRATA
             ? [new FlowItem(:continue, "Continue approach", Flow.WHITE), startAscentItem(),
                 new FlowItem(:endHere, "End here", Widgets.RED)] as Array<FlowItem>
             : [new FlowItem(:continue, "Continue", Flow.WHITE), new FlowItem(:calibrate, "Calibrate", Flow.SYNC),
                 new FlowItem(:end, "End", Widgets.RED)] as Array<FlowItem>;
-        if (!feed.demo) { rows.add(new FlowItem(:autoChoice, "Auto Pause", Flow.WHITE)); }
-        rows.add(new FlowItem(:soundsChoice, "Sounds", Flow.WHITE));
+        rows.add(askItem());
         rows.add(discardItem());
         return new FlowMenu(:paused, rows);
-    }
-
-    // AUTO PAUSE (#208): On or Off, on the one in use; Start on a row sets it and returns to the pause
-    // menu.
-    function autoPauseMenu() as FlowMenu {
-        var m = new FlowMenu(:autoPause, [new FlowItem(:autoOn, "On", Flow.WHITE),
-            new FlowItem(:autoOff, "Off", Flow.WHITE)] as Array<FlowItem>);
-        m.sel = Flow.autoPause ? 0 : 1;
-        return m;
-    }
-
-    // SOUNDS (#122): On, Prompts only or Off, on the one in use; Start on a row sets it and returns to
-    // the pause menu.
-    function soundsMenu() as FlowMenu {
-        var m = new FlowMenu(:sounds, [new FlowItem(:soundsOn, "On", Flow.WHITE),
-            new FlowItem(:soundsPrompts, "Prompts only", Flow.WHITE),
-            new FlowItem(:soundsOff, "Off", Flow.WHITE)] as Array<FlowItem>);
-        m.sel = Sounds.setting;
-        return m;
     }
 
     function discardItem() as FlowItem {
@@ -1307,18 +1166,15 @@ class FlowMenus {
         return new FlowMenu(:summary, [save, new FlowItem(:resume, "Resume", Flow.WHITE), discardItem()]);
     }
 
-    // RESUME CLIMB? (#54), as DISCARD? asks: Resume first and selected, Discard its pill filled red.
+    // RESUME CLIMB? (#54), as DISCARD? asks: Resume first and selected, Discard red.
     function resumeMenu() as FlowMenu {
-        var drop = new FlowItem(:dropClimb, "Discard", Widgets.RED);
-        drop.fill = true;
-        return new FlowMenu(:resume, [new FlowItem(:resumeClimb, "Resume", Flow.WHITE), drop]);
+        return new FlowMenu(:resume, [new FlowItem(:resumeClimb, "Resume", Flow.WHITE),
+            new FlowItem(:dropClimb, "Discard", Widgets.RED)]);
     }
 
-    // DISCARD is the one destructive row: its pill filled red.
+    // DISCARD?: No first and selected, Discard red, as every other row looks (#320: none filled).
     function confirmMenu() as FlowMenu {
-        var yes = new FlowItem(:yes, "Discard", Widgets.RED);
-        yes.fill = true;
-        return new FlowMenu(:confirm, [new FlowItem(:no, "No", Flow.WHITE), yes]);
+        return new FlowMenu(:confirm, [new FlowItem(:no, "No", Flow.WHITE), new FlowItem(:yes, "Discard", Widgets.RED)]);
     }
 
     function pointName(i as Number) as String { return feed.route.points[i]["name"] as String; }

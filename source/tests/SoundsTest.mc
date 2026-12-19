@@ -205,42 +205,29 @@ module SoundsTest {
         return true;
     }
 
-    // ---------------------------------------------------------------- the pause menu's SOUNDS
+    // ---------------------------------------------------------------- the settings menu's Sounds
 
-    // The pause menu's Sounds opens SOUNDS, On, Prompts only or Off, on the one in use; Start on a row
-    // sets it and returns to the pause menu, the climb still paused. In Ferrata Demo too.
+    // The settings menu's Sounds (#320), its value its second line: its choices On, Prompts only or Off,
+    // the one in use selected; Start on one sets it. In Ferrata Demo too.
     (:test)
-    function soundsInThePauseMenu(logger as Logger) as Boolean {
+    function soundsInTheSettings(logger as Logger) as Boolean {
         var was = Sounds.setting;
         Sounds.setting = Sounds.ON;
         try {
-            var f = FlowTest.ascentAt(120.0);
-            f.press(:start);
-            FlowTest.choose(f, :soundsChoice);
-            var m = f.menu as FlowMenu;
-            Test.assertEqualMessage(m.id, :sounds, "SOUNDS");
-            Test.assertMessage(FlowTest.rows(m, [:soundsOn, :soundsPrompts, :soundsOff]), "On, Prompts only, Off: " + FlowTest.ids(m));
-            Test.assertEqualMessage(m.items[1].label, "Prompts only", "Prompts only");
-            Test.assertEqualMessage(m.sel, 0, "On selected, the one in use");
-            Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn");
-            FlowTest.choose(f, :soundsPrompts);
+            var st = new TestSettings(false), row = st.rows()[1];
+            Test.assertMessage(row.id == :sounds && "Sounds".equals(row.label), "Sounds, second");
+            Test.assertMessage("On".equals(row.sub), "On: " + row.sub);
+            Test.assertEqualMessage(st.select(row), :choices, "Start opens its choices");
+            Test.assertEqualMessage(st.choices(:sounds).toString(), ["On", "Prompts only", "Off"].toString(), "On, Prompts only, Off");
+            Test.assertEqualMessage(st.inUse(:sounds), 0, "On selected, the one in use");
+            st.pick(:sounds, 1);
             Test.assertEqualMessage(Sounds.setting, Sounds.PROMPTS, "Prompts only");
-            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "back to the pause menu");
-            Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "still paused");
-            FlowTest.choose(f, :soundsChoice);
-            Test.assertEqualMessage((f.menu as FlowMenu).sel, 1, "Prompts only selected");
-            f.press(:back);
-            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "Back: the pause menu");
-            Test.assertEqualMessage(Sounds.setting, Sounds.PROMPTS, "as it was");
-            FlowTest.choose(f, :soundsChoice);
-            FlowTest.choose(f, :soundsOff);
+            Test.assertMessage("Prompts only".equals(st.rows()[1].sub), "the row with it");
+            Test.assertEqualMessage(st.inUse(:sounds), 1, "Prompts only selected");
+            st.pick(:sounds, 2);
             Test.assertEqualMessage(Sounds.setting, Sounds.OFF, "Off");
-
-            var d = new UnitsFlow(new TestFeed(RouteTest.demo(), true, false), false);
-            d.feed.start(:head);
-            d.press(:start);
-            FlowTest.choose(d, :soundsChoice);
-            Test.assertEqualMessage((d.menu as FlowMenu).sel, 2, "in the demo too, Off selected");
+            var d = new TestSettings(true);
+            Test.assertMessage(d.rows()[1].id == :sounds && "Off".equals(d.rows()[1].sub), "in the demo too, Off");
         } finally {
             Sounds.setting = was;
         }

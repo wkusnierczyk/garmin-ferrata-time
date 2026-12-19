@@ -17,24 +17,6 @@ class UnitsFlow extends FlowMenus {
 
     function feet() as Boolean { return ft; }
 
-    // About's page (#311), counted: a test cannot push a view.
-    var abouts as Number = 0;
-
-    function showAbout() as Void { abouts++; }
-
-    // The grade scale (#58), not kept in the watch's storage.
-    function keepGradeScale(k as Boolean) as Void { Widgets.kScale = k; }
-
-    // Page 20's choice, not kept in the watch's storage. Premium's, as the page is (#295).
-    (:premium)
-    function keepShowZero(show as Boolean) as Void { Numbers.showZero = show; }
-
-    // Auto Pause's (#208), the same.
-    function keepAutoPause(on as Boolean) as Void { Flow.autoPause = on; }
-
-    // Sounds' (#122), the same.
-    function keepSounds(v as Number) as Void { Sounds.setting = v; }
-
     // The cues (FlowMenus.cue, #122), the moments in turn, and the buzzes among them, counted, not
     // felt or heard: neither the vibration nor the tone can be measured (#218).
     var cues as Array<Number> = [] as Array<Number>;
