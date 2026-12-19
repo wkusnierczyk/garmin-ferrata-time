@@ -2,7 +2,7 @@
 
 Status: built from the mock and page 20 (2026-11-30, #69); the owner's check on the watch to come  
 Reference mock: `design/demo/page-21.html` (the pages mock; page 21 was 12 before #112)  
-Code: `source/Numbers.mc` (`perGrade`, `gained`), shared with page 20; its menu `source/FlowMenus.mc` (`openPageMenu`)
+Code: `source/Numbers.mc` (`perGrade`, `gained`), shared with page 20; its setting, Rows at 0, `source/Settings.mc` (#320)
 
 The height gained in each grade so far, after page 20 (`design/page-20.md`); pages 22 and 23 (`design/page-22.md`) follow it. Page 20 says where the time went; page 21 where the height came from.
 

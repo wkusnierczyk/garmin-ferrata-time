@@ -83,9 +83,10 @@ module FlowDraw {
     }
 
     // Whether the screen has the pause symbol at the top: every paused screen but the pause menu, whose
-    // title it is (the view draws it over the pages).
+    // title it is (the view draws it over the pages), and voice mode's, which draw their own mark there
+    // and now always show over a pause (#320: Ask is the pause menu's).
     function banded(f as FlowMenus) as Boolean {
-        return f.feed.paused() && !onPauseMenu(f);
+        return f.feed.paused() && !onPauseMenu(f) && !f.voiceUp();
     }
 
     // Whether the pause menu itself is on the screen. (One test a line: the type checker, as in
@@ -205,7 +206,9 @@ module FlowDraw {
             if (i < 0 || i >= m.items.size()) { continue; }
             var it = m.items[i], tag = it.premium ? "Premium" : it.sub;
             if (r == 0) {
-                d.roundRect(BAR_X, fy - BAR_H / 2, BAR_W, BAR_H, BAR_W / 2, Flow.WHITE);
+                // Kept off the bezel where the row is low (the summary's).
+                var bx = edge(fy + BAR_H / 2) + 0.01;
+                d.roundRect(bx > BAR_X ? bx : BAR_X, fy - BAR_H / 2, BAR_W, BAR_H, BAR_W / 2, Flow.WHITE);
                 // Voice mode's rows (#232): the microphone after the label, in the row's colour.
                 var mic = it.id == :speak || it.id == :askChoice;
                 var k = label(d, it, r, LABEL, 1 - edge(fy) - 0.07 - ROW_X - (mic ? 0.07 : 0.0));

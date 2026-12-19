@@ -211,6 +211,7 @@ module AskTest {
         eq(Ask.state, Ask.ANSWER, "the answer shows");
         eq(Ask.title, "NEXT", "to Next");
         Test.assertMessage(f.feed.paused(), "the climb still paused");
+        Test.assertMessage(!FlowDraw.banded(f), "no pause symbol over the answer's mark");
         Test.assertMessage(!Ask.spoken && f.sent.size() == 0, "no phone app listening: nothing sent");
         Test.assertMessage(f.onScreen(), "over the pages");
         Test.assertMessage(f.press(:down) && !Ask.up() && !f.onScreen(), "a key closes it, back to the pages");

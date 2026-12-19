@@ -2,7 +2,7 @@
 
 Status: ported from the mock and the demo's scratch port (2026-11-28, #68); the time counted by the tracker since #171; the owner's check on the watch to come  
 Reference mock: `design/demo/page-20.html` (the pages mock; page 20 was 11 before #112)  
-Code: `source/Numbers.mc` (`perGrade`, `timeIn`), the count `source/Tracker.mc` (`gradeS`), its menu `source/FlowMenus.mc` (`openPageMenu`)
+Code: `source/Numbers.mc` (`perGrade`, `timeIn`), the count `source/Tracker.mc` (`gradeS`), its setting, Rows at 0, `source/Settings.mc` (#320)
 
 The time spent in each grade so far, after pages 16 to 19 and 16L to 19L (`design/page-16.md`); page 21 (`design/page-21.md`) follows it.
 
