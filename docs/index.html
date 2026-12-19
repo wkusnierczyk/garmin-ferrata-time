@@ -614,32 +614,32 @@ function pauseMark(cx, cy, r) {
   return `<rect x="${(cx - g - bw).toFixed(1)}" y="${(cy - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${(bw * .25).toFixed(1)}" fill="${PAUSE_BLUE}"/>` +
     `<rect x="${(cx + g).toFixed(1)}" y="${(cy - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${(bw * .25).toFixed(1)}" fill="${PAUSE_BLUE}"/>`;
 }
-// The menus in the look of the watch's own (#320; source/FlowDraw.mc rows): the selected row between two
-// dim rules, a white bar at its left, its label left-aligned in its colour; the rows above and below
-// smaller and white; a scroll arc on the right.
-function menuRows(m, yc) {
+// The menus in the look and sizes of the watch's own (#320; source/FlowDraw.mc rows): the watch's menu
+// font for every row, a row a third of the screen tall, the selected one centred with a white bar at
+// its left and its label in its colour, the others white, no rules; the title as the row above the
+// first, in the smaller font; a scroll arc on the right.
+const SYS = '"Roboto", "Helvetica Neue", Arial, sans-serif', ROW_H = .315;
+function menuRows(m, yc, beside = true) {
   const edge = y => P(.5) - chord(y) / 2;
   let s = "";
-  for (const y of [yc - P(.1), yc + P(.1)]) s += `<line x1="${edge(y).toFixed(1)}" x2="${(W - edge(y)).toFixed(1)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${C.dim}" stroke-width="${P(.004).toFixed(1)}"/>`;
   for (let r = -1; r <= 1; r++) {
+    if (r !== 0 && !beside) continue;
     const i = m.sel + r; if (i < 0 || i >= m.items.length) continue;
-    const it = m.items[i], colour = it.kind ? KIND[it.kind] : it.colour;
+    const it = m.items[i], colour = r === 0 ? (it.kind ? KIND[it.kind] : it.colour) : C.white;
+    const y = yc + r * P(ROW_H), ly = it.sub ? y - P(.064) : y, fs = P(.075);
+    const x = Math.max(P(.085), edge(ly + fs * .36) + P(.02)), mic = r === 0 && it.id === "ask";
     if (r === 0) {
-      const bx = Math.max(P(.075), edge(yc + P(.075)) + P(.01));
-      s += `<rect x="${bx.toFixed(1)}" y="${(yc - P(.075)).toFixed(1)}" width="${P(.018).toFixed(1)}" height="${P(.15).toFixed(1)}" rx="${P(.009).toFixed(1)}" fill="${C.white}"/>`;
-      const mic = it.id === "ask", ly = it.sub ? yc - P(.03) : yc, fs = Math.min(P(.085), (W - edge(yc) - P(.21) - (mic ? P(.07) : 0)) / (measure(it.label, 700, DISPLAY) / 100));
-      s += text(P(.14), ly, it.label, fs, colour, { weight: 700, anchor: "start" });
-      if (mic) {
-        // Voice mode's microphone after the label (Symbols.mic): a capsule, its cradle and stem.
-        const k = P(.042), cx = P(.14) + measure(it.label, 700, DISPLAY) * fs / 100 + P(.045), cy = ly + P(.005);
-        s += `<rect x="${(cx - k * .28).toFixed(1)}" y="${(cy - k * .9).toFixed(1)}" width="${(k * .56).toFixed(1)}" height="${(k * 1.15).toFixed(1)}" rx="${(k * .28).toFixed(1)}" fill="${colour}"/>`;
-        s += `<path d="M${(cx - k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} A${(k * .55).toFixed(1)},${(k * .55).toFixed(1)} 0 0 0 ${(cx + k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} M${cx.toFixed(1)},${(cy + k * .45).toFixed(1)} V${(cy + k * .75).toFixed(1)}" fill="none" stroke="${colour}" stroke-width="${(k * .13).toFixed(1)}" stroke-linecap="round"/>`;
-      }
-      if (it.sub) s += text(P(.14), yc + P(.048), it.sub, P(.05), C.grey, { weight: 600, anchor: "start" });
-    } else {
-      const y = yc + r * P(.19), x = Math.max(P(.14), edge(y) + P(.04));
-      s += text(x, y, it.label, P(.06), C.white, { weight: 700, anchor: "start", max: W - edge(y) - P(.08) - x });
+      const bx = Math.max(P(.06), edge(y + P(.1075)) + P(.01));
+      s += `<rect x="${bx.toFixed(1)}" y="${(y - P(.1075)).toFixed(1)}" width="${P(.01).toFixed(1)}" height="${P(.215).toFixed(1)}" rx="${P(.005).toFixed(1)}" fill="${C.white}"/>`;
     }
+    s += text(x, ly, it.label, fs, colour, { weight: 700, anchor: "start", font: SYS, max: W - edge(ly) - P(.07) - x - (mic ? P(.07) : 0) });
+    if (mic) {
+      // Voice mode's microphone after the label (Symbols.mic): a capsule, its cradle and stem.
+      const k = P(.042), cx = x + measure(it.label, 700, SYS) * fs / 100 + P(.045), cy = ly + P(.005);
+      s += `<rect x="${(cx - k * .28).toFixed(1)}" y="${(cy - k * .9).toFixed(1)}" width="${(k * .56).toFixed(1)}" height="${(k * 1.15).toFixed(1)}" rx="${(k * .28).toFixed(1)}" fill="${colour}"/>`;
+      s += `<path d="M${(cx - k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} A${(k * .55).toFixed(1)},${(k * .55).toFixed(1)} 0 0 0 ${(cx + k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} M${cx.toFixed(1)},${(cy + k * .45).toFixed(1)} V${(cy + k * .75).toFixed(1)}" fill="none" stroke="${colour}" stroke-width="${(k * .13).toFixed(1)}" stroke-linecap="round"/>`;
+    }
+    if (it.sub) s += text(x, y + P(.065), it.sub, P(.064), C.grey, { weight: 700, anchor: "start", font: SYS });
   }
   const n = m.items.length, seg = 50 / n, a0 = 25 - seg * (m.sel + 1), r = P(.472);
   const arc = (from, to, c) => {
@@ -650,15 +650,25 @@ function menuRows(m, yc) {
   s += arc(25, -25, C.dim) + arc(a0 + seg - .8, a0 + .8, C.white);
   return s;
 }
+// A menu's title in the menu's smaller font, in parts [text, colour], centred at y.
+function menuTitle(parts, y) {
+  const fs = P(.064), ws = parts.map(([t]) => measure(t, 700, SYS) * fs / 100);
+  let x = P(.5) - ws.reduce((a, b) => a + b, 0) / 2, s = "";
+  parts.forEach(([t, c], i) => { s += text(x, y, t, fs, c, { weight: 700, anchor: "start", font: SYS }); x += ws[i]; });
+  return s;
+}
 function menuApp(m) {
   let s = `<rect width="${W}" height="${W}" fill="#000"/>`;
-  if (m.title === "HEAD") s += titleParts([["HEAD", C.exit, 700], ["?", C.grey, 700]], P(.17), P(.06));
-  else if (m.title === "START") s += titleParts([["START", C.white, 700], [" at", C.grey, 600]], P(.17), P(.06));
-  else if (m.title === "DISCARD?") s += titleParts([["DISCARD", C.white, 700], ["?", C.grey, 700]], P(.17), P(.06));
-  else if (m.title === "END") s += titleParts([["END", C.white, 700], [" at", C.grey, 600]], P(.17), P(.06));
-  else if (m.title === "CALIBRATE") s += titleParts([["CALIBRATE", C.white, 700], [" at", C.grey, 600]], P(.17), P(.06));
-  else if (m.title === "LANDMARKS") s += titleParts([["at ", C.grey, 600], ["LANDMARK", C.white, 700]], P(.17), P(.06));
-  else s += m.title === "PAUSED" ? pauseMark(P(.5), P(.17), P(.055)) : titleParts([[m.title, C.white, 700]], P(.17), P(.06));
+  const ty = P(.5 - (m.sel + 1) * ROW_H);
+  if (ty > 0) {
+    if (m.title === "HEAD") s += menuTitle([["HEAD", C.exit], ["?", C.grey]], ty);
+    else if (m.title === "START") s += menuTitle([["START", C.white], [" at", C.grey]], ty);
+    else if (m.title === "DISCARD?") s += menuTitle([["DISCARD", C.white], ["?", C.grey]], ty);
+    else if (m.title === "END") s += menuTitle([["END", C.white], [" at", C.grey]], ty);
+    else if (m.title === "CALIBRATE") s += menuTitle([["CALIBRATE", C.white], [" at", C.grey]], ty);
+    else if (m.title === "LANDMARKS") s += menuTitle([["at ", C.grey], ["LANDMARK", C.white]], ty);
+    else s += m.title === "PAUSED" ? pauseMark(P(.5), ty, P(.055)) : menuTitle([[m.title, C.white]], ty);
+  }
   return s + menuRows(m, P(.5));
 }
 const MARK_R = .435, MARK_BOX = .085;
@@ -717,7 +727,7 @@ function summaryScreen(m) {
   const p = place();
   const climbed = S.from === "APPROACH" ? 0 : Math.round(p.u);
   let s = `<rect width="${W}" height="${W}" fill="#000"/>`;
-  s += titleParts([["DAUBENHORN", C.white, 700]], P(.17), P(.06));
+  s += menuTitle([["DAUBENHORN", C.white]], P(.17));
   const items = [["ascent", climbed, "m"], ["watch", clock(S.timer), ""], ["drift", `${S.drift >= 0 ? "+" : ""}${S.drift}`, "m"]];
   let fs = P(.085), sym, ufs, sg, ig, ug;
   const size = f => { fs = f; sym = fs * .87; ufs = fs * .616; sg = fs * .153; ig = fs * .53; ug = fs * .082; };
@@ -736,7 +746,7 @@ function summaryScreen(m) {
     x += w(it) + ig;
   }
   s += `<line x1="${P(.18)}" x2="${P(.82)}" y1="${P(.45)}" y2="${P(.45)}" stroke="#333" stroke-width="1.5"/>`;
-  s += menuRows(m, P(.69));
+  s += menuRows(m, P(.69), false);
   return s;
 }
 // The screen's name; a page is "Page N", its number in the app.
