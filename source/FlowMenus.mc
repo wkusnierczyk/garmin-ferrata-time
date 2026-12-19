@@ -6,7 +6,7 @@ import Toybox.Lang;
 
 // One row of a menu: what it does (its id, and the point it calibrates at or ends at, -1 for none),
 // its label, one line (#121), and its colour, its label's while selected (#320: no row filled). The
-// label as drawn, cut to its room, and its size, at each place it is drawn (a row from the selected
+// label as drawn, cut to its room in the menu font, at each place it is drawn (a row from the selected
 // one, -2 to 2), worked out once (FlowDraw). The settings menu's rows are these too (Settings, #320).
 class FlowItem {
 
@@ -21,7 +21,6 @@ class FlowItem {
     // (#320).
     var sub as String? = null;
     var shown as Array<String?> = new Array<String?>[5];
-    var fonts as Array<Number> = [0, 0, 0, 0, 0] as Array<Number>;
 
     function initialize(i as Symbol, l as String, c as Number) {
         id = i;

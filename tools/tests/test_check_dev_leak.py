@@ -69,9 +69,10 @@ def test_a_comment_naming_dev_is_no_path(tree):
 
 def test_the_strings_are_read_from_dev():
     strings = leak.markers()
-    # The storage key (a constant) and the switch row's value lines (six characters or more); not what
-    # ALLOWED lets a production build hold, nor what dev's tests hold, nor the build's name, checked apart.
-    assert {"devLite", "as Premium", "as Lite"} <= set(strings)
+    # The storage key (a constant); not what ALLOWED lets a production build hold (the switch row's value
+    # lines, the editions' names since #320), nor what dev's tests hold, nor the build's name, checked apart.
+    assert "devLite" in set(strings)
+    assert "Premium" not in strings and "Lite" not in strings
     assert "Ferrata Dev" not in strings
     assert not set(leak.ALLOWED) & set(strings)
     assert len(strings) >= leak.MIN_MARKERS

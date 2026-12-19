@@ -132,49 +132,54 @@ module FlowDraw {
             new SymRow(:watch, Flow.hours(Math.round(minutes > 0 ? minutes : 0).toNumber()), ""), to] as Array<SymRow>, 0.44);
     }
 
-    // A menu (#320; the mock-up mocks/menus, its new look, as the watch's standard menu draws one): its
-    // title (the pause menu's the pause symbol), smaller and higher than the other screens' (MENU_TITLE_Y),
-    // then the rows (rows), the selected one in the middle.
+    // A menu (#320; the mock-up mocks/menus, its new look, sized as the watch's standard menu, Menu2,
+    // draws one): its rows (rows), the selected one in the middle, and its title as the row above the
+    // first, in the menu font's smaller size, so that it scrolls away with the rows above the selected
+    // one, as Menu2's does (the pause menu's title is the pause symbol).
     function menu(d as Draw, m as FlowMenu) as Void {
-        var id = m.id;
-        if (id == :paused) {
-            Symbols.pause(d, 0.5, MENU_TITLE_Y, 0.055);
-        } else if (id == :head) {
-            menuTitle(d, [["HEAD", Widgets.GREEN, true], ["?", Flow.GREY, true]]);
-        } else if (id == :confirm) {
-            menuTitle(d, [["DISCARD", Flow.WHITE, true], ["?", Flow.GREY, true]]);
-        } else if (id == :resume) {
-            menuTitle(d, [["RESUME CLIMB", Flow.WHITE, true], ["?", Flow.GREY, true]]);
-        } else if (id == :landmarks) {
-            menuTitle(d, [["at ", Flow.GREY, false], ["LANDMARK", Flow.WHITE, true]]);
-        } else if (id == :routes) {
-            menuTitle(d, [["ROUTES", Flow.WHITE, true]]);
-        } else if (id == :ask) {
-            menuTitle(d, [["ASK", Flow.WHITE, true]]);
-        } else {
-            menuTitle(d, [[id == :start ? "START" : (id == :end ? "END" : "CALIBRATE"), Flow.WHITE, true],
-                [" at", Flow.GREY, false]]);
+        var ty = 0.5 - (m.sel + 1) * ROW_H;
+        if (ty > 0) {
+            var id = m.id;
+            if (id == :paused) {
+                Symbols.pause(d, 0.5, ty, 0.055);
+            } else if (id == :head) {
+                menuTitle(d, [["HEAD", Widgets.GREEN], ["?", Flow.GREY]], ty);
+            } else if (id == :confirm) {
+                menuTitle(d, [["DISCARD", Flow.WHITE], ["?", Flow.GREY]], ty);
+            } else if (id == :resume) {
+                menuTitle(d, [["RESUME CLIMB", Flow.WHITE], ["?", Flow.GREY]], ty);
+            } else if (id == :landmarks) {
+                menuTitle(d, [["at ", Flow.GREY], ["LANDMARK", Flow.WHITE]], ty);
+            } else if (id == :routes) {
+                menuTitle(d, [["ROUTES", Flow.WHITE]], ty);
+            } else if (id == :ask) {
+                menuTitle(d, [["ASK", Flow.WHITE]], ty);
+            } else {
+                menuTitle(d, [[id == :start ? "START" : (id == :end ? "END" : "CALIBRATE"), Flow.WHITE],
+                    [" at", Flow.GREY]], ty);
+            }
         }
-        rows(d, m, 0.5);
+        rows(d, m, 0.5, true);
     }
 
-    // The menus' places and sizes (#320, the mock-up's): the title's middle and size; the rules 0.1 above
-    // and below the selected row's middle, dim; the white bar at its left; the labels' left edge, the
-    // selected one's size and the rows beside it, ROW_PITCH away; the second lines' sizes; the scroll
-    // arc's radius, the degrees it spans by three o'clock, and its pen.
-    const MENU_TITLE_Y = 0.17;
-    const MENU_TITLE = 0.06;
-    const BAND = 0.1;
-    const RULE = 0.004;
-    const BAR_X = 0.075;
-    const BAR_W = 0.018;
-    const BAR_H = 0.15;
-    const ROW_X = 0.14;
-    const ROW_PITCH = 0.19;
-    const LABEL = 0.085;
-    const NEAR = 0.06;
-    const TAG = 0.05;
-    const NEAR_TAG = 0.042;
+    // The menus' sizes and places (#320), as Menu2 draws them in the simulator's device definitions
+    // (simulator.json, layouts.menu2; measured on the epix Pro 47 mm, the fenix 7X and the fenix 7S):
+    // the labels in the watch's own fonts, the menu font (small) for every row, selected or not, and
+    // its smaller one (tiny) for the second lines and the title; a row a third of the screen tall,
+    // ROW_H (131 of 416 px, 87 of 280, 80 of 240), the selected one centred on the screen; the labels'
+    // left edge, ROW_X (36 of 416, 22 of 280, 20 of 240), a label with a second line SUB_UP above the
+    // row's middle and the second line SUB_DOWN below it; the white bar at the selected row's left,
+    // BAR_X, BAR_W and BAR_H (25 to 29 by 91 of 416, 14 to 17 by 60 of 280). No rules between rows.
+    // The scroll arc's radius, the degrees it spans by three o'clock, and its pen.
+    const LABEL_FONT = Graphics.FONT_SMALL;
+    const SUB_FONT = Graphics.FONT_TINY;
+    const ROW_H = 0.315;
+    const ROW_X = 0.085;
+    const SUB_UP = 0.064;
+    const SUB_DOWN = 0.065;
+    const BAR_X = 0.06;
+    const BAR_W = 0.01;
+    const BAR_H = 0.215;
     const SCROLL_R = 0.472;
     const SCROLL_SPAN = 50.0;
     const SCROLL_PEN = 0.012;
@@ -191,45 +196,36 @@ module FlowDraw {
     (:lite)
     function voice(d as Draw, f as FlowMenus) as Boolean { return false; }
 
-    // A menu's rows (#320, the owner's picks on the mock-up): the selected one's middle at fy, between
-    // two dim rules, a white bar at its left, its label left-aligned, bold, in the row's colour; every
-    // other row white. A second line, Lite's Premium tag (#255, #295) or the row's own, grey under the
-    // label, which rises to make room. The row above and the row below, smaller; a scroll arc on the
-    // right, the selected row's part of it white. No pill and no row filled, Discard as any other. A
-    // label too wide for its room is drawn smaller, down to 0.8 of its size, then cut with an ellipsis,
-    // once (label).
-    function rows(d as Draw, m as FlowMenu, fy as Float) as Void {
-        rule(d, fy - BAND);
-        rule(d, fy + BAND);
+    // A menu's rows (#320, the owner's picks on the mock-up, sized as Menu2's): the selected one's middle
+    // at fy, a white bar at its left, its label left-aligned in the row's colour; every other row white,
+    // in the same font, ROW_H apart (only the selected one when beside is false: the summary's, whose
+    // figures take the room above). A second line, Lite's Premium tag (#255, #295) or the row's own, grey
+    // under the label, which rises to make room. A scroll arc on the right, the selected row's part of
+    // it white. No pill, no rule and no row filled, Discard as any other. A label too wide for its room
+    // is cut with an ellipsis, once (label).
+    function rows(d as Draw, m as FlowMenu, fy as Float, beside as Boolean) as Void {
+        var lf = LABEL_FONT, sf = SUB_FONT;
         for (var r = -1; r <= 1; r++) {
+            if (r != 0 && !beside) { continue; }
             var i = m.sel + r;
             if (i < 0 || i >= m.items.size()) { continue; }
             var it = m.items[i], tag = it.premium ? "Premium" : it.sub;
+            var y = fy + r * ROW_H, ly = tag != null ? y - SUB_UP : y;
+            // Clear of the round edge at the label's foot, where the row is low.
+            var x = edge(ly + d.capHeight(lf) / 2) + 0.02;
+            if (x < ROW_X) { x = ROW_X; }
+            // Voice mode's rows (#232): the microphone after the selected label, in the row's colour.
+            var mic = r == 0 && (it.id == :speak || it.id == :askChoice);
+            var str = label(d, it, r, 1 - edge(ly) - 0.07 - x - (mic ? 0.07 : 0.0));
             if (r == 0) {
-                // Kept off the bezel where the row is low (the summary's).
-                var bx = edge(fy + BAR_H / 2) + 0.01;
-                d.roundRect(bx > BAR_X ? bx : BAR_X, fy - BAR_H / 2, BAR_W, BAR_H, BAR_W / 2, Flow.WHITE);
-                // Voice mode's rows (#232): the microphone after the label, in the row's colour.
-                var mic = it.id == :speak || it.id == :askChoice;
-                var k = label(d, it, r, LABEL, 1 - edge(fy) - 0.07 - ROW_X - (mic ? 0.07 : 0.0));
-                var ly = tag != null ? fy - 0.03 : fy, str = it.shown[2] as String;
-                d.textCapMiddle(ROW_X, ly, font(d, true, k), str, it.colour, LEFT);
-                if (mic) { Symbols.mic(d, ROW_X + width(d, true, k, str) + 0.045, ly + 0.005, 0.042, it.colour); }
-                if (tag != null) { d.textCapMiddle(ROW_X, fy + 0.048, font(d, false, size(false, TAG)), tag, Flow.GREY, LEFT); }
-            } else {
-                var y = fy + r * ROW_PITCH, x = edge(y) + 0.04;
-                if (x < ROW_X) { x = ROW_X; }
-                var k = label(d, it, r, NEAR, 1 - edge(y) - 0.08 - x);
-                d.textCapMiddle(x, tag != null ? y - 0.022 : y, font(d, true, k), it.shown[r + 2] as String, Flow.WHITE, LEFT);
-                if (tag != null) { d.textCapMiddle(x, y + 0.032, font(d, false, size(false, NEAR_TAG)), tag, Flow.GREY, LEFT); }
+                var bx = edge(y + BAR_H / 2) + 0.01;
+                d.roundRect(bx > BAR_X ? bx : BAR_X, y - BAR_H / 2, BAR_W, BAR_H, BAR_W / 2, Flow.WHITE);
             }
+            d.textCapMiddle(x, ly, lf, str, r == 0 ? it.colour : Flow.WHITE, LEFT);
+            if (mic) { Symbols.mic(d, x + d.width(lf, str) + 0.045, ly + 0.005, 0.042, it.colour); }
+            if (tag != null) { d.textCapMiddle(x, y + SUB_DOWN, sf, tag, Flow.GREY, LEFT); }
         }
         scroll(d, m.sel, m.items.size());
-    }
-
-    // A rule across the round screen at y.
-    function rule(d as Draw, y as Float) as Void {
-        d.line(edge(y), y, 1 - edge(y), y, Flow.DIM, RULE);
     }
 
     // The scroll arc by three o'clock: SCROLL_SPAN degrees, dim, cut into a part per row, the selected
@@ -319,7 +315,7 @@ module FlowDraw {
     // baseline; a rule; then Save, Resume and Discard, the menu's rows lower.
     function summary(d as Draw, f as FlowMenus, m as FlowMenu) as Void {
         var t = f.feed.tracker, ft = f.feet();
-        menuTitle(d, [[f.feed.route.name.toUpper(), Flow.WHITE, true]]);
+        menuTitle(d, [[f.feed.route.name.toUpper(), Flow.WHITE]], SUMMARY_TITLE_Y);
         var line = m.line;
         if (line == null || line.ft != ft) {
             var climbed = Climb.FERRATA ? t.state().climbed() : 0;
@@ -340,12 +336,15 @@ module FlowDraw {
             x += line.w[i] + ig;
         }
         d.line(0.18, LINE_Y + 0.11, 0.82, LINE_Y + 0.11, 0x333333, 0.0036);
-        rows(d, m, SUMMARY_Y);
+        rows(d, m, SUMMARY_Y, false);
     }
 
-    // The summary's rows: the selected one's middle (#320), lower than the mock-up's 0.66, so that the
-    // row above clears the rule under the line, which stays where the owner approved its size.
+    // The summary's row: the selected one alone (#320; a Menu2 row's height would put the one above on
+    // the figures and the one below off the screen), its middle under the rule; the scroll arc says
+    // which of the three it is.
     const SUMMARY_Y = 0.69;
+    // Its title, the route's name, as a menu's, above the figures.
+    const SUMMARY_TITLE_Y = 0.17;
 
     // The summary's line (owner, 2026-11-26): its middle at LINE_Y, the figures at 0.085 of the width,
     // the symbols 0.87 of them, the units 0.616, the gaps after a symbol, between the items and before a
@@ -437,9 +436,22 @@ module FlowDraw {
         titleAt(d, parts, TITLE_Y, TITLE);
     }
 
-    // A menu's title (#320): the same, at the menus' place and size.
-    function menuTitle(d as Draw, parts as Array<Array>) as Void {
-        titleAt(d, parts, MENU_TITLE_Y, MENU_TITLE);
+    // A menu's title (#320), as Menu2's: in parts, each [text, colour], in the menu's smaller font
+    // (SUB_FONT), centred at y, cut with an ellipsis where the round screen is too narrow there.
+    function menuTitle(d as Draw, parts as Array<Array>, y as Float) as Void {
+        var f = SUB_FONT, total = 0.0;
+        for (var i = 0; i < parts.size(); i++) { total += d.width(f, parts[i][0] as String); }
+        var max = chord(y) * 0.85;
+        if (total > max && parts.size() == 1) {
+            d.textCapCentre(0.5, y, f, cut(d, f, parts[0][0] as String, max), parts[0][1] as Number);
+            return;
+        }
+        var x = 0.5 - total / 2;
+        for (var i = 0; i < parts.size(); i++) {
+            var str = parts[i][0] as String;
+            d.textCapMiddle(x, y, f, str, parts[i][1] as Number, LEFT);
+            x += d.width(f, str);
+        }
     }
 
     // A title in parts centred at y, its bold part at share's size or narrowed.
@@ -584,16 +596,15 @@ module FlowDraw {
         return (t.substring(0, 1) as String) + "…";
     }
 
-    // A menu row's label, as written (#320: not in capitals), at row r from the selected one: its size,
-    // its text kept in the row (shown).
-    function label(d as Draw, it as FlowItem, r as Number, share as Float, max as Float) as Number {
-        var i = r + 2;
-        if (it.shown[i] == null) {
-            var k = shrink(d, share, it.label, max);
-            it.shown[i] = k[1] as String;
-            it.fonts[i] = k[0] as Number;
+    // A menu row's label, as written (#320: not in capitals), at row r from the selected one: in the menu
+    // font, cut with an ellipsis to max, measured once and kept in the row (shown).
+    function label(d as Draw, it as FlowItem, r as Number, max as Float) as String {
+        var i = r + 2, shown = it.shown[i];
+        if (shown == null) {
+            shown = cut(d, LABEL_FONT, it.label, max);
+            it.shown[i] = shown;
         }
-        return it.fonts[i];
+        return shown;
     }
 
     // Bold text in max: at the size nearest share, or smaller down to 0.8 of it, then cut with an

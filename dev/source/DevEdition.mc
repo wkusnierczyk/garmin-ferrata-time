@@ -29,7 +29,7 @@ module DevEdition {
 
     // The row's value line: the way the switch is.
     function state() as String {
-        return lite() ? "as Lite" : "as Premium";
+        return lite() ? "Lite" : "Premium";
     }
 
     // The settings menu's Edition row (Settings.switchRows), its second line the way the switch is.

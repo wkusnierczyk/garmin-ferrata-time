@@ -1094,12 +1094,11 @@ module FlowTest {
         FlowDraw.draw(d, f);
         var cut = m.items[0].shown[2] as String;
         Test.assertMessage(cut.find("…") == cut.length() - 1, "the selected label cut: " + cut);
+        // In the menu font (#320, Menu2's), the selected row's room from the labels' edge to the arc's.
         var room = 1 - FlowDraw.edge(0.5) - 0.07 - FlowDraw.ROW_X;
-        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[0].fonts[2]), cut) <= room, "within its room");
-        var below = m.items[1].shown[3] as String, y = 0.5 + FlowDraw.ROW_PITCH, x = FlowDraw.edge(y) + 0.04;
-        if (x < FlowDraw.ROW_X) { x = FlowDraw.ROW_X; }
-        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[1].fonts[3]), below) <= 1 - FlowDraw.edge(y) - 0.08 - x,
-            "the row below within the screen");
+        Test.assertMessage(d.width(FlowDraw.LABEL_FONT, cut) <= room, "within its room");
+        var below = m.items[1].shown[3] as String, y = 0.5 + FlowDraw.ROW_H;
+        Test.assertMessage(d.width(FlowDraw.LABEL_FONT, below) <= FlowDraw.chord(y), "the row below within the screen");
         var pill = m.items[0].shown;
         pill[2] = "KEPT";
         FlowDraw.draw(d, f);
