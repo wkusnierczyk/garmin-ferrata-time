@@ -64,9 +64,8 @@ module DevEditionTest {
             Test.assertEqualMessage(s.select(it), :flipped, "Start flips it");
             Test.assertMessage(!Edition.isPremium() && "as Lite".equals(SettingsMenu.second(it)), "flipped to Lite, the row with it");
             rows = s.rows();
-            var zero = (Numbers.showZero ? "Show" : "Hide") + " · Premium";
-            Test.assertMessage(rows[n - 3].premium && zero.equals(SettingsMenu.second(rows[n - 3])),
-                "Rows at 0 tagged as Lite, its value then Premium: " + SettingsMenu.second(rows[n - 3]));
+            Test.assertMessage(rows[n - 3].premium && "Show · Premium".equals(SettingsMenu.second(rows[n - 3])),
+                "Rows at 0 tagged as Lite, Premium's default then Premium, as Lite reads it: " + SettingsMenu.second(rows[n - 3]));
             Test.assertEqualMessage(s.select(rows[n - 3]), :none, "and inert");
             Test.assertEqualMessage(About.edition(), "dev, as Lite", "About follows");
             s.select(rows[n - 2]);

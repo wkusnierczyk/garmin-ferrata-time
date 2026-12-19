@@ -75,8 +75,9 @@ class Settings {
         return zeroInUse();
     }
 
+    // As Lite (the development build's switch), Premium's default, as Lite reads it.
     (:premium)
-    function zeroInUse() as Number { return Numbers.showZero ? 0 : 1; }
+    function zeroInUse() as Number { return Edition.isPremium() && !Numbers.showZero ? 1 : 0; }
 
     // Lite has not the property: Premium's default, Show.
     (:lite)
