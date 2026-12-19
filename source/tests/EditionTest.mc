@@ -68,7 +68,9 @@ function premiumNames() as Array<Array> {
         ["Numbers.marginPage", Numbers has :marginPage], ["Numbers.daylightPage", Numbers has :daylightPage],
         ["Numbers.batteryPage", Numbers has :batteryPage], ["Numbers.ahead", Numbers has :ahead],
         ["Numbers.keepShowZero", Numbers has :keepShowZero], ["Numbers.showZero", Numbers has :showZero],
-        ["FlowMenus.gradesMenu", flow has :gradesMenu], ["FlowMenus.zeroMenu", flow has :zeroMenu],
+        // The Ask list (#232; the pause menu's Ask row, #320) and the settings menu's Rows at 0 (#320).
+        ["FlowMenus.askMenu", flow has :askMenu], ["FlowMenus.speakOffered", flow has :speakOffered],
+        ["Settings.keepShowZero", new Settings(false) has :keepShowZero],
         ["PageSet.fromPhone", PageSet has :fromPhone], ["PageSet.write", PageSet has :write],
         ["Phone.takeBattery", Phone has :takeBattery], ["Phone.charge", Phone has :charge],
         ["Feed.storePrevious", feed has :storePrevious], ["Feed.checkPrevious", feed has :checkPrevious],

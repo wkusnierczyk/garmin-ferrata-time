@@ -47,7 +47,7 @@ module Widgets {
 
     // The scale the pages name the grades in (#58): A to F, the topos' (false, the default), or K
     // (true). The gradeScale property (0 or 1), a setting on the phone (resources/settings/settings.xml)
-    // and on the watch in pages 20 and 21's menu (FlowMenus.openPageMenu). The layouts that size from
+    // and on the watch in the settings menu (Settings, #320). The layouts that size from
     // the names keep the scale as part of their key (scaleKey), so a change lays them out again, as a
     // change of units does.
     var kScale as Boolean = false;

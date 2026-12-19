@@ -1,11 +1,10 @@
-<!-- The phone's settings; the watch has each too (gradeScale: page 20 or 21's menu, hold Up there, #58,
-     #69), but the pages' switches (#125), the phone's alone, each edition's, in lite/resources-pages and
+<!-- The phone's settings; the watch has each too (in its settings menu, hold Up, #320), but the pages' switches (#125), the phone's alone, each edition's, in lite/resources-pages and
      premium/resources-pages, after Ferrata's Auto Pause. Ferrata's own, Auto Pause, is in
      resources-ferrata/settings (#208); Sounds (#122), both apps', in resources-sounds/settings, after it.
      Pages 20 and 21's rows at 0 (showZeroRows, #68) are Premium's, as the pages are (#295), before
      Premium's page switches. -->
 <settings>
-    <!-- gradeScale (#58): page 20 or 21's menu too, hold Up there. -->
+    <!-- gradeScale (#58): the watch's settings menu's Scale too (hold Up, #320). -->
     <setting propertyKey="@Properties.gradeScale" title="@Strings.GradeScaleTitle">
         <settingConfig type="list">
             <listEntry value="0">@Strings.GradeScaleAf</listEntry>

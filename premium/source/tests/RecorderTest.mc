@@ -334,8 +334,8 @@ module RecorderTest {
         return true;
     }
 
-    // The flow counts the menus the climber opens (the pause menu, page 20's) and the GPS prompts, not
-    // the menus a prompt opens.
+    // The flow counts the menus the climber opens (the pause menu, the settings menu, #320, and the Ask
+    // list) and the GPS prompts, not the menus a prompt opens.
     (:test)
     function flowCountsMenusAndPrompts(logger as Logger) as Boolean {
         var f = new RecFeed(RouteTest.demo(), false);
@@ -347,12 +347,15 @@ module RecorderTest {
         fl.press(:back);
         fl.press(:start);
         fl.press(:start);
-        Test.assertMessage(fl.openPageMenu(Pages.GRADES_PAGE), "page 20's menu");
+        Test.assertMessage(fl.settingsOpen(), "the settings menu");
+        fl.press(:start);
+        FlowTest.choose(fl, :askChoice);
         fl.press(:back);
+        FlowTest.choose(fl, :continue);
         Test.assertMessage(fl.nearLandmark(BENCH), "the Bench prompts");
         var r = f.recorder as Recorder;
-        Test.assertEqualMessage(r.pauseMenus, 2, "the pause menu, and again");
-        Test.assertEqualMessage(r.otherMenus, 1, "page 20's");
+        Test.assertEqualMessage(r.pauseMenus, 3, "the pause menu, again, and again for Ask");
+        Test.assertEqualMessage(r.otherMenus, 2, "the settings and the Ask list");
         Test.assertEqualMessage(r.prompts, 1, "one prompt");
         Test.assertEqualMessage(r.promptedAt, BENCH, "at the Bench");
         return true;

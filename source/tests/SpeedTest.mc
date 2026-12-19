@@ -643,20 +643,4 @@ module SpeedTest {
         Test.assertEqualMessage(d.shapes.size(), 0, "no box");
         return clean();
     }
-
-    // ---------------------------------------------------------------- no menu (#209)
-
-    // Holding Up on page 32P, 32, 33 or 34 opens no page menu (the VALUES menu is gone): Ask, as on
-    // the pages without one; the climb goes on.
-    (:test)
-    function noMenuOnTheSpeedPages(logger as Logger) as Boolean {
-        var f = new UnitsFlow(new FlowFeed(wall()), false);
-        f.feed.start(:head);
-        for (var k = 0; k < 4; k++) {
-            Test.assertMessage(!f.openPageMenu(Pages.PLAIN_PAGE + k), "none at place " + (Pages.PLAIN_PAGE + k));
-            Test.assertMessage(f.menu == null, "nothing open");
-            Test.assertMessage(!f.feed.paused(), "the climb goes on");
-        }
-        return true;
-    }
 }

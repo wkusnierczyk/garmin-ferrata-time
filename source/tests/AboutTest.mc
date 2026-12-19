@@ -3,8 +3,8 @@ using Toybox.WatchUi;
 import Toybox.Lang;
 import Toybox.Test;
 
-// The About page (#311; playbook, reference/settings.md, An About entry): the hold-Up list's last row in
-// every app, from the first screen (owner, 2026-12-18), and the version, the commit and the edition make stamps into every build (STAMP in the
+// The About page (#311; playbook, reference/settings.md, An About entry): the settings menu's last row in
+// every app (#320), from the first screen (owner, 2026-12-18), and the version, the commit and the edition make stamps into every build (STAMP in the
 // Makefile). A suite built without the stamp, on the "not stamped" fallbacks in resources/strings,
 // fails here, so a make target that stopped writing it is found; that a build without one says so is
 // tools/tests/test_makefile_editions.py's.
@@ -54,42 +54,27 @@ module AboutTest {
         return true;
     }
 
-    // About is the hold-Up list's last row in every app, from the app's first screen, before any
+    // About is the settings menu's last row in every app (#320), from the app's first screen, before any
     // activity (owner, 2026-12-18): on the ready screen, the climb not started, holding Up opens the
-    // list (the flow's, #232), which ends with About (after the development build's Edition,
-    // DevEditionTest); choosing it opens the page (FlowMenus.showAbout; a test cannot push a view, so
-    // a test's flow counts it). During the climb it comes after the questions.
+    // settings (FlowMenus.settingsOpen), which end with About (after the development build's Edition,
+    // DevEditionTest); Start on it opens the page (Settings.select's :about; a test cannot push a view).
     (:test)
-    function aboutEndsTheHoldUpListFromTheFirstScreen(logger as Logger) as Boolean {
-        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), del = new Delegate(v);
-        var fl = v.flow as FlowMenus;
-        Test.assertMessage(v.flowOnScreen() && fl.phase() == Tracker.IDLE, "the ready screen");
-        Test.assertMessage(del.onMenu(), "holding Up opens the list there");
-        var m = fl.menu as FlowMenu, n = m.items.size();
-        Test.assertEqualMessage(m.id, :ask, "the Ask list");
-        Test.assertMessage(m.items[n - 1].id == :about, "About last");
-        Test.assertEqualMessage(m.items[n - 1].label, "About", "labelled About");
-        (v.feed as Feed).stop();
-        var f = FlowTest.flow() as UnitsFlow;
-        f.feed.start(:head);
-        f.openAsk();
-        m = f.menu as FlowMenu;
-        n = m.items.size();
-        Test.assertMessage(m.items[n - 1].id == :about && n > 7, "after the questions: " + FlowTest.ids(m));
-        m.sel = n - 1;
-        f.press(:start);
-        Test.assertEqualMessage(f.abouts, 1, "Start on it opens the page");
-        Test.assertMessage(f.menu == m, "over the list, which stays for Back");
-        f.feed.discard();
+    function aboutEndsTheSettingsFromTheFirstScreen(logger as Logger) as Boolean {
+        var f = FlowTest.flow();
+        Test.assertMessage(f.phase() == Tracker.IDLE && f.settingsOpen(), "holding Up on the ready screen opens the settings");
+        var rows = new TestSettings(false).rows(), n = rows.size();
+        Test.assertMessage(rows[n - 1].id == :about, "About last");
+        Test.assertEqualMessage(rows[n - 1].label, "About", "labelled About");
+        Test.assertMessage(SettingsMenu.second(rows[n - 1]) == null, "no second line");
+        Test.assertEqualMessage(new TestSettings(false).select(rows[n - 1]), :about, "Start on it: the page");
         return true;
     }
 
-    // The production apps have no Edition row: About alone before the climb.
+    // The production apps have no Edition row: Rows at 0, then About.
     (:test, :store)
     function noSwitchInTheProductionApps(logger as Logger) as Boolean {
-        var f = FlowTest.flow();
-        Test.assertMessage(f.openAsk(), "the list before the climb");
-        Test.assertEqualMessage(FlowTest.ids(f.menu), "About", "About alone");
+        var rows = new TestSettings(false).rows(), n = rows.size();
+        Test.assertMessage(rows[n - 2].id == :zeroRows && rows[n - 1].id == :about, "Rows at 0, About: " + SettingsTest.shown(rows));
         return true;
     }
 

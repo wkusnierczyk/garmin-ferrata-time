@@ -5,7 +5,7 @@ import Toybox.Lang;
 import Toybox.Test;
 
 // The development build (#311, dev.jungle): its name, and its master switch between Lite and Premium,
-// which Edition.isPremium reads and the hold-Up list's Edition row flips. dev/source is on no other build's path, so
+// which Edition.isPremium reads and the settings menu's Edition row flips (#320). dev/source is on no other build's path, so
 // these run in the development build's suite alone (make test, the default; CI's development build
 // job). Each test puts the switch back as it found it.
 module DevEditionTest {
@@ -43,44 +43,48 @@ module DevEditionTest {
         return true;
     }
 
-    // The hold-Up list's Edition row, just before About, from the first screen (owner, 2026-12-18): its
-    // second line says the way the switch is, and Start on it flips it there (DevEdition.flip), the
-    // list made again (FlowMenus.flipEdition): during the climb its questions tagged Premium and inert
-    // as Lite (#232), and untagged as Premium.
+    // The settings menu's Edition row (#320), just before About, from the first screen (owner,
+    // 2026-12-18): its second line says the way the switch is, and Start on it flips it there
+    // (Settings.select, DevEdition.flip), Rows at 0 tagged Premium as Lite; the pause menu's Ask row
+    // tagged Premium and inert as Lite (#232), and opening the Ask list as Premium.
     (:test)
-    function theHoldUpListFlipsTheSwitch(logger as Logger) as Boolean {
+    function theSettingsFlipTheSwitch(logger as Logger) as Boolean {
         var was = Application.Storage.getValue(DevEdition.KEY);
-        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r)), del = new Delegate(v);
+        var r = RouteTest.demo(), v = new View([Routes.entry(r)] as Array<RouteEntry>, 0, Feed.on(r));
         var fl = v.flow as FlowMenus;
         try {
             DevEdition.setLite(false);
-            Test.assertMessage(del.onMenu(), "holding Up on the ready screen opens the list");
-            var m = fl.menu as FlowMenu;
-            Test.assertEqualMessage(m.items.size(), 2, "Edition and About");
-            var it = m.items[0];
-            Test.assertMessage(it.id == DevEdition.ROW, "Edition before About");
+            Test.assertMessage(fl.settingsOpen(), "holding Up on the ready screen opens the settings");
+            var s = new TestSettings(false), rows = s.rows(), n = rows.size();
+            var it = rows[n - 2];
+            Test.assertMessage(it.id == DevEdition.ROW && rows[n - 1].id == :about, "Edition before About: " + SettingsTest.shown(rows));
             Test.assertEqualMessage(it.label, "Edition", "labelled Edition");
-            Test.assertMessage("as Premium".equals(it.sub), "Premium, the switch's way");
-            m.sel = 0;
-            fl.press(:start);
-            m = fl.menu as FlowMenu;
-            Test.assertMessage(!Edition.isPremium() && "as Lite".equals(m.items[0].sub), "flipped to Lite, the row with it");
-            Test.assertEqualMessage(m.sel, 0, "the row still selected");
+            Test.assertMessage("as Premium".equals(SettingsMenu.second(it)), "Premium, the switch's way");
+            Test.assertMessage(!rows[n - 3].premium, "Rows at 0 not tagged as Premium");
+            Test.assertEqualMessage(s.select(it), :flipped, "Start flips it");
+            Test.assertMessage(!Edition.isPremium() && "as Lite".equals(SettingsMenu.second(it)), "flipped to Lite, the row with it");
+            rows = s.rows();
+            Test.assertMessage(rows[n - 3].premium && "Premium".equals(SettingsMenu.second(rows[n - 3])), "Rows at 0 tagged as Lite");
+            Test.assertEqualMessage(s.select(rows[n - 3]), :none, "and inert");
             Test.assertEqualMessage(About.edition(), "dev, as Lite", "About follows");
-            fl.press(:start);
-            Test.assertMessage(Edition.isPremium() && "as Premium".equals((fl.menu as FlowMenu).items[0].sub), "back to Premium");
-            fl.press(:back);
+            s.select(rows[n - 2]);
+            Test.assertMessage(Edition.isPremium() && "as Premium".equals(SettingsMenu.second(s.rows()[n - 2])), "back to Premium");
             fl.feed.start(:head);
             DevEdition.setLite(true);
-            fl.openAsk();
-            m = fl.menu as FlowMenu;
-            Test.assertMessage(m.items[0].id == :speak && m.items[0].premium && m.items[1].premium, "as Lite: the questions tagged");
+            fl.press(:start);
+            var m = fl.menu as FlowMenu, ask = m.indexOf(:askChoice);
+            Test.assertMessage(m.items[ask].id == :askChoice && m.items[ask].premium, "as Lite: Ask tagged");
+            m.sel = ask;
+            fl.press(:start);
+            Test.assertMessage(fl.menu == m, "and inert");
             DevEdition.setLite(false);
             fl.press(:back);
-            fl.openAsk();
+            fl.press(:start);
             m = fl.menu as FlowMenu;
-            Test.assertMessage(!m.items[0].premium, "as Premium: not tagged");
-            fl.press(:back);
+            Test.assertMessage(!m.items[m.indexOf(:askChoice)].premium, "as Premium: not tagged");
+            FlowTest.choose(fl, :askChoice);
+            Test.assertEqualMessage((fl.menu as FlowMenu).id, :ask, "the Ask list");
+            fl.feed.discard();
         } finally {
             if (was != null) { Application.Storage.setValue(DevEdition.KEY, was); } else { Application.Storage.deleteValue(DevEdition.KEY); }
             (v.feed as Feed).stop();

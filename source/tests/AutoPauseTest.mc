@@ -394,13 +394,11 @@ module AutoPauseTest {
             Test.assertMessage(f.feed.paused() && !f.feed.autoPaused(), "Back: the climber's pause");
             Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "the pause menu");
             Test.assertEqualMessage(r.pauseMenus, 1, "counted");
-            FlowTest.choose(f, :autoChoice);
-            var m = f.menu as FlowMenu;
-            Test.assertMessage(m.id == :autoPause && m.sel == 0, "AUTO PAUSE, On selected");
-            Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn");
-            FlowTest.choose(f, :autoOff);
+            // Off in the settings menu (#320).
+            var s = new TestSettings(false);
+            Test.assertEqualMessage(s.inUse(:autoPause), 0, "On in use");
+            s.pick(:autoPause, 1);
             Test.assertMessage(!Flow.autoPause, "off");
-            Test.assertEqualMessage((f.menu as FlowMenu).id, :paused, "back to the pause menu");
             FlowTest.choose(f, :continue);
             ticks(f, 30, 1300.0);
             Test.assertMessage(f.phase() == Tracker.ASCENT, "off: no pause");
@@ -840,7 +838,8 @@ module AutoPauseTest {
         return true;
     }
 
-    // Ferrata Demo has no sensors: no Auto Pause, nor its row in the pause menu; Sounds is there (#122).
+    // Ferrata Demo has no sensors: no Auto Pause, nor its row in the settings menu (#320); Sounds is
+    // there (#122).
     (:test)
     function notInTheDemo(logger as Logger) as Boolean {
         var was = Flow.autoPause;
@@ -850,7 +849,10 @@ module AutoPauseTest {
             f.feed.start(:head);
             Test.assertMessage(!f.feed.autoPauseOn(), "off in the demo");
             f.press(:start);
-            Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :soundsChoice, :discard]), "no Auto Pause row: " + FlowTest.ids(f.menu));
+            Test.assertMessage(FlowTest.rows(f.menu, [:continue, :calibrate, :end, :askChoice, :discard]), "the pause menu as Ferrata's: " + FlowTest.ids(f.menu));
+            var rows = new TestSettings(true).rows();
+            for (var i = 0; i < rows.size(); i++) { Test.assertMessage(rows[i].id != :autoPause, "no Auto Pause row in the settings"); }
+            Test.assertEqualMessage(rows[1].label, "Sounds", "Sounds there");
         } finally {
             Flow.autoPause = was;
         }

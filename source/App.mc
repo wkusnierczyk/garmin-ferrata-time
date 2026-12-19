@@ -213,6 +213,8 @@ class App extends Application.AppBase {
         PageSet.load();
         var v = view;
         if (v != null) { v.pagesChanged(); }
+        // The settings menu, if open, shows the new values (#320).
+        SettingsMenu.refresh();
         WatchUi.requestUpdate();
     }
 

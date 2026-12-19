@@ -398,8 +398,8 @@ module Numbers {
     // ---------------------------------------------------------------- pages 20 and 21: per grade
 
     // Whether pages 20 and 21 show the grades still at 0:00 or 0 m: the showZeroRows property, a
-    // setting on the phone (premium/resources-pages/settings) and on the watch in either page's menu
-    // (FlowMenus.openPageMenu), one choice for both; Show by default, as the mocks. Premium's, as the
+    // setting on the phone (premium/resources-pages/settings) and on the watch in the settings menu
+    // (Settings, #320), one choice for both; Show by default, as the mocks. Premium's, as the
     // pages are (#295): Lite has not the property, so it neither reads nor writes it (by
     // Edition.isPremium, so the development build's switch reaches it).
     (:premium)

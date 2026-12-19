@@ -6,8 +6,8 @@ import Toybox.Lang;
 // in the Ask list asks the phone app to listen, and what the watch shows meanwhile. Premium's (and
 // Ferrata Demo's); not on Lite's source path.
 //
-// 232.1 A: holding Up opens the Ask list (FlowMenus.askMenu), Speak first while the phone app offers
-// it, then the questions as rows; the climb goes on. 232.2 A: LISTENING over the page with a ring that
+// 232.1 A, moved by #320: the pause menu's Ask row opens the Ask list (FlowMenus.askMenu), Speak first
+// while the phone app offers it, then the questions as rows; the climb stays paused. 232.2 A: LISTENING over the page with a ring that
 // counts LISTEN_MS down, HEARD with the words the phone caught, then the answer in words for ANSWER_MS
 // (any key closes it). 232.3 A: the phone listens, with its on-device recognizer; the watch only asks.
 // 232.7 A: Speak is in the list only while the phone app's hello says "ask" => true (its Ask by voice
