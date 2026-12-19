@@ -22,6 +22,7 @@ function liteAskRowIsTaggedAndInert(logger as Logger) as Boolean {
     m.sel = 3;
     f.press(:start);
     Test.assertMessage(f.menu == m && m.sel == 3, "inert");
+    Test.assertMessage(f.feed.paused(), "the climb not resumed");
     Test.assertMessage(!f.voiceUp(), "no voice screen");
     Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn, tagged");
     f.press(:back);

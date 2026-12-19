@@ -352,7 +352,7 @@ module RecorderTest {
         fl.press(:start);
         FlowTest.choose(fl, :askChoice);
         fl.press(:back);
-        FlowTest.choose(fl, :continue);
+        Test.assertMessage(fl.feed.running(), "Ask resumed the climb");
         Test.assertMessage(fl.nearLandmark(BENCH), "the Bench prompts");
         var r = f.recorder as Recorder;
         Test.assertEqualMessage(r.pauseMenus, 3, "the pause menu, again, and again for Ask");

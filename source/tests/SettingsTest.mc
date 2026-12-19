@@ -128,7 +128,8 @@ module SettingsTest {
         return true;
     }
 
-    // Lite's rows (#255, #295): Scale, Sounds, Auto Pause, Rows at 0 tagged Premium, About; Ferrata
+    // Lite's rows (#255, #295): Scale, Sounds, Auto Pause, Rows at 0 tagged Premium (its value line the
+    // value, Premium's default, then " · Premium": the playbook's reference/settings.md), About; Ferrata
     // Demo's without Auto Pause. Rows at 0 is inert: Start on it opens nothing and writes nothing.
     (:test, :lite)
     function litesRows(logger as Logger) as Boolean {
@@ -136,11 +137,11 @@ module SettingsTest {
         try {
             defaults();
             var s = new TestSettings(false), rows = s.rows();
-            Test.assertEqualMessage(shown(rows), "Scale: A to F, Sounds: On, Auto Pause: Off, Rows at 0: Premium, About", "Lite's");
+            Test.assertEqualMessage(shown(rows), "Scale: A to F, Sounds: On, Auto Pause: Off, Rows at 0: Show · Premium, About", "Lite's");
             Test.assertMessage(rows[3].premium, "Rows at 0 tagged");
             Test.assertEqualMessage(s.select(rows[3]), :none, "and inert");
             Test.assertEqualMessage(s.writes, 0, "nothing written");
-            Test.assertEqualMessage(shown(new TestSettings(true).rows()), "Scale: A to F, Sounds: On, Rows at 0: Premium, About",
+            Test.assertEqualMessage(shown(new TestSettings(true).rows()), "Scale: A to F, Sounds: On, Rows at 0: Show · Premium, About",
                 "no Auto Pause without sensors");
         } finally {
             restore(was);

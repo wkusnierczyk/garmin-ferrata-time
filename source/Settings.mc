@@ -40,25 +40,16 @@ class Settings {
     }
 
     // Pages 20 and 21's rows at 0:00 or 0 m (#68, #69), one choice for both: Premium's. Lite's row is
-    // tagged Premium and inert, its property not in Lite (#295); by Edition.isPremium, so the
-    // development build's switch reaches it (#311).
-    (:premium)
+    // tagged Premium and inert, its value line the value then " · Premium" (the playbook's
+    // reference/settings.md), in Lite Premium's default, Show, as Lite has not the property (#295,
+    // zeroInUse); by Edition.isPremium, so the development build's switch reaches it (#311).
     function zeroRow() as FlowItem {
-        return Edition.isPremium() ? row(:zeroRows, ZERO) : zeroTagged();
-    }
-
-    (:lite)
-    function zeroRow() as FlowItem {
-        return zeroTagged();
+        var it = row(:zeroRows, ZERO);
+        it.premium = !Edition.isPremium();
+        return it;
     }
 
     const ZERO = "Rows at 0";
-
-    function zeroTagged() as FlowItem {
-        var it = new FlowItem(:zeroRows, ZERO, Flow.WHITE);
-        it.premium = true;
-        return it;
-    }
 
     // The development build's Edition row (DevEdition.row), before About; none in the production apps,
     // whose edition is a fact of the build (Edition.isPremium).
@@ -87,6 +78,7 @@ class Settings {
     (:premium)
     function zeroInUse() as Number { return Numbers.showZero ? 0 : 1; }
 
+    // Lite has not the property: Premium's default, Show.
     (:lite)
     function zeroInUse() as Number { return 0; }
 
@@ -161,10 +153,12 @@ module SettingsMenu {
         WatchUi.pushView(m, new SettingsDelegate(s, m), WatchUi.SLIDE_UP);
     }
 
-    // A row's second line: "Premium" on Lite's Premium row (the playbook's), else its value; About has
-    // none.
+    // A row's second line: its value, on Lite's Premium row followed by " · Premium" (the playbook's,
+    // reference/settings.md); About has none.
     function second(it as FlowItem) as String? {
-        return it.premium ? "Premium" : it.sub;
+        var sub = it.sub;
+        if (!it.premium) { return sub; }
+        return sub != null ? sub + " · Premium" : "Premium";
     }
 
     // The settings changed on the phone: the open list's values with them.

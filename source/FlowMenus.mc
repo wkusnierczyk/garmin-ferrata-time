@@ -535,7 +535,8 @@ class FlowMenus {
         } else if (id == :dropClimb) {
             dropClimb();
         } else if (id == :askChoice) {
-            // The pause menu's Ask row (#320): the Ask list, Back returning to the pause menu.
+            // The pause menu's Ask row (#320): Ask never stops the clock, so the climb resumes, as
+            // Continue resumes it, and the Ask list opens over it.
             openAsk(m);
         } else if (id == :speak) {
             menu = null;
@@ -640,8 +641,8 @@ class FlowMenus {
 
     // ---------------------------------------------------------------- Ask (#232)
 
-    // The pause menu's Ask row (#320, in the voice's orange): Start on it opens the Ask list, Speak
-    // and the questions. Tagged Premium and inert in Lite (#255, #295), none of voice mode's code in
+    // The pause menu's Ask row (#320, in the voice's orange): Start on it resumes the climb and opens
+    // the Ask list, Speak and the questions. Tagged Premium and inert in Lite (#255, #295), none of voice mode's code in
     // it; by Edition.isPremium, so the development build's switch reaches it (#311).
     function askItem() as FlowItem {
         var it = new FlowItem(:askChoice, "Ask", Flow.VOICE);
@@ -649,20 +650,26 @@ class FlowMenus {
         return it;
     }
 
-    // The Ask list over the pause menu, which Back returns to; counted among the other menus.
+    // The pause menu's Ask (#320): the climb resumes, as the pause menu's Continue resumes it (with its
+    // cue), so asking never stops the clock; then the Ask list over the running climb, which Back
+    // closes. Counted among the other menus.
     (:premium)
-    function openAsk(parent as FlowMenu) as Void {
-        open(askMenu(), parent);
+    function openAsk(m as FlowMenu) as Void {
+        if (m.id == :paused && feed.paused()) {
+            feed.resume();
+            cue(Sounds.CONTINUED);
+        }
+        open(askMenu(), null);
         feed.recorder.menuOpened(false);
     }
 
     // Lite's Ask row is inert: no list.
     (:lite)
-    function openAsk(parent as FlowMenu) as Void {}
+    function openAsk(m as FlowMenu) as Void {}
 
     // ASK (232.1 A): Speak first while the phone app offers it (Ask.offered: its Ask by voice switch
     // on, 232.7 A), in the voice's orange, then the questions (Answers.QUESTIONS). Start on one closes
-    // the menus, the climb still paused, and shows its answer (or LISTENING).
+    // the list and shows its answer (or LISTENING) over the running climb.
     (:premium)
     function askMenu() as FlowMenu {
         var rows = [] as Array<FlowItem>;

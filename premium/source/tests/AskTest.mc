@@ -54,7 +54,7 @@ module AskTest {
     }
 
     // The Ask list, through the pause menu (#320): Start, which pauses a climb going or opens the menu
-    // again over a pause, then its Ask row.
+    // again over a pause, then its Ask row, which resumes the climb.
     function askList(f as FlowMenus) as Void {
         f.press(:start);
         FlowTest.choose(f, :askChoice);
@@ -181,10 +181,11 @@ module AskTest {
         return true;
     }
 
-    // 232.1 A, moved by #320: the pause menu's Ask row, in the voice's orange before Discard, opens the
-    // Ask list over it (Back returns to it): the questions as rows, Speak first only while the phone app
-    // listens and offers it; nothing after them (About is the settings menu's). A row answers at once,
-    // on the watch, and to the phone app while it listens; the climb stays paused.
+    // 232.1 A, moved by #320: the pause menu's Ask row, in the voice's orange before Discard, resumes the
+    // climb, as Continue does (Ask never stops the clock), and opens the Ask list (Back closes it, the
+    // climb going): the questions as rows, Speak first only while the phone app listens and offers it;
+    // nothing after them (About is the settings menu's). A row answers at once, on the watch, over the
+    // running climb, and to the phone app while it listens.
     (:test)
     function theAskList(logger as Logger) as Boolean {
         done();
@@ -196,22 +197,25 @@ module AskTest {
             "Ask before Discard: " + FlowTest.ids(pm));
         eq(pm.items[3].colour, Flow.VOICE, "Ask in the voice's orange");
         Test.assertMessage(!pm.items[3].premium, "not tagged in Premium");
+        Test.assertMessage(f.feed.paused(), "Start paused the climb");
         FlowTest.choose(f, :askChoice);
         var m = f.menu as FlowMenu;
         eq(m.id, :ask, "the Ask list");
+        Test.assertMessage(f.feed.running(), "Ask resumes the climb, as Continue does");
+        var c = (f as UnitsFlow).cues;
+        eq(c[c.size() - 1], Sounds.CONTINUED, "with Continue's cue");
         eq(FlowTest.ids(m), "Next, Exit, Time left, Grade, Where, Last ride, Battery",
             "no Speak: the phone app does not offer it; nothing after the questions");
-        Test.assertMessage(m.parent == pm, "over the pause menu");
-        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn");
+        Test.assertMessage(m.parent == null, "no pause menu under it");
+        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f) && !FlowDraw.banded(f), "drawn, no pause symbol");
         f.press(:back);
-        Test.assertMessage(f.menu == pm, "Back: the pause menu");
-        FlowTest.choose(f, :askChoice);
+        Test.assertMessage(f.menu == null && f.feed.running(), "Back closes it, the climb going");
+        askList(f);
         f.press(:start);
-        Test.assertMessage(f.menu == null, "the menus close");
+        Test.assertMessage(f.menu == null, "the list closes");
         eq(Ask.state, Ask.ANSWER, "the answer shows");
         eq(Ask.title, "NEXT", "to Next");
-        Test.assertMessage(f.feed.paused(), "the climb still paused");
-        Test.assertMessage(!FlowDraw.banded(f), "no pause symbol over the answer's mark");
+        Test.assertMessage(f.feed.running(), "over the running climb");
         Test.assertMessage(!Ask.spoken && f.sent.size() == 0, "no phone app listening: nothing sent");
         Test.assertMessage(f.onScreen(), "over the pages");
         Test.assertMessage(f.press(:down) && !Ask.up() && !f.onScreen(), "a key closes it, back to the pages");
@@ -276,7 +280,7 @@ module AskTest {
         f.press(:start);
         f.press(:back);
         eq(f.last(), "cancel", "Back cancels");
-        Test.assertMessage(!Ask.up() && f.feed.paused() && f.menu == null, "back to the pages, the climb paused");
+        Test.assertMessage(!Ask.up() && f.feed.running() && f.menu == null, "back to the pages, the climb going");
         f.connected = false;
         askList(f);
         n = f.sent.size();
