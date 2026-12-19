@@ -239,7 +239,7 @@ footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line)
         <p>Most ferratas start with a walk towards the head. The approach's own screen comes first, with the distance and time to the head, measured along the path by GPS. Other screens show the ferrata not started yet and the head as the next point. Within 50 m of the head the watch buzzes and offers to start the ferrata. Nothing happens until you confirm.</p>
         <div class="thumbs" data-thumbs="6,7"></div></div>
       <div class="idea"><h3>Pausing is safe</h3>
-        <p>You can pause the climb and open a menu to choose Continue, Calibrate, End, Ask or Discard; hold Up, from the first screen on, for the settings: Scale, Sounds, Auto Pause and About. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, turned off by default, pauses the activity by itself after 2 minutes standing still and resumes when you move off. Sounds, on by default, plays a rising tone when the watch asks you something and a short falling one when it confirms; Prompts only keeps the first, Off silences both, and the vibrations stay.</p>
+        <p>You can pause the climb and open a menu to choose Continue, Calibrate, End, Ask or Discard; hold Up, from the first screen on, for the settings: Scale, Sounds, Auto Pause, Rows at 0 (Ferrata Premium) and About. While the climb is paused, two blue bars stand at the top of every page and every screen under the menu but voice mode's. Back closes the menu but the climb stays paused. Only Continue resumes it. Auto Pause, turned off by default, pauses the activity by itself after 2 minutes standing still and resumes when you move off. Sounds, on by default, plays a rising tone when the watch asks you something and a short falling one when it confirms; Prompts only keeps the first, Off silences both, and the vibrations stay.</p>
         <div class="thumbs" data-thumbs="20"></div></div>
       <div class="idea"><h3>Landmarks call you</h3>
         <p>Within 50 m of a landmark whose position the route knows, such as a bench, a bridge or a sign, the watch buzzes, pauses and opens the menu with Calibrate already selected. Three more presses of Start confirm that you are there: the landmark, its details, then Start to calibrate.</p>
@@ -394,7 +394,7 @@ function summaryMenu() {
   ], summary: true };
 }
 function confirmMenu() {
-  return { title: "DISCARD?", items: [{ id: "no", label: "No", colour: C.white }, { id: "yes", label: "Discard", colour: C.end, fill: true }], confirm: true };
+  return { title: "DISCARD?", items: [{ id: "no", label: "No", colour: C.white }, { id: "yes", label: "Discard", colour: C.end }], confirm: true };
 }
 function open(menu, parent) { S.menu = { ...menu, sel: 0, parent: parent || null }; }
 function openEntry(parent) {
@@ -443,6 +443,8 @@ function select(item) {
     return;
   }
   if (id === "continue") { S.phase = S.from; S.menu = null; return; }
+  // Ask (#320) opens voice mode's list on the watch; this walk-through has none.
+  if (id === "ask") return;
   if (id === "ascent") { toAscent(); return; }
   if (id === "enter") { openEntry(m); return; }
   if (id.startsWith("syncAt:")) {
@@ -624,7 +626,14 @@ function menuRows(m, yc) {
     if (r === 0) {
       const bx = Math.max(P(.075), edge(yc + P(.075)) + P(.01));
       s += `<rect x="${bx.toFixed(1)}" y="${(yc - P(.075)).toFixed(1)}" width="${P(.018).toFixed(1)}" height="${P(.15).toFixed(1)}" rx="${P(.009).toFixed(1)}" fill="${C.white}"/>`;
-      s += text(P(.14), it.sub ? yc - P(.03) : yc, it.label, P(.085), colour, { weight: 700, anchor: "start", max: W - edge(yc) - P(.21) });
+      const mic = it.id === "ask", ly = it.sub ? yc - P(.03) : yc, fs = Math.min(P(.085), (W - edge(yc) - P(.21) - (mic ? P(.07) : 0)) / (measure(it.label, 700, DISPLAY) / 100));
+      s += text(P(.14), ly, it.label, fs, colour, { weight: 700, anchor: "start" });
+      if (mic) {
+        // Voice mode's microphone after the label (Symbols.mic): a capsule, its cradle and stem.
+        const k = P(.042), cx = P(.14) + measure(it.label, 700, DISPLAY) * fs / 100 + P(.045), cy = ly + P(.005);
+        s += `<rect x="${(cx - k * .28).toFixed(1)}" y="${(cy - k * .9).toFixed(1)}" width="${(k * .56).toFixed(1)}" height="${(k * 1.15).toFixed(1)}" rx="${(k * .28).toFixed(1)}" fill="${colour}"/>`;
+        s += `<path d="M${(cx - k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} A${(k * .55).toFixed(1)},${(k * .55).toFixed(1)} 0 0 0 ${(cx + k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} M${cx.toFixed(1)},${(cy + k * .45).toFixed(1)} V${(cy + k * .75).toFixed(1)}" fill="none" stroke="${colour}" stroke-width="${(k * .13).toFixed(1)}" stroke-linecap="round"/>`;
+      }
       if (it.sub) s += text(P(.14), yc + P(.048), it.sub, P(.05), C.grey, { weight: 600, anchor: "start" });
     } else {
       const y = yc + r * P(.19), x = Math.max(P(.14), edge(y) + P(.04));
