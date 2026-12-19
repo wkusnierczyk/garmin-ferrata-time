@@ -618,7 +618,14 @@ function pauseMark(cx, cy, r) {
 // font for every row, a row a third of the screen tall, the selected one centred with a white bar at
 // its left and its label in its colour, the others white, no rules; the title as the row above the
 // first, in the smaller font; a scroll arc on the right.
-const SYS = '"Roboto", "Helvetica Neue", Arial, sans-serif', ROW_H = .315;
+const SYS = "Roboto, Helvetica Neue, Arial, sans-serif", ROW_H = .315;
+// A label cut with an ellipsis to max at size fs, as the watch cuts it (FlowDraw.cut), not shrunk.
+function cutTo(label, fs, max) {
+  if (measure(label, 700, SYS) * fs / 100 <= max) return label;
+  let n = label.length;
+  while (n > 1 && measure(label.slice(0, n).trimEnd() + "…", 700, SYS) * fs / 100 > max) n--;
+  return label.slice(0, n).trimEnd() + "…";
+}
 function menuRows(m, yc, beside = true) {
   const edge = y => P(.5) - chord(y) / 2;
   let s = "";
@@ -627,15 +634,16 @@ function menuRows(m, yc, beside = true) {
     const i = m.sel + r; if (i < 0 || i >= m.items.length) continue;
     const it = m.items[i], colour = r === 0 ? (it.kind ? KIND[it.kind] : it.colour) : C.white;
     const y = yc + r * P(ROW_H), ly = it.sub ? y - P(.064) : y, fs = P(.075);
-    const x = Math.max(P(.085), edge(ly + fs * .36) + P(.02)), mic = r === 0 && it.id === "ask";
+    const x = P(.085), mic = r === 0 && it.id === "ask";
     if (r === 0) {
       const bx = Math.max(P(.06), edge(y + P(.1075)) + P(.01));
       s += `<rect x="${bx.toFixed(1)}" y="${(y - P(.1075)).toFixed(1)}" width="${P(.01).toFixed(1)}" height="${P(.215).toFixed(1)}" rx="${P(.005).toFixed(1)}" fill="${C.white}"/>`;
     }
-    s += text(x, ly, it.label, fs, colour, { weight: 700, anchor: "start", font: SYS, max: W - edge(ly) - P(.07) - x - (mic ? P(.07) : 0) });
+    const shown = cutTo(it.label, fs, W - edge(ly) - P(.07) - x - (mic ? P(.07) : 0));
+    s += text(x, ly, shown, fs, colour, { weight: 700, anchor: "start", font: SYS });
     if (mic) {
       // Voice mode's microphone after the label (Symbols.mic): a capsule, its cradle and stem.
-      const k = P(.042), cx = x + measure(it.label, 700, SYS) * fs / 100 + P(.045), cy = ly + P(.005);
+      const k = P(.042), cx = x + measure(shown, 700, SYS) * fs / 100 + P(.045), cy = ly + P(.005);
       s += `<rect x="${(cx - k * .28).toFixed(1)}" y="${(cy - k * .9).toFixed(1)}" width="${(k * .56).toFixed(1)}" height="${(k * 1.15).toFixed(1)}" rx="${(k * .28).toFixed(1)}" fill="${colour}"/>`;
       s += `<path d="M${(cx - k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} A${(k * .55).toFixed(1)},${(k * .55).toFixed(1)} 0 0 0 ${(cx + k * .55).toFixed(1)},${(cy - k * .1).toFixed(1)} M${cx.toFixed(1)},${(cy + k * .45).toFixed(1)} V${(cy + k * .75).toFixed(1)}" fill="none" stroke="${colour}" stroke-width="${(k * .13).toFixed(1)}" stroke-linecap="round"/>`;
     }

@@ -210,10 +210,9 @@ module FlowDraw {
             var i = m.sel + r;
             if (i < 0 || i >= m.items.size()) { continue; }
             var it = m.items[i], tag = it.premium ? "Premium" : it.sub;
-            var y = fy + r * ROW_H, ly = tag != null ? y - SUB_UP : y;
-            // Clear of the round edge at the label's foot, where the row is low.
-            var x = edge(ly + d.capHeight(lf) / 2) + 0.02;
-            if (x < ROW_X) { x = ROW_X; }
+            // Every row's label from the same left edge, as Menu2's (#320), the round screen cutting a
+            // low row's first letter as it does there.
+            var y = fy + r * ROW_H, ly = tag != null ? y - SUB_UP : y, x = ROW_X;
             // Voice mode's rows (#232): the microphone after the selected label, in the row's colour.
             var mic = r == 0 && (it.id == :speak || it.id == :askChoice);
             var str = label(d, it, r, 1 - edge(ly) - 0.07 - x - (mic ? 0.07 : 0.0));
