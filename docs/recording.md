@@ -22,7 +22,7 @@ The activity carries custom fields (`FitContributor`; `premium/resources-base/fi
 | 11 | `prompts_taken` | session | summary | GPS prompts (#52) the climber followed: a calibration at the prompted point (at the head, Start from head), or an end there (End at the top or an exit), before the next prompt, calibration or end |
 | 12 | `prompts_ignored` | session | summary | the other GPS prompts: the climber went on without calibrating or ending at the point |
 | 13 | `screen_time` | session | FIT only | seconds on each screen while the climb is started and no menu covers it, an array of 43: slot 0 the approach's screen, slot n page n (1 to 37), slots 38 to 41 pages 16L to 19L, slot 42 page 32P |
-| 14 | `other_menus` | session | summary | times the climber opened another menu: page 20's or 21's menu, or Ask |
+| 14 | `other_menus` | session | summary | times the climber opened another menu: the settings (hold Up, #320), or the Ask list (the pause menu's Ask) |
 | 15 | `lap_offset` | lap | laps | the altitude offset at the lap's end, metres |
 | 16 | `lap_drift` | lap | laps | the drift during the lap, metres: the approach's at the head (Start from head), the ferrata's at its calibrations and the end's check |
 | 17 | `grade_time` | session | FIT only | seconds in each grade, page 20's count (#171), an array of 13 by grade: slot 0 a walk (W), 1 A, 2 A/B, 3 B and so on to 12 F/G (the K scale only renames them); the ferrata's active time, pauses left out, each second to the grade of the section the place was in; a rest stretch and the approach count in none; after a resume the count goes on from the first activity's |
