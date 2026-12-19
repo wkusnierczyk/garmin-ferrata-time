@@ -27,9 +27,6 @@ class View extends WatchUi.View {
     var climbStarted as Tracker? = null;
     var timer as Timer.Timer?;
     var dotsMs as Number = 0;
-    // While the settings menu (#320), or About over it, covers the view: the climb goes on under it, so
-    // the timer keeps the feed reading and the flow ticking (Auto Pause, the GPS prompts, the cues).
-    var covered as Boolean = false;
 
     // The input feeding the tracker, and the climb flow's menus; null without a route.
     var feed as Feed?;
@@ -51,14 +48,17 @@ class View extends WatchUi.View {
     }
 
     function onShow() as Void {
-        covered = false;
+        var fl = flow;
+        if (fl != null) { fl.uncover(); }
         dotsMs = DOTS_MS;
         startTimer();
     }
 
-    // Another view over this one stops the timer, but the settings menu (covered).
+    // Another view over this one stops the timer, but the settings menu (#320), or About over it: the
+    // climb goes on under them, the feed reading and the flow ticking (FlowMenus.covered).
     function onHide() as Void {
-        if (!covered) { stopTimer(); }
+        var fl = flow;
+        if (fl == null || !fl.covered) { stopTimer(); }
     }
 
     function stopTimer() as Void {
@@ -96,7 +96,8 @@ class View extends WatchUi.View {
             partnerRates(f);
         }
         var fl = flow;
-        if (f != null && fl != null) { timeScreen(f, fl); }
+        // Under the settings, no screen of the app's is shown (#320).
+        if (f != null && fl != null && !fl.covered) { timeScreen(f, fl); }
         if (fl != null) {
             fl.tick(tickMs());
             leaveIfClosed(fl);
@@ -303,7 +304,6 @@ class View extends WatchUi.View {
     function openSettings() as Boolean {
         var fl = flow, f = feed;
         if (fl == null || f == null || !fl.settingsOpen()) { return false; }
-        covered = true;
         SettingsMenu.show(new Settings(f.demo));
         return true;
     }

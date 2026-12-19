@@ -726,9 +726,9 @@ module AutoPauseTest {
                 viewUntil(v, 1300.0, false);
                 FlowTest.text(fl.toast, "RESUMED", "RESUMED shows");
                 v.page = Pages.GRADES_PAGE;
-                Test.assertMessage(del.onMenu() && fl.toast == null, "holding Up on page 20: closed");
-                Test.assertEqualMessage((fl.menu as FlowMenu).id, :grades, "page 20's menu");
-                fl.press(:back);
+                // Holding Up (#320; a test cannot push the settings' view, so the flow's part).
+                Test.assertMessage(fl.settingsOpen() && fl.toast == null, "holding Up on page 20: closed, the settings over it");
+                fl.uncover();
 
                 viewUntil(v, 1300.0, true);
                 v.page = Pages.SECTION_PAGE;

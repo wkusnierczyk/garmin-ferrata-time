@@ -340,14 +340,16 @@ module FlowDraw {
         rows(d, m, SUMMARY_Y);
     }
 
-    // The summary's rows: the selected one's middle (#320, the mock-up's).
-    const SUMMARY_Y = 0.66;
+    // The summary's rows: the selected one's middle (#320), lower than the mock-up's 0.66, so that the
+    // row above clears the rule under the line, which stays where the owner approved its size.
+    const SUMMARY_Y = 0.69;
 
-    // The summary's line (owner, 2026-11-26; #320 moved it up to 0.27 under the menu's title, the
-    // mock-up's): its middle at LINE_Y, the figures at 0.085 of the width,
+    // The summary's line (owner, 2026-11-26): its middle at LINE_Y, the figures at 0.085 of the width,
     // the symbols 0.87 of them, the units 0.616, the gaps after a symbol, between the items and before a
     // unit 0.013, 0.045 and 0.007 at that size, in proportion to it at another.
-    const LINE_Y = 0.27;
+    // Not the mock-up's 0.27 (#320): the round screen is narrower there, and the mock's own example
+    // (841 m, 5:17, +19 m) would no longer fit at the size the owner approved.
+    const LINE_Y = 0.34;
     const LINE = 0.085;
     const SG = 0.013 / 0.085;
     const IG = 0.045 / 0.085;

@@ -108,6 +108,26 @@ module SettingsTest {
         return true;
     }
 
+    // Under the settings the climb goes on, but a GPS prompt waits until they close (Codex on PR #324),
+    // as under a menu of the flow's: the head's offer on the approach, a landmark's on the ferrata.
+    (:test)
+    function promptsWaitUnderTheSettings(logger as Logger) as Boolean {
+        var f = FlowTest.flow();
+        f.feed.start(:approachPoint);
+        Test.assertMessage(f.settingsOpen() && f.covered, "the settings over the approach");
+        Test.assertMessage(!f.offerHead() && f.menu == null, "the head's offer waits");
+        f.uncover();
+        Test.assertMessage(f.offerHead(), "offered once they close");
+        f.feed.discard();
+        var g = FlowTest.belowLedge();
+        Test.assertMessage(g.settingsOpen(), "the settings over the pages");
+        Test.assertMessage(!g.nearLandmark(FlowTest.LEDGE) && g.feed.running(), "the landmark's prompt waits, the climb going");
+        g.uncover();
+        Test.assertMessage(g.nearLandmark(FlowTest.LEDGE) && g.feed.paused(), "prompted once they close");
+        g.feed.discard();
+        return true;
+    }
+
     // Lite's rows (#255, #295): Scale, Sounds, Auto Pause, Rows at 0 tagged Premium, About; Ferrata
     // Demo's without Auto Pause. Rows at 0 is inert: Start on it opens nothing and writes nothing.
     (:test, :lite)

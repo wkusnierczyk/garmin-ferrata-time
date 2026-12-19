@@ -70,6 +70,7 @@ function premiumNames() as Array<Array> {
         ["Numbers.keepShowZero", Numbers has :keepShowZero], ["Numbers.showZero", Numbers has :showZero],
         // The Ask list (#232; the pause menu's Ask row, #320) and the settings menu's Rows at 0 (#320).
         ["FlowMenus.askMenu", flow has :askMenu], ["FlowMenus.speakOffered", flow has :speakOffered],
+        ["Flow.ASK_ROWS", Flow has :ASK_ROWS],
         ["Settings.keepShowZero", new Settings(false) has :keepShowZero],
         ["PageSet.fromPhone", PageSet has :fromPhone], ["PageSet.write", PageSet has :write],
         ["Phone.takeBattery", Phone has :takeBattery], ["Phone.charge", Phone has :charge],

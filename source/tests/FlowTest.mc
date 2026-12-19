@@ -1088,15 +1088,18 @@ module FlowTest {
         dt.shown = "KEPT";
         FlowDraw.draw(d, f);
         text(dt.shown, "KEPT", "cut once, then reused");
-        // The same name as a menu row: cut once per place it is drawn in, the pill and beside it.
+        // The same name as a menu row: cut once per place it is drawn in, selected and beside it (#320).
         f.press(:back);
         var m = f.menu as FlowMenu;
         FlowDraw.draw(d, f);
         var cut = m.items[0].shown[2] as String;
-        Test.assertMessage(cut.find("…") == cut.length() - 1, "the pill's label cut: " + cut);
-        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[0].fonts[2]), cut) <= 0.72, "within the pill");
-        var below = m.items[1].shown[3] as String;
-        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[1].fonts[3]), below) <= FlowDraw.chord(0.73) * 0.8, "the row below within the screen");
+        Test.assertMessage(cut.find("…") == cut.length() - 1, "the selected label cut: " + cut);
+        var room = 1 - FlowDraw.edge(0.5) - 0.07 - FlowDraw.ROW_X;
+        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[0].fonts[2]), cut) <= room, "within its room");
+        var below = m.items[1].shown[3] as String, y = 0.5 + FlowDraw.ROW_PITCH, x = FlowDraw.edge(y) + 0.04;
+        if (x < FlowDraw.ROW_X) { x = FlowDraw.ROW_X; }
+        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[1].fonts[3]), below) <= 1 - FlowDraw.edge(y) - 0.08 - x,
+            "the row below within the screen");
         var pill = m.items[0].shown;
         pill[2] = "KEPT";
         FlowDraw.draw(d, f);

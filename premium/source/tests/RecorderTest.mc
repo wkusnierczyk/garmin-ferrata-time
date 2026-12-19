@@ -348,6 +348,7 @@ module RecorderTest {
         fl.press(:start);
         fl.press(:start);
         Test.assertMessage(fl.settingsOpen(), "the settings menu");
+        fl.uncover();
         fl.press(:start);
         FlowTest.choose(fl, :askChoice);
         fl.press(:back);
@@ -420,6 +421,13 @@ module RecorderTest {
         fl.press(:back);
         v.tick();
         Test.assertEqualMessage(r.screenMs[slot], 2 * ms, "paused, the page again");
+        // Under the settings (#320) no screen of the app's is shown: none counts; the climb ticks on.
+        Test.assertMessage(fl.settingsOpen(), "the settings");
+        v.tick();
+        Test.assertEqualMessage(r.screenMs[slot], 2 * ms, "nothing under the settings");
+        fl.uncover();
+        v.tick();
+        Test.assertEqualMessage(r.screenMs[slot], 3 * ms, "closed, the page again");
         f.discard();
         f.stop();
         return true;
@@ -465,11 +473,11 @@ module RecorderTest {
     }
 
     // The head's offer counts as a prompt (FlowMenus.offerHead), taken by Start from head; holding Up
-    // off page 20 opens the Ask list (#232), a menu opened (Delegate.onMenu).
+    // opens the settings (#320), a menu opened (FlowMenus.settingsOpen; a test cannot push its view).
     (:test)
-    function headOfferAndAskAreCounted(logger as Logger) as Boolean {
+    function headOfferAndSettingsAreCounted(logger as Logger) as Boolean {
         var v = recView();
-        var f = v.feed as RecFeed, fl = v.flow as FlowMenus, del = new Delegate(v);
+        var f = v.feed as RecFeed, fl = v.flow as FlowMenus;
         f.start(:approachPoint);
         var r = f.recorder as Recorder;
         Test.assertMessage(fl.offerHead(), "the head offered");
@@ -479,8 +487,7 @@ module RecorderTest {
         f.startAscent();
         Test.assertEqualMessage(r.taken, 1, "taken by Start from head");
         v.page = 0;
-        Test.assertMessage(del.onMenu(), "Ask");
-        Test.assertEqualMessage((fl.menu as FlowMenu).id, :ask, "the Ask list shown");
+        Test.assertMessage(fl.settingsOpen(), "the settings");
         Test.assertEqualMessage(r.otherMenus, 1, "another menu opened");
         Test.assertEqualMessage(r.pauseMenus, 0, "no pause menu");
         f.discard();

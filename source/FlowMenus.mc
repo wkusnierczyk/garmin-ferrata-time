@@ -164,6 +164,10 @@ class FlowMenus {
     // milliseconds since the climb was last kept.
     var resumable as Dictionary? = null;
     var keptMs as Number = 0;
+    // Whether the settings menu (#320, the watch's own views over the app's) covers the flow: the climb
+    // goes on under it, but a GPS prompt waits until it closes (uncover), as under a menu of the flow's,
+    // and no screen's time counts for the activity (View.timeScreen).
+    var covered as Boolean = false;
 
     // The feed's route alone, until offer() gives the routes on the watch.
     function initialize(f as Feed) {
@@ -619,15 +623,20 @@ class FlowMenus {
     // ready screen or the route list; not over another of the flow's menus, the altitude entry or a
     // point's details, CALIBRATED or a toast, nor while the phone listens. Over voice mode's answer or
     // error, which it closes. Auto Pause's toast over the page closes first (#218). Counted among the
-    // other menus (Recorder's other_menus).
+    // other menus (Recorder's other_menus). The flow is covered from then on, until the view shows
+    // again (uncover).
     function settingsOpen() as Boolean {
         if (toastOverPages()) { closeToast(); }
         var m = menu, routes = m != null && m.id == :routes;
         if ((isOpen() && !routes) || calibrated != null || toast != null || voiceWaiting()) { return false; }
         voiceClose();
         feed.recorder.menuOpened(false);
+        covered = true;
         return true;
     }
+
+    // The settings menu closed: the view shows again (View.onShow).
+    function uncover() as Void { covered = false; }
 
     // ---------------------------------------------------------------- Ask (#232)
 
@@ -948,10 +957,10 @@ class FlowMenus {
     }
 
     // The approach's GPS near the head (#113): a cue (#122) and the offer of the head, without pausing, once
-    // a climb. Not while a menu is open (the trigger asks again). True when offered.
+    // a climb. Not while a menu is open, the settings included (the trigger asks again). True when offered.
     function offerHead() as Boolean {
         if (phase() != Tracker.APPROACH || headOffered) { return false; }
-        if (isOpen()) { return false; }
+        if (isOpen() || covered) { return false; }
         if (announced != null) { closeToast(); }
         headOffered = true;
         feed.changed = true;
@@ -962,11 +971,11 @@ class FlowMenus {
     }
 
     // The GPS near a known point (#52: a landmark, an exit or the top): a cue (#122), the climb paused and the
-    // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open. True
-    // when prompted.
+    // pause menu with Calibrate selected, which then offers that point first; once a point. Not while a menu is open,
+    // the settings included (#320). True when prompted.
     function nearLandmark(point as Number) as Boolean {
         if (phase() != Tracker.ASCENT || prompted.indexOf(point) >= 0 || quieted.indexOf(point) >= 0) { return false; }
-        if (isOpen()) { return false; }
+        if (isOpen() || covered) { return false; }
         if (announced != null) { closeToast(); }
         prompted.add(point);
         pausedAt = point;
