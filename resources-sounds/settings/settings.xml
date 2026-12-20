@@ -1,6 +1,6 @@
 <!-- Sounds (#122), in both apps (ferrata.jungle and demo.jungle add this folder after resources-ferrata and
      before resources-pages, so it shows after Ferrata's Auto Pause and before the pages' switches); on
-     the watch the pause menu's Sounds row. -->
+     the watch the settings menu's Sounds row (hold Up, #320). -->
 <settings>
     <setting propertyKey="@Properties.sounds" title="@Strings.SoundsTitle">
         <settingConfig type="list">

@@ -3,9 +3,9 @@ using Toybox.WatchUi;
 
 import Toybox.Lang;
 
-// About (#311; playbook, reference/settings.md, An About entry), the hold-Up list's last row in every
-// app, so that it is reached from the app's first screen, before any activity (owner, 2026-12-18;
-// FlowMenus.askMenu). The page: the app's name as the title, which says which build it is (Ferrata,
+// About (#311; playbook, reference/settings.md, An About entry), the settings menu's last row in every
+// app (#320, Settings), so that it is reached from the app's first screen, before any activity (owner,
+// 2026-12-18). The page: the app's name as the title, which says which build it is (Ferrata,
 // Ferrata Premium, Ferrata Demo, Ferrata Beta, Ferrata Beta Lite, Ferrata Beta Premium or Ferrata
 // Dev), then Version, Build and Edition, each a grey label over its value, white: the manifest's
 // version, the commit the app was built from (seven hex digits, -dirty for uncommitted work) and the

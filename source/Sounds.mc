@@ -13,7 +13,7 @@ import Toybox.Lang;
 // single buzz; Auto Pause vibrates only (it fires at every stop); a confirmation follows the
 // climber's own press, so it is a short tone and no buzz.
 //
-// The Sounds setting (the sounds property; the pause menu's Sounds row and the phone's setting): On,
+// The Sounds setting (the sounds property; the settings menu's Sounds row, #320, and the phone's setting): On,
 // every tone and cue; Prompts only, the prompts' (the head's offer, a landmark, NOT SAVED); Off, none.
 // It never mutes a vibration, which is the watch's own setting. Do Not Disturb, the watch's own tones
 // off (tonesOn) and a watch without a speaker (no playTone: the Venu 2 and 2S) silence only the

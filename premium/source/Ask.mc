@@ -6,8 +6,8 @@ import Toybox.Lang;
 // in the Ask list asks the phone app to listen, and what the watch shows meanwhile. Premium's (and
 // Ferrata Demo's); not on Lite's source path.
 //
-// 232.1 A: holding Up opens the Ask list (FlowMenus.askMenu), Speak first while the phone app offers
-// it, then the questions as rows; the climb goes on. 232.2 A: LISTENING over the page with a ring that
+// 232.1 A, moved by #320: the pause menu's Ask row resumes the climb and opens the Ask list over it
+// (FlowMenus.openAsk, askMenu), Speak first while the phone app offers it, then the questions as rows. 232.2 A: LISTENING over the page with a ring that
 // counts LISTEN_MS down, HEARD with the words the phone caught, then the answer in words for ANSWER_MS
 // (any key closes it). 232.3 A: the phone listens, with its on-device recognizer; the watch only asks.
 // 232.7 A: Speak is in the list only while the phone app's hello says "ask" => true (its Ask by voice
@@ -44,7 +44,7 @@ module Ask {
     const WHY = ["phone", "off", "pack", "nothing", "nomatch"] as Array<String>;
     const ERR_TITLE = ["NO PHONE", "ASK BY VOICE OFF", "NO OFFLINE SPEECH", "NOTHING HEARD", "NOT UNDERSTOOD"] as Array<String>;
     const ERR_LINES = [["Open Ferrata", "on the phone"], ["Turn it on in the", "phone app, Sounds"],
-        ["Install English in", "the phone app"], ["Hold Up to", "try again"], ["Say: what's next,", "exit, time left"]] as Array<Array<String> >;
+        ["Install English in", "the phone app"], ["Start, Ask, Speak", "to try again"], ["Say: what's next,", "exit, time left"]] as Array<Array<String> >;
 
     // The phone app offers Speak: its last hello said "ask" => true (232.7 A); false after its bye.
     var offered as Boolean = false;

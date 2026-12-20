@@ -24,8 +24,8 @@ class VoiceFlow extends UnitsFlow {
 }
 
 // Voice mode on the watch (#232, Ask; the mock-up mocks/voice-mode, the owner's picks 232.1 A, 232.2 A,
-// 232.7 A, 232.8 A): holding Up opens the Ask list over the climb, Speak first while the phone app
-// offers it, then the questions; a row answers at once; Speak shows LISTENING until the phone's
+// 232.7 A, 232.8 A): the pause menu's Ask row (#320) opens the Ask list, Speak first while the phone
+// app offers it, then the questions; a row answers at once; Speak shows LISTENING until the phone's
 // question comes, which the watch answers, or an error says why. Premium's.
 module AskTest {
 
@@ -51,6 +51,13 @@ module AskTest {
     function re(m as Dictionary<String, Object>, id as Object?) as Dictionary<String, Object> {
         if (id != null) { m["id"] = id; }
         return m;
+    }
+
+    // The Ask list, through the pause menu (#320): Start, which pauses a climb going or opens the menu
+    // again over a pause, then its Ask row, which resumes the climb.
+    function askList(f as FlowMenus) as Void {
+        f.press(:start);
+        FlowTest.choose(f, :askChoice);
     }
 
     // The id of the last listen the flow sent.
@@ -174,39 +181,46 @@ module AskTest {
         return true;
     }
 
-    // 232.1 A: holding Up opens the Ask list while the climb goes on (not before the start), over
-    // the pages, the climb not paused; the questions as rows, Speak first only while the phone app
-    // listens and offers it. A row answers at once, on the watch, and to the phone app while it listens.
+    // 232.1 A, moved by #320: the pause menu's Ask row, in the voice's orange before Discard, resumes the
+    // climb, as Continue does (Ask never stops the clock), and opens the Ask list (Back closes it, the
+    // climb going): the questions as rows, Speak first only while the phone app listens and offers it;
+    // nothing after them (About is the settings menu's). A row answers at once, on the watch, over the
+    // running climb, and to the phone app while it listens.
     (:test)
     function theAskList(logger as Logger) as Boolean {
         done();
         var f = new VoiceFlow();
-        Test.assertMessage(f.openAsk(), "before the start too (#311)");
-        var m = f.menu as FlowMenu;
-        eq(m.items[m.items.size() - 1].id, :about, "About last");
-        for (var i = 0; i < m.items.size(); i++) {
-            Test.assertMessage(m.items[i].id != :askRow && m.items[i].id != :speak, "no question before the climb: " + FlowTest.ids(m));
-        }
-        f.press(:back);
-        Test.assertMessage(f.menu == null, "Back closes it");
         f.feed.start(:head);
-        Test.assertMessage(f.openAsk(), "during the climb");
-        m = f.menu as FlowMenu;
+        f.press(:start);
+        var pm = f.menu as FlowMenu;
+        Test.assertMessage(FlowTest.rows(pm, [:continue, :calibrate, :end, :askChoice, :discard] as Array<Symbol>),
+            "Ask before Discard: " + FlowTest.ids(pm));
+        eq(pm.items[3].colour, Flow.VOICE, "Ask in the voice's orange");
+        Test.assertMessage(!pm.items[3].premium, "not tagged in Premium");
+        Test.assertMessage(f.feed.paused(), "Start paused the climb");
+        FlowTest.choose(f, :askChoice);
+        var m = f.menu as FlowMenu;
         eq(m.id, :ask, "the Ask list");
-        Test.assertMessage(FlowTest.ids(m).find("Next, Exit, Time left, Grade, Where, Last ride, Battery, ") == 0,
-            "no Speak: the phone app does not offer it: " + FlowTest.ids(m));
-        eq(m.items[m.items.size() - 1].id, :about, "About last");
-        Test.assertMessage(!f.feed.paused(), "the climb goes on");
-        Test.assertMessage(!m.items[0].premium, "nothing tagged in Premium");
+        Test.assertMessage(f.feed.running(), "Ask resumes the climb, as Continue does");
+        var c = (f as UnitsFlow).cues;
+        eq(c[c.size() - 1], Sounds.CONTINUED, "with Continue's cue");
+        eq(FlowTest.ids(m), "Next, Exit, Time left, Grade, Where, Last ride, Battery",
+            "no Speak: the phone app does not offer it; nothing after the questions");
+        Test.assertMessage(m.parent == null, "no pause menu under it");
+        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f) && !FlowDraw.banded(f), "drawn, no pause symbol");
+        f.press(:back);
+        Test.assertMessage(f.menu == null && f.feed.running(), "Back closes it, the climb going");
+        askList(f);
         f.press(:start);
         Test.assertMessage(f.menu == null, "the list closes");
         eq(Ask.state, Ask.ANSWER, "the answer shows");
         eq(Ask.title, "NEXT", "to Next");
+        Test.assertMessage(f.feed.running(), "over the running climb");
         Test.assertMessage(!Ask.spoken && f.sent.size() == 0, "no phone app listening: nothing sent");
         Test.assertMessage(f.onScreen(), "over the pages");
         Test.assertMessage(f.press(:down) && !Ask.up() && !f.onScreen(), "a key closes it, back to the pages");
         hello(false);
-        Test.assertMessage(f.openAsk(), "again");
+        askList(f);
         eq((f.menu as FlowMenu).items[0].id, :askRow, "no Speak while not offered");
         f.press(:down);
         f.press(:start);
@@ -215,16 +229,15 @@ module AskTest {
         eq(f.sent[0]["q"] as Object?, "exit", "to exit");
         eq(f.sent[0]["row"] as Object?, true, "asked by a row");
         Test.assertMessage(Ask.spoken, "said by the phone too");
-        Test.assertMessage(f.openAsk(), "over an answer, the list again");
-        Test.assertMessage(!Ask.up(), "the answer gone");
-        f.press(:back);
+        f.press(:start);
         hello(true);
-        f.openAsk();
+        askList(f);
         m = f.menu as FlowMenu;
         eq(m.items[0].id, :speak, "Speak first, offered");
         eq(m.items[0].colour, Flow.VOICE, "in the voice's orange");
         eq(m.items[7].label, "Battery", "then the questions");
-        eq(m.items[m.items.size() - 1].label, "About", "then About");
+        eq(m.items.size(), 8, "and nothing after them");
+        Test.assertMessage(FlowDraw.draw(PagesTest.draw(), f), "drawn, Speak's microphone too");
         f.feed.discard();
         done();
         return true;
@@ -239,12 +252,12 @@ module AskTest {
         var f = new VoiceFlow();
         f.feed.start(:head);
         hello(true);
-        f.openAsk();
+        askList(f);
         f.press(:start);
         eq(Ask.state, Ask.LISTENING, "listening");
         eq(f.last(), "listen", "the listen sent");
         Test.assertMessage(f.onScreen(), "over the pages");
-        Test.assertMessage(!f.openAsk(), "holding Up while it listens: nothing");
+        Test.assertMessage(!f.settingsOpen(), "holding Up while it listens: no settings");
         f.press(:down);
         eq(Ask.state, Ask.LISTENING, "Down does nothing");
         var id = lastId(f);
@@ -256,27 +269,27 @@ module AskTest {
         eq(f.sent[f.sent.size() - 1]["id"] as Object?, id as Object, "the answer carries the request's id");
         Test.assertMessage(!f.takeVoice({"t" => "battery", "v" => 1}), "not voice's");
         f.press(:start);
-        f.openAsk();
+        askList(f);
         f.press(:start);
         var n = f.sent.size();
         f.takeVoice(re({"t" => "ask", "v" => 1, "q" => "aheadOn"}, lastId(f)));
         eq(Ask.text, "Say what's ahead: on.", "the phone's command shown");
         eq(f.sent.size(), n, "and nothing sent back");
         f.press(:start);
-        f.openAsk();
+        askList(f);
         f.press(:start);
         f.press(:back);
         eq(f.last(), "cancel", "Back cancels");
-        Test.assertMessage(!Ask.up() && f.feed.running(), "back to the pages, the climb going");
+        Test.assertMessage(!Ask.up() && f.feed.running() && f.menu == null, "back to the pages, the climb going");
         f.connected = false;
-        f.openAsk();
+        askList(f);
         n = f.sent.size();
         f.press(:start);
         eq(Ask.title, "NO PHONE", "NO PHONE");
         eq(f.sent.size(), n, "nothing sent");
         f.press(:start);
         f.connected = true;
-        f.openAsk();
+        askList(f);
         f.press(:start);
         f.open(f.pauseMenu(), null);
         f.tick(1000);
@@ -309,7 +322,8 @@ module AskTest {
         var f = new VoiceFlow();
         f.feed.start(:head);
         hello(false);
-        Test.assertMessage(f.openAsk(), "the list");
+        askList(f);
+        eq((f.menu as FlowMenu).id, :ask, "the list");
         f.press(:start);
         var row = f.sent[f.sent.size() - 1], rid = row["id"] as Object?;
         eq(row["t"] as Object?, "answer", "a row's answer");
@@ -328,7 +342,7 @@ module AskTest {
         var f = new VoiceFlow();
         f.feed.start(:head);
         hello(true);
-        f.openAsk();
+        askList(f);
         f.press(:start);
         var id = lastId(f);
         f.tick(5000);
@@ -339,7 +353,7 @@ module AskTest {
         eq(f.last(), "cancel", "the phone told to stop");
         eq(f.sent[f.sent.size() - 1]["id"] as Object?, id as Object, "that request");
         f.press(:start);
-        f.openAsk();
+        askList(f);
         f.press(:start);
         id = lastId(f);
         f.takeVoice(re({"t" => "heard", "v" => 1, "ok" => true, "text" => "hm"}, id));
@@ -357,40 +371,18 @@ module AskTest {
         return true;
     }
 
-    // Holding Up over an answer on page 20 or 21 opens its GRADES, as without it (the review of PR #306).
+    // Holding Up over an answer opens the settings menu (#320), the answer closed (the review of PR
+    // #306: as without it).
     (:test)
-    function holdingUpOverAnAnswerOnPageTwenty(logger as Logger) as Boolean {
+    function holdingUpOverAnAnswer(logger as Logger) as Boolean {
         done();
         var f = new VoiceFlow();
         f.feed.start(:head);
-        f.openAsk();
+        askList(f);
         f.press(:start);
         eq(Ask.state, Ask.ANSWER, "an answer");
-        Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "GRADES over it");
-        eq((f.menu as FlowMenu).id, :grades, "GRADES");
-        Test.assertMessage(!Ask.up(), "the answer gone");
-        f.feed.discard();
-        done();
-        return true;
-    }
-
-    // Pages 20 and 21's menu, GRADES, has an Ask row (owner, 2026-12-18): Start opens the Ask list,
-    // Back returns to GRADES.
-    (:test)
-    function pagesTwentyAndTwentyOneAsk(logger as Logger) as Boolean {
-        done();
-        var f = new VoiceFlow();
-        f.feed.start(:head);
-        Test.assertMessage(f.openPageMenu(Pages.GRADES_PAGE), "GRADES");
-        var g = f.menu as FlowMenu;
-        eq(g.items[2].label, "Ask", "the Ask row, last");
-        Test.assertMessage(!g.items[2].premium, "not tagged in Premium");
-        f.press(:up);
-        f.press(:start);
-        eq((f.menu as FlowMenu).id, :ask, "the Ask list");
-        f.press(:back);
-        eq((f.menu as FlowMenu).id, :grades, "Back: GRADES");
-        f.press(:back);
+        Test.assertMessage(f.settingsOpen(), "the settings over it");
+        Test.assertMessage(!Ask.up() && f.menu == null, "the answer gone");
         f.feed.discard();
         done();
         return true;

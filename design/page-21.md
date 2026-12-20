@@ -2,7 +2,7 @@
 
 Status: built from the mock and page 20 (2026-11-30, #69); the owner's check on the watch to come  
 Reference mock: `design/demo/page-21.html` (the pages mock; page 21 was 12 before #112)  
-Code: `source/Numbers.mc` (`perGrade`, `gained`), shared with page 20; its menu `source/FlowMenus.mc` (`openPageMenu`)
+Code: `source/Numbers.mc` (`perGrade`, `gained`), shared with page 20; its setting, Rows at 0, `source/Settings.mc` (#320)
 
 The height gained in each grade so far, after page 20 (`design/page-20.md`); pages 22 and 23 (`design/page-22.md`) follow it. Page 20 says where the time went; page 21 where the height came from.
 
@@ -22,7 +22,7 @@ Page 20's, the same size and columns (`Numbers.gradesLayout`; the mock: pages 20
 
 ## The menu
 
-Page 20's: holding Up on page 21 opens GRADES, its rows Rows at 0 m (at 0 ft in feet) and Scale (#58); Rows at 0 m opens ROWS at 0 m, the rows Show and Hide, and Scale the grade scale, A to F or K1 to K6, as on page 20. One choice for both pages, the `showZeroRows` property and the phone's setting (*Time and ascent per grade: show the grades still at 0*): the two pages answer the same question, whether to show the grades not reached yet, and a grade not reached has neither time nor height, so separate choices would only let the pages disagree on which rows they show. With Hide, the grades reached, by one rule for both pages, so paging between them never makes a row jump: those with time or height and the current one, centred as a block; every row when none would show. A grade reached that gains nothing (a flat walk, a grade that only goes down) shows on page 21 at 0 m, dimmed as a zero, as `0 m in W` (review of #184; the owner may decide otherwise).
+Page 20's: the settings menu's Rows at 0 (hold Up, #320; GRADES, page 20 and 21's own menu, before it), Show or Hide, and its Scale, A to F or K1 to K6, as for page 20. One choice for both pages, the `showZeroRows` property and the phone's setting (*Time and ascent per grade: show the grades still at 0*): the two pages answer the same question, whether to show the grades not reached yet, and a grade not reached has neither time nor height, so separate choices would only let the pages disagree on which rows they show. With Hide, the grades reached, by one rule for both pages, so paging between them never makes a row jump: those with time or height and the current one, centred as a block; every row when none would show. A grade reached that gains nothing (a flat walk, a grade that only goes down) shows on page 21 at 0 m, dimmed as a zero, as `0 m in W` (review of #184; the owner may decide otherwise).
 
 ## Fit
 

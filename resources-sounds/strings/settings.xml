@@ -1,5 +1,5 @@
-<!-- The Sounds setting's title and values (resources-sounds/settings, #122), as the pause menu's SOUNDS
-     has them. -->
+<!-- The Sounds setting's title and values (resources-sounds/settings, #122), as the settings menu's
+     Sounds has them (source/Settings.mc). -->
 <resources>
     <string id="SoundsTitle">Sounds</string>
     <string id="SoundsOn">On</string>

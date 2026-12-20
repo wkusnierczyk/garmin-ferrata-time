@@ -281,15 +281,14 @@ module FlowTest {
         f.press(:start);
         Test.assertEqualMessage(f.phase(), Tracker.PAUSED, "Start pauses");
         var m = f.menu as FlowMenu;
-        Test.assertMessage(rows(m, [:continue, :startAscent, :endHere, :autoChoice, :soundsChoice, :discard]),
-            "Continue approach, Start from head, End here, Auto Pause, Sounds, Discard: " + ids(m));
+        Test.assertMessage(rows(m, [:continue, :startAscent, :endHere, :askChoice, :discard]),
+            "Continue approach, Start from head, End here, Ask, Discard (#320: the settings are holding Up's): " + ids(m));
         Test.assertEqualMessage(m.items[0].label, "Continue approach", "Continue approach");
         Test.assertEqualMessage(m.items[1].label, "Start from head", "Start from head, green");
         Test.assertEqualMessage(m.items[1].colour, Widgets.GREEN, "green");
         Test.assertEqualMessage(m.items[2].colour, Widgets.RED, "End here red");
-        Test.assertEqualMessage(m.items[3].colour, Flow.WHITE, "Auto Pause white");
-        Test.assertEqualMessage(m.items[4].colour, Flow.WHITE, "Sounds white");
-        Test.assertEqualMessage(m.items[5].colour, Widgets.RED, "Discard red");
+        Test.assertEqualMessage(m.items[3].colour, Flow.VOICE, "Ask in the voice's orange");
+        Test.assertEqualMessage(m.items[4].colour, Widgets.RED, "Discard red");
         choose(f, :startAscent);
         Test.assertEqualMessage(f.phase(), Tracker.ASCENT, "on the ferrata");
         Test.assertMessage(Climb.FERRATA && f.menu == null, "the ferrata, nothing open");
@@ -300,9 +299,9 @@ module FlowTest {
     function ascentPauseMenu(logger as Logger) as Boolean {
         var f = ascentAt(120.0);
         f.press(:start);
-        Test.assertMessage(rows(f.menu, [:continue, :calibrate, :end, :autoChoice, :soundsChoice, :discard]),
-            "Continue, Calibrate, End, Auto Pause, Sounds, Discard: " + ids(f.menu));
-        Test.assertEqualMessage((f.menu as FlowMenu).items[5].colour, Widgets.RED, "Discard red, as End");
+        Test.assertMessage(rows(f.menu, [:continue, :calibrate, :end, :askChoice, :discard]),
+            "Continue, Calibrate, End, Ask, Discard: " + ids(f.menu));
+        Test.assertEqualMessage((f.menu as FlowMenu).items[4].colour, Widgets.RED, "Discard red, as End");
         Test.assertEqualMessage((f.menu as FlowMenu).sel, 0, "Continue selected");
         return true;
     }
@@ -364,8 +363,8 @@ module FlowTest {
             if (i == 1) { f.feed.start(:approachPoint); }
             var old = f.feed.tracker;
             f.press(:start);
-            Test.assertMessage(rows(f.menu, i == 0 ? [:continue, :calibrate, :end, :autoChoice, :soundsChoice, :discard]
-                : [:continue, :startAscent, :endHere, :autoChoice, :soundsChoice, :discard]),
+            Test.assertMessage(rows(f.menu, i == 0 ? [:continue, :calibrate, :end, :askChoice, :discard]
+                : [:continue, :startAscent, :endHere, :askChoice, :discard]),
                 "the pause menu of the part: " + ids(f.menu));
             choose(f, :discard);
             choose(f, :yes);
@@ -573,7 +572,7 @@ module FlowTest {
         choose(f, :discard);
         Test.assertEqualMessage((f.menu as FlowMenu).id, :confirm, "asks");
         Test.assertMessage(rows(f.menu, [:no, :yes]), "NO, DISCARD: " + ids(f.menu));
-        Test.assertMessage((f.menu as FlowMenu).items[1].fill && !(f.menu as FlowMenu).items[0].fill, "DISCARD's pill filled");
+        Test.assertEqualMessage((f.menu as FlowMenu).items[1].colour, Widgets.RED, "Discard red, not filled (#320)");
         choose(f, :no);
         Test.assertEqualMessage((f.menu as FlowMenu).id, :summary, "No: back to the summary");
         choose(f, :discard);
@@ -992,6 +991,9 @@ module FlowTest {
         Test.assertMessage(FlowDraw.draw(d, f) && f.onScreen(), "F4, the approach");
         f.press(:start);
         Test.assertMessage(FlowDraw.draw(d, f) && !FlowDraw.banded(f), "F5, the approach paused, the symbol its title");
+        pick(f, 1);
+        Test.assertMessage(FlowDraw.banded(f), "further down, the title scrolled away: the pause symbol at the top (#320)");
+        pick(f, 0);
         pick(f, 4);
         Test.assertMessage(FlowDraw.draw(d, f), "F5d, the approach's pause menu, Discard selected");
         pick(f, 0);
@@ -1089,15 +1091,18 @@ module FlowTest {
         dt.shown = "KEPT";
         FlowDraw.draw(d, f);
         text(dt.shown, "KEPT", "cut once, then reused");
-        // The same name as a menu row: cut once per place it is drawn in, the pill and beside it.
+        // The same name as a menu row: cut once per place it is drawn in, selected and beside it (#320).
         f.press(:back);
         var m = f.menu as FlowMenu;
         FlowDraw.draw(d, f);
         var cut = m.items[0].shown[2] as String;
-        Test.assertMessage(cut.find("…") == cut.length() - 1, "the pill's label cut: " + cut);
-        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[0].fonts[2]), cut) <= 0.72, "within the pill");
-        var below = m.items[1].shown[3] as String;
-        Test.assertMessage(d.width(FlowDraw.font(d, true, m.items[1].fonts[3]), below) <= FlowDraw.chord(0.73) * 0.8, "the row below within the screen");
+        Test.assertMessage(cut.find("…") == cut.length() - 1, "the selected label cut: " + cut);
+        // In the menu font (#320, Menu2's), the selected row's room from the labels' edge to the arc's.
+        var room = 1 - FlowDraw.edge(0.5) - 0.07 - FlowDraw.ROW_X;
+        Test.assertMessage(d.width(FlowDraw.LABEL_FONT, cut) <= room, "within its room");
+        var below = m.items[1].shown[3] as String, y = 0.5 + FlowDraw.ROW_H;
+        Test.assertMessage(FlowDraw.ROW_X + d.width(FlowDraw.LABEL_FONT, below) <= 1 - FlowDraw.edge(y) - 0.07,
+            "the row below within its room");
         var pill = m.items[0].shown;
         pill[2] = "KEPT";
         FlowDraw.draw(d, f);
@@ -1111,16 +1116,23 @@ module FlowTest {
         return true;
     }
 
-    // The menu's dots keep within 60 degrees of three o'clock however long the list, clear of the title
-    // (the review of #114).
+    // The menu's scroll arc (#320) keeps within its span by three o'clock however long the list: the
+    // first row's part at its top, the last's at its bottom, each part going down the list, and none
+    // under 2 degrees, which the watch draws (it draws arcs in whole degrees).
     (:test)
-    function menuDotsKeepClearOfTitle(logger as Logger) as Boolean {
-        Test.assertMessage(near(FlowDraw.dotStep(3), 6.0, 0.001), "6 degrees on a short list");
-        var sizes = [21, 22, 40, 200] as Array<Number>;
+    function menuScrollKeepsToItsSpan(logger as Logger) as Boolean {
+        var half = FlowDraw.SCROLL_SPAN / 2, sizes = [1, 2, 5, 21, 40, 200] as Array<Number>;
         for (var i = 0; i < sizes.size(); i++) {
-            var n = sizes[i];
-            Test.assertMessage(FlowDraw.dotStep(n) * (n - 1) <= 120.001, n + " rows: " + FlowDraw.dotStep(n) * (n - 1));
+            var n = sizes[i], above = half + 1.0;
+            for (var sel = 0; sel < n; sel++) {
+                var p = FlowDraw.scrollPart(sel, n);
+                Test.assertMessage(p[0] <= half + 1.0 && p[1] >= -half - 1.0, n + " rows, row " + sel + ": " + p);
+                Test.assertMessage(p[0] - p[1] >= 2.0 - 0.001, n + " rows, row " + sel + " at least 2 degrees: " + p);
+                Test.assertMessage(p[0] + p[1] < above * 2, n + " rows, row " + sel + " below the one before");
+                above = (p[0] + p[1]) / 2;
+            }
         }
+        Test.assertMessage(FlowDraw.scrollPart(0, 1)[0] > half - 1.0, "one row: the whole span");
         return true;
     }
 

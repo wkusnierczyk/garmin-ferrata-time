@@ -472,13 +472,6 @@ class Draw {
         return (y + capHeight(font) / 2 - ascent(font)).toFloat();
     }
 
-    // The middle of those capitals in pixels, once the text's top is rounded: what to centre a shape
-    // around the text on.
-    function capMiddlePx(y as Numeric, font as Graphics.FontType) as Float {
-        var a = Graphics.getFontAscent(font);
-        return s(capTop(y, font)) + a - a * CAP / 2;
-    }
-
     // A round brush along a line: filled circles every BRUSH_STEP, so ends and bends come out round.
     const BRUSH_STEP = 0.004807692;
 

@@ -2,7 +2,7 @@
 
 Status: ported from the mock and the demo's scratch port (2026-11-28, #68); the time counted by the tracker since #171; the owner's check on the watch to come  
 Reference mock: `design/demo/page-20.html` (the pages mock; page 20 was 11 before #112)  
-Code: `source/Numbers.mc` (`perGrade`, `timeIn`), the count `source/Tracker.mc` (`gradeS`), its menu `source/FlowMenus.mc` (`openPageMenu`)
+Code: `source/Numbers.mc` (`perGrade`, `timeIn`), the count `source/Tracker.mc` (`gradeS`), its setting, Rows at 0, `source/Settings.mc` (#320)
 
 The time spent in each grade so far, after pages 16 to 19 and 16L to 19L (`design/page-16.md`); page 21 (`design/page-21.md`) follows it.
 
@@ -23,17 +23,11 @@ The time spent in each grade so far, after pages 16 to 19 and 16L to 19L (`desig
 - The left column is as wide as the widest time (`0:00`, or `00:00` past ten hours in one grade) and as page 21's widest ascent in the unit the watch shows (as many digits as the most the part climbs in one grade, with its unit; the mock's, in metres): pages 20 and 21 share one size (the mock). The digits are tabular. On the Daubenhorn in metres the times are at 44 (0.1058), as in the mock.
 - Chosen once per part from every grade of the part, shown or not, so nothing moves through the climb; chosen again once when a grade passes ten hours, then kept for the rest of the part. The time counted never comes back under within a part (a resume or a new climb lays the page out afresh, `Climb.use`); the rule stays as a safeguard.
 
-## The menu
+## The setting
 
-Holding Up on page 20 opens its menu, drawn as the climb flow's: the title GRADES, two rows, Rows at 0:00 and Scale (#58). Start on a row opens its choice; Back there returns to GRADES, and Back on GRADES closes it. The climb goes on behind it.
+The page's setting is the settings menu's **Rows at 0** (#320): holding Up, on any page and from the first screen on, opens the settings in the watch's own menu, where Rows at 0 shows its value, Show or Hide, and Start opens the choice, on the one in use; Start on one sets it and returns to the list, Back returns as it was. The choice is the `showZeroRows` property, also a setting on the phone (*Time and ascent per grade: show the grades still at 0*), so the two stay in step; Show is the default. The grade scale, A to F or K1 to K6, is the settings' **Scale** beside it (`design/real-functionality.md`, section 5), the `gradeScale` property and the phone's *Grade scale*; A to F is the default.
 
-- **Rows at 0:00** opens ROWS at 0:00, the rows Show and Hide, on the one in use. Start on a row sets it and closes the menu; Back returns as it was. The choice is the `showZeroRows` property, also a setting on the phone (*Time and ascent per grade: show the grades still at 0*), so the two stay in step; Show is the default.
-- **Scale** opens SCALE, the rows A to F and K1 to K6, on the one in use: the scale every page names the grades in (`design/real-functionality.md`, section 5). Start on a row sets it and closes the menu. The choice is the `gradeScale` property, also a setting on the phone (*Grade scale*); A to F is the default. The grade pages hold it (owner, 2026-11-30): pages 20 and 21 are where the grades are the page, and a page's menu is where its options live.
-
-Page 21 (`design/page-21.md`) has the same menu, its first row Rows at 0 m, and the same choices. The menu was ROWS at 0:00 itself before the scale came (#68); GRADES puts one press before it, the choice of the two kept as plain as the rows' own.
-
-- **Show**: every grade of the part, those still at 0:00 dimmed.
-- **Hide**: only the grades reached, those with time or height (page 21's) and the current one, centred again as a block, so the page grows as the climb goes on; the size and the columns stay as with every row. Pages 20 and 21 show the same rows, so paging between them moves none (review of #184). On a rest before any grade has either, when none would show, every row does.
+Until #320 the page had a menu of its own, GRADES (holding Up on page 20 or 21: Rows at 0:00, Scale, and Ask, #58, #68, #232); the settings menu took both settings, and the pause menu Ask.
 
 ## Fit
 

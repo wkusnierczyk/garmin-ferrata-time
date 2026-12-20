@@ -585,7 +585,7 @@ private fun AskByVoiceRow(settings: SettingsState, ask: AskByVoice, live: Boolea
         Column(Modifier.weight(1f)) {
             Text("Ask by voice", style = MaterialTheme.typography.bodyLarge)
             Text(
-                tagged("Hold Up on the watch, then Speak, while the app listens", live),
+                tagged("On the watch, Start, then Ask and Speak, while the app listens", live),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
