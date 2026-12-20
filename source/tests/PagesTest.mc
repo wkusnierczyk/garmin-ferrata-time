@@ -24,8 +24,7 @@ module PagesTest {
 
     function draw() as Draw {
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        return new Draw(bitmap.getDc());
+        return new Draw(Offscreen.dc(w, w));
     }
 
     function at(d as Float) as Climb.State {
@@ -276,8 +275,7 @@ module PagesTest {
 
     function brushCount() as BrushCount {
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        return new BrushCount(bitmap.getDc());
+        return new BrushCount(Offscreen.dc(w, w));
     }
 
     // Page 1's first draw on the ferrata was the app's costliest (#132): at the Daubenhorn's head the

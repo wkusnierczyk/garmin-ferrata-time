@@ -1098,13 +1098,14 @@ module Widgets {
     function columnGroupAt(d as Draw, st as Climb.State, left as Float, cy as Float, outer as Boolean,
             relative as Boolean) as Void {
         var ft = feet(), altW = relative ? columnRelativeBox(d, ft) : columnAltitudeBox(d, ft);
-        columnGroupDrawn(d, st, left, cy, outer, relative, 1.0, d.semi(COL_ALT), d.semi(COL_UNIT), altW);
+        columnGroupDrawn(d, st, left, cy, outer, relative, 1.0, [d.semi(COL_ALT), d.semi(COL_UNIT)], altW);
     }
 
-    // That group sc times its size, its altitudes in font, their units in small, the altitudes' box
-    // altW wide.
+    // That group sc times its size, its altitudes in fonts[0], their units in fonts[1], the altitudes'
+    // box altW wide. The two fonts in one array: Connect IQ 3.4 takes at most 9 arguments a method.
     function columnGroupDrawn(d as Draw, st as Climb.State, left as Float, cy as Float, outer as Boolean,
-            relative as Boolean, sc as Float, font as Graphics.FontType, small as Graphics.FontType, altW as Float) as Void {
+            relative as Boolean, sc as Float, fonts as Array<Graphics.FontType>, altW as Float) as Void {
+        var font = fonts[0], small = fonts[1];
         var ft = feet(), unit = ft ? "ft" : "m";
         var bw = COL_W * COL_BIG * sc;
         var cx = left + bw / 2, cc = columnCurrentY(cy, sc);
@@ -1233,7 +1234,7 @@ module Widgets {
     // Pages 5 and 6 on the ferrata: the group at its factor, centred on the screen.
     function columnFilled(d as Draw, st as Climb.State, relative as Boolean) as Void {
         var fit = columnFit(d, relative);
-        columnGroupDrawn(d, st, columnFilledLeft(fit), 0.5, true, relative, fit[0], d.semi(fit[1]), d.semi(fit[2]), fit[3]);
+        columnGroupDrawn(d, st, columnFilledLeft(fit), 0.5, true, relative, fit[0], [d.semi(fit[1]), d.semi(fit[2])], fit[3]);
     }
 
     function columnFilledLeft(fit as Array<Float>) as Float {
@@ -1414,7 +1415,7 @@ module Widgets {
             }
         }
         var ft = feet(), step = ft ? stepFt : stepM;
-        stackSymbols(d, st, byUp, sideX + stackSideWidth(d) + 0.028846 + SYM_SIZE / 2, top, bottom, cy, here, scale,
+        stackSymbols(d, st, byUp, sideX + stackSideWidth(d) + 0.028846 + SYM_SIZE / 2, [top, bottom, cy], here, scale,
             ft ? stepFt / 3.28084 : stepM.toFloat(), fitR);
         // Altitude ticks on the left, every step, only along the route, where it rises (stackTicks).
         var vLo = here - (bottom - cy) / scale, vHi = here + (cy - top) / scale;
@@ -1470,8 +1471,10 @@ module Widgets {
     // metres along the stack's axis) before it to half a step after it. Points whose symbols would
     // touch show one: of those in range the first of danger, exit, rest, top, then the nearest; with
     // none in range, the nearest to the climber.
-    function stackSymbols(d as Draw, st as Climb.State, byUp as Boolean, x as Float, top as Float, bottom as Float,
-            cy as Float, here as Float, scale as Float, stepM as Float, fitR as Float) as Void {
+    // span is [top, bottom, cy]: Connect IQ 3.4 takes at most 9 arguments a method.
+    function stackSymbols(d as Draw, st as Climb.State, byUp as Boolean, x as Float, span as Array<Float>,
+            here as Float, scale as Float, stepM as Float, fitR as Float) as Void {
+        var top = span[0], bottom = span[1], cy = span[2];
         // Each point: where it sits, its stretch (lo to hi metres along the route), its kind.
         var at = [] as Array<Float>, lo = [] as Array<Float>, hi = [] as Array<Float>, kind = [] as Array<Number>;
         for (var i = 0; i < Climb.count(); i++) {

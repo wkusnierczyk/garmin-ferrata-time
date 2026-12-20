@@ -335,7 +335,7 @@ module ActivityTest {
         Test.assertEqualMessage(v[3], 3, "stops");
         set(10.0, 12.0, 1);
         v = Numbers.activityTimes(st);
-        Test.assertMessage(v[0] == 0.0 && v[2] == 10.0, "resting capped at the total");
+        Test.assertMessage(v[0].toFloat() == 0.0 && v[2].toFloat() == 10.0, "resting capped at the total");
         set(0.0, 0.0, 0);
         return true;
     }

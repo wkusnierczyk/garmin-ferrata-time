@@ -425,12 +425,10 @@ module Pages {
     // climb's start calls it, in a callback of its own; a change of units still has it worked out on
     // the next frame of page 1.
     function prepare() as Void {
-        if (!(Graphics has :createBufferedBitmap)) { return; }
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => 1}).get() as Graphics.BufferedBitmap;
         // On the approach page 1 draws the ferrata (#90): its left is the ferrata's.
         var mine = onApproach() ? ferrataIn() : null;
-        profileLeft(new Draw(bitmap.getDc()));
+        profileLeft(new Draw(Offscreen.dc(w, 1)));
         if (mine != null) { ferrataOut(mine); }
     }
 

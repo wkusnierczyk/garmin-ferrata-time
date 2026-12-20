@@ -202,8 +202,9 @@ module Symbols {
     // A rectangle in the unit box, its corners rounded r (a share of k) only where that makes a pixel,
     // as the stopwatch's crown.
     (:premium)
-    function unitRect(d as Draw, cx as Float, cy as Float, k as Float, x as Float, y as Float, w as Float, h as Float,
-            r as Float, c as Number) as Void {
+    // The box b is [x, y, w, h]: the fēnix 6's Connect IQ 3.4 takes at most 9 arguments a method.
+    function unitRect(d as Draw, cx as Float, cy as Float, k as Float, b as Array<Float>, r as Float, c as Number) as Void {
+        var x = b[0], y = b[1], w = b[2], h = b[3];
         if (r * k * d.w >= 1) {
             d.roundRect(u(cx, k, x), u(cy, k, y), w * k, h * k, r * k, c);
         } else {
@@ -227,18 +228,18 @@ module Symbols {
             stroke(d, cx, cy, k, [0.5, 0.13, 0.5, 0.32] as Array<Float>, STROKE, c);
             stroke(d, cx, cy, k, [0.38, 0.18, 0.62, 0.18] as Array<Float>, STROKE, c);
             fill(d, cx, cy, k, cabin as Array<Float>, c);
-            unitRect(d, cx, cy, k, 0.27, 0.44, 0.46, 0.18, 0.0, black);
-            unitRect(d, cx, cy, k, 0.395, 0.44, 0.05, 0.18, 0.0, c);
-            unitRect(d, cx, cy, k, 0.555, 0.44, 0.05, 0.18, 0.0, c);
+            unitRect(d, cx, cy, k, [0.27, 0.44, 0.46, 0.18], 0.0, black);
+            unitRect(d, cx, cy, k, [0.395, 0.44, 0.05, 0.18], 0.0, c);
+            unitRect(d, cx, cy, k, [0.555, 0.44, 0.05, 0.18], 0.0, c);
         } else if (kind == :car) {
             // The cabin, the body, the windscreen cut out, the lights and the wheels.
             fill(d, cx, cy, k, [0.27, 0.16, 0.73, 0.16, 0.84, 0.46, 0.16, 0.46] as Array<Float>, c);
-            unitRect(d, cx, cy, k, 0.06, 0.42, 0.88, 0.36, 0.1, c);
+            unitRect(d, cx, cy, k, [0.06, 0.42, 0.88, 0.36], 0.1, c);
             fill(d, cx, cy, k, [0.32, 0.23, 0.68, 0.23, 0.74, 0.4, 0.26, 0.4] as Array<Float>, black);
             d.dot(u(cx, k, 0.22), u(cy, k, 0.58), 0.07 * k, black);
             d.dot(u(cx, k, 0.78), u(cy, k, 0.58), 0.07 * k, black);
-            unitRect(d, cx, cy, k, 0.12, 0.78, 0.18, 0.14, 0.04, c);
-            unitRect(d, cx, cy, k, 0.7, 0.78, 0.18, 0.14, 0.04, c);
+            unitRect(d, cx, cy, k, [0.12, 0.78, 0.18, 0.14], 0.04, c);
+            unitRect(d, cx, cy, k, [0.7, 0.78, 0.18, 0.14], 0.04, c);
         } else if (kind == :sun || kind == :dusk) {
             for (var i = 0; i < 8; i++) {
                 var a = i * Math.PI / 4, co = Math.cos(a), si = Math.sin(a);
@@ -258,12 +259,12 @@ module Symbols {
             fill(d, cx, cy, k, [0.42, 0.04, 0.66, 0.12, 0.42, 0.2] as Array<Float>, c);
         } else {
             // :bus, the body, the windscreen cut out, the lights and the wheels.
-            unitRect(d, cx, cy, k, 0.12, 0.06, 0.76, 0.74, 0.12, c);
-            unitRect(d, cx, cy, k, 0.22, 0.18, 0.56, 0.3, 0.04, black);
+            unitRect(d, cx, cy, k, [0.12, 0.06, 0.76, 0.74], 0.12, c);
+            unitRect(d, cx, cy, k, [0.22, 0.18, 0.56, 0.3], 0.04, black);
             d.dot(u(cx, k, 0.3), u(cy, k, 0.64), 0.06 * k, black);
             d.dot(u(cx, k, 0.7), u(cy, k, 0.64), 0.06 * k, black);
-            unitRect(d, cx, cy, k, 0.18, 0.8, 0.16, 0.14, 0.04, c);
-            unitRect(d, cx, cy, k, 0.66, 0.8, 0.16, 0.14, 0.04, c);
+            unitRect(d, cx, cy, k, [0.18, 0.8, 0.16, 0.14], 0.04, c);
+            unitRect(d, cx, cy, k, [0.66, 0.8, 0.16, 0.14], 0.04, c);
         }
     }
 
@@ -274,19 +275,19 @@ module Symbols {
     (:premium)
     function device(d as Draw, phone as Boolean, cx as Float, cy as Float, k as Float, c as Number) as Void {
         if (!phone) {
-            unitRect(d, cx, cy, k, 0.34, 0.02, 0.32, 0.2, 0.04, c);
-            unitRect(d, cx, cy, k, 0.34, 0.78, 0.32, 0.2, 0.04, c);
+            unitRect(d, cx, cy, k, [0.34, 0.02, 0.32, 0.2], 0.04, c);
+            unitRect(d, cx, cy, k, [0.34, 0.78, 0.32, 0.2], 0.04, c);
             d.ring(cx, cy, 0.33 * k, c, STROKE * k);
             stroke(d, cx, cy, k, [0.5, 0.3, 0.5, 0.5, 0.66, 0.5] as Array<Float>, STROKE, c);
             stroke(d, cx, cy, k, [0.86, 0.5, 0.9, 0.5] as Array<Float>, STROKE, c);
             return;
         }
         var black = Graphics.COLOR_BLACK;
-        unitRect(d, cx, cy, k, 0.33, 0.02, 0.08, 0.2, 0.0, c);
-        unitRect(d, cx, cy, k, 0.27, 0.18, 0.46, 0.8, 0.08, c);
-        unitRect(d, cx, cy, k, 0.33, 0.26, 0.34, 0.18, 0.0, black);
+        unitRect(d, cx, cy, k, [0.33, 0.02, 0.08, 0.2], 0.0, c);
+        unitRect(d, cx, cy, k, [0.27, 0.18, 0.46, 0.8], 0.08, c);
+        unitRect(d, cx, cy, k, [0.33, 0.26, 0.34, 0.18], 0.0, black);
         for (var i = 0; i < 3; i++) {
-            for (var j = 0; j < 3; j++) { unitRect(d, cx, cy, k, 0.33 + j * 0.13, 0.52 + i * 0.13, 0.09, 0.09, 0.0, black); }
+            for (var j = 0; j < 3; j++) { unitRect(d, cx, cy, k, [0.33 + j * 0.13, 0.52 + i * 0.13, 0.09, 0.09], 0.0, black); }
         }
     }
 

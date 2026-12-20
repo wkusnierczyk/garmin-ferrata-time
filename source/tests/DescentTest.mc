@@ -263,8 +263,7 @@ module DescentTest {
             if (i < Climb.count()) { places.add(b + 1); places.add((b + Climb.dAt(i + 1)) / 2); }
         }
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        var dc = bitmap.getDc();
+        var dc = Offscreen.dc(w, w);
         for (var page = from; page <= to; page++) {
             for (var p = 0; p < places.size(); p++) {
                 var st = Climb.State.placed(places[p], Climb.heightAtDistance(places[p]), 30.0, 1.0, 480.0, 25);

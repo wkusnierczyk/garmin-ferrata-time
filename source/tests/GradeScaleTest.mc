@@ -70,8 +70,7 @@ module GradeScaleTest {
 
     function draw() as BoxDraw {
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        return new BoxDraw(bitmap.getDc());
+        return new BoxDraw(Offscreen.dc(w, w));
     }
 
     // A ferrata with every grade, walking to F/G, and a rest between C/D and D: sections 100 m long,

@@ -138,7 +138,7 @@ module Climb {
             }
         }
         sortExits();
-        DANGER_AT.sort(null);
+        sortUp(DANGER_AT);
 
         var head = r.headAlt();
         START_ALT = head;
@@ -195,7 +195,7 @@ module Climb {
         }
         FERRATA_POINTS = new Array<Array<Array<Float> > >[4];
         for (var k = 0; k < 4; k++) {
-            at[k].sort(null);
+            sortUp(at[k]);
             var out = [] as Array<Array<Float> >;
             for (var j = 0; j < at[k].size(); j++) { out.add(ferrataAt(list, at[k][j].toFloat())); }
             FERRATA_POINTS[k] = out;
@@ -223,6 +223,16 @@ module Climb {
     }
 
     // Exits in the order they come, their names with them; the route file need not list them so.
+    // a in ascending order, in place: Array.sort is API 4.0, and the fēnix 6 has Connect IQ 3.4 (#325).
+    // The lists are a route's few points.
+    function sortUp(a as Array<Number>) as Void {
+        for (var i = 1; i < a.size(); i++) {
+            for (var j = i; j > 0 && a[j - 1] > a[j]; j--) {
+                var t = a[j]; a[j] = a[j - 1]; a[j - 1] = t;
+            }
+        }
+    }
+
     function sortExits() as Void {
         for (var i = 1; i < EXIT_AT.size(); i++) {
             for (var j = i; j > 0 && EXIT_AT[j - 1] > EXIT_AT[j]; j--) {

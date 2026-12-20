@@ -22,8 +22,7 @@ module WidthTest {
 
     function draw() as Draw {
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        return new Draw(bitmap.getDc());
+        return new Draw(Offscreen.dc(w, w));
     }
 
     // The widest altitude, every step from the low end to the high end measured.

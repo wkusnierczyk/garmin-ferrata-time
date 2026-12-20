@@ -204,8 +204,7 @@ module NextTest {
 
     function recorder() as RecDraw {
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        return new RecDraw(bitmap.getDc());
+        return new RecDraw(Offscreen.dc(w, w));
     }
 
     // Through the climb of every part (the demo's, the Daubenhorn's and the Sulzfluh's ferratas and

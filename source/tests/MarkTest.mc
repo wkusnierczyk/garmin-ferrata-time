@@ -184,8 +184,7 @@ module MarkTest {
 
     function recorder() as MarkDraw {
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        return new MarkDraw(bitmap.getDc());
+        return new MarkDraw(Offscreen.dc(w, w));
     }
 
     // The letters drawn, as one word.

@@ -166,10 +166,19 @@ class Draw {
     // The screen's width in pixels.
     var w as Float;
 
+    // Dc.setFill and Graphics.createColor (API 4.0), by name: the compiler refuses them for the
+    // fēnix 6's Connect IQ 3.4 even behind has (#325). Null where the watch lacks either.
+    var fillM as Method? = null;
+    var colourM as Method? = null;
+
     function initialize(target as Graphics.Dc) {
         dc = target;
         w = dc.getWidth().toFloat();
         Palette.load();
+        if ((dc has :setFill) && (Graphics has :createColor)) {
+            fillM = dc.method(:setFill);
+            colourM = new Lang.Method(Graphics, :createColor);
+        }
     }
 
     // A share of the screen's width in whole pixels, cut towards zero. The shares are decimals, a hair
@@ -241,13 +250,13 @@ class Draw {
     function ink(c as Number) as Void {
         c = Palette.mapped(c);
         dc.setColor(c, Graphics.COLOR_TRANSPARENT);
-        if (!(dc has :setFill) || !(Graphics has :createColor)) { return; }
+        if (fillM == null) { return; }
         if (c != fillOf) {
             fillOf = c;
-            fillIs = Graphics.createColor(0xff, (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
-            if (fillIs == Graphics.COLOR_TRANSPARENT) { fillIs = Graphics.createColor(0xff, 0xff, 0xff, 0xfe); }
+            fillIs = (colourM as Method).invoke(0xff, (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff) as Number;
+            if (fillIs == Graphics.COLOR_TRANSPARENT) { fillIs = (colourM as Method).invoke(0xff, 0xff, 0xff, 0xfe) as Number; }
         }
-        dc.setFill(fillIs);
+        (fillM as Method).invoke(fillIs);
     }
 
     function clear() as Void {
@@ -335,11 +344,11 @@ class Draw {
     // the API's alpha draws it opaque black (#121, the flow's button marks), and so does a MIP screen
     // (#39): it has the API on API 5 but no alpha blending, and the owner chose the solid box there.
     function shade(x as Numeric, y as Numeric, wd as Numeric, h as Numeric, r as Numeric, a as Number) as Void {
-        if (Palette.mip || !(Graphics has :createColor) || !(dc has :setFill)) {
+        if (Palette.mip || fillM == null) {
             roundRect(x, y, wd, h, r, Graphics.COLOR_BLACK);
             return;
         }
-        dc.setFill(Graphics.createColor(a, 0, 0, 0));
+        (fillM as Method).invoke((colourM as Method).invoke(a, 0, 0, 0));
         dc.fillRoundedRectangle(s(x), s(y), s(wd), s(h), s(r));
     }
 
@@ -502,5 +511,19 @@ class Draw {
     // Width of a string, as a share of the screen's width.
     function width(font as Graphics.FontType, str as String) as Float {
         return dc.getTextWidthInPixels(str, font) / w;
+    }
+}
+
+// An off-screen bitmap's Dc, w by h: Graphics.createBufferedBitmap (API 4.0) where the watch has it,
+// called by name, since the compiler refuses it for the fēnix 6's Connect IQ 3.4 even behind has
+// (#325); else the BufferedBitmap constructor Connect IQ 3 has.
+module Offscreen {
+    function dc(w as Number, h as Number) as Graphics.Dc {
+        var opts = {:width => w, :height => h};
+        if (Graphics has :createBufferedBitmap) {
+            var ref = new Lang.Method(Graphics, :createBufferedBitmap).invoke(opts);
+            return ((new Lang.Method(ref, :get)).invoke() as Graphics.BufferedBitmap).getDc();
+        }
+        return new Graphics.BufferedBitmap(opts).getDc();
     }
 }

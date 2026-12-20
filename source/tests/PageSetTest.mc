@@ -350,10 +350,10 @@ module PageSetTest {
         function initialize(target as Graphics.Dc) { Draw.initialize(target); }
 
         function dot(x as Numeric, y as Numeric, r as Numeric, c as Number) as Void {
-            if (r == Pages.DOT_LIT_R && c == Graphics.COLOR_WHITE) {
+            if (r.toFloat() == Pages.DOT_LIT_R && c == Graphics.COLOR_WHITE) {
                 lit = ys.size();
                 ys.add(y.toFloat());
-            } else if (r == Pages.DOT_R && c == Pages.DOT_COLOUR) {
+            } else if (r.toFloat() == Pages.DOT_R && c == Pages.DOT_COLOUR) {
                 ys.add(y.toFloat());
             }
             Draw.dot(x, y, r, c);
@@ -362,8 +362,7 @@ module PageSetTest {
 
     function dotDraw() as DotDraw {
         var w = System.getDeviceSettings().screenWidth;
-        var bitmap = Graphics.createBufferedBitmap({:width => w, :height => w}).get() as Graphics.BufferedBitmap;
-        return new DotDraw(bitmap.getDc());
+        return new DotDraw(Offscreen.dc(w, w));
     }
 
     // The view drawn with its dots showing: the dots drawn, and which is lit.
